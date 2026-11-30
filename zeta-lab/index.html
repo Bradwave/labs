@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Zeta Lab</title>
+<meta name="description" content="Explore the Riemann zeta function in the complex plane: the colour map, the critical strip and the zeros on the line Re s = ½.">
+<meta name="theme-color" content="#E5506E">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#240812">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Zeta Lab"><span class="a">z</span><span>e</span><span class="b">t</span><span>a</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="zeroBtn" data-ic="step"><span class="lbl" data-i18n="zero.next">Zero successivo</span></button>
+      <button class="btn" type="button" id="homeBtn" data-ic="reset"><span class="lbl" data-i18n="view.reset">Vista iniziale</span></button>
+      <span class="grow"></span>
+      <span class="num-t" id="sOut"></span>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage.map">Mappa di ζ(s)</canvas>
+      <div class="hint" data-i18n="hint">Clic per scegliere s · trascina per spostare · rotella per zoomare</div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabpane card" id="pane-setup">
+      <h3 class="grp" data-i18n="g.image">Immagine di ζ lungo σ + it</h3>
+      <div class="imgwrap"><canvas id="img" data-i18n-aria="stage.image">Curva ζ(σ + it)</canvas></div>
+      <div class="ctl"><label><span data-i18n="p.sigma">Parte reale σ</span><b id="sigOut"></b></label><input type="range" id="sig" min="-4" max="4" step="0.005" value="0.5"></div>
+      <div class="ctl"><label><span data-i18n="p.t">Parte immaginaria t</span><b id="tOut"></b></label><input type="range" id="tt" min="0" max="100" step="0.005" value="14.1347"></div>
+      <div class="ctl"><label><span data-i18n="p.T">Tratto di curva (fino a t)</span><b id="TOut"></b></label><input type="range" id="TT" min="5" max="100" step="1" value="40"></div>
+      <div class="readout-box" id="val"></div>
+      <h3 class="grp" data-i18n="g.zeros">Primi zeri non banali</h3>
+      <div class="chips" id="zeros"></div>
+      <h3 class="grp" data-i18n="g.show">Mostra</h3>
+      <button class="tg" type="button" id="tgLine" aria-pressed="true"><span class="txt"><span data-i18n="tg.line">Retta critica</span><small data-i18n="tg.lineHint">Re s = ½ e bordi della striscia</small></span><span class="box"></span></button>
+      <button class="tg" type="button" id="tgZeros" aria-pressed="true"><span class="txt"><span data-i18n="tg.zeros">Zeri</span><small data-i18n="tg.zerosHint">cerchi sugli zeri noti</small></span><span class="box"></span></button>
+      <button class="tg" type="button" id="tgBands" aria-pressed="true"><span class="txt"><span data-i18n="tg.bands">Curve di livello</span><small data-i18n="tg.bandsHint">fasce a |ζ| doppio</small></span><span class="box"></span></button>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">z</span><span>e</span><span class="b">t</span><span>a</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Esplora la funzione zeta di Riemann nel piano complesso: la mappa a colori, la striscia critica e gli zeri sulla retta Re s = ½.</p>
+  <h3 data-i18n="info.how">Come funziona</h3>
+  <ul>
+    <li data-i18n="info.how1">La mappa colora ogni punto s del piano con il valore di ζ(s): la tinta è l'argomento, la luminosità il modulo. Gli zeri sono punti neri, il polo in s = 1 è bianco.</li>
+    <li data-i18n="info.how2">Fuori da Re s &gt; 1 la serie Σ n⁻ˢ non converge: i valori sono ottenuti per continuazione analitica (serie η accelerata e equazione funzionale).</li>
+    <li data-i18n="info.how3">La curva a destra è l'immagine di ζ(σ + it) al crescere di t. Su σ = ½ passa per l'origine a ogni zero.</li>
+    <li data-i18n="info.how4">Il calcolo è affidabile fino a |t| = 150.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

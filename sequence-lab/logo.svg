@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Sequence Lab">
+<title>Sequence Lab</title>
+<style>
+/* an orbit jumps from z_0 to z_1, z_2, z_3... closing onto a 3-cycle in the complex plane */
+.orbit { stroke-dasharray: 100; animation: hop 3.6s cubic-bezier(.3,.7,.3,1) infinite; }
+.pt1 { animation: pulse 3.6s ease-in-out infinite; }
+.pt2 { animation: pulse 3.6s ease-in-out 0.4s infinite; }
+.pt3 { animation: pulse 3.6s ease-in-out 0.8s infinite; }
+@keyframes hop { 0% { stroke-dashoffset: 100; } 70%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes pulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#C74FA7" stroke="#26071E" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#FFF5FC" stroke="#26071E" stroke-width="3"/>
+<polyline class="orbit" pathLength="100" points="28,86 42,34 86,44 68,80 54,48 76,56 64,68" fill="none" stroke="#26071E" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<rect class="pt1" x="23" y="81" width="10" height="10" fill="#FFD23F" stroke="#26071E" stroke-width="3"/>
+<rect class="pt2" x="81" y="39" width="10" height="10" fill="#C74FA7" stroke="#26071E" stroke-width="3"/>
+<rect class="pt3" x="58" y="62" width="12" height="12" fill="#0B7A6C" stroke="#26071E" stroke-width="3"/>
+</svg>

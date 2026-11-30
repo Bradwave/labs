@@ -1,0 +1,73 @@
+/* Attractor Lab XR · app.css
+   Brand tokens (shared with attractor-lab in apps.json) and app-specific styles. Shared components are in kit/kit.css. */
+:root {
+  --bg: #E39BE6;
+  --bgline: rgba(42, 11, 46, 0.13);
+  --surface: #FCF5FD;
+  --ink: #2A0B2E;
+  --muted: #6B4A70;
+  --accent: #0B7F70;
+  --onaccent: #FFFFFF;
+  --tile2: #FFD23F;
+  --gridline: color-mix(in srgb, #2A0B2E 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1E0A22;
+    --bgline: rgba(227, 155, 230, 0.07);
+    --surface: #2E1534;
+    --ink: #F8E9FA;
+    --muted: #C9A6CF;
+    --accent: #3FD1B8;
+    --onaccent: #1E0A22;
+    --tile2: #E9B92A;
+    --gridline: color-mix(in srgb, #F8E9FA 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1E0A22;
+  --bgline: rgba(227, 155, 230, 0.07);
+  --surface: #2E1534;
+  --ink: #F8E9FA;
+  --muted: #C9A6CF;
+  --accent: #3FD1B8;
+  --onaccent: #1E0A22;
+  --tile2: #E9B92A;
+  --gridline: color-mix(in srgb, #F8E9FA 14%, transparent);
+}
+
+/* ---------- app-specific styles below ---------- */
+[hidden] { display: none !important; }
+.word .xr {
+  width: auto;
+  padding: 0 0.25em;
+  margin-left: 6px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.6em;
+  height: 1.6em;
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+}
+#cv { cursor: grab; touch-action: none; }
+#cv.held { cursor: grabbing; }
+body.inxr .top, body.inxr .layout { visibility: hidden; }
+
+.note.q { font-style: italic; color: var(--ink); margin-top: 6px; }
+.map-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-chips .lg { min-width: 52px; justify-content: center; }
+.map-chips .lg.cur { outline: 3px solid var(--ink); outline-offset: 1px; }
+.map-editor { margin-top: 8px; padding-top: 4px; border-top: 1.5px dashed var(--gridline); }
+.analysis {
+  border: 1.5px solid var(--ink);
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface);
+}
+.analysis b { color: var(--accent); }
+.analysis .warn { color: var(--force); font-weight: 700; }
+.tg + .tg { margin-top: 4px; }

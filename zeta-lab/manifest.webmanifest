@@ -1,0 +1,19 @@
+{
+  "name": "Zeta Lab",
+  "short_name": "Zeta",
+  "description": "Explore the Riemann zeta function in the complex plane: the colour map, the critical strip and the zeros on the line Re s = ½.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#E5506E",
+  "theme_color": "#E5506E",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

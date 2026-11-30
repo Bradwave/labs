@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Attractor Lab XR">
+<title>Attractor Lab XR</title>
+<style>
+.s { animation: s 3.6s ease-in-out infinite; }
+.p { animation: p 3.6s ease-in-out infinite; transform-origin: 60px 62px; }
+@keyframes s { 0%, 100% { opacity: 0.28; } 25%, 75% { opacity: 1; } }
+@keyframes p { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#E39BE6" stroke="#2A0B2E" stroke-width="6"/>
+<!-- 3D wireframe cube frame -->
+<g fill="none" stroke="#2A0B2E" stroke-width="3.5" stroke-linejoin="round" opacity="0.45">
+  <polygon points="60,16 98,36 98,80 60,100 22,80 22,36" fill="#FCF5FD" opacity="0.92"/>
+  <path d="M60,16 L60,58 M60,58 L98,80 M60,58 L22,80"/>
+</g>
+<!-- 3D Sierpinski sub-tetrahedra -->
+<g class="p" stroke="#2A0B2E" stroke-width="3.2" stroke-linejoin="round">
+  <!-- Back/top apex -->
+  <polygon class="s" style="animation-delay:0.0s" points="60,22 76,48 44,48" fill="#0B7F70"/>
+  <!-- Left front -->
+  <polygon class="s" style="animation-delay:0.45s" points="42,52 58,78 26,78" fill="#0B7F70"/>
+  <!-- Right front -->
+  <polygon class="s" style="animation-delay:0.9s" points="78,52 94,78 62,78" fill="#0B7F70"/>
+  <!-- Bottom front centre -->
+  <polygon class="s" style="animation-delay:1.35s" points="60,64 76,90 44,90" fill="#FFD23F"/>
+</g>
+<!-- Crisp outer isometric rim -->
+<polygon points="60,16 98,36 98,80 60,100 22,80 22,36" fill="none" stroke="#2A0B2E" stroke-width="4" stroke-linejoin="round"/>
+</svg>

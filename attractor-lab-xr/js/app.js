@@ -1,0 +1,1785 @@
+// Attractor Lab XR · app.js
+// Scena Three.js 3D, gioco del caos e livelli (Hutchinson), manipolazione diretta delle mappe 3D,
+// ingressi WebXR (mani e controller), pannello flottante e interazione da schermo.
+/* global THREE, IFS3D, Grab */
+
+export function startApp(kit) {
+  const { t, onLang, onTheme, isDark, toast, fmtNum, store } = kit;
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const RAD = Math.PI / 180;
+  const DEG = 180 / Math.PI;
+  const S0 = 0.46; // scala iniziale del palco in XR (cubo unitario ~46 cm)
+  const MAX_PTS = 120000;
+  const MAX_INST = 4096;
+  const BASE_POS = [0.68, -0.44, 0.68];
+
+  // ---------- palette (condivisa con attractor-lab in apps.json) ----------
+  const PAL = {
+    light: {
+      scene: "#FCF5FD",
+      card: "#FCF5FD",
+      ink: "#2A0B2E",
+      muted: "#6B4A70",
+      accent: "#0B7F70",
+      onaccent: "#FFFFFF",
+      tile2: "#FFD23F",
+      grid: "#D7B2DC",
+      base: "#6B4A70",
+    },
+    dark: {
+      scene: "#1E0A22",
+      card: "#2E1534",
+      ink: "#F8E9FA",
+      muted: "#C9A6CF",
+      accent: "#3FD1B8",
+      onaccent: "#1E0A22",
+      tile2: "#E9B92A",
+      grid: "#4E2756",
+      base: "#C9A6CF",
+    },
+  };
+  let palName = isDark() ? "dark" : "light";
+  let C = PAL[palName];
+
+  // ---------- stato dell'applicazione ----------
+  const S = {
+    preset: "tetra",
+    maps: IFS3D.fromPreset("tetra"),
+    sel: 0,
+    method: "chaos", // "chaos" | "levels"
+    playing: true,
+    rate: "max", // "slow" (3/s) | "med" (12/s) | "fast" (60/s) | "max"
+    ptSize: 1.2,
+    burnIn: 16,
+    colorMode: "map", // "ink" | "map" | "blend"
+    level: 3,
+    seed: "tetra", // "cube" | "tetra" | "octa" | "frame"
+    showBoxes: true,
+    showGlyphs: true,
+    showFrame: true,
+    spin: false,
+  };
+  const ui = { xr: null, placed: false };
+
+  let affines = [];
+  let cdf = new Float64Array(0);
+  let colorsRgb = [];
+  let analysis = IFS3D.analyze(S.maps);
+  let chaos = IFS3D.createChaosState();
+  let ptCount = 0;
+  let ptCursor = 0;
+  let flashMap = -1;
+  let flashTimer = 0;
+  let rateAcc = 0;
+  let levelCount = 1;
+  let levelActual = 0;
+
+  // ---------- THREE.js ----------
+  const view = $("view");
+  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.xr.enabled = true;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.02, 60);
+  scene.add(camera);
+
+  // Luci soffuse per dare volume ai solidi nel metodo Livelli
+  const hemiLight = new THREE.HemisphereLight(0xffffff, 0x3b1f42, 0.85);
+  scene.add(hemiLight);
+  const dirLight = new THREE.DirectionalLight(0xffffff, 0.65);
+  dirLight.position.set(2.5, 4.0, 3.0);
+  scene.add(dirLight);
+
+  const floorGrid = new THREE.GridHelper(8, 16, 0x888888, 0x888888);
+  floorGrid.material = new THREE.LineBasicMaterial({ color: C.grid, transparent: true, opacity: 0.55 });
+  floorGrid.visible = false;
+  scene.add(floorGrid);
+
+  const stage = new THREE.Group();
+  stage.userData.grab = { scalable: true, min: 0.14, max: 1.4 };
+  stage.scale.setScalar(S0);
+  stage.position.set(0, 1.1, -0.8);
+  scene.add(stage);
+
+  const spinG = new THREE.Group();
+  stage.add(spinG);
+
+  // ---------- cornice unitaria [−0,5, 0,5]³ ----------
+  const unitEdgesGeo = new THREE.EdgesGeometry(new THREE.BoxBufferGeometry(1, 1, 1));
+  const frameMat = new THREE.LineBasicMaterial({ color: C.ink, transparent: true, opacity: 0.32 });
+  const frameLines = new THREE.LineSegments(unitEdgesGeo, frameMat);
+  spinG.add(frameLines);
+
+  // Piccola L di orientamento nella cornice unitaria
+  function makeLGlyphGeo(scale) {
+    const s = scale || 0.22;
+    const pts = [
+      // asta verticale Y
+      -s * 0.6, -s, 0, -s * 0.6, s, 0,
+      // braccio X in alto
+      -s * 0.6, s, 0, s * 0.8, s, 0,
+      // tacca centrale X (come la F del lab 2D)
+      -s * 0.6, 0.05 * s, 0, s * 0.45, 0.05 * s, 0,
+      // gamba Z per rendere visibile anche l'orientamento in profondità
+      -s * 0.6, -s, 0, -s * 0.6, -s, s * 0.85,
+    ];
+    return new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(pts, 3));
+  }
+  const unitGlyphMat = new THREE.LineBasicMaterial({ color: C.muted, transparent: true, opacity: 0.55 });
+  const unitGlyph = new THREE.LineSegments(makeLGlyphGeo(0.24), unitGlyphMat);
+  spinG.add(unitGlyph);
+
+  // Cubo-base per spostare e scalare l'intera scultura in XR
+  const baseBox = new THREE.Group();
+  const baseFillMat = new THREE.MeshBasicMaterial({ color: C.base });
+  const baseOutMat = new THREE.MeshBasicMaterial({ color: C.ink, side: THREE.BackSide });
+  baseBox.add(new THREE.Mesh(new THREE.BoxBufferGeometry(0.11, 0.11, 0.11), baseFillMat));
+  const bOut = new THREE.Mesh(new THREE.BoxBufferGeometry(0.11, 0.11, 0.11), baseOutMat);
+  bOut.scale.setScalar(1.16);
+  baseBox.add(bOut);
+  baseBox.position.set(...BASE_POS);
+  stage.add(baseBox);
+
+  // ---------- scatole delle mappe 3D ----------
+  const boxesG = new THREE.Group();
+  spinG.add(boxesG);
+  const boxFillGeo = new THREE.BoxBufferGeometry(1, 1, 1);
+  const mapGlyphGeo = makeLGlyphGeo(0.24);
+  const knobGeo = new THREE.SphereBufferGeometry(0.036, 12, 10);
+  const mapPool = [];
+  const knobMeshes = [];
+
+  for (let i = 0; i < IFS3D.MAX_MAPS; i++) {
+    const g = new THREE.Group();
+    g.rotation.order = "YXZ";
+    g.visible = false;
+    g.userData.mapIdx = i;
+    g.userData.grab = { scalable: true, min: 0.05, max: 1.1 };
+
+    const wireMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    const wire = new THREE.LineSegments(unitEdgesGeo, wireMat);
+    const fillMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide });
+    const fill = new THREE.Mesh(boxFillGeo, fillMat);
+    const glyphMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    const glyph = new THREE.LineSegments(mapGlyphGeo, glyphMat);
+    const knobMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const knob = new THREE.Mesh(knobGeo, knobMat);
+    knob.userData.mapIdx = i;
+    const knobOut = new THREE.Mesh(knobGeo, baseOutMat);
+    knobOut.scale.setScalar(1.22);
+    knob.add(knobOut);
+
+    g.add(fill, wire, glyph, knob);
+    boxesG.add(g);
+    mapPool.push({ g, wire, wireMat, fill, fillMat, glyph, glyphMat, knob, knobMat });
+    knobMeshes.push(knob);
+  }
+
+  function syncMapBoxes() {
+    for (let i = 0; i < IFS3D.MAX_MAPS; i++) {
+      const slot = mapPool[i];
+      const m = S.maps[i];
+      slot.g.visible = S.showBoxes && !!m;
+      if (!m) continue;
+      slot.g.position.set(m.x, m.y, m.z);
+      slot.g.rotation.set(m.rx, m.ry, m.rz, "YXZ");
+      slot.g.scale.set(m.sx * (m.fx ? -1 : 1), m.sy * (m.fy ? -1 : 1), m.sz * (m.fz ? -1 : 1));
+      // Mantiene il pomello centrale di dimensione costante (compensando la scala della scatola)
+      const invS = 1 / Math.max(0.08, Math.cbrt(Math.abs(m.sx * m.sy * m.sz)));
+      slot.knob.scale.set(
+        (m.fx ? -1 : 1) * (m.sx > 0.05 ? invS * (Math.cbrt(Math.abs(m.sx * m.sy * m.sz)) / m.sx) : 1),
+        (m.fy ? -1 : 1) * (m.sy > 0.05 ? invS * (Math.cbrt(Math.abs(m.sx * m.sy * m.sz)) / m.sy) : 1),
+        (m.fz ? -1 : 1) * (m.sz > 0.05 ? invS * (Math.cbrt(Math.abs(m.sx * m.sy * m.sz)) / m.sz) : 1)
+      );
+      const isSel = i === S.sel;
+      const isFlash = i === flashMap && flashTimer > 0;
+      const col = isFlash ? C.tile2 : m.color;
+      slot.wireMat.color.set(col);
+      slot.wireMat.opacity = isFlash ? 1 : isSel ? 1 : 0.72;
+      slot.fillMat.color.set(col);
+      slot.fillMat.opacity = isFlash ? 0.32 : isSel ? 0.16 : 0.06;
+      slot.glyphMat.color.set(col);
+      slot.glyph.visible = S.showGlyphs;
+      slot.knobMat.color.set(isSel ? C.tile2 : col);
+    }
+  }
+
+  // ---------- nuvola di punti del gioco del caos ----------
+  const ptPos = new Float32Array(MAX_PTS * 3);
+  const ptCol = new Float32Array(MAX_PTS * 3);
+  const ptGeo = new THREE.BufferGeometry();
+  ptGeo.setAttribute("position", new THREE.BufferAttribute(ptPos, 3));
+  ptGeo.setAttribute("color", new THREE.BufferAttribute(ptCol, 3));
+  ptGeo.setDrawRange(0, 0);
+  const ptMat = new THREE.PointsMaterial({ size: 0.012, vertexColors: true, sizeAttenuation: true });
+  const ptCloud = new THREE.Points(ptGeo, ptMat);
+  ptCloud.frustumCulled = false;
+  spinG.add(ptCloud);
+
+  // Indicatori per la modalità lenta (salto del punto e burn-in)
+  const jumpPos = new Float32Array(6);
+  const jumpGeo = new THREE.BufferGeometry();
+  jumpGeo.setAttribute("position", new THREE.BufferAttribute(jumpPos, 3));
+  const jumpMat = new THREE.LineBasicMaterial({ color: C.tile2, transparent: true, opacity: 0.9 });
+  const jumpLine = new THREE.Line(jumpGeo, jumpMat);
+  jumpLine.visible = false;
+  spinG.add(jumpLine);
+
+  const curDotMat = new THREE.MeshBasicMaterial({ color: C.tile2 });
+  const curDot = new THREE.Mesh(new THREE.SphereBufferGeometry(0.022, 12, 10), curDotMat);
+  curDot.visible = false;
+  spinG.add(curDot);
+
+  const burnRingMat = new THREE.MeshBasicMaterial({ color: C.ink, wireframe: true });
+  const burnRing = new THREE.Mesh(new THREE.SphereBufferGeometry(0.028, 10, 8), burnRingMat);
+  burnRing.visible = false;
+  spinG.add(burnRing);
+
+  // ---------- metodo Livelli (InstancedMesh) ----------
+  function makeSeedFrameGeo() {
+    // Una L tridimensionale solida fatta da due parallelepipedi uniti
+    const g1 = new THREE.BoxBufferGeometry(0.28, 0.92, 0.28);
+    g1.translate(-0.24, 0, 0);
+    const g2 = new THREE.BoxBufferGeometry(0.68, 0.26, 0.28);
+    g2.translate(0.08, 0.33, 0);
+    const p1 = g1.attributes.position.array,
+      n1 = g1.attributes.normal.array,
+      i1 = g1.index.array;
+    const p2 = g2.attributes.position.array,
+      n2 = g2.attributes.normal.array,
+      i2 = g2.index.array;
+    const pos = new Float32Array(p1.length + p2.length);
+    pos.set(p1, 0);
+    pos.set(p2, p1.length);
+    const nrm = new Float32Array(n1.length + n2.length);
+    nrm.set(n1, 0);
+    nrm.set(n2, n1.length);
+    const idx = new Uint16Array(i1.length + i2.length);
+    idx.set(i1, 0);
+    const off = p1.length / 3;
+    for (let k = 0; k < i2.length; k++) idx[i1.length + k] = i2[k] + off;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g1.dispose();
+    g2.dispose();
+    return g;
+  }
+
+  const seedGeos = {
+    cube: new THREE.BoxBufferGeometry(0.96, 0.96, 0.96),
+    tetra: new THREE.TetrahedronBufferGeometry(0.64),
+    octa: new THREE.OctahedronBufferGeometry(0.58),
+    frame: makeSeedFrameGeo(),
+  };
+  const levelMeshes = {};
+  const _tmpCol = new THREE.Color(1, 1, 1);
+  const _tmpMat4 = new THREE.Matrix4();
+
+  for (const key of Object.keys(seedGeos)) {
+    const m = new THREE.InstancedMesh(seedGeos[key], new THREE.MeshLambertMaterial({ color: 0xffffff }), MAX_INST);
+    m.frustumCulled = false;
+    // Pitfall Three.js r128: inizializzare instanceColor a capienza piena prima della prima compilazione dello shader
+    m.count = MAX_INST;
+    m.setColorAt(0, _tmpCol);
+    m.count = 0;
+    m.visible = false;
+    spinG.add(m);
+    levelMeshes[key] = m;
+  }
+
+  // ---------- ricostruzione matematica e aggiornamento ----------
+  function compileMaps() {
+    affines = S.maps.map(IFS3D.affine);
+    cdf = IFS3D.buildCDF(S.maps);
+    colorsRgb = S.maps.map((m) => IFS3D.hexToRgb01(m.color));
+    analysis = IFS3D.analyze(S.maps);
+    if (!S.maps.length) S.sel = -1;
+    else if (S.sel < 0 || S.sel >= S.maps.length) S.sel = Math.max(0, S.maps.length - 1);
+  }
+
+  function clearChaos() {
+    chaos = IFS3D.createChaosState();
+    ptCount = 0;
+    ptCursor = 0;
+    ptGeo.setDrawRange(0, 0);
+    jumpLine.visible = false;
+    curDot.visible = false;
+    burnRing.visible = false;
+    flashMap = -1;
+    flashTimer = 0;
+  }
+
+  function rebuildLevels() {
+    if (!S.maps.length) {
+      levelCount = 0;
+      levelActual = 0;
+      for (const key of Object.keys(levelMeshes)) {
+        levelMeshes[key].count = 0;
+        levelMeshes[key].visible = false;
+      }
+      return;
+    }
+    const res = IFS3D.buildLevels(S.maps, S.level, MAX_INST);
+    levelCount = res.matrices.length;
+    levelActual = res.depth;
+    const inkRgb = IFS3D.hexToRgb01(C.accent);
+    for (const key of Object.keys(levelMeshes)) {
+      const mesh = levelMeshes[key];
+      const active = S.method === "levels" && S.seed === key;
+      mesh.visible = active;
+      if (!active) continue;
+      mesh.count = res.matrices.length;
+      for (let i = 0; i < res.matrices.length; i++) {
+        _tmpMat4.fromArray(res.matrices[i]);
+        mesh.setMatrixAt(i, _tmpMat4);
+        if (S.colorMode === "ink" || S.level === 0) {
+          _tmpCol.setRGB(inkRgb[0], inkRgb[1], inkRgb[2]);
+        } else {
+          const c = colorsRgb[res.mapIndices[i] % colorsRgb.length] || inkRgb;
+          _tmpCol.setRGB(c[0], c[1], c[2]);
+        }
+        mesh.setColorAt(i, _tmpCol);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  function mapsChanged(keepPreset) {
+    if (!keepPreset) S.preset = "custom";
+    compileMaps();
+    clearChaos();
+    syncMapBoxes();
+    if (S.method === "levels") {
+      ptCloud.visible = false;
+      rebuildLevels();
+    } else {
+      ptCloud.visible = true;
+      for (const k of Object.keys(levelMeshes)) levelMeshes[k].visible = false;
+      // In modalità Max disegna subito un primo lotto così la modifica è istantanea
+      if (S.rate === "max") advanceChaos(3000, false);
+    }
+    syncDom();
+    saveSoon();
+  }
+
+  function advanceChaos(count, showJump) {
+    if (!S.maps.length || count <= 0) return;
+    const inkRgb = IFS3D.hexToRgb01(C.accent);
+    let dirty = false;
+    let lastBurn = false;
+    IFS3D.stepChaos(S.maps, affines, cdf, colorsRgb, chaos, count, S.burnIn, null, (x, y, z, idx, cr, cg, cb, isBurn) => {
+      lastBurn = isBurn;
+      if (isBurn) return;
+      const o = ptCursor * 3;
+      ptPos[o] = x;
+      ptPos[o + 1] = y;
+      ptPos[o + 2] = z;
+      if (S.colorMode === "ink") {
+        ptCol[o] = inkRgb[0];
+        ptCol[o + 1] = inkRgb[1];
+        ptCol[o + 2] = inkRgb[2];
+      } else if (S.colorMode === "map") {
+        const mc = colorsRgb[idx];
+        ptCol[o] = mc[0];
+        ptCol[o + 1] = mc[1];
+        ptCol[o + 2] = mc[2];
+      } else {
+        ptCol[o] = cr;
+        ptCol[o + 1] = cg;
+        ptCol[o + 2] = cb;
+      }
+      ptCursor = (ptCursor + 1) % MAX_PTS;
+      if (ptCount < MAX_PTS) ptCount++;
+      dirty = true;
+    });
+    if (dirty) {
+      ptGeo.attributes.position.needsUpdate = true;
+      ptGeo.attributes.color.needsUpdate = true;
+      ptGeo.setDrawRange(0, ptCount);
+    }
+    if (showJump && chaos.lastMap >= 0) {
+      jumpPos[0] = chaos.prevX;
+      jumpPos[1] = chaos.prevY;
+      jumpPos[2] = chaos.prevZ;
+      jumpPos[3] = chaos.x;
+      jumpPos[4] = chaos.y;
+      jumpPos[5] = chaos.z;
+      jumpGeo.attributes.position.needsUpdate = true;
+      jumpLine.visible = true;
+      curDot.position.set(chaos.x, chaos.y, chaos.z);
+      burnRing.position.set(chaos.x, chaos.y, chaos.z);
+      curDot.visible = !lastBurn;
+      burnRing.visible = lastBurn;
+      flashMap = chaos.lastMap;
+      flashTimer = 0.25;
+      syncMapBoxes();
+    } else {
+      jumpLine.visible = false;
+      curDot.visible = false;
+      burnRing.visible = false;
+    }
+  }
+
+  // ---------- azioni condivise (DOM, tastiera, pannello XR) ----------
+  function loadPreset(id) {
+    const p = IFS3D.byId(id) || IFS3D.PRESETS[0];
+    S.preset = p.id;
+    S.maps = IFS3D.fromPreset(p.id);
+    S.sel = 0;
+    // Sceglie una forma iniziale coerente per i livelli
+    if (p.id === "tetra") S.seed = "tetra";
+    else if (p.id === "octa") S.seed = "octa";
+    else S.seed = "cube";
+    mapsChanged(true);
+  }
+
+  function stepOnce() {
+    S.playing = false;
+    if (S.method === "chaos") {
+      advanceChaos(1, true);
+    } else {
+      S.level = (S.level + 1) % 6;
+      rebuildLevels();
+    }
+    syncDom(true);
+  }
+
+  function addMap() {
+    if (S.maps.length >= IFS3D.MAX_MAPS) return;
+    const i = S.maps.length;
+    S.maps.push(
+      IFS3D.newMap(i, {
+        x: (Math.random() - 0.5) * 0.45,
+        y: (Math.random() - 0.5) * 0.45,
+        z: (Math.random() - 0.5) * 0.45,
+        sx: 0.42,
+        sy: 0.42,
+        sz: 0.42,
+        p: 1 / (i + 1),
+      })
+    );
+    S.sel = i;
+    mapsChanged(false);
+  }
+
+  function delSelectedMap() {
+    if (!S.maps.length) return;
+    const idx = S.sel >= 0 && S.sel < S.maps.length ? S.sel : S.maps.length - 1;
+    S.maps.splice(idx, 1);
+    S.sel = S.maps.length ? Math.min(idx, S.maps.length - 1) : -1;
+    mapsChanged(false);
+  }
+
+  function clearAllMaps() {
+    if (!S.maps.length) return;
+    S.maps = [];
+    S.sel = -1;
+    mapsChanged(false);
+  }
+
+  function cyclePreset(dir) {
+    const o = IFS3D.PRESET_ORDER;
+    const i = o.indexOf(S.preset);
+    loadPreset(o[(((i < 0 ? 0 : i) + dir) % o.length + o.length) % o.length]);
+  }
+
+  const RATES = ["slow", "med", "fast", "max"];
+  const COLORS = ["ink", "map", "blend"];
+
+  const ACT = {
+    play: () => {
+      S.playing = !S.playing;
+      syncDom(true);
+    },
+    step: stepOnce,
+    clear: () => {
+      if (S.method === "chaos") clearChaos();
+      else {
+        S.level = 0;
+        rebuildLevels();
+      }
+      syncDom(true);
+    },
+    rate: () => {
+      S.rate = RATES[(RATES.indexOf(S.rate) + 1) % RATES.length];
+      syncDom();
+    },
+    method: () => {
+      S.method = S.method === "chaos" ? "levels" : "chaos";
+      mapsChanged(true);
+    },
+    prev: () => cyclePreset(-1),
+    next: () => cyclePreset(1),
+    boxes: () => {
+      S.showBoxes = !S.showBoxes;
+      syncMapBoxes();
+      syncDom();
+    },
+    color: () => {
+      S.colorMode = COLORS[(COLORS.indexOf(S.colorMode) + 1) % COLORS.length];
+      mapsChanged(true);
+    },
+    add: addMap,
+    del: delSelectedMap,
+    clearMaps: clearAllMaps,
+    recenter: () => placeFromHead(),
+  };
+
+  // ---------- link, stato e salvataggio ----------
+  function stateQuery() {
+    if (S.preset !== "custom" && IFS3D.byId(S.preset)) {
+      return `p=${encodeURIComponent(S.preset)}&meth=${S.method}&col=${S.colorMode}`;
+    }
+    if (!S.maps.length) return `meth=${S.method}&col=${S.colorMode}`;
+    return `m=${encodeURIComponent(IFS3D.encodeMaps(S.maps))}&meth=${S.method}&col=${S.colorMode}`;
+  }
+  const shareUrl = () => location.origin + location.pathname + "#" + stateQuery();
+
+  function applyHash(str) {
+    if (!str) return false;
+    const q = new URLSearchParams(str.replace(/^#/, ""));
+    const meth = q.get("meth");
+    if (meth === "chaos" || meth === "levels") S.method = meth;
+    const col = q.get("col");
+    if (COLORS.includes(col)) S.colorMode = col;
+    if (q.has("m")) {
+      const dec = IFS3D.decodeMaps(q.get("m"));
+      if (dec) {
+        S.preset = "custom";
+        S.maps = dec;
+        S.sel = 0;
+        mapsChanged(true);
+        return true;
+      }
+    }
+    if (q.has("p") && IFS3D.byId(q.get("p"))) {
+      loadPreset(q.get("p"));
+      return true;
+    }
+    return false;
+  }
+
+  let saveT = 0;
+  function saveSoon() {
+    clearTimeout(saveT);
+    saveT = setTimeout(() => {
+      const s = stateQuery();
+      store.set("state", s);
+      try {
+        history.replaceState(null, "", "#" + s);
+      } catch (e) {
+        /* ignore */
+      }
+    }, 350);
+  }
+
+  function share() {
+    try {
+      navigator.clipboard.writeText(shareUrl()).then(
+        () => toast(t("copied")),
+        () => toast(t("copied"))
+      );
+    } catch (e) {
+      toast(shareUrl());
+    }
+  }
+
+  function saveFile() {
+    const blob = new Blob([JSON.stringify(IFS3D.toJSON(S.maps), null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `attractor-3d-${S.preset}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(t("saved"));
+  }
+
+  function loadFile() {
+    $("fileInput").click();
+  }
+
+  $("fileInput").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const arr = JSON.parse(r.result);
+        S.maps = IFS3D.fromJSON(arr);
+        S.preset = "custom";
+        S.sel = 0;
+        mapsChanged(true);
+        toast(t("loaded"));
+      } catch (err) {
+        toast(t("badFile"));
+      }
+    };
+    r.readAsText(f);
+    e.target.value = "";
+  });
+
+  // ---------- pannello flottante XR (canvas → texture, DESIGN.md §17) ----------
+  const PW = 1024,
+    PH = 660,
+    PM = 0.72,
+    PMH = (PM * PH) / PW;
+  const pcv = document.createElement("canvas");
+  pcv.width = PW;
+  pcv.height = PH;
+  const ptex = new THREE.CanvasTexture(pcv);
+  ptex.anisotropy = 4;
+  const panel = new THREE.Group();
+  panel.rotation.order = "YXZ";
+  panel.userData.grab = { scalable: true, min: 0.5, max: 1.8 };
+  panel.visible = false;
+  scene.add(panel);
+  const pmesh = new THREE.Mesh(
+    new THREE.PlaneBufferGeometry(PM, PMH),
+    new THREE.MeshBasicMaterial({ map: ptex, transparent: true })
+  );
+  const pshadow = new THREE.Mesh(
+    new THREE.PlaneBufferGeometry(PM, PMH),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 })
+  );
+  pshadow.position.set(0.008, -0.008, -0.004);
+  // Barra gialla sotto il pannello: afferrabile con 1 o 2 mani per spostare e scalare il pannello in XR
+  const panelBar = new THREE.Group();
+  const panelBarMat = new THREE.MeshBasicMaterial({ color: C.tile2 });
+  panelBar.add(new THREE.Mesh(new THREE.BoxBufferGeometry(0.24, 0.028, 0.024), panelBarMat));
+  const pbOut = new THREE.Mesh(new THREE.BoxBufferGeometry(0.24, 0.028, 0.024), baseOutMat);
+  pbOut.scale.set(1.04, 1.24, 1.24);
+  panelBar.add(pbOut);
+  panelBar.position.set(0, -PMH / 2 - 0.032, 0.005);
+  panel.add(pshadow, pmesh, panelBar);
+
+  const FONT = '700 {n}px "Space Mono", monospace';
+  const pfont = (n) => FONT.replace("{n}", n);
+  const BH = 76;
+  const items = [
+    // Riga 1: trasporto + velocità
+    { id: "play", x: 28, y: 272, w: 230, h: BH },
+    { id: "step", x: 274, y: 272, w: 230, h: BH },
+    { id: "clear", x: 520, y: 272, w: 230, h: BH },
+    { id: "rate", x: 766, y: 272, w: 230, h: BH },
+    // Riga 2: preset + metodo + colore
+    { id: "prev", x: 28, y: 364, w: 140, h: BH },
+    { id: "next", x: 184, y: 364, w: 140, h: BH },
+    { id: "method", x: 340, y: 364, w: 320, h: BH },
+    { id: "color", x: 676, y: 364, w: 320, h: BH },
+    // Riga 3: scatole + ricentra
+    { id: "boxes", x: 28, y: 456, w: 476, h: BH },
+    { id: "recenter", x: 520, y: 456, w: 476, h: BH },
+    // Riga 4: aggiungi mappa + rimuovi selezionata + svuota tutte
+    { id: "add", x: 28, y: 548, w: 310, h: BH },
+    { id: "del", x: 354, y: 548, w: 310, h: BH },
+    { id: "clearMaps", x: 680, y: 548, w: 316, h: BH },
+  ];
+  const SW_Y = 172,
+    SW_H = 44;
+  let pSig = "",
+    pHover = null;
+
+  function mapSwatchWidth() {
+    return Math.min(56, Math.floor((PW - 64) / Math.max(1, S.maps.length)) - 6);
+  }
+
+  function drawPanel() {
+    const c = pcv.getContext("2d");
+    c.clearRect(0, 0, PW, PH);
+    c.fillStyle = C.card;
+    c.fillRect(0, 0, PW, PH);
+    c.strokeStyle = C.ink;
+    c.lineWidth = 8;
+    c.strokeRect(4, 4, PW - 8, PH - 8);
+
+    // Intestazione: nome frattale + dimensione
+    c.textBaseline = "alphabetic";
+    c.textAlign = "left";
+    c.fillStyle = C.ink;
+    c.font = pfont(34);
+    const pname = S.preset === "custom" ? t("custom") : t("pr." + S.preset);
+    c.fillText(pname, 32, 60, 640);
+
+    c.textAlign = "right";
+    c.fillStyle = C.accent;
+    c.font = pfont(42);
+    const dimTxt = analysis.dim !== null ? `d = ${fmtNum(analysis.dim, 3)}` : "d = —";
+    c.fillText(dimTxt, PW - 32, 62);
+
+    // Riepilogo stato
+    c.textAlign = "left";
+    c.fillStyle = C.muted;
+    c.font = pfont(24);
+    const statLine =
+      S.method === "chaos"
+        ? `${t("an.maps")}: ${S.maps.length}   ·   ${ptCount.toLocaleString()} ${t("rd.pts")}`
+        : `${t("an.maps")}: ${S.maps.length}   ·   ${t("rd.lvl")} ${levelActual} (${levelCount} ${t("rd.copies")})`;
+    c.fillText(statLine, 32, 112);
+
+    // Stato contrazione
+    c.fillStyle = analysis.expanding.length ? "#FF7C60" : C.accent;
+    c.font = pfont(22);
+    const maxR = analysis.per.length ? Math.max(...analysis.per.map((q) => q.max)) : 0;
+    const ctrLine = !S.maps.length
+      ? t("p.noMaps")
+      : analysis.expanding.length
+        ? t("an.exp", { list: analysis.expanding.map((i) => i + 1).join(", ") })
+        : t("an.ok", { r: fmtNum(maxR, 2) });
+    c.fillText(ctrLine, 32, 150, PW - 64);
+
+    // Legenda cliccabile delle mappe (tocca un riquadro per selezionare la mappa)
+    const sw = mapSwatchWidth();
+    S.maps.forEach((m, i) => {
+      const x = 32 + i * (sw + 6);
+      if (x + sw > PW - 32) return;
+      c.fillStyle = m.color;
+      c.fillRect(x, SW_Y, sw, SW_H);
+      c.strokeStyle = i === S.sel ? C.tile2 : C.ink;
+      c.lineWidth = i === S.sel ? 6 : 3;
+      c.strokeRect(x, SW_Y, sw, SW_H);
+    });
+
+    // Suggerimento breve
+    c.fillStyle = C.muted;
+    c.font = pfont(20);
+    c.fillText(t("x.hint"), 32, 248, PW - 64);
+
+    // Pulsanti
+    for (const it of items) {
+      const disabled =
+        (it.id === "del" && !S.maps.length) ||
+        (it.id === "clearMaps" && !S.maps.length) ||
+        (it.id === "add" && S.maps.length >= IFS3D.MAX_MAPS);
+      const on =
+        (it.id === "play" && S.playing) ||
+        (it.id === "boxes" && S.showBoxes) ||
+        (it.id === "method" && S.method === "levels");
+      const primary = it.id === "play";
+      const hov = !disabled && pHover === it.id;
+      c.save();
+      if (disabled) c.globalAlpha = 0.4;
+      c.fillStyle = primary || on ? C.accent : C.card;
+      c.fillRect(it.x, it.y, it.w, it.h);
+      if (hov) {
+        c.fillStyle = "rgba(255,255,255,0.22)";
+        c.fillRect(it.x, it.y, it.w, it.h);
+      }
+      c.strokeStyle = C.ink;
+      c.lineWidth = hov ? 7 : 4;
+      c.strokeRect(it.x, it.y, it.w, it.h);
+      c.fillStyle = primary || on ? C.onaccent : C.ink;
+      c.textAlign = "center";
+      const rateLbl = S.rate === "slow" ? "3/s" : S.rate === "med" ? "12/s" : S.rate === "fast" ? "60/s" : t("rate.max");
+      const colLbl = t("col." + S.colorMode);
+      const lab =
+        {
+          play: t(S.playing ? "x.pause" : "x.play"),
+          step: t("x.step"),
+          clear: t("x.clear"),
+          rate: rateLbl,
+          prev: "◀",
+          next: "▶",
+          method: t(S.method === "chaos" ? "x.chaos" : "x.levels"),
+          color: colLbl,
+          boxes: t("x.boxes"),
+          add: t("x.add"),
+          del: t("x.del"),
+          clearMaps: t("x.clearMaps"),
+          recenter: t("x.recenter"),
+        }[it.id] || it.id;
+      c.font = pfont(lab.length > 10 ? 22 : 28);
+      c.fillText(lab, it.x + it.w / 2, it.y + it.h / 2 + 10, it.w - 16);
+      c.restore();
+    }
+    ptex.needsUpdate = true;
+  }
+
+  const panelSig = () =>
+    [
+      S.preset,
+      S.maps.length,
+      S.sel,
+      S.playing,
+      S.method,
+      S.rate,
+      S.colorMode,
+      S.showBoxes,
+      S.level,
+      Math.floor(ptCount / 500),
+      palName,
+      pHover,
+      t("x.play"),
+    ].join("|");
+
+  function itemAt(u, v) {
+    const px = u * PW,
+      py = (1 - v) * PH;
+    // Controlla prima i pulsanti
+    const btn = items.find((it) => px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h);
+    if (btn) return btn;
+    // Controlla i riquadri colorati delle mappe (per selezionare una mappa prima di eliminarla)
+    if (S.maps.length && py >= SW_Y && py <= SW_Y + SW_H && px >= 32) {
+      const sw = mapSwatchWidth();
+      const idx = Math.floor((px - 32) / (sw + 6));
+      if (idx >= 0 && idx < S.maps.length && px <= 32 + idx * (sw + 6) + sw) {
+        return { id: "selMap", idx };
+      }
+    }
+    return null;
+  }
+
+  function runPanelItem(it) {
+    if (!it) return;
+    if (it.id === "selMap") {
+      S.sel = it.idx;
+      syncMapBoxes();
+      syncDom();
+    } else if (ACT[it.id]) {
+      ACT[it.id]();
+    }
+  }
+
+  const _rc = new THREE.Raycaster(),
+    _pl = new THREE.Vector3();
+  function rayPanel(o, d) {
+    if (!panel.visible) return null;
+    _rc.set(o, d);
+    _rc.far = 3;
+    const h = _rc.intersectObject(pmesh)[0];
+    return h && h.uv ? { u: h.uv.x, v: h.uv.y, d: h.distance } : null;
+  }
+  function tipPanel(p) {
+    if (!panel.visible) return null;
+    _pl.copy(p);
+    pmesh.worldToLocal(_pl);
+    if (Math.abs(_pl.x) > PM / 2 || Math.abs(_pl.y) > PMH / 2) return null;
+    return { u: _pl.x / PM + 0.5, v: _pl.y / PMH + 0.5, z: _pl.z };
+  }
+
+  // ---------- sorgenti WebXR: mani e controller ----------
+  const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
+  const grips = [renderer.xr.getControllerGrip(0), renderer.xr.getControllerGrip(1)];
+  const hands = [renderer.xr.getHand(0), renderer.xr.getHand(1)];
+  const GP = { TRIG: 0, GRIP: 1 };
+  const SRC = [0, 1].map((i) => ({
+    i,
+    kind: null,
+    gp: null,
+    handed: null,
+    active: false,
+    pos: new THREE.Vector3(),
+    tip: new THREE.Vector3(),
+    quat: new THREE.Quaternion(),
+    rayO: new THREE.Vector3(),
+    rayD: new THREE.Vector3(),
+    pinch: false,
+    down: false,
+    prevDown: false,
+    eng: null,
+    tipZ: 1,
+  }));
+
+  const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1.2)]);
+  const rays = [0, 1].map(() => new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xf8e9fa, transparent: true, opacity: 0.55 })));
+  [0, 1].forEach((i) => {
+    scene.add(ctrls[i], grips[i], hands[i]);
+    ctrls[i].add(rays[i]);
+    rays[i].visible = false;
+    ctrls[i].addEventListener("connected", (e) => {
+      const s = SRC[i];
+      s.kind = e.data && e.data.hand ? "hand" : "controller";
+      s.gp = (e.data && e.data.gamepad) || null;
+      s.handed = (e.data && e.data.handedness) || null;
+    });
+    ctrls[i].addEventListener("disconnected", () => {
+      const s = SRC[i];
+      s.kind = null;
+      s.gp = null;
+      s.eng = null;
+      s.active = false;
+    });
+  });
+
+  const jointGeo = new THREE.SphereBufferGeometry(1, 8, 6),
+    jointMat = new THREE.MeshBasicMaterial({ color: 0xf8e9fa });
+  function readSource(s) {
+    s.active = false;
+    s.prevDown = s.down;
+    s.down = false;
+    if (s.kind === "hand") {
+      const J = hands[s.i].joints || {};
+      const th = J["thumb-tip"],
+        ix = J["index-finger-tip"];
+      if (!th || !ix || !th.visible || !ix.visible) return;
+      for (const k in J) {
+        const jt = J[k];
+        if (!jt.userData.vis) {
+          const m = new THREE.Mesh(jointGeo, jointMat);
+          jt.add(m);
+          jt.userData.vis = m;
+        }
+        jt.userData.vis.scale.setScalar(jt.jointRadius || 0.008);
+      }
+      s.pinch = Grab.pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
+      s.tip.copy(ix.position);
+      s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
+      s.down = s.pinch;
+      s.active = true;
+    } else if (s.kind === "controller" && s.gp) {
+      const b = s.gp.buttons || [];
+      const trig = !!(b[GP.TRIG] && b[GP.TRIG].pressed);
+      const grip = !!(b[GP.GRIP] && b[GP.GRIP].pressed);
+      grips[s.i].getWorldPosition(s.pos);
+      grips[s.i].getWorldQuaternion(s.quat);
+      ctrls[s.i].getWorldPosition(s.rayO);
+      s.rayD.set(0, 0, -1).transformDirection(ctrls[s.i].matrixWorld);
+      s.tip.copy(s.rayO).addScaledVector(s.rayD, 0.03);
+      s.down = trig || grip;
+      s.active = grips[s.i].visible !== false;
+    }
+  }
+
+  function buzz(s, k, ms) {
+    const gp = s.gp;
+    if (!gp || s.kind !== "controller") return;
+    try {
+      const a = gp.hapticActuators && gp.hapticActuators[0];
+      if (a && a.pulse) a.pulse(k, ms);
+    } catch (e) {
+      /* non supportata */
+    }
+  }
+
+  // Tre GrabController: scena intera (cubo-base), scatole-mappa, e pannello flottante (barra gialla sotto)
+  const stageGrab = new Grab.GrabController(THREE, {});
+  const mapGrab = new Grab.GrabController(THREE, {});
+  const panelGrab = new Grab.GrabController(THREE, {});
+  const _wpos = new THREE.Vector3();
+  const _barLoc = new THREE.Vector3();
+
+  function nearPanelBar(worldPos) {
+    if (!panel.visible) return false;
+    _barLoc.copy(worldPos);
+    panelBar.worldToLocal(_barLoc);
+    // Zona generosa attorno alla barra di presa del pannello (in coordinate locali della barra)
+    return Math.abs(_barLoc.x) < 0.16 && Math.abs(_barLoc.y) < 0.06 && Math.abs(_barLoc.z) < 0.07;
+  }
+
+  function nearestGrabbable(worldPos) {
+    // La barra del pannello ha priorità quando la mano è proprio lì
+    if (nearPanelBar(worldPos)) return { kind: "panel" };
+    const reach = 0.08 + 0.16 * stage.scale.x;
+    let best = null,
+      bd = reach;
+    // Controlla prima il cubo-base
+    baseBox.getWorldPosition(_wpos);
+    const db = _wpos.distanceTo(worldPos);
+    if (db < bd) {
+      bd = db;
+      best = { kind: "base" };
+    }
+    // Poi controlla i centri delle scatole-mappa visibili
+    if (S.showBoxes) {
+      for (let i = 0; i < S.maps.length; i++) {
+        mapPool[i].g.getWorldPosition(_wpos);
+        const dm = _wpos.distanceTo(worldPos);
+        if (dm < bd) {
+          bd = dm;
+          best = { kind: "map", idx: i };
+        }
+      }
+    }
+    return best;
+  }
+
+  function xrInput(now, dt) {
+    if (!ui.placed) placeFromHead();
+    SRC.forEach(readSource);
+    pHover = null;
+    let nearBase = false;
+    let nearBar = false;
+
+    for (const s of SRC) {
+      rays[s.i].visible = s.active && s.kind === "controller";
+      if (!s.active) {
+        s.eng = null;
+        continue;
+      }
+      // Interazione col pannello flottante
+      let hit = null;
+      if (s.kind === "controller") {
+        const h = rayPanel(s.rayO, s.rayD);
+        if (h) {
+          hit = h;
+          rays[s.i].scale.z = h.d / 1.2;
+        } else rays[s.i].scale.z = 1;
+      } else if (s.kind === "hand" && !s.pinch) {
+        const h = tipPanel(s.tip);
+        if (h && h.z > -0.02 && h.z < 0.08) hit = h;
+      }
+      const it = hit ? itemAt(hit.u, hit.v) : null;
+      if (it) pHover = it.id;
+      const rising = s.down && !s.prevDown;
+      if (s.kind === "controller" && rising && it) {
+        runPanelItem(it);
+        buzz(s, 0.4, 30);
+        s.eng = "ui";
+      }
+      if (s.kind === "hand") {
+        const z = hit ? hit.z : 1;
+        if (it && s.tipZ > 0.025 && z <= 0.015) runPanelItem(it);
+        s.tipZ = hit ? z : 1;
+      }
+
+      // Afferrare la barra del pannello, il cubo-base o una scatola-mappa
+      if (rising && !s.eng) {
+        const g = nearestGrabbable(s.pos);
+        if (g) {
+          if (g.kind === "panel") {
+            s.eng = "panel";
+            buzz(s, 0.45, 35);
+          } else if (g.kind === "base") {
+            s.eng = "base";
+            buzz(s, 0.5, 35);
+          } else if (g.kind === "map") {
+            s.eng = "map:" + g.idx;
+            S.sel = g.idx;
+            buzz(s, 0.5, 35);
+          }
+        } else if (hit && !it && (1 - hit.v) * PH < 86) {
+          // Anche afferrare la barra del titolo in alto sul pannello permette di spostarlo
+          s.eng = "panel";
+          buzz(s, 0.45, 35);
+        } else {
+          // Seconda mano che pinza ovunque scala ciò che l'altra mano sta tenendo
+          const other = SRC.find((o) => o !== s && o.eng && (o.eng === "base" || o.eng === "panel" || o.eng.startsWith("map:")));
+          if (other) s.eng = other.eng;
+        }
+      }
+      if (!s.down) s.eng = null;
+      if (s.eng === "base") nearBase = true;
+      if (s.eng === "panel") nearBar = true;
+      if (!s.eng && !s.down) {
+        const g = nearestGrabbable(s.pos);
+        if (g && g.kind === "base") nearBase = true;
+        if (g && g.kind === "panel") nearBar = true;
+      }
+    }
+
+    // Aggiorna presa sullo stage
+    stageGrab.update(
+      SRC.map((s) => ({ id: "s" + s.i, active: s.active, pinching: s.eng === "base", pos: s.pos.clone(), quat: s.quat.clone() })),
+      dt,
+      () => stage
+    );
+    baseBox.scale.setScalar(nearBase ? 1.28 : 1);
+
+    // Aggiorna presa sul pannello flottante (sposta con 1 mano, scala con 2 mani)
+    panelGrab.update(
+      SRC.map((s) => ({ id: "p" + s.i, active: s.active, pinching: s.eng === "panel", pos: s.pos.clone(), quat: s.quat.clone() })),
+      dt,
+      () => panel
+    );
+    panelBar.scale.setScalar(nearBar ? 1.22 : 1);
+
+    // Aggiorna presa su una scatola-mappa (se attiva)
+    const mapHolder = SRC.find((s) => s.eng && s.eng.startsWith("map:"));
+    const mapIdx = mapHolder ? parseInt(mapHolder.eng.split(":")[1], 10) : -1;
+    mapGrab.update(
+      SRC.map((s) => ({
+        id: "m" + s.i,
+        active: s.active,
+        pinching: mapIdx >= 0 && s.eng === "map:" + mapIdx,
+        pos: s.pos.clone(),
+        quat: s.quat.clone(),
+      })),
+      dt,
+      () => (mapIdx >= 0 ? mapPool[mapIdx].g : null)
+    );
+
+    if (mapIdx >= 0 && mapGrab.target === mapPool[mapIdx].g) {
+      const g = mapPool[mapIdx].g;
+      const m = S.maps[mapIdx];
+      m.x = clamp(g.position.x, -0.6, 0.6);
+      m.y = clamp(g.position.y, -0.6, 0.6);
+      m.z = clamp(g.position.z, -0.6, 0.6);
+      const e = new THREE.Euler().setFromQuaternion(g.quaternion, "YXZ");
+      m.rx = e.x;
+      m.ry = e.y;
+      m.rz = e.z;
+      const sc = clamp(Math.abs(g.scale.x), 0.05, 1.1);
+      m.sx = sc;
+      m.sy = sc;
+      m.sz = sc;
+      mapsChanged(false);
+    }
+  }
+
+  // ---------- posizionamento davanti a chi guarda ----------
+  function placeFromHead() {
+    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
+    const hp = new THREE.Vector3(),
+      hq = new THREE.Quaternion();
+    xc.getWorldPosition(hp);
+    xc.getWorldQuaternion(hq);
+    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(hq);
+    d.y = 0;
+    if (d.lengthSq() < 1e-6) d.set(0, 0, -1);
+    d.normalize();
+    const th = Math.atan2(-d.x, -d.z),
+      hy = Math.max(1.0, hp.y);
+    stage.rotation.set(0, th, 0);
+    stage.position.copy(hp).addScaledVector(d, 0.85);
+    stage.position.y = hy - 0.15;
+    panel.rotation.set(-0.55, th, 0);
+    panel.scale.setScalar(1);
+    panel.position.copy(hp).addScaledVector(d, 0.52);
+    panel.position.y = Math.max(0.55, hy - 0.48);
+    ui.placed = true;
+    pSig = "";
+  }
+
+  // ---------- sessioni WebXR ----------
+  let xrSession = null;
+  const xrOk = {},
+    vrBtn = $("vrBtn"),
+    arBtn = $("arBtn"),
+    note = $("xrnote");
+
+  function syncXrButtons() {
+    for (const [m, b, key] of [
+      ["immersive-ar", arBtn, "ar"],
+      ["immersive-vr", vrBtn, "vr"],
+    ]) {
+      b.disabled = !xrOk[m] || (!!xrSession && ui.xr !== m);
+      b.querySelector(".lbl").textContent = t(ui.xr === m ? "leave" : key);
+    }
+  }
+
+  (async function initXR() {
+    if (!navigator.xr || !navigator.xr.isSessionSupported) {
+      note.textContent = t("noxr");
+      return;
+    }
+    for (const m of ["immersive-ar", "immersive-vr"]) {
+      try {
+        xrOk[m] = await navigator.xr.isSessionSupported(m);
+      } catch (e) {
+        xrOk[m] = false;
+      }
+    }
+    syncXrButtons();
+    if (!xrOk["immersive-ar"] && !xrOk["immersive-vr"]) note.textContent = t("noimm");
+  })();
+
+  async function startXR(mode) {
+    if (xrSession) {
+      xrSession.end();
+      return;
+    }
+    try {
+      renderer.xr.setReferenceSpaceType("local-floor");
+      const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
+      xrSession = sess;
+      ui.xr = mode;
+      ui.placed = false;
+      sess.addEventListener("end", () => {
+        xrSession = null;
+        ui.xr = null;
+        SRC.forEach((s) => (s.eng = null));
+        panel.visible = false;
+        rays.forEach((r) => (r.visible = false));
+        document.body.classList.remove("inxr");
+        applyPalette(isDark() ? "dark" : "light");
+        syncXrButtons();
+        stage.rotation.set(0, 0, 0);
+        stage.scale.setScalar(S0);
+        stage.position.set(0, 1.1, -0.8);
+        camPlace();
+        resize();
+      });
+      await renderer.xr.setSession(sess);
+      document.body.classList.add("inxr");
+      applyPalette("dark");
+      panel.visible = true;
+      pSig = "";
+      syncXrButtons();
+    } catch (err) {
+      xrSession = null;
+      ui.xr = null;
+      syncXrButtons();
+      note.textContent = t("xrfail", { msg: err.message });
+    }
+  }
+  arBtn.addEventListener("click", () => startXR("immersive-ar"));
+  vrBtn.addEventListener("click", () => startXR("immersive-vr"));
+
+  // ---------- palette ----------
+  function applyPalette(name) {
+    palName = name;
+    C = PAL[name];
+    frameMat.color.set(C.ink);
+    unitGlyphMat.color.set(C.muted);
+    baseFillMat.color.set(C.base);
+    baseOutMat.color.set(C.ink);
+    panelBarMat.color.set(C.tile2);
+    jumpMat.color.set(C.tile2);
+    curDotMat.color.set(C.tile2);
+    burnRingMat.color.set(C.ink);
+    floorGrid.material.color.set(C.grid);
+    const vr = ui.xr === "immersive-vr",
+      ar = ui.xr === "immersive-ar";
+    scene.background = ar ? null : new THREE.Color(C.scene);
+    floorGrid.visible = vr;
+    syncMapBoxes();
+    if (S.method === "levels") rebuildLevels();
+    else if (S.colorMode === "ink" && ptCount > 0) {
+      const inkRgb = IFS3D.hexToRgb01(C.accent);
+      for (let i = 0; i < ptCount; i++) {
+        ptCol[i * 3] = inkRgb[0];
+        ptCol[i * 3 + 1] = inkRgb[1];
+        ptCol[i * 3 + 2] = inkRgb[2];
+      }
+      ptGeo.attributes.color.needsUpdate = true;
+    }
+    pSig = "";
+  }
+
+  // ---------- schermo: camera orbitale, trascinamento scatole, tastiera ----------
+  const cam = { yaw: 0.65, pitch: 0.42, dist: 1.05, user: false };
+  const target = new THREE.Vector3();
+  function camPlace() {
+    stage.updateMatrixWorld(true);
+    stage.localToWorld(target.set(0, 0, 0));
+    camera.position.set(
+      target.x + cam.dist * Math.sin(cam.yaw) * Math.cos(cam.pitch),
+      target.y + cam.dist * Math.sin(cam.pitch),
+      target.z + cam.dist * Math.cos(cam.yaw) * Math.cos(cam.pitch)
+    );
+    camera.lookAt(target);
+  }
+  function resize() {
+    if (renderer.xr.isPresenting) return;
+    const w = view.clientWidth,
+      h = view.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    if (!cam.user) {
+      cam.dist = w / h < 1.1 ? clamp(1.05 * (1.1 / (w / h)) * 0.9, 1.05, 2.2) : 1.05;
+      camPlace();
+    }
+  }
+  new ResizeObserver(() => resize()).observe(view);
+
+  const cv = $("cv");
+  const drag = { mode: null, id: null, x: 0, y: 0, mapIdx: -1, plane: new THREE.Plane(), hit0: new THREE.Vector3(), pos0: new THREE.Vector3() };
+  const pts2 = new Map();
+  let pinch0 = 0;
+  const _ndc = new THREE.Vector2(),
+    _rr = new THREE.Raycaster(),
+    _hitP = new THREE.Vector3(),
+    _camDir = new THREE.Vector3();
+
+  function screenRay(e) {
+    const r = cv.getBoundingClientRect();
+    _ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    _rr.setFromCamera(_ndc, camera);
+    return _rr;
+  }
+
+  cv.addEventListener("pointerdown", (e) => {
+    cv.setPointerCapture(e.pointerId);
+    pts2.set(e.pointerId, [e.clientX, e.clientY]);
+    if (pts2.size === 2) {
+      const [a, b] = [...pts2.values()];
+      pinch0 = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      drag.mode = "zoom";
+      return;
+    }
+    drag.id = e.pointerId;
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    // Verifica se si è cliccato un pomello di una scatola-mappa
+    if (S.showBoxes) {
+      const rc = screenRay(e);
+      const activeKnobs = knobMeshes.slice(0, S.maps.length);
+      const hits = rc.intersectObjects(activeKnobs, false);
+      if (hits.length) {
+        const idx = hits[0].object.userData.mapIdx;
+        S.sel = idx;
+        drag.mode = "map";
+        drag.mapIdx = idx;
+        mapPool[idx].g.getWorldPosition(drag.pos0);
+        camera.getWorldDirection(_camDir);
+        drag.plane.setFromNormalAndCoplanarPoint(_camDir.negate(), drag.pos0);
+        rc.ray.intersectPlane(drag.plane, drag.hit0);
+        syncMapBoxes();
+        syncDom();
+        cv.classList.add("held");
+        return;
+      }
+    }
+    drag.mode = "orbit";
+    cv.classList.add("held");
+  });
+
+  cv.addEventListener("pointermove", (e) => {
+    if (!pts2.has(e.pointerId)) return;
+    pts2.set(e.pointerId, [e.clientX, e.clientY]);
+    if (drag.mode === "zoom" && pts2.size === 2) {
+      const [a, b] = [...pts2.values()],
+        d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      cam.dist = clamp(cam.dist * (pinch0 / d), 0.45, 5);
+      cam.user = true;
+      pinch0 = d;
+      camPlace();
+      return;
+    }
+    if (e.pointerId !== drag.id || !drag.mode) return;
+    if (drag.mode === "map" && drag.mapIdx >= 0) {
+      const m = S.maps[drag.mapIdx];
+      if (e.shiftKey) {
+        // Shift+trascinamento sposta lungo la profondità
+        const dy = (drag.y - e.clientY) * 0.004;
+        camera.getWorldDirection(_camDir);
+        const worldNew = drag.pos0.clone().addScaledVector(_camDir, dy);
+        spinG.worldToLocal(worldNew);
+        m.x = clamp(worldNew.x, -0.5, 0.5);
+        m.y = clamp(worldNew.y, -0.5, 0.5);
+        m.z = clamp(worldNew.z, -0.5, 0.5);
+        mapPool[drag.mapIdx].g.getWorldPosition(drag.pos0);
+      } else {
+        const rc = screenRay(e);
+        if (rc.ray.intersectPlane(drag.plane, _hitP)) {
+          const delta = _hitP.clone().sub(drag.hit0);
+          const worldNew = drag.pos0.clone().add(delta);
+          spinG.worldToLocal(worldNew);
+          m.x = clamp(worldNew.x, -0.5, 0.5);
+          m.y = clamp(worldNew.y, -0.5, 0.5);
+          m.z = clamp(worldNew.z, -0.5, 0.5);
+        }
+      }
+      mapsChanged(false);
+    } else if (drag.mode === "orbit") {
+      cam.yaw -= (e.clientX - drag.x) * 0.008;
+      cam.pitch = clamp(cam.pitch + (e.clientY - drag.y) * 0.006, -1.4, 1.4);
+      camPlace();
+    }
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+  });
+
+  const endDrag = (e) => {
+    pts2.delete(e.pointerId);
+    if (!pts2.size) {
+      drag.mode = null;
+      drag.id = null;
+      drag.mapIdx = -1;
+      cv.classList.remove("held");
+    }
+  };
+  cv.addEventListener("pointerup", endDrag);
+  cv.addEventListener("pointercancel", endDrag);
+  cv.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 0.45, 5);
+      cam.user = true;
+      camPlace();
+    },
+    { passive: false }
+  );
+
+  window.addEventListener("keydown", (e) => {
+    if (e.target.closest && e.target.closest("input, select, textarea, dialog, button")) return;
+    if (e.key === " ") {
+      e.preventDefault();
+      ACT.play();
+    } else if (e.key === "s" || e.key === "S") stepOnce();
+    else if (e.key === "c" || e.key === "C") ACT.clear();
+    else if (e.key === "m" || e.key === "M") ACT.boxes();
+    else if (e.key === "n" || e.key === "N") addMap();
+    else if (e.key === "Delete" || e.key === "Backspace") delSelectedMap();
+    else if (e.key === "r" || e.key === "R") loadPreset(S.preset === "custom" ? "tetra" : S.preset);
+  });
+
+  // ---------- DOM e schede ----------
+  const tabs = [...document.querySelectorAll('.tabs [role="tab"]')];
+  const panes = { maps: $("pane-maps"), build: $("pane-build"), view: $("pane-view") };
+  function setTab(id) {
+    tabs.forEach((b) => {
+      const on = b.dataset.tab === id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", String(on));
+    });
+    for (const k in panes) panes[k].hidden = k !== id;
+  }
+  tabs.forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));
+
+  $("playBtn").addEventListener("click", ACT.play);
+  $("stepBtn").addEventListener("click", ACT.step);
+  $("clearBtn").addEventListener("click", ACT.clear);
+
+  const psel = $("presetSel");
+  function fillPresets() {
+    psel.innerHTML =
+      IFS3D.PRESETS.map((p) => `<option value="${p.id}">${t("pr." + p.id)}</option>`).join("") +
+      `<option value="custom">${t("custom")}</option>`;
+    psel.value = S.preset;
+  }
+  psel.addEventListener("change", () => {
+    if (psel.value !== "custom") loadPreset(psel.value);
+  });
+
+  $("addMapBtn").addEventListener("click", addMap);
+  $("delMapBtn").addEventListener("click", delSelectedMap);
+  $("clearMapsBtn").addEventListener("click", clearAllMaps);
+  $("randBtn").addEventListener("click", () => {
+    S.maps = IFS3D.randomMaps();
+    S.sel = 0;
+    mapsChanged(false);
+  });
+  $("wEqBtn").addEventListener("click", () => {
+    IFS3D.equalWeights(S.maps);
+    mapsChanged(false);
+  });
+  $("wVolBtn").addEventListener("click", () => {
+    IFS3D.volumeWeights(S.maps);
+    mapsChanged(false);
+  });
+  $("wNormBtn").addEventListener("click", () => {
+    IFS3D.normalizeWeights(S.maps);
+    mapsChanged(false);
+  });
+
+  // Slider della mappa selezionata
+  const bindMapSlider = (id, fn) => {
+    $(id).addEventListener("input", () => {
+      const m = S.maps[S.sel];
+      if (!m) return;
+      fn(m, +$(id).value);
+      mapsChanged(false);
+    });
+  };
+  bindMapSlider("mxR", (m, v) => (m.x = v));
+  bindMapSlider("myR", (m, v) => (m.y = v));
+  bindMapSlider("mzR", (m, v) => (m.z = v));
+  bindMapSlider("msR", (m, v) => {
+    m.sx = v;
+    m.sy = v;
+    m.sz = v;
+  });
+  bindMapSlider("mrxR", (m, v) => (m.rx = v * RAD));
+  bindMapSlider("mryR", (m, v) => (m.ry = v * RAD));
+  bindMapSlider("mrzR", (m, v) => (m.rz = v * RAD));
+  bindMapSlider("mpR", (m, v) => (m.p = v));
+  $("tgFlipX").addEventListener("click", () => {
+    const m = S.maps[S.sel];
+    if (!m) return;
+    m.fx = !m.fx;
+    mapsChanged(false);
+  });
+
+  // Controlli scheda Costruisci
+  function bindSeg(id, key, onChange) {
+    const el = $(id);
+    el.querySelectorAll("button").forEach((b) =>
+      b.addEventListener("click", () => {
+        S[key] = b.dataset.v;
+        if (onChange) onChange();
+        syncDom();
+      })
+    );
+  }
+  bindSeg("methodSeg", "method", () => mapsChanged(true));
+  bindSeg("rateSeg", "rate");
+  bindSeg("seedSeg", "seed", () => rebuildLevels());
+  bindSeg("colorSeg", "colorMode", () => mapsChanged(true));
+
+  $("sizeR").addEventListener("input", () => {
+    S.ptSize = +$("sizeR").value;
+    syncDom(true);
+  });
+  $("burnR").addEventListener("input", () => {
+    S.burnIn = +$("burnR").value;
+    syncDom(true);
+  });
+  $("lvlR").addEventListener("input", () => {
+    S.level = +$("lvlR").value;
+    rebuildLevels();
+    syncDom(true);
+  });
+
+  // Controlli scheda Vista
+  const bindToggle = (id, key, fn) => {
+    $(id).addEventListener("click", () => {
+      S[key] = !S[key];
+      if (fn) fn();
+      syncDom();
+    });
+  };
+  bindToggle("tgBoxes", "showBoxes", syncMapBoxes);
+  bindToggle("tgGlyphs", "showGlyphs", () => {
+    unitGlyph.visible = S.showGlyphs && S.showFrame;
+    syncMapBoxes();
+  });
+  bindToggle("tgFrame", "showFrame", () => {
+    frameLines.visible = S.showFrame;
+    unitGlyph.visible = S.showGlyphs && S.showFrame;
+  });
+  bindToggle("tgSpin", "spin");
+
+  function syncSeg(id, val) {
+    $(id)
+      .querySelectorAll("button")
+      .forEach((b) => b.classList.toggle("on", b.dataset.v === val));
+  }
+
+  function updateReadout() {
+    const rows = [];
+    if (S.method === "chaos") rows.push([t("rd.pts"), ptCount.toLocaleString()]);
+    else rows.push([t("rd.lvl"), `${levelActual} (${levelCount})`]);
+    rows.push([t("rd.dim"), analysis.dim !== null ? fmtNum(analysis.dim, 3) : "—"]);
+    $("readout").innerHTML = rows.map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join("");
+  }
+
+  function syncDom(light) {
+    $("playLbl").textContent = t(S.playing ? "pause" : "play");
+    $("playIcon").innerHTML = kit.icon(S.playing ? "pause" : "play");
+    $("sizeR").value = S.ptSize;
+    $("sizeL").textContent = fmtNum(S.ptSize, 1);
+    $("burnR").value = S.burnIn;
+    $("burnL").textContent = String(S.burnIn);
+    $("lvlR").value = S.level;
+    $("lvlL").textContent = String(S.level);
+    updateReadout();
+    if (light) return;
+
+    fillPresets();
+    $("presetNote").textContent = S.preset !== "custom" && IFS3D.byId(S.preset) ? t("pb." + S.preset) : "";
+
+    // Chip delle mappe
+    const ch = $("mapChips");
+    ch.innerHTML = S.maps
+      .map(
+        (m, i) =>
+          `<button type="button" class="lg on${i === S.sel ? " cur" : ""}" data-i="${i}"><i class="sw" style="background:${m.color}"></i>M${i + 1}</button>`
+      )
+      .join("");
+    ch.querySelectorAll("button").forEach((b) =>
+      b.addEventListener("click", () => {
+        S.sel = +b.dataset.i;
+        syncMapBoxes();
+        syncDom();
+      })
+    );
+    $("delMapBtn").disabled = !S.maps.length;
+    $("clearMapsBtn").disabled = !S.maps.length;
+    $("addMapBtn").disabled = S.maps.length >= IFS3D.MAX_MAPS;
+    $("wEqBtn").disabled = !S.maps.length;
+    $("wVolBtn").disabled = !S.maps.length;
+    $("wNormBtn").disabled = !S.maps.length;
+    $("noMapsNote").hidden = S.maps.length > 0;
+    $("mapEditor").hidden = !S.maps.length;
+
+    // Editor mappa selezionata
+    const m = S.maps[S.sel];
+    if (m) {
+      $("selTitle").textContent = t("p.selected", { n: S.sel + 1 });
+      $("mxR").value = m.x;
+      $("mxL").textContent = fmtNum(m.x, 2);
+      $("myR").value = m.y;
+      $("myL").textContent = fmtNum(m.y, 2);
+      $("mzR").value = m.z;
+      $("mzL").textContent = fmtNum(m.z, 2);
+      const sm = Math.cbrt(Math.abs(m.sx * m.sy * m.sz));
+      $("msR").value = sm;
+      $("msL").textContent = fmtNum(sm, 2);
+      $("mrxR").value = Math.round(m.rx * DEG);
+      $("mrxL").textContent = `${Math.round(m.rx * DEG)}°`;
+      $("mryR").value = Math.round(m.ry * DEG);
+      $("mryL").textContent = `${Math.round(m.ry * DEG)}°`;
+      $("mrzR").value = Math.round(m.rz * DEG);
+      $("mrzL").textContent = `${Math.round(m.rz * DEG)}°`;
+      $("mpR").value = clamp(m.p, 0.01, 1);
+      $("mpL").textContent = fmtNum(m.p, 2);
+      $("tgFlipX").setAttribute("aria-pressed", String(!!m.fx));
+    }
+
+    // Analisi
+    const maxR = analysis.per.length ? Math.max(...analysis.per.map((q) => q.max)) : 0;
+    const dimHtml =
+      analysis.dim !== null
+        ? `${t("an.dim")}: <b>${fmtNum(analysis.dim, 3)}</b>${analysis.exact ? "" : " " + t("an.est")}`
+        : `${t("an.dim")}: <b>—</b>`;
+    const ctrHtml = analysis.expanding.length
+      ? `<span class="warn">${t("an.exp", { list: analysis.expanding.map((i) => "M" + (i + 1)).join(", ") })}</span>`
+      : t("an.ok", { r: fmtNum(maxR, 2) });
+    $("analysis").innerHTML = `${dimHtml}<br>${ctrHtml}<br>${t("an.sumP")}: <b>${fmtNum(analysis.sumP, 2)}</b>`;
+
+    // Scheda Costruisci e Vista
+    syncSeg("methodSeg", S.method);
+    syncSeg("rateSeg", S.rate);
+    syncSeg("seedSeg", S.seed);
+    syncSeg("colorSeg", S.colorMode);
+    $("methodNote").textContent = t(S.method === "chaos" ? "meth.chaosNote" : "meth.levelsNote");
+    $("chaosBox").hidden = S.method !== "chaos";
+    $("levelBox").hidden = S.method !== "levels";
+    $("tgBoxes").setAttribute("aria-pressed", String(S.showBoxes));
+    $("tgGlyphs").setAttribute("aria-pressed", String(S.showGlyphs));
+    $("tgFrame").setAttribute("aria-pressed", String(S.showFrame));
+    $("tgSpin").setAttribute("aria-pressed", String(S.spin));
+  }
+
+  onLang(() => {
+    syncDom();
+    syncXrButtons();
+    pSig = "";
+  });
+  onTheme((dark) => {
+    if (!ui.xr) applyPalette(dark ? "dark" : "light");
+  });
+  if (document.fonts && document.fonts.load) {
+    document.fonts
+      .load(pfont(30))
+      .then(() => {
+        pSig = "";
+      })
+      .catch(() => {});
+  }
+
+  // ---------- ciclo di animazione ----------
+  let tPrev = performance.now(),
+    frameN = 0,
+    levelTimer = 0;
+
+  renderer.setAnimationLoop(() => {
+    const now = performance.now(),
+      dt = Math.min(0.1, (now - tPrev) / 1000);
+    tPrev = now;
+    frameN++;
+
+    const presenting = renderer.xr.isPresenting;
+    if (presenting) {
+      scene.updateMatrixWorld(true);
+      xrInput(now, dt);
+    }
+
+    // Dimensione punti adattata alla scala del palco
+    ptMat.size = 0.011 * S.ptSize * (stage.scale.x / S0);
+
+    // Rotazione automatica se attiva (sospesa mentre si afferra una mappa)
+    if (S.spin && drag.mode !== "map" && !mapGrab.target) {
+      spinG.rotation.y += 0.28 * dt;
+    }
+
+    // Decay del flash della mappa in modalità lenta
+    if (flashTimer > 0) {
+      flashTimer = Math.max(0, flashTimer - dt);
+      if (flashTimer === 0) {
+        flashMap = -1;
+        syncMapBoxes();
+      }
+    }
+
+    // Avanzamento del frattale
+    if (S.playing) {
+      if (S.method === "chaos") {
+        if (S.rate === "max") {
+          if (ptCount < MAX_PTS) {
+            advanceChaos(2500, false);
+            if (frameN % 8 === 0) updateReadout();
+          }
+        } else {
+          const hz = S.rate === "slow" ? 3 : S.rate === "med" ? 12 : 60;
+          rateAcc += dt * hz;
+          const n = Math.floor(rateAcc);
+          if (n > 0) {
+            rateAcc -= n;
+            advanceChaos(Math.min(n, 4), hz <= 12);
+            updateReadout();
+          }
+        }
+      } else {
+        levelTimer += dt;
+        if (levelTimer >= 1.4) {
+          levelTimer = 0;
+          S.level = (S.level + 1) % 5;
+          rebuildLevels();
+          syncDom(true);
+        }
+      }
+    }
+
+    if (presenting) {
+      const sg = panelSig();
+      if (sg !== pSig && (frameN % 3 === 0 || pSig === "")) {
+        pSig = sg;
+        drawPanel();
+      }
+    }
+    renderer.render(scene, camera);
+  });
+
+  // ---------- avvio ----------
+  applyPalette(palName);
+  if (!applyHash(location.hash) && !applyHash(store.get("state"))) {
+    loadPreset("tetra");
+  }
+  window.addEventListener("hashchange", () => applyHash(location.hash));
+  camPlace();
+  resize();
+  syncDom();
+
+  window.__app = {
+    THREE,
+    IFS3D,
+    scene,
+    camera,
+    renderer,
+    stage,
+    spinG,
+    S,
+    ui,
+    SRC,
+    ACT,
+    panel,
+    panelBar,
+    panelGrab,
+    nearPanelBar,
+    items,
+    ctrls,
+    grips,
+    hands,
+    xrInput,
+    placeFromHead,
+    drawPanel,
+    rayPanel,
+    tipPanel,
+    itemAt,
+    loadPreset,
+    mapsChanged,
+    get ptCount() {
+      return ptCount;
+    },
+    get analysis() {
+      return analysis;
+    },
+  };
+
+  return {
+    reset: () => loadPreset(S.preset === "custom" ? "tetra" : S.preset),
+    share,
+    url: shareUrl,
+    saveFile,
+    loadFile,
+  };
+}

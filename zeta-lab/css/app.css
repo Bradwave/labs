@@ -1,0 +1,65 @@
+/* Zeta Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #E5506E;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FFF5F7;
+  --ink: #2B0A14;
+  --muted: color-mix(in srgb, #2B0A14 65%, #FFF5F7);
+  --accent: #0F6E8C;
+  --onaccent: #2B0A14;
+  --tile2: #FFD23F;
+  --gridline: color-mix(in srgb, #2B0A14 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #240812;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #3A1220;
+    --ink: #FFE9EE;
+    --muted: color-mix(in srgb, #FFE9EE 65%, #3A1220);
+    --accent: #5CC0E0;
+    --onaccent: #240812;
+    --tile2: #E9B92A;
+    --gridline: color-mix(in srgb, #FFE9EE 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #240812;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #3A1220;
+  --ink: #FFE9EE;
+  --muted: color-mix(in srgb, #FFE9EE 65%, #3A1220);
+  --accent: #5CC0E0;
+  --onaccent: #240812;
+  --tile2: #E9B92A;
+  --gridline: color-mix(in srgb, #FFE9EE 14%, transparent);
+}
+
+/* ---------- app-specific styles below ---------- */
+.imgwrap {
+  position: relative;
+  height: 260px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+}
+.imgwrap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.readout-box {
+  font-size: 12.5px;
+  margin: 8px 0 4px;
+  min-height: 2.6em;
+  line-height: 1.35;
+}
+.chips .lg {
+  opacity: 1;
+}
+.chips .lg.on {
+  background: var(--accent);
+  color: var(--onaccent);
+}

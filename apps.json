@@ -52,6 +52,20 @@
       }
     },
     {
+      "slug": "attractor-lab-xr",
+      "test": "node --test tests/ifs3d.test.mjs",
+      "name": "Attractor Lab XR",
+      "kind": "xr",
+      "subject": "mathematics",
+      "port": 8122,
+      "kit": true,
+      "sharesPaletteWith": "attractor-lab",
+      "description": {
+        "it": "Costruisci frattali in 3D e realtà aumentata con sistemi di funzioni iterate: afferra le scatole-mappa nello spazio e osserva l'attrattore prendere forma.",
+        "en": "Build 3D fractals in augmented reality with iterated function systems: grab the map boxes in space and watch the attractor take shape."
+      }
+    },
+    {
       "slug": "carts-lab",
       "test": "node tests/physics.test.mjs",
       "name": "Carts Lab",
@@ -746,6 +760,74 @@
           }
         },
         "note": "violet; keeps its orange accent (the partial-sum path). Moved off teal, which clashed with Force Lab XR (2026-11-17, to review)"
+      }
+    },
+    {
+      "slug": "zeta-lab",
+      "name": "Zeta Lab",
+      "kind": "2d",
+      "subject": "mathematics",
+      "port": 8122,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Esplora la funzione zeta di Riemann nel piano complesso: la mappa a colori, la striscia critica e gli zeri sulla retta Re s = ½.",
+        "en": "Explore the Riemann zeta function in the complex plane: the colour map, the critical strip and the zeros on the line Re s = ½."
+      },
+      "palette": {
+        "light": {
+          "bg": "#E5506E",
+          "surface": "#FFF5F7",
+          "ink": "#2B0A14",
+          "muted": "#7A4352",
+          "accent": "#0F6E8C",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFD23F"
+        },
+        "dark": {
+          "bg": "#240812",
+          "surface": "#3A1220",
+          "ink": "#FFE9EE",
+          "muted": "#D9A6B4",
+          "accent": "#5CC0E0",
+          "onaccent": "#240812",
+          "tile2": "#E9B92A"
+        },
+        "note": "crimson; blue-teal accent (2026-11-24, prototype, to review)"
+      }
+    },
+    {
+      "slug": "sequence-lab",
+      "name": "Sequence Lab",
+      "kind": "2d",
+      "subject": "mathematics",
+      "port": 8123,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Successioni e iterazioni nel piano complesso: esplora orbite, punti fissi, cicli, insiemi di Mandelbrot e di Julia.",
+        "en": "Sequences and iterations in the complex plane: explore orbits, fixed points, cycles, Mandelbrot and Julia sets."
+      },
+      "palette": {
+        "light": {
+          "bg": "#C74FA7",
+          "surface": "#FFF5FC",
+          "ink": "#26071E",
+          "muted": "#724466",
+          "accent": "#0B7A6C",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFD23F"
+        },
+        "dark": {
+          "bg": "#22071B",
+          "surface": "#33112B",
+          "ink": "#FFEAF7",
+          "muted": "#D4A4C6",
+          "accent": "#3ED6C2",
+          "onaccent": "#22071B",
+          "tile2": "#E9B92A"
+        },
+        "note": "berry magenta (hue 316°); teal accent, gold tile2 (2026-11-30)"
       }
     }
   ]
