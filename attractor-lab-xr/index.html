@@ -90,7 +90,7 @@
       <h3 class="grp" data-i18n="p.method">Metodo</h3>
       <div class="seg" id="methodSeg" role="group" data-i18n-aria="p.method">
         <button type="button" data-v="chaos" class="on" data-i18n="meth.chaos">Gioco del caos</button>
-        <button type="button" data-v="levels" data-i18n="meth.levels">Livelli</button>
+        <button type="button" data-v="levels" data-i18n="meth.levels">IFS</button>
       </div>
       <p class="note" id="methodNote"></p>
 
@@ -102,14 +102,15 @@
           <button type="button" data-v="fast">60/s</button>
           <button type="button" data-v="max" class="on" data-i18n="rate.max">Max</button>
         </div>
-        <div class="ctl"><label for="sizeR"><span data-i18n="b.ptSize">Dimensione punti</span> <b id="sizeL"></b></label><input type="range" id="sizeR" min="0.5" max="2.5" step="0.1"></div>
+        <div class="ctl"><label for="maxPtsR"><span data-i18n="b.maxPts">Iterazioni (punti max)</span> <b id="maxPtsL"></b></label><input type="range" id="maxPtsR" min="20000" max="500000" step="20000"></div>
+        <div class="ctl"><label for="sizeR"><span data-i18n="b.ptSize">Dimensione punti</span> <b id="sizeL"></b></label><input type="range" id="sizeR" min="0.2" max="4" step="0.1"></div>
         <div class="ctl"><label for="burnR"><span data-i18n="b.burn">Punti di avvio (burn-in)</span> <b id="burnL"></b></label><input type="range" id="burnR" min="0" max="50" step="1"></div>
         <p class="note" data-i18n="b.chaosHint">Con 3/s e Pulisci puoi seguire il punto che salta da una mappa all'altra: i primi punti (vuoti) sono ancora in cammino verso l'attrattore.</p>
       </div>
 
       <div id="levelBox" hidden>
-        <h3 class="grp" data-i18n="p.levels">Livelli (Hutchinson)</h3>
-        <div class="ctl"><label for="lvlR"><span data-i18n="b.level">Livello</span> <b id="lvlL"></b></label><input type="range" id="lvlR" min="0" max="5" step="1"></div>
+        <h3 class="grp" data-i18n="p.levels">IFS (operatore di Hutchinson)</h3>
+        <div class="ctl"><label for="lvlR"><span data-i18n="b.level">Iterazioni</span> <b id="lvlL"></b></label><input type="range" id="lvlR" min="0" max="8" step="1"></div>
         <div class="ctl">
           <label data-i18n="b.seed">Forma iniziale</label>
           <div class="seg small" id="seedSeg" role="group" data-i18n-aria="b.seed">

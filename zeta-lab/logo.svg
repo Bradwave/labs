@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Zeta Lab">
+<title>Zeta Lab</title>
+<style>
+.z { animation: z 3.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes z { 0%, 100% { transform: scale(0.72); opacity: 0.55; } 50% { transform: scale(1.18); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#E5506E" stroke="#2B0A14" stroke-width="6"/>
+<!-- Complex plane frame -->
+<rect x="18" y="18" width="84" height="84" fill="#FFF5F7" stroke="#2B0A14" stroke-width="4"/>
+<!-- Critical strip -->
+<rect x="44" y="20" width="32" height="80" fill="#0F6E8C" opacity="0.18"/>
+<!-- Axes & critical line Re s = 1/2 -->
+<line x1="20" y1="78" x2="100" y2="78" stroke="#2B0A14" stroke-width="3"/>
+<line x1="60" y1="20" x2="60" y2="100" stroke="#0F6E8C" stroke-width="3.5" stroke-dasharray="6 4"/>
+<!-- Zeta curve crossing the critical line at its zeros -->
+<path d="M24 90 C36 90 42 78 60 78 C78 78 78 58 60 56 C42 54 42 36 60 34 C76 32 86 26 96 24" fill="none" stroke="#0F6E8C" stroke-width="4.5" stroke-linecap="round"/>
+<!-- Pulsing non-trivial zeros on Re s = 1/2 -->
+<circle class="z" style="animation-delay:0.0s" cx="60" cy="78" r="6" fill="#FFD23F" stroke="#2B0A14" stroke-width="3"/>
+<circle class="z" style="animation-delay:0.6s" cx="60" cy="56" r="6" fill="#FFD23F" stroke="#2B0A14" stroke-width="3"/>
+<circle class="z" style="animation-delay:1.2s" cx="60" cy="34" r="6" fill="#FFD23F" stroke="#2B0A14" stroke-width="3"/>
+</svg>

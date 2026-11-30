@@ -9,8 +9,8 @@ An augmented and virtual reality (WebXR) version of **Attractor Lab** for buildi
 - **10 3D fractal presets**: Sierpiński tetrahedron, pyramid, octahedron, 3D Vicsek cross, 3D Cantor dust, Menger sponge, 3D Barnsley fern, 3D fractal tree, 3D Nautilus spiral and 3D Dragon helix.
 - **Direct 3D manipulation**: grab any map box in XR (one hand moves/rotates, two hands scale) or click and drag its centre knob on desktop; sliders for fine-tuning position, scale, rotation, weight and mirror reflection.
 - **Two construction methods**:
-  - **Chaos game**: up to 120,000 points with `3/s`, `12/s`, `60/s` and `Max` speeds; slow speeds highlight the chosen map, jump segment and hollow burn-in points.
-  - **Levels (Hutchinson operator)**: apply every map repeatedly to a starting shape (cube, tetrahedron, octahedron or 3D L-frame) and watch any seed converge to the same attractor.
+  - **Chaos game**: up to 500,000 points with adjustable point size and `3/s`, `12/s`, `60/s`, `Max` speeds; slow speeds highlight the chosen map, jump segment and hollow burn-in points.
+  - **IFS (Hutchinson operator)**: apply every map repeatedly (up to 8 iterations / 32,768 instances) to a starting shape (cube, tetrahedron, octahedron or 3D L-frame) and watch any seed converge to the same attractor.
 - **Live mathematics**: per-map contraction check, weight tools (equal, by volume, sum to 1) and similarity dimension (`Σ rᵢᵈ = 1`).
 - **Share & save**: URL hash links, QR code, JSON save/load, Italian and English, light and dark themes, offline PWA.
 

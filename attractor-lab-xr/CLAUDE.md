@@ -6,7 +6,7 @@ Follow `../DESIGN.md` (§17 for XR apps): it is the design standard of all the l
 |---|---|
 | `js/ifs3d.js` | **pure** (UMD, global `IFS3D`): 3D affine contractive maps on `[−0.5, 0.5]³`, YXZ Euler rotation, `toMat4` / `mulMat4`, contraction check & similarity dimension (`Σ rᵢᵈ = 1`), chaos game stepper, Hutchinson `buildLevels`, weight tools (`equal`, `volume`, `normalize`), 10 3D presets, URL/JSON serialisation. |
 | `js/grab.js` | copied unchanged from `parameter-lab-xr` / `force-lab-xr` (one/two-hand grab and scale; pinch hysteresis). |
-| `js/app.js` | THREE scene (`stage` + `spinG`), unit frame, 3D map boxes with L-orientation marks & grab knobs, chaos game `THREE.Points` (120k pts), slow-mode jump & burn-in indicators, Hutchinson `InstancedMesh` levels (cube, tetra, octa, L-frame), floating canvas panel, WebXR hand/controller input, desktop orbit & box dragging. Test hook `window.__app`. |
+| `js/app.js` | THREE scene (`stage` + `spinG`), unit frame, 3D map boxes with L-orientation marks & grab knobs, chaos game `THREE.Points` (up to 500k pts, adjustable point size), slow-mode jump & burn-in indicators, IFS (Hutchinson) `InstancedMesh` (up to 32,768 instances / 8 iterations; cube, tetra, octa, L-frame), floating canvas panel, WebXR hand/controller input, desktop orbit & box dragging. Test hook `window.__app`. |
 | `js/main.js`, `js/strings.js` | kit setup and Italian/English strings. |
 | `sw.js`, `manifest.webmanifest`, icons | generated: `node tools/sync-kit.mjs attractor-lab-xr`, `node tools/logos.mjs attractor-lab-xr` (from `logo.svg`). |
 
@@ -15,7 +15,7 @@ Frames: `stage` (movable and scalable with the base cube; default `S0 = 0.46` m 
 Controls in XR (**unverified on physical Meta Quest**):
 - **Map box**: pinch or trigger/grip near any map box to move & rotate it in 3D; second hand pinching anywhere scales it live.
 - **Base cube**: grab to move/rotate the whole sculpture, second hand scales it.
-- **Floating panel**: index fingertip poke or controller ray + trigger (Play/Pause, Step, Clear, Speed, Prev/Next preset, Chaos/Levels, Colour, Map boxes, Recentre, + Map, − Map, Clear all, plus clickable map colour swatches to select a map). Grab the yellow bar beneath the panel (or its top title bar) with one hand to move/rotate it, or two hands to scale it.
+- **Floating panel**: index fingertip poke or controller ray + trigger (Play/Pause, Step, Clear, Speed, Prev/Next preset, Chaos/IFS, Colour, Size −/+ & Max pts in Chaos or Iter −/+ & Seed in IFS, Map boxes, + Map, − Map, Clear all, Recentre, plus clickable map colour swatches to select a map). Grab the yellow bar beneath the panel (or its top title bar) with one hand to move/rotate it, or two hands to scale it.
 
 On screen: orbit by dragging empty space, wheel/pinch to zoom, click a map box knob to select and drag it in 3D (Shift+drag for depth), keyboard `Space` / `S` / `C` / `M` / `N` / `Del` / `R`.
 

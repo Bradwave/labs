@@ -10,8 +10,9 @@ export function startApp(kit) {
   const RAD = Math.PI / 180;
   const DEG = 180 / Math.PI;
   const S0 = 0.46; // scala iniziale del palco in XR (cubo unitario ~46 cm)
-  const MAX_PTS = 120000;
-  const MAX_INST = 4096;
+  const MAX_PTS = 500000;
+  const MAX_INST = 32768;
+  const MAX_LVL = 8;
   const BASE_POS = [0.68, -0.44, 0.68];
 
   // ---------- palette (condivisa con attractor-lab in apps.json) ----------
@@ -50,10 +51,11 @@ export function startApp(kit) {
     method: "chaos", // "chaos" | "levels"
     playing: true,
     rate: "max", // "slow" (3/s) | "med" (12/s) | "fast" (60/s) | "max"
-    ptSize: 1.2,
+    maxPts: 250000,
+    ptSize: 1.0,
     burnIn: 16,
     colorMode: "map", // "ink" | "map" | "blend"
-    level: 3,
+    level: 4,
     seed: "tetra", // "cube" | "tetra" | "octa" | "frame"
     showBoxes: true,
     showGlyphs: true,
@@ -369,6 +371,7 @@ export function startApp(kit) {
 
   function advanceChaos(count, showJump) {
     if (!S.maps.length || count <= 0) return;
+    const cap = Math.min(MAX_PTS, S.maxPts);
     const inkRgb = IFS3D.hexToRgb01(C.accent);
     let dirty = false;
     let lastBurn = false;
@@ -393,8 +396,8 @@ export function startApp(kit) {
         ptCol[o + 1] = cg;
         ptCol[o + 2] = cb;
       }
-      ptCursor = (ptCursor + 1) % MAX_PTS;
-      if (ptCount < MAX_PTS) ptCount++;
+      ptCursor = (ptCursor + 1) % cap;
+      if (ptCount < cap) ptCount++;
       dirty = true;
     });
     if (dirty) {
@@ -438,12 +441,25 @@ export function startApp(kit) {
     mapsChanged(true);
   }
 
+  function maxReachableLevel() {
+    const n = S.maps.length;
+    if (n <= 1) return MAX_LVL;
+    let count = 1,
+      d = 0;
+    while (d < MAX_LVL && count * n <= MAX_INST) {
+      count *= n;
+      d++;
+    }
+    return d;
+  }
+
   function stepOnce() {
     S.playing = false;
     if (S.method === "chaos") {
       advanceChaos(1, true);
     } else {
-      S.level = (S.level + 1) % 6;
+      const top = maxReachableLevel();
+      S.level = (S.level + 1) % (top + 1);
       rebuildLevels();
     }
     syncDom(true);
@@ -490,6 +506,18 @@ export function startApp(kit) {
 
   const RATES = ["slow", "med", "fast", "max"];
   const COLORS = ["ink", "map", "blend"];
+  const SEEDS = ["cube", "tetra", "octa", "frame"];
+  const MAX_PTS_STEPS = [100000, 250000, 500000];
+
+  function setMaxPts(v) {
+    S.maxPts = clamp(v, 20000, MAX_PTS);
+    if (ptCount > S.maxPts) {
+      ptCount = S.maxPts;
+      ptCursor %= S.maxPts;
+      ptGeo.setDrawRange(0, ptCount);
+    }
+    syncDom(true);
+  }
 
   const ACT = {
     play: () => {
@@ -523,6 +551,38 @@ export function startApp(kit) {
     color: () => {
       S.colorMode = COLORS[(COLORS.indexOf(S.colorMode) + 1) % COLORS.length];
       mapsChanged(true);
+    },
+    ctxMinus: () => {
+      if (S.method === "chaos") {
+        S.ptSize = Math.max(0.2, +(S.ptSize - 0.3).toFixed(1));
+        syncDom(true);
+      } else {
+        S.playing = false;
+        S.level = Math.max(0, S.level - 1);
+        rebuildLevels();
+        syncDom(true);
+      }
+    },
+    ctxPlus: () => {
+      if (S.method === "chaos") {
+        S.ptSize = Math.min(4.0, +(S.ptSize + 0.3).toFixed(1));
+        syncDom(true);
+      } else {
+        S.playing = false;
+        S.level = Math.min(maxReachableLevel(), S.level + 1);
+        rebuildLevels();
+        syncDom(true);
+      }
+    },
+    ctxVal: () => {
+      if (S.method === "chaos") {
+        const idx = MAX_PTS_STEPS.findIndex((v) => v > S.maxPts);
+        setMaxPts(MAX_PTS_STEPS[idx < 0 ? 0 : idx]);
+      } else {
+        S.seed = SEEDS[(SEEDS.indexOf(S.seed) + 1) % SEEDS.length];
+        rebuildLevels();
+        syncDom();
+      }
     },
     add: addMap,
     del: delSelectedMap,
@@ -659,25 +719,28 @@ export function startApp(kit) {
 
   const FONT = '700 {n}px "Space Mono", monospace';
   const pfont = (n) => FONT.replace("{n}", n);
-  const BH = 76;
+  const BH = 74;
   const items = [
     // Riga 1: trasporto + velocità
     { id: "play", x: 28, y: 272, w: 230, h: BH },
     { id: "step", x: 274, y: 272, w: 230, h: BH },
     { id: "clear", x: 520, y: 272, w: 230, h: BH },
     { id: "rate", x: 766, y: 272, w: 230, h: BH },
-    // Riga 2: preset + metodo + colore
-    { id: "prev", x: 28, y: 364, w: 140, h: BH },
-    { id: "next", x: 184, y: 364, w: 140, h: BH },
-    { id: "method", x: 340, y: 364, w: 320, h: BH },
-    { id: "color", x: 676, y: 364, w: 320, h: BH },
-    // Riga 3: scatole + ricentra
-    { id: "boxes", x: 28, y: 456, w: 476, h: BH },
-    { id: "recenter", x: 520, y: 456, w: 476, h: BH },
-    // Riga 4: aggiungi mappa + rimuovi selezionata + svuota tutte
-    { id: "add", x: 28, y: 548, w: 310, h: BH },
-    { id: "del", x: 354, y: 548, w: 310, h: BH },
-    { id: "clearMaps", x: 680, y: 548, w: 316, h: BH },
+    // Riga 2: preset + metodo (Caos / IFS) + colore
+    { id: "prev", x: 28, y: 362, w: 110, h: BH },
+    { id: "next", x: 150, y: 362, w: 110, h: BH },
+    { id: "method", x: 274, y: 362, w: 354, h: BH },
+    { id: "color", x: 642, y: 362, w: 354, h: BH },
+    // Riga 3: controlli contestuali (Caos: dimensione punti + punti max · IFS: iterazioni + forma) + scatole
+    { id: "ctxMinus", x: 28, y: 452, w: 230, h: BH },
+    { id: "ctxPlus", x: 274, y: 452, w: 230, h: BH },
+    { id: "ctxVal", x: 520, y: 452, w: 230, h: BH },
+    { id: "boxes", x: 766, y: 452, w: 230, h: BH },
+    // Riga 4: aggiungi + rimuovi + svuota tutte + ricentra
+    { id: "add", x: 28, y: 542, w: 230, h: BH },
+    { id: "del", x: 274, y: 542, w: 230, h: BH },
+    { id: "clearMaps", x: 520, y: 542, w: 230, h: BH },
+    { id: "recenter", x: 766, y: 542, w: 230, h: BH },
   ];
   const SW_Y = 172,
     SW_H = 44;
@@ -717,9 +780,9 @@ export function startApp(kit) {
     c.font = pfont(24);
     const statLine =
       S.method === "chaos"
-        ? `${t("an.maps")}: ${S.maps.length}   ·   ${ptCount.toLocaleString()} ${t("rd.pts")}`
-        : `${t("an.maps")}: ${S.maps.length}   ·   ${t("rd.lvl")} ${levelActual} (${levelCount} ${t("rd.copies")})`;
-    c.fillText(statLine, 32, 112);
+        ? `${t("an.maps")}: ${S.maps.length}  ·  ${ptCount.toLocaleString()}/${Math.round(S.maxPts / 1000)}k ${t("rd.pts")}  ·  ×${fmtNum(S.ptSize, 1)}`
+        : `${t("an.maps")}: ${S.maps.length}  ·  ${t("rd.lvl")} ${levelActual} (${levelCount.toLocaleString()} ${t("rd.copies")})`;
+    c.fillText(statLine, 32, 112, PW - 64);
 
     // Stato contrazione
     c.fillStyle = analysis.expanding.length ? "#FF7C60" : C.accent;
@@ -776,6 +839,7 @@ export function startApp(kit) {
       c.textAlign = "center";
       const rateLbl = S.rate === "slow" ? "3/s" : S.rate === "med" ? "12/s" : S.rate === "fast" ? "60/s" : t("rate.max");
       const colLbl = t("col." + S.colorMode);
+      const isChaos = S.method === "chaos";
       const lab =
         {
           play: t(S.playing ? "x.pause" : "x.play"),
@@ -784,16 +848,19 @@ export function startApp(kit) {
           rate: rateLbl,
           prev: "◀",
           next: "▶",
-          method: t(S.method === "chaos" ? "x.chaos" : "x.levels"),
+          method: t(isChaos ? "x.chaos" : "x.levels"),
           color: colLbl,
+          ctxMinus: t(isChaos ? "x.ptMinus" : "x.iterMinus"),
+          ctxPlus: t(isChaos ? "x.ptPlus" : "x.iterPlus"),
+          ctxVal: isChaos ? `${Math.round(S.maxPts / 1000)}k` : t("seed." + S.seed),
           boxes: t("x.boxes"),
           add: t("x.add"),
           del: t("x.del"),
           clearMaps: t("x.clearMaps"),
           recenter: t("x.recenter"),
         }[it.id] || it.id;
-      c.font = pfont(lab.length > 10 ? 22 : 28);
-      c.fillText(lab, it.x + it.w / 2, it.y + it.h / 2 + 10, it.w - 16);
+      c.font = pfont(lab.length > 10 ? 22 : 26);
+      c.fillText(lab, it.x + it.w / 2, it.y + it.h / 2 + 9, it.w - 14);
       c.restore();
     }
     ptex.needsUpdate = true;
@@ -807,10 +874,13 @@ export function startApp(kit) {
       S.playing,
       S.method,
       S.rate,
+      S.maxPts,
+      S.ptSize,
+      S.seed,
       S.colorMode,
       S.showBoxes,
       S.level,
-      Math.floor(ptCount / 500),
+      Math.floor(ptCount / 2000),
       palName,
       pHover,
       t("x.play"),
@@ -1504,6 +1574,7 @@ export function startApp(kit) {
   bindSeg("seedSeg", "seed", () => rebuildLevels());
   bindSeg("colorSeg", "colorMode", () => mapsChanged(true));
 
+  $("maxPtsR").addEventListener("input", () => setMaxPts(+$("maxPtsR").value));
   $("sizeR").addEventListener("input", () => {
     S.ptSize = +$("sizeR").value;
     syncDom(true);
@@ -1554,12 +1625,14 @@ export function startApp(kit) {
   function syncDom(light) {
     $("playLbl").textContent = t(S.playing ? "pause" : "play");
     $("playIcon").innerHTML = kit.icon(S.playing ? "pause" : "play");
+    $("maxPtsR").value = S.maxPts;
+    $("maxPtsL").textContent = S.maxPts.toLocaleString();
     $("sizeR").value = S.ptSize;
     $("sizeL").textContent = fmtNum(S.ptSize, 1);
     $("burnR").value = S.burnIn;
     $("burnL").textContent = String(S.burnIn);
     $("lvlR").value = S.level;
-    $("lvlL").textContent = String(S.level);
+    $("lvlL").textContent = levelActual < S.level ? `${levelActual} (max)` : String(S.level);
     updateReadout();
     if (light) return;
 
@@ -1694,8 +1767,9 @@ export function startApp(kit) {
     if (S.playing) {
       if (S.method === "chaos") {
         if (S.rate === "max") {
-          if (ptCount < MAX_PTS) {
-            advanceChaos(2500, false);
+          const cap = Math.min(MAX_PTS, S.maxPts);
+          if (ptCount < cap) {
+            advanceChaos(6000, false);
             if (frameN % 8 === 0) updateReadout();
           }
         } else {
@@ -1712,7 +1786,8 @@ export function startApp(kit) {
         levelTimer += dt;
         if (levelTimer >= 1.4) {
           levelTimer = 0;
-          S.level = (S.level + 1) % 5;
+          const top = maxReachableLevel();
+          S.level = (S.level + 1) % (top + 1);
           rebuildLevels();
           syncDom(true);
         }
