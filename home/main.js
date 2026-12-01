@@ -7,11 +7,12 @@
 // - World-locked zoom-scaled pixelation, anti-shimmer texel snapping, sprite-stacked props,
 //   and automatic pixel-CRT fallback consoles for future apps.
 
-import { initKit, t, getLang, onLang, isDark, onTheme } from "../kit/kit.js";
+import { initKit, t, getLang, onLang, isDark, setTheme, onTheme, toast } from "../kit/kit.js";
 import { ROOMS, appsInRoom, locateApp, buildRoomLayout } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
 import { buildLabRoom3D } from "./room3d.js";
 import { createPixelPipeline } from "./pixelpass.js";
+import { createXRController } from "./xr.js?v=0.6.0";
 
 const strings = {
   it: {
@@ -35,8 +36,20 @@ const strings = {
     about:
       "Ogni laboratorio è una piccola app che si apre nel browser e si può installare. Tutto avviene sul dispositivo: nessun dato viene inviato.",
     aboutRoom:
-      "Il laboratorio è organizzato in sale tematiche. Usa il selettore in basso per cambiare sala, clicca un banco o scorri per avvicinarti e vedere i titoli degli apparati, usa la ricerca globale per volare in qualsiasi sala, e clicca qualsiasi apparato colorato per aprirlo.",
+      "Il laboratorio è organizzato in sale tematiche. Usa il selettore in basso per cambiare sala, clicca un banco o scorri per avvicinarti e vedere i titoli degli apparati, usa la ricerca globale per volare in qualsiasi sala, e clicca qualsiasi apparato colorato per aprirlo. Su un visore WebXR (es. Meta Quest) puoi esplorare il diorama in AR o VR, afferrarlo con le mani e aprire i laboratori dal pannello 3D.",
     foot: "Codice libero (MIT) su",
+    xrMode: "Modalità XR (AR / VR)",
+    xrEnterAR: "Realtà aumentata (AR)",
+    xrEnterVR: "Realtà virtuale (VR)",
+    xrLeaveShort: "Esci",
+    xrUnavailable: "La modalità XR (AR/VR) richiede un visore compatibile (es. Meta Quest).",
+    xrFail: "Sessione XR non avviata: {msg}",
+    xrAppsPrompt: "APPARATI NELLA SALA · PUNTA O TOCCA PER APRIRE",
+    xrOpenHint: "Grilletto o pizzico per aprire",
+    xrRecenter: "◎ Ricentra",
+    xrLight: "☀ Chiaro",
+    xrDark: "☾ Scuro",
+    xrExit: "✕ Esci XR",
   },
   en: {
     searchPlaceholder: "Search all rooms… (e.g. orbit, collision, XR, fractal)",
@@ -59,8 +72,20 @@ const strings = {
     about:
       "Each lab is a small app that opens in the browser and can be installed. Everything runs on the device: no data is sent anywhere.",
     aboutRoom:
-      "The laboratory is organized into themed rooms. Use the bottom selector to switch rooms, click a bench or zoom in to reveal apparatus titles, use global search to jump to any room, and click any coloured apparatus to open it.",
+      "The laboratory is organized into themed rooms. Use the bottom selector to switch rooms, click a bench or zoom in to reveal apparatus titles, use global search to jump to any room, and click any coloured apparatus to open it. On a WebXR headset (e.g. Meta Quest), enter AR or VR to explore the tabletop diorama with hands or controllers and launch labs from the 3D panel.",
     foot: "Open source (MIT) at",
+    xrMode: "XR mode (AR / VR)",
+    xrEnterAR: "Augmented reality (AR)",
+    xrEnterVR: "Virtual reality (VR)",
+    xrLeaveShort: "Exit",
+    xrUnavailable: "XR mode (AR/VR) requires a compatible headset (e.g. Meta Quest).",
+    xrFail: "Could not start XR session: {msg}",
+    xrAppsPrompt: "APPARATUSES IN ROOM · POINT OR POKE TO OPEN",
+    xrOpenHint: "Trigger or pinch to open",
+    xrRecenter: "◎ Recentre",
+    xrLight: "☀ Light",
+    xrDark: "☾ Dark",
+    xrExit: "✕ Exit XR",
   },
 };
 
@@ -79,7 +104,7 @@ function cyclePixelPreset() {
 initKit({
   slug: "labs",
   name: "Labs",
-  version: "0.5.0",
+  version: "0.6.0",
   strings,
   sw: false,
   landing: "https://matephis.com",
@@ -114,6 +139,8 @@ let benchPins = [];
 let hitTargets = [];
 let room3d = null;
 let roomStage = null;
+let xrDiorama = null;
+let xrCtrl = null;
 let pixelPass = null;
 let sceneRef = null;
 let canvasRef = null;
@@ -367,6 +394,8 @@ function loadRoom(roomId, snapCamera = false) {
   const darkNow = isDark();
   room3d.applyTheme(darkNow);
   if (pixelPass) pixelPass.setTheme(darkNow);
+  xrCtrl?.syncSceneBackground();
+  xrCtrl?.onRoomChanged();
 
   const lang = getLang();
   for (const bench of layout.benches) {
@@ -507,20 +536,29 @@ function bootScene(allApps) {
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvasRef, antialias: false, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({
+      canvas: canvasRef,
+      antialias: false,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
   } catch (e) {
     renderFallbackLinks(allApps);
     return;
   }
 
+  renderer.xr.enabled = true;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.BasicShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
 
   sceneRef = new THREE.Scene();
+  xrDiorama = new THREE.Group();
+  sceneRef.add(xrDiorama);
   roomStage = new THREE.Group();
-  sceneRef.add(roomStage);
+  xrDiorama.add(roomStage);
   const camera = new THREE.OrthographicCamera(-12, 12, 10, -10, 4, 88);
+  const xrCamera = new THREE.PerspectiveCamera(70, 1, 0.05, 80);
 
   pixelPass = createPixelPipeline(renderer, 1.65);
   loadRoom(ROOMS[0].id, true);
@@ -529,6 +567,7 @@ function bootScene(allApps) {
   let frustumW = 24;
   let frustumH = BASE_FRUSTUM_H;
   function resize() {
+    if (renderer.xr.isPresenting) return;
     const w = wrap.clientWidth || window.innerWidth;
     const h = wrap.clientHeight || window.innerHeight;
     const aspect = w / Math.max(1, h);
@@ -543,6 +582,35 @@ function bootScene(allApps) {
   }
   resize();
   window.addEventListener("resize", resize);
+
+  xrCtrl = createXRController({
+    renderer,
+    scene: sceneRef,
+    xrCamera,
+    xrDiorama,
+    getRooms: () => ROOMS,
+    getActiveRoomId: () => activeRoomId,
+    getStations: () => stations,
+    getHitTargets: () => hitTargets,
+    getLayout: () => layout,
+    switchRoom: (roomId) => switchRoom(roomId),
+    setHovered,
+    openApp: (slug) => {
+      window.location.href = `${slug}/`;
+    },
+    t,
+    getLang,
+    isDark,
+    setTheme,
+    toast,
+    arBtn: document.getElementById("arBtn"),
+    vrBtn: document.getElementById("vrBtn"),
+    xrFallbackBtn: document.getElementById("xrFallbackBtn"),
+    onExitXR: () => {
+      room3d?.applyTheme(isDark());
+      resize();
+    },
+  });
 
   // Scalable Room Switcher: ◀ [ Kit Drop-Up Room Menu ] ▶ (triggers tactile 3D diorama swap)
   const roomTrigger = document.getElementById("roomTrigger");
@@ -785,12 +853,15 @@ function bootScene(allApps) {
   onTheme((dark) => {
     room3d?.applyTheme(dark);
     pixelPass.setTheme(dark);
+    xrCtrl?.syncSceneBackground();
+    xrCtrl?.invalidatePanel();
   });
   onLang((newLang) => {
     room3d?.updateLanguage(newLang);
     renderRoomTabs();
     renderZoneBar();
     updateHudCount();
+    xrCtrl?.invalidatePanel();
     if (query.trim()) renderSearchTray(apps.filter((a) => matchesQuery(a, query.trim().toLowerCase())));
     for (const bp of benchPins) {
       const bTitle = bp.bench.title?.[newLang] || bp.bench.title?.en || bp.bench.id;
@@ -813,79 +884,84 @@ function bootScene(allApps) {
   let elapsed = 0;
 
   function tick(now) {
-    requestAnimationFrame(tick);
-    if (document.hidden) {
+    const presenting = renderer.xr.isPresenting;
+    if (!presenting && document.hidden) {
       lastTime = now;
       return;
     }
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
     const reduced = isReducedMotion();
     if (!reduced) elapsed += dt;
 
-    if (keys.size) {
-      const move = (dt * 9.5) / Math.max(0.5, camState.zoom);
-      const sinY = Math.sin(camState.yaw);
-      const cosY = Math.cos(camState.yaw);
-      let mx = 0, mz = 0;
-      if (keys.has("a") || keys.has("arrowleft")) mx -= 1;
-      if (keys.has("d") || keys.has("arrowright")) mx += 1;
-      if (keys.has("w") || keys.has("arrowup")) mz -= 1;
-      if (keys.has("s") || keys.has("arrowdown")) mz += 1;
-      if (mx || mz) {
-        camState.goalTarget.x += (mx * cosY + mz * sinY) * move;
-        camState.goalTarget.z += (-mx * sinY + mz * cosY) * move;
-        activeBenchId = "";
-        updateZoneButtons();
-        clampCamera();
+    if (!presenting) {
+      if (keys.size) {
+        const move = (dt * 9.5) / Math.max(0.5, camState.zoom);
+        const sinY = Math.sin(camState.yaw);
+        const cosY = Math.cos(camState.yaw);
+        let mx = 0, mz = 0;
+        if (keys.has("a") || keys.has("arrowleft")) mx -= 1;
+        if (keys.has("d") || keys.has("arrowright")) mx += 1;
+        if (keys.has("w") || keys.has("arrowup")) mz -= 1;
+        if (keys.has("s") || keys.has("arrowdown")) mz += 1;
+        if (mx || mz) {
+          camState.goalTarget.x += (mx * cosY + mz * sinY) * move;
+          camState.goalTarget.z += (-mx * sinY + mz * cosY) * move;
+          activeBenchId = "";
+          updateZoneButtons();
+          clampCamera();
+        }
       }
-    }
 
-    const ease = Math.min(1, dt * 8.0);
-    camState.target.lerp(camState.goalTarget, ease);
-    camState.yaw += (camState.goalYaw - camState.yaw) * ease;
-    camState.pitch += (camState.goalPitch - camState.pitch) * ease;
-    camState.zoom += (camState.goalZoom - camState.zoom) * ease;
+      const ease = Math.min(1, dt * 8.0);
+      camState.target.lerp(camState.goalTarget, ease);
+      camState.yaw += (camState.goalYaw - camState.yaw) * ease;
+      camState.pitch += (camState.goalPitch - camState.pitch) * ease;
+      camState.zoom += (camState.goalZoom - camState.zoom) * ease;
 
-    camera.zoom = camState.zoom;
-    camera.updateProjectionMatrix();
+      camera.zoom = camState.zoom;
+      camera.updateProjectionMatrix();
 
-    pixelPass.setPixelSize(computePixelSize(camState.zoom));
+      pixelPass.setPixelSize(computePixelSize(camState.zoom));
 
-    const horiz = Math.cos(camState.pitch) * CAM_RADIUS;
-    camera.position.set(
-      camState.target.x + Math.sin(camState.yaw) * horiz,
-      camState.target.y + Math.sin(camState.pitch) * CAM_RADIUS,
-      camState.target.z + Math.cos(camState.yaw) * horiz,
-    );
-    camera.lookAt(camState.target);
-    camera.updateMatrixWorld();
-
-    const zoomOrOrbitActive =
-      roomAnim.phase !== "idle" ||
-      Math.abs(camState.goalZoom - camState.zoom) > 0.003 ||
-      Math.abs(camState.goalYaw - camState.yaw) > 0.002 ||
-      Math.abs(camState.goalPitch - camState.pitch) > 0.002 ||
-      pointerMode === "pinch" ||
-      pointerMode === "orbit";
-    const targetSnap = zoomOrOrbitActive ? 0 : 1;
-    camState.snapWeight += (targetSnap - camState.snapWeight) * Math.min(1, dt * (zoomOrOrbitActive ? 18 : 7));
-
-    camera.matrixWorld.extractBasis(camRight, camUp, camFwd);
-
-    if (camState.snapWeight > 0.01) {
-      const { width: pxW, height: pxH } = pixelPass.getResolution();
-      const texelW = frustumW / (camera.zoom * Math.max(1, pxW));
-      const texelH = frustumH / (camera.zoom * Math.max(1, pxH));
-      const rx = camState.target.dot(camRight);
-      const ry = camState.target.dot(camUp);
-      const snapDx = (Math.round(rx / texelW) * texelW - rx) * camState.snapWeight;
-      const snapDy = (Math.round(ry / texelH) * texelH - ry) * camState.snapWeight;
-
-      snappedTarget.copy(camState.target).addScaledVector(camRight, snapDx).addScaledVector(camUp, snapDy);
-      camera.position.addScaledVector(camRight, snapDx).addScaledVector(camUp, snapDy);
-      camera.lookAt(snappedTarget);
+      const horiz = Math.cos(camState.pitch) * CAM_RADIUS;
+      camera.position.set(
+        camState.target.x + Math.sin(camState.yaw) * horiz,
+        camState.target.y + Math.sin(camState.pitch) * CAM_RADIUS,
+        camState.target.z + Math.cos(camState.yaw) * horiz,
+      );
+      camera.lookAt(camState.target);
       camera.updateMatrixWorld();
+
+      const zoomOrOrbitActive =
+        roomAnim.phase !== "idle" ||
+        Math.abs(camState.goalZoom - camState.zoom) > 0.003 ||
+        Math.abs(camState.goalYaw - camState.yaw) > 0.002 ||
+        Math.abs(camState.goalPitch - camState.pitch) > 0.002 ||
+        pointerMode === "pinch" ||
+        pointerMode === "orbit";
+      const targetSnap = zoomOrOrbitActive ? 0 : 1;
+      camState.snapWeight += (targetSnap - camState.snapWeight) * Math.min(1, dt * (zoomOrOrbitActive ? 18 : 7));
+
+      camera.matrixWorld.extractBasis(camRight, camUp, camFwd);
+
+      if (camState.snapWeight > 0.01) {
+        const { width: pxW, height: pxH } = pixelPass.getResolution();
+        const texelW = frustumW / (camera.zoom * Math.max(1, pxW));
+        const texelH = frustumH / (camera.zoom * Math.max(1, pxH));
+        const rx = camState.target.dot(camRight);
+        const ry = camState.target.dot(camUp);
+        const snapDx = (Math.round(rx / texelW) * texelW - rx) * camState.snapWeight;
+        const snapDy = (Math.round(ry / texelH) * texelH - ry) * camState.snapWeight;
+
+        snappedTarget.copy(camState.target).addScaledVector(camRight, snapDx).addScaledVector(camUp, snapDy);
+        camera.position.addScaledVector(camRight, snapDx).addScaledVector(camUp, snapDy);
+        camera.lookAt(snappedTarget);
+        camera.updateMatrixWorld();
+      }
+    } else {
+      camRight.set(1, 0, 0);
+      xrCtrl?.update(now, dt);
     }
 
     room3d?.update(elapsed, reduced);
@@ -939,6 +1015,11 @@ function bootScene(allApps) {
         roomAnim.phase = "idle";
         pinLayerRef?.classList.remove("swapping");
       }
+    }
+
+    if (presenting) {
+      renderer.render(sceneRef, xrCamera);
+      return;
     }
 
     pixelPass.render(sceneRef, camera);
@@ -1000,7 +1081,7 @@ function bootScene(allApps) {
     }
   }
 
-  requestAnimationFrame(tick);
+  renderer.setAnimationLoop(tick);
 }
 
 // ── WIRE GLOBAL CROSS-ROOM SEARCH ──

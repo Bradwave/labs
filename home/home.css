@@ -559,9 +559,51 @@ body {
   flex: none;
   touch-action: manipulation;
 }
-.orbit-btn:active {
+.orbit-btn:active,
+.xr-btn:active {
   transform: translate(2px, 2px);
   box-shadow: none;
+}
+.xr-btn {
+  height: 38px;
+  padding: 0 11px;
+  border: 2px solid var(--ink);
+  background: var(--tile2);
+  color: #14202b;
+  box-shadow: 3px 3px 0 var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  touch-action: manipulation;
+}
+.xr-btn.primary {
+  background: var(--accent);
+  color: var(--onaccent);
+}
+.xr-btn.muted {
+  background: var(--hud-glass);
+  color: var(--muted);
+}
+.xr-btn.muted:hover,
+.xr-btn.muted:focus-visible {
+  background: var(--tile2);
+  color: #14202b;
+}
+.xr-btn[hidden] {
+  display: none;
+}
+.xr-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+body.inxr .pin-layer {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .controls-bar {
@@ -652,6 +694,10 @@ body {
   .orbit-btn {
     width: 42px;
     height: 42px;
+  }
+  .xr-btn {
+    height: 42px;
+    padding: 0 12px;
   }
   .room-trigger {
     min-height: 42px;

@@ -9,7 +9,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F171F">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="kit/kit.css">
-<link rel="stylesheet" href="home/home.css">
+<link rel="stylesheet" href="home/home.css?v=0.6.0">
 </head>
 <body>
 <div class="scene-wrap" id="sceneWrap">
@@ -56,6 +56,9 @@
       <button class="orbit-btn" id="nextRoomBtn" type="button" data-i18n-aria="nextRoom" data-i18n-title="nextRoom" aria-label="Sala successiva" title="Sala successiva">▶</button>
     </div>
     <div class="cam-actions">
+      <button class="xr-btn primary" id="arBtn" type="button" hidden data-i18n-aria="xrEnterAR" data-i18n-title="xrEnterAR" aria-label="Realtà aumentata (AR)" title="Realtà aumentata (AR)">AR</button>
+      <button class="xr-btn" id="vrBtn" type="button" hidden data-i18n-aria="xrEnterVR" data-i18n-title="xrEnterVR" aria-label="Realtà virtuale (VR)" title="Realtà virtuale (VR)">VR</button>
+      <button class="xr-btn muted" id="xrFallbackBtn" type="button" data-i18n-aria="xrMode" data-i18n-title="xrMode" aria-label="Modalità XR (AR / VR)" title="Modalità XR (AR / VR)">XR</button>
       <button class="orbit-btn rot-left" id="rotLeftBtn" type="button" data-i18n-aria="rotateLeft" data-i18n-title="rotateLeft" aria-label="Ruota a sinistra" title="Ruota a sinistra">⟲</button>
       <button class="orbit-btn" id="rotRightBtn" type="button" data-i18n-aria="rotateRight" data-i18n-title="rotateRight" aria-label="Ruota a destra" title="Ruota a destra">⟳</button>
     </div>
@@ -71,10 +74,10 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h2 data-i18n="title">Laboratori di matematica e fisica</h2>
   <p data-i18n="about">Ogni laboratorio è una piccola app che si apre nel browser e si può installare. Tutto avviene sul dispositivo: nessun dato viene inviato.</p>
-  <p data-i18n="aboutRoom">Il laboratorio è organizzato in sale tematiche. Usa il selettore in basso per cambiare sala, clicca un banco o scorri per avvicinarti e vedere i titoli degli apparati, usa la ricerca globale per volare in qualsiasi sala, e clicca qualsiasi apparato colorato per aprirlo.</p>
+  <p data-i18n="aboutRoom">Il laboratorio è organizzato in sale tematiche. Usa il selettore in basso per cambiare sala, clicca un banco o scorri per avvicinarti e vedere i titoli degli apparati, usa la ricerca globale per volare in qualsiasi sala, e clicca qualsiasi apparato colorato per aprirlo. Su un visore WebXR (es. Meta Quest) puoi esplorare il diorama in AR o VR, afferrarlo con le mani e aprire i laboratori dal pannello 3D.</p>
   <p class="meta kit-meta"></p>
 </dialog>
 <script src="home/three.min.js"></script>
-<script type="module" src="home/main.js"></script>
+<script type="module" src="home/main.js?v=0.6.0"></script>
 </body>
 </html>
