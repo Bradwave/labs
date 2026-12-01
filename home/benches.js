@@ -81,8 +81,8 @@ export const ROOMS = [
       {
         id: "xr-functions",
         code: "02",
-        title: { it: "Parametri e funzioni", en: "Parameters & functions" },
-        slugs: ["parameter-lab-xr", "composition-lab-xr", "dynagraph-xr"],
+        title: { it: "Funzioni e frattali", en: "Functions & fractals" },
+        slugs: ["parameter-lab-xr", "composition-lab-xr", "dynagraph-xr", "attractor-lab-xr"],
       },
     ],
   },

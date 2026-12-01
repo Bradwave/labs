@@ -1122,6 +1122,50 @@ const BUILDERS = {
       link.quaternion.setFromUnitVectors(up, dir.normalize());
     };
   },
+
+  // 22 · Attractor Lab XR: holographic 3D IFS fractal stage with floating rotating Sierpinski tetrahedron & wireframe map cage
+  "attractor-lab-xr": (root, m) => {
+    // Orchid holographic projector base + chrome ring
+    addBox(root, 1.12, 0.12, 0.84, m.brand, 0, 0.06, 0);
+    addCyl(root, 0.36, 0.42, 0.06, sharedDarkMetal, 0, 0.15, 0, 12);
+    const emitterMat = makeMat(hexNum(m.accentHex), { emissive: hexNum(m.accentHex), emissiveIntensity: 0.95 });
+    addCyl(root, 0.24, 0.24, 0.03, emitterMat, 0, 0.19, 0, 12, false);
+
+    // Floating rotating 3D IFS cage + 4 sub-tetrahedra (Sierpinski tetrahedron)
+    const holo = new THREE.Group();
+    holo.position.set(0, 0.64, 0);
+    root.add(holo);
+
+    const cageEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(0.68, 0.68, 0.68)),
+      new THREE.LineBasicMaterial({ color: hexNum(m.accentHex), transparent: true, opacity: 0.7 })
+    );
+    holo.add(cageEdges);
+
+    const tetGeo = new THREE.ConeGeometry(0.16, 0.26, 3);
+    const verts = [
+      [0, 0.16, 0, m.tile2],
+      [-0.17, -0.14, 0.12, m.accent],
+      [0.17, -0.14, 0.12, m.accent],
+      [0, -0.14, -0.18, m.brand],
+    ];
+    const tets = verts.map(([x, y, z, mat]) => {
+      const mesh = new THREE.Mesh(tetGeo, mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      addOutline(mesh, 15);
+      holo.add(mesh);
+      return mesh;
+    });
+
+    return (t) => {
+      holo.rotation.y = t * 0.75;
+      holo.position.y = 0.64 + Math.sin(t * 2.1) * 0.045;
+      const pulse = 0.88 + 0.12 * Math.sin(t * 3.4);
+      tets[0].scale.setScalar(pulse);
+      emitterMat.emissiveIntensity = 0.75 + 0.35 * Math.sin(t * 3.4);
+    };
+  },
 };
 
 /**
