@@ -60,9 +60,13 @@
       <button class="tab" role="tab" aria-selected="false" type="button" data-ic="palette"><span class="t" data-i18n="tab.palettes">Palette</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane0">
+      <div class="presets slide" role="group" aria-label="presets"><button class="btn" type="button" data-i18n="pre.a">Semplice</button><button class="btn" type="button" data-i18n="pre.b">Smorzato</button><button class="btn" type="button" data-i18n="pre.c">Risonanza</button><button class="btn" type="button" data-i18n="pre.d">Due corpi</button></div>
       <h3 class="grp" data-i18n="g.sliders">Cursori</h3>
       <div class="ctl"><label><span>m</span><b id="mOut">1,00 kg</b></label><input type="range" id="m" min="0.1" max="5" step="0.01" value="1"></div>
       <div class="ctl"><label><span>g</span><b id="gOut">9,81 m/s²</b></label><input type="range" id="g" min="1" max="25" step="0.01" value="9.81"></div>
+      <div class="changed" id="demoChg"><span class="chg"><span data-i18n="chg.air">Aria</span> <b>0,05 kg/m</b><button type="button" aria-label="✕">✕</button></span><span class="chg"><span data-i18n="chg.b">Corpo B</span><button type="button" aria-label="✕">✕</button></span></div>
+      <button class="more" type="button" aria-expanded="false" id="demoMore"><span class="mt" data-i18n="more.t">Altre impostazioni</span><span class="ms" data-i18n="more.w">numeri, scelte, interruttori, colori, tabella</span><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+      <div id="demoMoreBox" hidden>
       <h3 class="grp" data-i18n="g.numbers">Numeri</h3>
       <div class="row">
         <label class="num"><span>v₀</span><input type="text" value="2,5" data-step="0.1" data-min="-10" data-max="10"><span class="unit">m/s</span></label>
@@ -86,6 +90,7 @@
       <div class="phys" id="phys"></div>
       <h3 class="grp" data-i18n="g.table">Tabella</h3>
       <table class="ptable"><thead><tr><th>t (s)</th><th>s (m)</th><th>v (m/s)</th></tr></thead><tbody id="tb"></tbody></table>
+      </div>
       <p class="note" data-i18n="note">Questa pagina mostra ogni componente del kit. Prova il menu delle impostazioni e il tema.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane1" hidden>
@@ -116,13 +121,15 @@ const strings = {
     "opt.rod": "Asta", "opt.string": "Filo", "opt.spring": "Molla", "tg.vectors": "Vettori", "tg.vectorsHint": "velocità e accelerazione sull'oggetto", "tg.trail": "Scia",
     "chk.a": "Mostra la tabella", "chk.b": "Esporta in CSV", note: "Questa pagina mostra ogni componente del kit. Prova il menu delle impostazioni e il tema.",
     "info.p": "Pagina di prova del kit condiviso dei laboratori di matematica e fisica.", "info.h": "Come funziona", "info.l1": "Tutti i laboratori usano lo stesso kit/.", "info.l2": "Le regole sono in DESIGN.md.",
-    "m.share": "Copia il link", "m.reset": "Ricomincia", "m.level": "Livello", copied: "Link copiato" },
+    "m.share": "Copia il link", "m.reset": "Ricomincia", "m.level": "Livello", copied: "Link copiato",
+    "pre.a": "Semplice", "pre.b": "Smorzato", "pre.c": "Risonanza", "pre.d": "Due corpi", "chg.air": "Aria", "chg.b": "Corpo B", "more.t": "Altre impostazioni", "more.w": "numeri, scelte, interruttori, colori, tabella" },
   en: { play: "Play", step: "Step", reset: "Reset", hint: "Drag on the plot · sliders ignore vertical swipes", "tab.controls": "Controls", "tab.palettes": "Palettes",
     "g.sliders": "Sliders", "g.numbers": "Numbers", "g.choices": "Choices", "g.toggles": "Switches", "g.physics": "Physics colours", "g.table": "Table", "g.current": "Current palettes", "g.proposed": "With the proposals",
     "opt.rod": "Rod", "opt.string": "String", "opt.spring": "Spring", "tg.vectors": "Vectors", "tg.vectorsHint": "velocity and acceleration on the object", "tg.trail": "Trail",
     "chk.a": "Show the table", "chk.b": "Export as CSV", note: "This page shows every kit component. Try the settings menu and the theme.",
     "info.p": "Test page of the shared kit of the math and physics labs.", "info.h": "How it works", "info.l1": "Every lab uses the same kit/.", "info.l2": "The rules are in DESIGN.md.",
-    "m.share": "Copy link", "m.reset": "Start over", "m.level": "Level", copied: "Link copied" },
+    "m.share": "Copy link", "m.reset": "Start over", "m.level": "Level", copied: "Link copied",
+    "pre.a": "Simple", "pre.b": "Damped", "pre.c": "Resonance", "pre.d": "Two bodies", "chg.air": "Air drag", "chg.b": "Body B", "more.t": "More settings", "more.w": "numbers, choices, switches, colours, table" },
 };
 let level = 1;
 initKit({ slug: "kit-lab", name: "Kit Lab", version: "0.1.0", strings, sw: false, menu: [
@@ -139,6 +146,9 @@ const tabs = [...document.querySelectorAll(".tab")];
 tabs.forEach((b, i) => b.addEventListener("click", () => { tabs.forEach((x, j) => { x.setAttribute("aria-selected", i === j); document.getElementById("pane" + j).hidden = i !== j; }); }));
 // segmented and toggles
 for (const s of document.querySelectorAll(".seg:not([data-kit-lang])")) s.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b || s.closest(".menu")) return; s.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); });
+// presets, changed chips, More
+document.getElementById("demoChg").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) b.parentElement.remove(); });
+document.getElementById("demoMore").addEventListener("click", (e) => { const box = document.getElementById("demoMoreBox"); box.hidden = !box.hidden; e.currentTarget.setAttribute("aria-expanded", !box.hidden); });
 for (const g of document.querySelectorAll(".tg")) g.addEventListener("click", () => g.setAttribute("aria-pressed", g.getAttribute("aria-pressed") !== "true"));
 
 // sliders

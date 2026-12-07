@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
 <link rel="stylesheet" href="css/app.css">
 <script type="module" src="js/main.js"></script>
 </head>
@@ -24,7 +25,7 @@
 </header>
 
 <main class="layout">
-  <section class="stage">
+  <section class="stage card joined">
     <div class="toolbar card">
       <button class="btn primary" id="playBtn" type="button" data-i18n-aria="pause"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
       <button class="btn" id="stepBtn" type="button" data-ic="step" data-i18n-title="stepTip" data-i18n-aria="stepTip"><span class="lbl" data-i18n="step">Passo</span></button>
@@ -32,6 +33,7 @@
       <div class="seg small" id="speedSeg" role="group" data-i18n-aria="speed">
         <button type="button" data-v="0.1">⅒×</button><button type="button" data-v="0.25">¼×</button><button type="button" data-v="0.5">½×</button><button type="button" data-v="1" class="on">1×</button>
       </div>
+      <button class="btn" id="speedBtn" type="button">1×</button>
       <span class="grow"></span>
       <div class="seg view" id="viewSeg" role="group" data-i18n-aria="view">
         <button type="button" data-v="lab" class="on" data-ic="axes" data-i18n-title="view.labTip"><span class="t" data-i18n="view.lab">Lab</span></button>
@@ -46,7 +48,7 @@
       <div class="hint" id="hint"></div>
     </div>
 
-    <div class="quick card" id="quick" role="group" data-i18n-aria="quick"></div>
+    <div class="quick card slide" id="quick" role="group" data-i18n-aria="quick"></div>
   </section>
 
   <aside class="panel">
@@ -57,6 +59,7 @@
     </div>
 
     <div class="tabpane card" id="pane-graphs" role="tabpanel">
+      <button class="ghead" id="gHead" type="button" aria-expanded="false" aria-controls="gchips" data-i18n-title="g.choose" data-i18n-aria="g.choose"><span class="glg" id="gLg"></span><span class="gwl" id="gWinL"></span><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
       <div class="gtop">
         <div class="seg small" id="gMode" role="group"><button type="button" data-v="time" class="on" data-i18n="g.time">Nel tempo</button><button type="button" data-v="phase" data-i18n="g.phase">Fase θ–ω</button></div>
         <div class="seg small" id="gWin" role="group"><button type="button" data-v="5">5 s</button><button type="button" data-v="10" class="on">10 s</button><button type="button" data-v="20">20 s</button></div>
@@ -74,6 +77,9 @@
     </div>
 
     <div class="tabpane card" id="pane-setup" role="tabpanel" hidden>
+      <div class="presets slide" id="presets" role="group" data-i18n-aria="pre.aria">
+        <button class="btn" type="button" data-pre="simple" data-i18n="pre.simple">Semplice</button><button class="btn" type="button" data-pre="damped" data-i18n="pre.damped">Smorzato</button><button class="btn" type="button" data-pre="res" data-i18n="pre.res">Risonanza</button><button class="btn" type="button" data-pre="kap" data-i18n="pre.kap">Kapitza</button><button class="btn" type="button" data-pre="two" data-i18n="pre.two">Due pendoli</button>
+      </div>
       <h3 class="grp" data-i18n="grp.rope">Filo</h3>
       <div class="seg full" id="modelSeg" role="group">
         <button type="button" data-v="rod" class="on" data-i18n="model.rod">Asta rigida</button><button type="button" data-v="string" data-i18n="model.string">Filo</button><button type="button" data-v="elastic" data-i18n="model.elastic">Elastico</button>
@@ -81,11 +87,9 @@
       <p class="note" id="modelNote"></p>
       <div class="ctl" id="kCtl"><label for="kR"><span data-i18n="p.k">Rigidità k</span> <b id="kL"></b></label><input type="range" id="kR" min="0" max="100" step="1"></div>
       <div class="ctl"><label for="LR"><span data-i18n="p.L">Lunghezza L</span> <b id="LL"></b></label><input type="range" id="LR" min="0.1" max="5" step="0.05"></div>
-      <div class="ctl" id="betaCtl"><label for="betaR"><span data-i18n="p.beta">Attrito al perno (solo asta)</span> <b id="betaL"></b></label><input type="range" id="betaR" min="0" max="0.5" step="0.005"></div>
 
       <h3 class="grp" data-i18n="grp.ball">Pallina e gravità</h3>
       <div class="ctl"><label for="mR"><span data-i18n="p.m">Massa m</span> <b id="mL"></b></label><input type="range" id="mR" min="0.05" max="5" step="0.05"></div>
-      <div class="ctl"><label for="gR"><span data-i18n="p.g">Gravità g</span> <b id="gL"></b></label><input type="range" id="gR" min="0" max="30" step="0.01"></div>
       <div class="row">
         <span class="note" data-i18n="p.preset">Pianeta</span>
         <label class="sel"><select id="gSel" data-i18n-aria="p.preset">
@@ -98,9 +102,16 @@
         </select></label>
       </div>
 
+      <div class="changed" id="changed" aria-live="polite"></div>
+      <button class="more" id="moreBtn" type="button" aria-expanded="false" aria-controls="moreBox"><span class="mt" data-i18n="more.title">Altre impostazioni</span><span class="ms" data-i18n="more.what">gravità, resistenze, supporto oscillante, liquido, pendolo B, lancio con i numeri</span><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+      <div id="moreBox" hidden>
+      <h3 class="grp" data-i18n="grp.gravity">Gravità</h3>
+      <div class="ctl"><label for="gR"><span data-i18n="p.g">Gravità g</span> <b id="gL"></b></label><input type="range" id="gR" min="0" max="30" step="0.01"></div>
+
       <h3 class="grp" data-i18n="grp.res">Resistenze</h3>
       <div class="ctl"><label for="cR"><span data-i18n="p.c">Resistenza dell'aria, cresce con v²</span> <b id="cL"></b></label><input type="range" id="cR" min="0" max="0.5" step="0.005"></div>
       <div class="ctl"><label for="bR"><span data-i18n="p.b">Attrito viscoso, cresce con v</span> <b id="bL"></b></label><input type="range" id="bR" min="0" max="2" step="0.01"></div>
+      <div class="ctl" id="betaCtl"><label for="betaR"><span data-i18n="p.beta">Attrito al perno (solo asta)</span> <b id="betaL"></b></label><input type="range" id="betaR" min="0" max="0.5" step="0.005"></div>
 
       <h3 class="grp" data-i18n="grp.drive">Supporto oscillante</h3>
       <button class="tg" type="button" data-ly="drive"><span class="sw dot" style="background:var(--ink)"></span><span class="txt"><span data-i18n="tg.drive">Scuoti il supporto</span><small data-i18n="tg.driveHint"></small></span><span class="box"></span></button>
@@ -109,10 +120,6 @@
         <div class="ctl"><label for="dAR"><span data-i18n="p.dA">Ampiezza A</span> <b id="dAL"></b></label><input type="range" id="dAR" min="0.002" max="0.3" step="0.002"></div>
         <div class="ctl"><label for="dFR"><span data-i18n="p.dF">Frequenza f</span> <b id="dFL"></b></label><input type="range" id="dFR" min="0" max="100" step="0.1"></div>
         <div class="row"><button class="btn" id="dMatch" type="button" data-ic="sliders"><span data-i18n="btn.match">Porta a f₀</span></button></div>
-      </div>
-      <div class="row" style="margin-top:10px">
-        <button class="btn" id="dRes" type="button" data-ic="waves"><span data-i18n="btn.res">Prova la risonanza</span></button>
-        <button class="btn" id="dKap" type="button" data-ic="up"><span data-i18n="btn.kap">Prova Kapitza</span></button>
       </div>
       <p class="note" data-i18n="note.drive"></p>
 
@@ -140,6 +147,7 @@
         <button class="btn primary" id="relBtn" type="button" data-ic="launch"><span data-i18n="btn.release">Lancia</span></button>
       </div>
       <p class="note" data-i18n="note.release"></p>
+      </div>
     </div>
   </aside>
 </main>

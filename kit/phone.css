@@ -1,0 +1,140 @@
+/* lab-kit · kit/phone.css
+   Phone portrait compositions (Watch, Work, Edit), opt-in with kit/phone.js. Every rule needs html.kit-comp, which
+   phone.js sets only on phones in portrait, so the file changes nothing elsewhere. */
+.kit-monitor {
+  display: none;
+}
+
+/* no app bar: the gear ends the tab row (.kit-mini, the kit's copy of the header buttons; Info is in the menu) */
+html.kit-comp .top {
+  display: none;
+}
+html.kit-comp .tabs .kit-mini {
+  display: flex;
+  margin-left: 6px;
+}
+html.kit-comp .tabs .kit-mini .icon-btn:not([data-kit-settings]) {
+  display: none;
+}
+html.kit-comp .layout {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+}
+html.kit-comp .layout > .panel {
+  display: contents;
+}
+/* the stage column keeps its own box (a joined card or a column of cards): stage, extras, then the toolbar, so the
+   play controls sit right under the experiment */
+html.kit-comp .layout > .stage {
+  order: 1;
+  flex: none;
+}
+html.kit-comp .kit-comp-stage {
+  order: 1;
+  flex: none;
+  min-height: 0;
+  transition: height 0.22s ease-out;
+}
+html.kit-comp .layout > .stage > :not(.toolbar):not(.kit-comp-stage) {
+  order: 2;
+}
+html.kit-comp .layout > .stage > .toolbar {
+  order: 3;
+}
+html.kit-comp .layout > .stage.joined > .toolbar {
+  border-bottom: 0;
+  border-top: 1.5px solid var(--ink);
+}
+html.kit-comp .layout > .panel > .tabs {
+  order: 2;
+  margin-top: 10px;
+}
+html.kit-comp .layout > .panel > .tabpane {
+  order: 3;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Watch: no panel; the tabs stand on its top edge like closed folders */
+html.kit-comp[data-comp="watch"] .layout > .panel > .tabpane {
+  padding-block: 0;
+  border-width: 2px 0 0;
+  box-shadow: none;
+  overflow: hidden;
+}
+html.kit-comp[data-comp="watch"] .tab.on,
+html.kit-comp[data-comp="watch"] .tab[aria-selected="true"] {
+  background: var(--bg);
+  opacity: 0.85;
+  margin-bottom: 0;
+  padding-bottom: 7px;
+  z-index: auto;
+}
+
+/* the full-screen button: the end of the tab row, before the gear and the same size (.kit-mini .icon-btn); not in Watch */
+html.kit-comp:not([data-comp="watch"]) .tabs .kit-max {
+  display: grid;
+}
+html.kit-comp[data-comp="watch"] .tabs .kit-mini {
+  margin-left: auto;
+}
+.kit-max {
+  width: 38px;
+  height: 38px;
+  margin: 0 0 6px auto;
+  flex: none;
+  display: none;
+  place-items: center;
+  padding: 0;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: pointer;
+}
+.kit-max .ki {
+  width: 20px;
+  height: 20px;
+}
+.kit-max:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Edit: the stage is a monitor; tap it to go back */
+html.kit-comp[data-comp="edit"] .layout > .stage > :not(.toolbar):not(.kit-comp-stage),
+html.kit-comp[data-comp="edit"] .kit-comp-stage .readout,
+html.kit-comp[data-comp="edit"] .kit-comp-stage .hint {
+  display: none;
+}
+html.kit-comp[data-comp="edit"] .kit-monitor {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.kit-monitor span {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  background: var(--ink);
+  color: var(--surface);
+  padding: 4px 8px;
+  font: 700 11.5px/1.2 "Space Mono", ui-monospace, monospace;
+}
+
+html.kit-comp-instant .kit-comp-stage {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.kit-comp .kit-comp-stage {
+    transition: none;
+  }
+}

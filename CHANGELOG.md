@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 · 2026-12-07
+
+- `kit/phone.js` and `kit/phone.css`, opt-in: phone portrait compositions Watch, Work and Edit (DESIGN.md §4). `initCompositions({ rest, split, monitor })` after `initKit()` (`split`: one stage share for every tab, so the panel keeps its height when switching tabs); the toolbar becomes the dock, tabs open the panel and the open tab closes it, the full-screen button ⤢/⤡ at the end of the tab row (or a text field) moves to Edit with the stage as a live monitor, Back steps down, a first visit shows the panel once. Every rule needs `html.kit-comp`, so labs that do not opt in are unchanged. Both files are precached by `sync-kit`.
+- Joined stage in `kit.css`: `.stage.card.joined` holds toolbar, canvas and chips in one card, divided by lines. With compositions, phones in portrait hide the app bar: the gear ends the tab row, the menu shows the wordmark and an About item (`kit.js`), and the play controls sit under the canvas.
+- Narrow screens (≤ 540 px): every tab keeps its label and drops its icon, so the tab row keeps its shape; if the labels do not fit, `.tabs.tight` brings back icons with only the open tab labelled.
+- Chips (`.lg`): off is a dashed edge and a faint swatch, no longer a faded chip, so off reads differently from unavailable (`[disabled]`, faded).
+- Slide rows (`.slide`, `slide(el)` in `kit.js`): one row of chips that slides, with a fade at the edge that has more; used by the quick toggles (Pendulum, Impulse) and the presets, which are now chips like `.lg`.
+- Scrollbars in the kit's style for every lab (from Impulse Lab): accent thumb framed in ink; slide rows have none and slide with the mouse wheel too.
+- Short landscape: the info and settings copy goes into the toolbar when a lab has no tab row; on narrow screens only buttons with an icon drop their label.
+- Setup panel components in `kit.css`: `.presets`, `.changed > .chg`, `.more` (DESIGN.md §6, shown in `demo.html`).
+- Pilot: Pendulum Lab, whose Setup now has presets (Simple, Damped, Resonance, Kapitza, Two pendulums), the essentials, changed chips and More, whose stage is joined, whose phone dock cycles the four speeds with one button and whose Graphs page shows the graph first (a header row, the colours and the count of the chosen quantities, folds the chooser on every screen size), whose frames inside the cards are 1.5 px and whose quick chips fade at the edge that has more.
+
 ## 0.2.0 · 2026-11-18
 
 - `kit/qr.js`: QR codes with no dependencies (byte mode UTF-8, level M or L, versions 1–13, automatic mask), `qrMatrix(text)` and `qrSVG(text, opts)`. Checked against the Reed–Solomon example of the standard and decoded with a real reader for every version range and mask. New tool `tools/qr.mjs <url> [out.svg]` for worksheets.

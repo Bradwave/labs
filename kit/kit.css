@@ -263,6 +263,21 @@ textarea {
   display: block;
   touch-action: none;
 }
+/* joined stage (opt-in: <section class="stage card joined">): one card holds the toolbar, the canvas and the control
+   bar, divided by lines instead of gaps and separate frames (DESIGN.md §4) */
+.stage.joined {
+  gap: 0;
+}
+.stage.joined > .card {
+  border: 0;
+  box-shadow: none;
+}
+.stage.joined > .toolbar {
+  border-bottom: 1.5px solid var(--ink);
+}
+.stage.joined > :not(.toolbar):not(.canvas-wrap) {
+  border-top: 1.5px solid var(--ink);
+}
 .grow {
   flex: 1;
 }
@@ -686,13 +701,139 @@ input.field[aria-invalid="true"] {
   white-space: nowrap;
   touch-action: manipulation;
 }
+/* off is not unavailable: an off chip keeps its label and gets a dashed edge and a faint swatch; [disabled] fades it all */
 .lg:not(.on) {
-  opacity: 0.45;
+  border-style: dashed;
+}
+.lg:not(.on) :is(.sw, .vs, i) {
+  opacity: 0.3;
+}
+.lg[disabled] {
+  opacity: 0.35;
+  pointer-events: none;
 }
 .lg .sw {
   width: 14px;
   height: 4px;
   background: currentColor;
+}
+
+/* ---------- setup panel: presets, changed chips, More (DESIGN.md §6) ---------- */
+/* slide row: one row of chips that slides sideways (quick toggles under the stage, presets). kit.js fades the edge
+   that has more chips behind it (.fade-l, .fade-r) */
+.slide {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+.slide > * {
+  flex: none;
+}
+.slide.fade-r {
+  mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+.slide.fade-l {
+  mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent);
+}
+.slide.fade-l.fade-r {
+  mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+/* presets: ready-made setups at the top of Setup, a slide row of action chips (same shape as .lg, solid: not toggles) */
+.presets {
+  margin: 0 0 8px;
+  padding-bottom: 4px;
+}
+.presets .btn {
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  border-width: 1.5px;
+  box-shadow: none;
+}
+.presets .btn:active {
+  transform: none;
+  background: var(--tile2);
+}
+/* changed chips: whatever is not at its default, each with a ✕ that puts it back */
+.changed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+.changed:empty {
+  display: none;
+}
+.chg {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1.5px dashed var(--ink);
+  background: var(--surface);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 2px 2px 8px;
+}
+.chg b {
+  font-weight: 400;
+  color: var(--muted);
+}
+.chg button {
+  border: 0;
+  background: none;
+  color: var(--ink);
+  padding: 0;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.chg button .ki {
+  width: 14px;
+  height: 14px;
+}
+/* More: one row that folds away everything beyond the essentials */
+.more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 10px;
+  padding: 8px 0;
+  border: 0;
+  border-top: 2px solid var(--ink);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.more .mt {
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.more .ms {
+  flex: 1;
+  min-width: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.more .ki {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  transition: transform 0.15s;
+}
+.more[aria-expanded="true"] .ki {
+  transform: rotate(180deg);
 }
 
 /* ---------- tabs ---------- */
@@ -734,13 +875,15 @@ input.field[aria-invalid="true"] {
   overflow: auto;
   overscroll-behavior: contain;
 }
-.tabs .kit-mini {
+.kit-mini {
   display: none;
   margin-left: auto;
   gap: 6px;
+}
+.tabs .kit-mini {
   padding-bottom: 6px;
 }
-.tabs .kit-mini .icon-btn {
+.kit-mini .icon-btn {
   width: 38px;
   height: 38px;
   box-shadow: 2px 2px 0 var(--ink);
@@ -792,6 +935,43 @@ h3.grp:first-child {
 }
 .readout b {
   text-align: right;
+}
+
+/* ---------- scrollbars in the interface style: accent thumb framed in ink; none in slide rows ---------- */
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+::-webkit-scrollbar-track {
+  background: var(--surface);
+  border-left: 2px solid var(--ink);
+}
+::-webkit-scrollbar-track:horizontal {
+  border-left: 0;
+  border-top: 2px solid var(--ink);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--accent);
+  border: 2px solid var(--ink);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tile2);
+}
+::-webkit-scrollbar-corner {
+  background: var(--surface);
+}
+/* slide rows have no bar: the fade says there is more, and they slide by swipe, trackpad or mouse wheel (kit.js) */
+.slide {
+  scrollbar-width: none;
+}
+.slide::-webkit-scrollbar {
+  display: none;
+}
+/* browsers without ::-webkit-scrollbar (Firefox) */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--ink) transparent;
+  }
 }
 
 /* ---------- toast ---------- */
@@ -870,6 +1050,11 @@ h3.grp:first-child {
   height: 2px;
   background: var(--ink);
   margin: 4px 0;
+}
+.menu .mword {
+  font-size: 15px;
+  margin: 2px 4px 8px;
+  pointer-events: none;
 }
 .menu .mver {
   font-size: 10.5px;
@@ -1026,7 +1211,7 @@ kbd {
     padding: 6px;
     gap: 6px;
   }
-  .btn .lbl {
+  .btn:has(.ki) .lbl {
     display: none;
   }
   .tab {
@@ -1056,10 +1241,10 @@ kbd {
 
 /* ---------- short landscape: no header, buttons in the tab row ---------- */
 @media (max-height: 600px) and (orientation: landscape) {
-  .top {
+  body:has(.kit-mini) .top {
     display: none;
   }
-  .tabs .kit-mini {
+  .kit-mini {
     display: flex;
   }
   .layout {
@@ -1074,7 +1259,7 @@ kbd {
     padding: 6px;
     gap: 6px;
   }
-  .btn .lbl,
+  .btn:has(.ki) .lbl,
   .hint {
     display: none;
   }
@@ -1087,16 +1272,23 @@ kbd {
   }
 }
 
-/* ---------- narrow: icon-only tabs ---------- */
+/* ---------- narrow: every tab keeps its label and drops its icon, so the row keeps its shape when you switch.
+   If the labels do not fit (kit.js sets .tight), icons come back and only the open tab is labelled ---------- */
 @media (max-width: 540px) {
-  .tab .t {
+  .tab:has(.t) .ki {
     display: none;
   }
   .tab {
-    padding: 7px 14px;
+    padding: 7px 10px;
   }
-  .tab.on .t,
-  .tab[aria-selected="true"] .t {
+  .tabs.tight .tab .t {
+    display: none;
+  }
+  .tabs.tight .tab .ki {
+    display: inline-block;
+  }
+  .tabs.tight .tab.on .t,
+  .tabs.tight .tab[aria-selected="true"] .t {
     display: inline;
   }
 }

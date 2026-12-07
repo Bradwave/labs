@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.2.0";
+export const KIT_VERSION = "0.3.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -427,6 +427,12 @@ function renderMenu() {
       .join("") +
     "</div>";
   let html = "";
+  // phones in portrait with compositions (kit/phone.js): no app bar, so the menu carries the name and About
+  if (document.documentElement.classList.contains("kit-comp")) {
+    const w = document.querySelector(".top .word");
+    if (w) html += `<div class="word mword" aria-hidden="true">${w.innerHTML}</div>`;
+    html += `<button type="button" class="mitem" data-kit-about>${icon("info")}<span>${t("kit.info")}</span></button><div class="msep" role="separator"></div>`;
+  }
   html += `<div class="mrow">${icon("lang")}<span>${t("kit.lang")}</span>${seg("lang", lang, [["it", "IT"], ["en", "EN"]])}</div>`;
   html += `<div class="mrow">${icon(isDark() ? "dark" : "light")}<span>${t("kit.theme")}</span>${seg("theme", theme, [
     ["auto", t("kit.theme.auto"), "auto"],
@@ -505,9 +511,9 @@ function setupHeader() {
   wire(info, "info");
   wire(gear, "settings");
 
-  // short landscape: the header is hidden, so the two buttons are cloned into the tab row
-  const tabs = document.querySelector(".tabs");
-  if (tabs && (info || gear) && !tabs.querySelector(".kit-mini")) {
+  // short landscape: the header is hidden, so the two buttons are cloned into the tab row (or toolbar when there are no tabs)
+  const miniHost = document.querySelector(".tabs") || document.querySelector(".toolbar");
+  if (miniHost && (info || gear) && !miniHost.querySelector(".kit-mini")) {
     const mini = document.createElement("div");
     mini.className = "kit-mini";
     for (const [src, kind] of [[info, "info"], [gear, "settings"]]) {
@@ -518,7 +524,7 @@ function setupHeader() {
       mini.append(b);
       wire(b, kind);
     }
-    tabs.append(mini);
+    miniHost.append(mini);
   }
 
   menuEl.addEventListener("click", (e) => {
@@ -527,6 +533,11 @@ function setupHeader() {
     if (!el) return;
     if (el.dataset.kitLang) return setLang(el.dataset.kitLang);
     if (el.dataset.kitTheme) return setTheme(el.dataset.kitTheme);
+    if (el.dataset.kitAbout !== undefined) {
+      closeMenu();
+      openInfo();
+      return;
+    }
     if (el.dataset.kitInstall !== undefined) {
       closeMenu();
       installEvent.prompt();
@@ -580,6 +591,46 @@ function setupPWA() {
 
 // ---------- init ----------
 // initKit({ slug, name, version, strings: { it, en }, menu: [{ icon, label, onClick, value?, hidden?, keepOpen? }] })
+// tab rows: .tight when the labels do not fit on one line (kit.css then shows icons, and the label of the open tab only)
+function fitTabs(row) {
+  const f = () => {
+    row.classList.remove("tight");
+    if (row.scrollWidth > row.clientWidth + 1) row.classList.add("tight");
+  };
+  const ro = new ResizeObserver(f);
+  ro.observe(row);
+  for (const k of row.children) ro.observe(k);
+  // buttons added later (phone.js puts the full-screen button and the gear in the row)
+  new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && ro.observe(n)))).observe(row, { childList: true });
+  onLang(() => requestAnimationFrame(f));
+}
+
+// slide rows (.slide): fade the edge that has more chips behind it; initKit wires those in the page, call it for later ones
+export function slide(el) {
+  if (!el || el.dataset.kitSlide) return;
+  el.dataset.kitSlide = "1";
+  const f = () => {
+    el.classList.toggle("fade-l", el.scrollLeft > 2);
+    el.classList.toggle("fade-r", el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  };
+  el.addEventListener("scroll", f, { passive: true });
+  // a mouse wheel (vertical only) slides the row while it has room to go; at the ends the page scrolls as usual
+  el.addEventListener(
+    "wheel",
+    (e) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0 || (e.deltaY < 0 && el.scrollLeft <= 0) || (e.deltaY > 0 && el.scrollLeft >= max - 1)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    },
+    { passive: false },
+  );
+  new ResizeObserver(f).observe(el);
+  new MutationObserver(f).observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+  f();
+}
+
 export function initKit(options = {}) {
   Object.assign(cfg, options);
   dict = {
@@ -595,6 +646,8 @@ export function initKit(options = {}) {
   if (darkQuery) darkQuery.addEventListener("change", () => theme === "auto" && applyTheme());
   if (cfg.guardSliders) guardSliders();
   enhanceNumbers(document);
+  document.querySelectorAll(".slide").forEach(slide);
+  document.querySelectorAll(".tabs").forEach(fitTabs);
   setupPWA();
   return { t, getLang, setLang, onLang, getTheme, setTheme, onTheme, isDark, readColors, toast, store };
 }

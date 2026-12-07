@@ -77,3 +77,13 @@ test("QR: versions grow with the text, finders in the corners, SVG out", () => {
   assert.match(svg, /^<svg[^>]+viewBox="0 0 29 29"/);
   assert.match(svg, /<title>a &lt; b<\/title>/);
 });
+
+test("phone compositions: stage height per composition", async () => {
+  const { stageHeight } = await import("../kit/phone.js");
+  assert.equal(stageHeight(1, 586.4, 0.5, 96), 586);
+  assert.equal(stageHeight(2, 586, 0.5, 96), 293);
+  assert.equal(stageHeight(2, 586, 2, 96), 527); // split clamped to 0.9
+  assert.equal(stageHeight(3, 586, 0.5, 96), 96);
+  assert.equal(stageHeight(3, 60, 0.5, 96), 60);
+  assert.equal(stageHeight(2, -10, 0.5, 96), 0);
+});

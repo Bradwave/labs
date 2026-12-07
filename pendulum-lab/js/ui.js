@@ -46,10 +46,16 @@ export function afterLayer(k,on){
 }
 export function syncLayers(){
   $$('[data-ly]').forEach(b=>{const on=b.dataset.ly.split(',').every(k=>LY[k]);b.setAttribute('aria-pressed',on);b.classList.toggle('on',on);});
-  $('#ebars').hidden=!LY.energy;updateReadout(cur());
+  $('#ebars').hidden=!LY.energy;updateReadout(cur());syncChanged();
 }
 
-export function syncG(){$$('[data-g]').forEach(b=>{const v=VARS.find(q=>q.k===b.dataset.g);b.hidden=!vAv(v);b.classList.toggle('on',gSel.has(b.dataset.g));});$('#gchips').classList.toggle('dim',G.mode==='phase');}
+// phone header of the Graphs page: the chosen quantities as a legend and the window; tap to choose
+export function syncGHead(){const lg=$('#gLg');if(!lg)return;
+  // the graphs below carry their own titles: the header only says how many and their colours
+  const sel=VARS.filter(v=>gSel.has(v.k)&&vAv(v));
+  lg.innerHTML=G.mode==='phase'?`<span>${t('g.phase')}</span>`:`<span>${sel.map(v=>`<i style="background:var(--${v.c})"></i>`).join('')}<span class="gn">${t(sel.length===1?'g.n1':'g.nn',{n:sel.length})}</span></span>`;
+  $('#gWinL').textContent=G.mode==='phase'?'':G.win+' s';}
+export function syncG(){$$('[data-g]').forEach(b=>{const v=VARS.find(q=>q.k===b.dataset.g);b.hidden=!vAv(v);b.classList.toggle('on',gSel.has(b.dataset.g));});$('#gchips').classList.toggle('dim',G.mode==='phase');syncGHead();}
 
 export const kFromR=v=>5*Math.pow(400,v/100),rFromK=k=>100*Math.log(k/5)/Math.log(400);
 export const fFromR=v=>.05*Math.pow(800,v/100),rFromF=f=>100*Math.log(f/.05)/Math.log(800);
@@ -78,7 +84,10 @@ for(const b of $$('[data-ic]'))b.insertAdjacentHTML('afterbegin',icon(b.dataset.
 $('#playBtn').onclick=()=>setPlaying(!S.playing);
 $('#stepBtn').onclick=()=>{setPlaying(false);const n=40,h=.02/n;let A;for(let i=0;i<n;i++){A=step(h);if(P.liquid==='simple')fluidStep(h,A[0].geff);S.samp+=h;if(S.samp>=.01){S.samp=0;sample(A);}}if(P.liquid==='particles')liquidAdvance(.02,A[0].geff);};
 $('#resetBtn').onclick=()=>{resetToRelease();toast(t('t.reset'));};
-segBind('#speedSeg',v=>{S.speed=+v;});
+segBind('#speedSeg',v=>{S.speed=+v;syncSpeed();});
+// phone dock: one button that cycles the same four speeds (the segmented control does not fit in one row)
+$('#speedBtn').onclick=()=>{const vs=$$('#speedSeg button').map(b=>+b.dataset.v),i=vs.indexOf(S.speed);S.speed=vs[(i+vs.length-1)%vs.length];segSet('#speedSeg',S.speed);syncSpeed();};
+syncSpeed();
 segBind('#viewSeg',v=>setView(v));
 // layers: show list, quick chips, graph chips
 buildLists();
@@ -86,7 +95,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-ly]');if(!
 // tabs
 $$('.tab').forEach(tb=>tb.onclick=()=>{$$('.tab').forEach(x=>{x.classList.toggle('on',x===tb);x.setAttribute('aria-selected',x===tb);});$$('.tabpane').forEach(p=>p.hidden=p.id!=='pane-'+tb.dataset.tab);resize();});
 // graphs controls
-segBind('#gMode',v=>{G.mode=v;syncG();});segBind('#gWin',v=>{G.win=+v;});
+segBind('#gMode',v=>{G.mode=v;syncG();});segBind('#gWin',v=>{G.win=+v;syncGHead();});
+$('#gHead').onclick=()=>{const on=$('#pane-graphs').classList.toggle('choosing');$('#gHead').setAttribute('aria-expanded',on);};
 $('#csvBtn').onclick=async()=>{
   const txt=csv(),ta=$('#csvOut');
   try{await navigator.clipboard.writeText(txt);toast(t('t.copied',{n:DATA.t.length}));ta.hidden=true;}
@@ -119,13 +129,36 @@ segBind('#modelSeg',v=>setModel(v));
 const num=(id,d=0)=>{const v=parseNum($(id).value);return Number.isNaN(v)?d:v;};
 $('#relBtn').onclick=()=>{const th=num('#th0'),v=num('#v0'),tb=num('#thB');if(S.view!=='lab')setView('lab');releaseAngle(clamp(th,-180,180),clamp(v,-30,30),clamp(tb,-180,180));};
 $('#dMatch').onclick=()=>{P.dF=f0();syncBinds();toast(t('t.match',{f:nf(P.dF,3)}));};
-$('#dRes').onclick=()=>{if(!LY.drive){LY.drive=true;afterLayer('drive',true);}P.dDir='h';segSet('#dSeg','h');P.dA=.01;P.dF=f0();P.c=0;P.b=0;P.beta=0;syncBinds();syncLayers();syncG();releaseAngle(0,0,0);toast(t('t.res'));};
-$('#dKap').onclick=()=>{if(!LY.drive){LY.drive=true;afterLayer('drive',true);}setModel('rod');P.dDir='v';segSet('#dSeg','v');P.dA=.05;P.dF=30;P.beta=0;syncBinds();syncLayers();syncG();releaseAngle(165,0,0);toast(t('t.kap'));};
+// presets: each starts from the simple pendulum (no friction, no driven support, no pendulum B, rigid rod)
+const basePreset=()=>{if(S.view!=='lab')setView('lab');if(LY.two){LY.two=false;afterLayer('two',false);}if(LY.drive){LY.drive=false;afterLayer('drive',false);}P.c=0;P.b=0;P.beta=0;if(P.model!=='rod')setModel('rod');};
+const PRESETS={
+  simple:()=>{releaseAngle(40,0,0);toast(t('t.simple'));},
+  damped:()=>{P.b=.2;releaseAngle(40,0,0);toast(t('t.damped'));},
+  res:()=>{LY.drive=true;afterLayer('drive',true);P.dDir='h';segSet('#dSeg','h');P.dA=.01;P.dF=f0();releaseAngle(0,0,0);toast(t('t.res'));},
+  kap:()=>{LY.drive=true;afterLayer('drive',true);P.dDir='v';segSet('#dSeg','v');P.dA=.05;P.dF=30;releaseAngle(165,0,0);toast(t('t.kap'));},
+  two:()=>{LY.two=true;afterLayer('two',true);P.coupled=true;segSet('#cpSeg','spring');releaseAngle(40,0,0);toast(t('t.two'));}
+};
+$('#presets').onclick=e=>{const b=e.target.closest('[data-pre]');if(!b)return;basePreset();PRESETS[b.dataset.pre]();syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
+// changed chips: what is not at its default, each with a ✕ that puts it back
+$('#changed').onclick=e=>{const b=e.target.closest('[data-chg]');if(!b)return;CHG.find(c=>c[0]===b.dataset.chg)[3]();syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
+$('#pane-setup').addEventListener('input',syncChanged);
+// More settings
+$('#moreBtn').onclick=()=>{const box=$('#moreBox'),open=box.hidden;box.hidden=!open;$('#moreBtn').setAttribute('aria-expanded',open);};
 // keys (the info dialog and settings menu come from the kit)
 const info=$('#info');
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||info.open||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='Space'){if(e.target.closest('button'))return;e.preventDefault();setPlaying(!S.playing);}else if(e.key==='r'||e.key==='R')resetToRelease();else if(e.key==='v'||e.key==='V')setView(S.view==='lab'?'ball':'lab');});
 }
+export function syncSpeed(){const b=$('#speedBtn'),on=$$('#speedSeg button').find(x=>+x.dataset.v===S.speed);b.textContent=on?on.textContent:S.speed+'×';b.setAttribute('aria-label',t('speed')+': '+b.textContent);b.title=t('speed');}
+const CHG=[
+  ['c',()=>P.c>0,()=>nf(P.c,3,'kg/m'),()=>{P.c=0;}],
+  ['b',()=>P.b>0,()=>nf(P.b,2,'kg/s'),()=>{P.b=0;}],
+  ['beta',()=>P.beta>0&&P.model==='rod',()=>nf(P.beta,3,'N·m·s'),()=>{P.beta=0;}],
+  ['drive',()=>LY.drive,()=>'',()=>{LY.drive=false;afterLayer('drive',false);}],
+  ['two',()=>LY.two,()=>'',()=>{LY.two=false;afterLayer('two',false);}]
+];
+export function syncChanged(){const el=$('#changed');if(!el)return;
+  el.innerHTML=CHG.filter(c=>c[1]()).map(([k,,v])=>{const l=t('chg.'+k),x=t('chg.off',{x:l}),val=v();return `<span class="chg">${l}${val?` <b>${val}</b>`:''}<button type="button" data-chg="${k}" aria-label="${x}" title="${x}">${icon('close')}</button></span>`;}).join('');}
 export function syncPlanet(){const s=$('#gSel');const m=[...s.options].find(o=>o.value!==''&&Math.abs(+o.value-P.g)<1e-9);s.value=m?m.value:'';}
 // called when the language changes: rebuild generated labels, refresh values
-export function relabel(){buildLists();syncLayers();syncG();syncSetup();updateHint();syncBinds();setPlaying(S.playing);}
+export function relabel(){buildLists();syncChanged();syncSpeed();syncLayers();syncG();syncSetup();updateHint();syncBinds();setPlaying(S.playing);}

@@ -111,7 +111,6 @@
 .readout {
   left: 10px;
   right: auto;
-  border-width: 2px;
   font-size: 11.5px;
   line-height: 1.5;
   padding: 6px 9px;
@@ -134,20 +133,13 @@
   height: 128px;
   inset: 10px 10px auto auto;
   background: var(--surface);
-  border: 2px solid var(--ink);
+  border: 1.5px solid var(--ink);
   pointer-events: none;
 }
 
 /* quick toggles under the stage: chips with a small arrow in the quantity's colour */
 .quick {
-  display: flex;
-  gap: 6px;
   padding: 8px 10px;
-  flex: none;
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.quick .lg {
   flex: none;
 }
 .lg .vs {
@@ -230,7 +222,7 @@
   width: 100%;
   height: 300px;
   display: block;
-  border: 2px solid var(--ink);
+  border: 1.5px solid var(--ink);
   background: var(--surface);
   touch-action: pan-y;
 }
@@ -286,6 +278,85 @@
   #gcv {
     height: 220px;
   }
+}
+/* Graphs page: graph first. One header row (legend of the chosen quantities and the window) folds the chooser.
+   On phones the graph fills the visible panel; the period table and the CSV are below, reached in full screen */
+.ghead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  margin: -4px 0 8px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.ghead .glg {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+}
+.ghead .glg span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.ghead .glg .gn {
+  margin-left: 2px;
+}
+.ghead .glg i {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+}
+.ghead .gwl {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ghead .ki {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  transition: transform 0.15s;
+}
+#pane-graphs.choosing .ghead .ki {
+  transform: rotate(180deg);
+}
+html.kit-comp #pane-graphs {
+  container-type: size;
+}
+#pane-graphs:not(.choosing) .gtop,
+#pane-graphs:not(.choosing) .gchips {
+  display: none;
+}
+html.kit-comp #gcv {
+  height: max(150px, calc(100cqh - 46px));
+}
+/* the phone dock: the four speeds become one button that cycles them, so the dock fits in one row */
+#speedBtn {
+  display: none;
+  min-width: 52px;
+}
+html.kit-comp #speedBtn {
+  display: inline-flex;
+  justify-content: center;
+}
+html.kit-comp #speedSeg {
+  display: none;
+}
+/* Edit: the stage is a monitor, the energy bars would cover it */
+html.kit-comp[data-comp="edit"] #ebars {
+  display: none;
 }
 @media (max-height: 600px) and (orientation: landscape) {
   .quick {
