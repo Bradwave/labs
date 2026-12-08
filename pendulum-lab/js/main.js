@@ -12,7 +12,7 @@ import { draw } from './render.js';
 import { LY, P, S } from './state.js';
 import { initUI, relabel, setModel, syncG, syncLayers, syncSetup, updateHint } from './ui.js';
 import { TAU, clamp } from './util.js';
-import { initView, readColors, resize } from './view.js';
+import { initView, readColors, resize, setOnResized } from './view.js';
 
 // ---------- main loop ----------
 let last=performance.now(),uiAcc=0;
@@ -45,6 +45,7 @@ function frame(now){
 export const VERSION='2.0.0';
 initKit({slug:'pendulum-lab',name:'Pendulum Lab',version:VERSION,strings:STRINGS});
 onLang(()=>{relabel();updatePeriod();updateReadout(cur());});
+setOnResized(()=>{draw(cur());drawGraph();});
 initView();initInteraction();initUI();
 readColors();resize();setModel('rod');syncLayers();syncG();syncSetup();updateHint();
 document.fonts&&document.fonts.ready.then(()=>{resize();});

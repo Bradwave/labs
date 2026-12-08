@@ -11,7 +11,7 @@
 // The app bar is hidden: the gear (the kit's .kit-mini copy) ends the tab row and the menu carries the name and About.
 // Layout: .layout > .stage (toolbar, stage element, extras such as quick chips) and .panel (.tabs, .tabpane…). In a
 // composition the toolbar becomes the dock at the bottom and never moves; only the boundary between stage and panel does.
-import { getLang, onLang, store } from "./kit.js";
+import { getLang, onLang, sound, store } from "./kit.js";
 
 const STR = {
   it: { monitor: "Torna all'esperimento", close: "Chiudi il pannello", full: "Pannello a schermo intero", exit: "Riduci il pannello" },
@@ -59,7 +59,7 @@ export function initCompositions(options = {}) {
   const mon = document.createElement("button");
   mon.type = "button";
   mon.className = "kit-monitor";
-  mon.innerHTML = "<span></span>";
+  mon.innerHTML = `<span>${SHRINK}</span>`;
   stage.append(mon);
   // the full-screen button ends the tab row, above the panel's top-right corner (hidden in Watch: no panel to enlarge)
   const maxBtn = document.createElement("button");
@@ -73,7 +73,7 @@ export function initCompositions(options = {}) {
   const openPane = () => [...layout.querySelectorAll(".tabpane")].find((p) => !p.hidden);
   const px = (v) => parseFloat(v) || 0;
   const label = () => {
-    mon.querySelector("span").textContent = str().monitor;
+    mon.title = str().monitor;
     mon.setAttribute("aria-label", str().monitor);
     for (const b of tabBtns) b.title = active && pos > 1 && b === openTab() ? str().close : "";
     const l = pos === 3 ? str().exit : str().full;
@@ -133,6 +133,7 @@ export function initCompositions(options = {}) {
   // up pushes history entries so that Back steps down; down by our own controls pops them
   function go(p) {
     if (!active || p === pos) return;
+    sound(p > pos ? "open" : "close");
     if (p > pos) {
       for (let i = pos + 1; i <= p; i++) {
         history.pushState({ kitComp: i }, "");

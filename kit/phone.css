@@ -58,12 +58,19 @@ html.kit-comp .layout > .panel > .tabpane {
   min-height: 0;
 }
 
-/* Watch: no panel; the tabs stand on its top edge like closed folders */
+/* Watch: no panel and no line under the tabs; they close into a row of their own above the bottom edge */
 html.kit-comp[data-comp="watch"] .layout > .panel > .tabpane {
   padding-block: 0;
-  border-width: 2px 0 0;
+  border-width: 0;
   box-shadow: none;
   overflow: hidden;
+  visibility: hidden;
+}
+html.kit-comp[data-comp="watch"] .layout > .panel > .tabs {
+  margin-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+}
+html.kit-comp[data-comp="watch"] .tab {
+  border-bottom: 2px solid var(--ink);
 }
 html.kit-comp[data-comp="watch"] .tab.on,
 html.kit-comp[data-comp="watch"] .tab[aria-selected="true"] {
@@ -120,14 +127,21 @@ html.kit-comp[data-comp="edit"] .kit-monitor {
   background: transparent;
   cursor: pointer;
 }
+/* the monitor's mark: the same shrink icon as the button in the tab row, in the corner (the label is for screen readers) */
 .kit-monitor span {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
+  right: 6px;
+  bottom: 6px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
   background: var(--ink);
   color: var(--surface);
-  padding: 4px 8px;
-  font: 700 11.5px/1.2 "Space Mono", ui-monospace, monospace;
+}
+.kit-monitor .ki {
+  width: 16px;
+  height: 16px;
 }
 
 html.kit-comp-instant .kit-comp-stage {

@@ -121,13 +121,14 @@
         <div class="ctl"><label for="dFR"><span data-i18n="p.dF">Frequenza f</span> <b id="dFL"></b></label><input type="range" id="dFR" min="0" max="100" step="0.1"></div>
         <div class="row"><button class="btn" id="dMatch" type="button" data-ic="sliders"><span data-i18n="btn.match">Porta a f₀</span></button></div>
       </div>
-      <p class="note" data-i18n="note.drive"></p>
 
       <h3 class="grp" data-i18n="grp.liquid">Liquido nella pallina</h3>
       <button class="tg" type="button" data-ly="fluid"><span class="sw dot" style="background:var(--liquid)"></span><span class="txt"><span data-i18n="tg.fluid">Riempi la pallina di liquido</span><small data-i18n="tg.fluidHint"></small></span><span class="box"></span></button>
+      <div id="fluidBox">
       <div class="ctl"><label><span data-i18n="p.lq">Modello del liquido</span></label><div class="seg small" id="lqSeg" role="group"><button type="button" data-v="simple" class="on" data-i18n="lq.simple">Superficie</button><button type="button" data-v="particles" data-i18n="lq.particles">Particelle 2D</button></div></div>
       <div class="ctl"><label for="fillR"><span data-i18n="p.fill">Livello di riempimento</span> <b id="fillL"></b></label><input type="range" id="fillR" min="0.1" max="0.9" step="0.05"></div>
       <div class="ctl" id="zCtl"><label for="zR"><span id="zName" data-i18n="p.zeta">Smorzamento delle onde</span> <b id="zL"></b></label><input type="range" id="zR" min="0.02" max="0.8" step="0.01"></div>
+      </div>
 
       <h3 class="grp" data-i18n="grp.two">Secondo pendolo</h3>
       <button class="tg" type="button" data-ly="two"><span class="sw dot" style="background:var(--ball2)"></span><span class="txt"><span data-i18n="tg.two">Aggiungi il pendolo B</span><small data-i18n="tg.twoHint"></small></span><span class="box"></span></button>
@@ -146,7 +147,6 @@
         <label class="num" id="thBWrap"><span>θ<sub>B</sub></span><input type="text" id="thB" value="0" data-step="1" data-min="-180" data-max="180"><span class="unit">°</span></label>
         <button class="btn primary" id="relBtn" type="button" data-ic="launch"><span data-i18n="btn.release">Lancia</span></button>
       </div>
-      <p class="note" data-i18n="note.release"></p>
       </div>
     </div>
   </aside>

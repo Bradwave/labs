@@ -5,9 +5,9 @@ import { FL, fluidStep, liquidAdvance } from './fluid.js';
 import { releaseAngle, rescaleE, resetToRelease, setAngle } from './interaction.js';
 import { G, csv, updateReadout } from './panels.js';
 import { cur, enterPolar, step, syncCart } from './physics.js';
-import { LY, Lp, P, PEN, S } from './state.js';
+import { LY, Lp, P, PEN, S, coupled } from './state.js';
 import { $, $$, TAU, clamp, nf } from './util.js';
-import { t, toast, icon, parseNum } from '../../kit/kit.js';
+import { t, toast, icon, parseNum, sound } from '../../kit/kit.js';
 import { cam, cv, resize } from './view.js';
 
 // ---------- UI wiring ----------
@@ -27,13 +27,15 @@ export const SHOW=[
   ['sh.sensors',[['phone','acc'],['phoneG','acc']]],
   ['sh.display',[['fluid','liquid'],['readout','ink'],['energy','vel'],['ropeColor','ten'],['grid','muted']]]
 ];
+// rows that are not a quantity drawn in a colour get no swatch (an empty slot keeps the column)
+const NOSW=new Set(['readout','energy','ropeColor','grid','rotate','pairs','values','polygon']);
 export const DOT=new Set(['trail','values','pairs','rotate','fluid','readout','energy','ropeColor','grid','speed','polygon','phone','phoneG']);
 export const QUICK=[['vel','q.vel','vel'],['acc','q.acc','acc'],['W,R,D,S','q.forces','ten'],['decomp','q.decomp','ink'],['polygon','q.polygon','ink'],['ropeEnds,support,earth','q.third','wt'],['app','q.app','app'],['fluid','q.fluid','liquid'],['phone','q.phone','acc'],['energy','q.energy','vel'],['trail','q.trail','muted']];
 const hasKey=k=>t(k)!==k;
 // lists rebuilt on start and on every language change
 export function buildLists(){
   $('#showList').innerHTML=SHOW.map(([g,items])=>`<h3 class="grp">${t(g)}</h3>`+items.map(([k,c])=>
-    `<button class="tg" type="button" data-ly="${k}"><span class="sw${DOT.has(k)?' dot':''}" style="${DOT.has(k)?`background:var(--${c})`:`color:var(--${c})`}"></span><span class="txt">${t('ly.'+k)}${hasKey('ly.'+k+'.s')?`<small>${t('ly.'+k+'.s')}</small>`:''}</span><span class="box"></span></button>`).join('')).join('');
+    `<button class="tg" type="button" data-ly="${k}"><span class="sw${NOSW.has(k)?' none':DOT.has(k)?' dot':''}" style="${NOSW.has(k)?'':DOT.has(k)?`background:var(--${c})`:`color:var(--${c})`}"></span><span class="txt">${t('ly.'+k)}${hasKey('ly.'+k+'.s')?`<small>${t('ly.'+k+'.s')}</small>`:''}</span><span class="box"></span></button>`).join('')).join('');
   $('#quick').innerHTML=QUICK.map(([k,l,c])=>`<button class="lg" type="button" data-ly="${k}" style="color:var(--${c})"><span class="vs"></span><span style="color:var(--ink)">${t(l)}</span></button>`).join('');
   $('#gchips').innerHTML=VARS.map(v=>`<button class="lg" type="button" data-g="${v.k}"><i style="background:var(--${v.c})"></i>${vl(v)}</button>`).join('');
   $$('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;if(gSel.has(k))gSel.delete(k);else{const n=VARS.filter(v=>gSel.has(v.k)&&vAv(v)).length;if(n>=5){toast(t('t.max5'));return;}gSel.add(k);}syncG();});
@@ -44,8 +46,12 @@ export function afterLayer(k,on){
   if(k==='fluid'&&on)FL.ok=false;
   if(k==='phone'||k==='two'||k==='drive')syncG();
 }
+// a layer that cannot show in the current view or setup is faded (still switchable: it shows once it applies)
+const LAB_ONLY=new Set(['vel','acc','accComp','net','earth']),BALL_ONLY=new Set(['app','appComp','frameAcc','geff','rotate']);
+const lyAv=k=>LAB_ONLY.has(k)?S.view==='lab':BALL_ONLY.has(k)?S.view==='ball':k==='S'?coupled():k==='phoneG'?LY.phone:true;
 export function syncLayers(){
-  $$('[data-ly]').forEach(b=>{const on=b.dataset.ly.split(',').every(k=>LY[k]);b.setAttribute('aria-pressed',on);b.classList.toggle('on',on);});
+  $$('[data-ly]').forEach(b=>{const ks=b.dataset.ly.split(','),on=ks.every(k=>LY[k]);b.setAttribute('aria-pressed',on);b.classList.toggle('on',on);b.classList.toggle('na',!ks.some(lyAv));});
+  syncSetup();
   $('#ebars').hidden=!LY.energy;updateReadout(cur());syncChanged();
 }
 
@@ -70,9 +76,10 @@ export function setModel(m){
 }
 export function syncSetup(){
   $('#modelNote').textContent=t('note.'+P.model);$('#kCtl').hidden=P.model!=='elastic';
-  $('#betaCtl').classList.toggle('dim',P.model!=='rod');
-  $('#driveBox').classList.toggle('dim',!LY.drive);
-  $('#twoBox').classList.toggle('dim',!LY.two);$('#kapCtl').hidden=!P.coupled;$('#thBWrap').hidden=!LY.two;
+  // what does not apply is hidden, not explained: pivot friction only for the rod, a switch's settings only when it is on
+  $('#betaCtl').hidden=P.model!=='rod';
+  $('#driveBox').hidden=!LY.drive;$('#fluidBox').hidden=!LY.fluid;
+  $('#twoBox').hidden=!LY.two;$('#kapCtl').hidden=!P.coupled;$('#thBWrap').hidden=!LY.two;
   const z=$('#zName');z.dataset.i18n=P.liquid==='simple'?'p.zeta':'p.visc';z.textContent=t(z.dataset.i18n);
 }
 export const f0=()=>P.g>0?Math.sqrt(P.g/P.L)/TAU:.5;
@@ -138,7 +145,7 @@ const PRESETS={
   kap:()=>{LY.drive=true;afterLayer('drive',true);P.dDir='v';segSet('#dSeg','v');P.dA=.05;P.dF=30;releaseAngle(165,0,0);toast(t('t.kap'));},
   two:()=>{LY.two=true;afterLayer('two',true);P.coupled=true;segSet('#cpSeg','spring');releaseAngle(40,0,0);toast(t('t.two'));}
 };
-$('#presets').onclick=e=>{const b=e.target.closest('[data-pre]');if(!b)return;basePreset();PRESETS[b.dataset.pre]();syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
+$('#presets').onclick=e=>{const b=e.target.closest('[data-pre]');if(!b)return;basePreset();PRESETS[b.dataset.pre]();sound('done');syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
 // changed chips: what is not at its default, each with a ✕ that puts it back
 $('#changed').onclick=e=>{const b=e.target.closest('[data-chg]');if(!b)return;CHG.find(c=>c[0]===b.dataset.chg)[3]();syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
 $('#pane-setup').addEventListener('input',syncChanged);

@@ -95,6 +95,51 @@ textarea {
   font-family: inherit;
   color: inherit;
 }
+/* no grey-blue flash on tap: pressed states below give the touch feedback, and :focus-visible keeps the keyboard ring */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: none) {
+  :is(.tab, .lg, .seg button, .menu .mitem, .more, .chg button, .tg):active {
+    background: color-mix(in srgb, var(--ink) 12%, var(--surface));
+  }
+}
+/* chips and segments press in like the buttons do */
+:is(.lg, .seg button, .presets .btn):active {
+  transform: translate(1px, 1px);
+}
+/* the wordmark's tiles jiggle (kit.js sets .jiggle): each tile hops and tilts, one after the other */
+@media (prefers-reduced-motion: no-preference) {
+  .word.jiggle span {
+    animation: kit-jiggle 0.5s cubic-bezier(0.34, 1.6, 0.64, 1) both;
+  }
+  .word.jiggle span:nth-child(2n) {
+    --tilt: -9deg;
+  }
+  .word.jiggle span:nth-child(1) { animation-delay: 0s; }
+  .word.jiggle span:nth-child(2) { animation-delay: 0.04s; }
+  .word.jiggle span:nth-child(3) { animation-delay: 0.08s; }
+  .word.jiggle span:nth-child(4) { animation-delay: 0.12s; }
+  .word.jiggle span:nth-child(5) { animation-delay: 0.16s; }
+  .word.jiggle span:nth-child(6) { animation-delay: 0.2s; }
+  .word.jiggle span:nth-child(7) { animation-delay: 0.24s; }
+  .word.jiggle span:nth-child(8) { animation-delay: 0.28s; }
+  .word.jiggle span:nth-child(n + 9) { animation-delay: 0.32s; }
+}
+@keyframes kit-jiggle {
+  40% {
+    transform: translateY(-5px) rotate(var(--tilt, 9deg));
+  }
+  100% {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-toast,
+  .tg .box::after {
+    transition: none;
+  }
+}
 :focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
@@ -496,7 +541,7 @@ textarea {
   width: 12px;
   height: 12px;
   background: var(--ink);
-  transition: left 0.15s ease-out;
+  transition: left 0.22s cubic-bezier(0.34, 1.9, 0.64, 1); /* the knob snaps past and back */
 }
 .tg[aria-pressed="true"] .box {
   background: var(--accent);
@@ -712,6 +757,11 @@ input.field[aria-invalid="true"] {
   opacity: 0.35;
   pointer-events: none;
 }
+/* not available in the current view or setup: faded but still switchable, so it shows once it applies */
+.lg.na,
+.tg.na {
+  opacity: 0.4;
+}
 .lg .sw {
   width: 14px;
   height: 4px;
@@ -802,7 +852,7 @@ input.field[aria-invalid="true"] {
   gap: 10px;
   width: 100%;
   min-height: 44px;
-  margin-top: 10px;
+  margin-top: 22px; /* a section break, like the space before a group title */
   padding: 8px 0;
   border: 0;
   border-top: 2px solid var(--ink);
@@ -975,27 +1025,31 @@ h3.grp:first-child {
 }
 
 /* ---------- toast ---------- */
+/* a sticker slapped on the page: yellow, hard shadow, a little crooked, it pops in */
 .kit-toast {
   position: fixed;
   top: calc(12px + env(safe-area-inset-top, 0px));
   left: 50%;
-  transform: translate(-50%, -8px);
-  background: var(--ink);
-  color: var(--surface);
+  transform: translate(-50%, -14px) rotate(-6deg) scale(0.8);
+  background: var(--tile2);
+  color: #111;
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
   padding: 8px 12px;
   font-size: 12px;
+  font-weight: 700;
   opacity: 0;
   pointer-events: none;
   transition:
-    opacity 0.25s ease-out,
-    transform 0.25s ease-out;
+    opacity 0.15s ease-out,
+    transform 0.32s cubic-bezier(0.34, 1.7, 0.64, 1);
   max-width: min(88vw, 520px);
   text-align: center;
   z-index: 50;
 }
 .kit-toast.show {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translate(-50%, 0) rotate(-1.5deg);
 }
 
 /* ---------- menu (settings) ---------- */
@@ -1236,6 +1290,14 @@ kbd {
     max-width: none;
     max-height: 75dvh;
     overflow: auto;
+  }
+  /* the sheet sits over the page: a scrim behind it shows where it starts (a tap on it closes the menu) */
+  body:has(#kitMenu:not([hidden]))::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 39;
+    background: rgba(0, 0, 0, 0.45);
   }
 }
 

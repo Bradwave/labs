@@ -12,6 +12,9 @@ const KIT_STRINGS = {
     "kit.settings": "Impostazioni",
     "kit.lang": "Lingua",
     "kit.theme": "Tema",
+    "kit.sound": "Suoni",
+    "kit.sound.on": "Attivi",
+    "kit.sound.off": "Spenti",
     "kit.theme.auto": "Auto",
     "kit.theme.light": "Chiaro",
     "kit.theme.dark": "Scuro",
@@ -33,6 +36,9 @@ const KIT_STRINGS = {
     "kit.settings": "Settings",
     "kit.lang": "Language",
     "kit.theme": "Theme",
+    "kit.sound": "Sounds",
+    "kit.sound.on": "On",
+    "kit.sound.off": "Off",
     "kit.theme.auto": "Auto",
     "kit.theme.light": "Light",
     "kit.theme.dark": "Dark",
@@ -88,6 +94,8 @@ const ICONS = {
   ball: '<circle cx="12" cy="12" r="8"/><circle class="f" cx="12" cy="12" r="2.5"/>',
   impact: '<path d="M3 21h18"/><rect x="9" y="11" width="6" height="6"/><path d="M12 3v5M9 6l3 2 3-2"/>',
   image: '<rect x="3" y="4" width="18" height="16"/><path d="M3 17l5-5 4 4 3-3 6 6"/><rect class="f" x="14" y="7" width="3" height="3"/>',
+  sound: '<path class="f" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  mute: '<path class="f" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l5 6M21 9l-5 6"/>',
   help: '<rect x="3" y="3" width="18" height="18"/><path d="M9 9.5a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V15"/><rect class="f" x="10.75" y="16.5" width="2.5" height="2.5"/>',
 };
 export function icon(name, cls = "ki") {
@@ -439,6 +447,10 @@ function renderMenu() {
     ["light", t("kit.theme.light"), "light"],
     ["dark", t("kit.theme.dark"), "dark"],
   ])}</div>`;
+  html += `<div class="mrow">${icon(soundOn() ? "sound" : "mute")}<span>${t("kit.sound")}</span>${seg("sound", soundOn() ? "on" : "off", [
+    ["on", t("kit.sound.on"), "sound"],
+    ["off", t("kit.sound.off"), "mute"],
+  ])}</div>`;
   const items = cfg.menu.filter((it) => !it.hidden || !it.hidden());
   if (items.length) {
     html += '<div class="msep" role="separator"></div>';
@@ -533,6 +545,11 @@ function setupHeader() {
     if (!el) return;
     if (el.dataset.kitLang) return setLang(el.dataset.kitLang);
     if (el.dataset.kitTheme) return setTheme(el.dataset.kitTheme);
+    if (el.dataset.kitSound) {
+      setSound(el.dataset.kitSound === "on");
+      renderMenu();
+      return;
+    }
     if (el.dataset.kitAbout !== undefined) {
       closeMenu();
       openInfo();
@@ -591,6 +608,117 @@ function setupPWA() {
 
 // ---------- init ----------
 // initKit({ slug, name, version, strings: { it, en }, menu: [{ icon, label, onClick, value?, hidden?, keepOpen? }] })
+// ---------- sounds: short synthesised ticks, quiet, one setting for every lab (DESIGN.md §5) ----------
+// tap: any button or tab; on / off: a switch, chip or segment turning on or off; open / close: a panel (phone.js).
+// Labs may call sound(name) for their own moments. On iOS the "ambient" audio session follows the silent switch.
+let audio = null;
+let lastSound = 0;
+const SOUND_KEY = "kit.sound";
+export function soundOn() {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== "off";
+  } catch (e) {
+    return true;
+  }
+}
+export function setSound(on) {
+  try {
+    localStorage.setItem(SOUND_KEY, on ? "on" : "off");
+  } catch (e) {}
+  if (on) sound("on");
+}
+// [wave, frequency, length, volume, delay, end frequency]: square blips and a noise clack, chiptune more than chime
+const TONES = {
+  tap: [["noise", 2400, 0.025, 0.09], ["square", 150, 0.03, 0.025, 0, 90]],
+  on: [["square", 440, 0.035, 0.03], ["square", 880, 0.06, 0.03, 0.035]],
+  off: [["square", 660, 0.035, 0.03], ["square", 330, 0.06, 0.03, 0.035]],
+  open: [["square", 392, 0.03, 0.025], ["square", 523, 0.03, 0.025, 0.03], ["square", 784, 0.06, 0.025, 0.06]],
+  close: [["square", 784, 0.03, 0.025], ["square", 523, 0.03, 0.025, 0.03], ["square", 392, 0.06, 0.025, 0.06]],
+  done: [["square", 523, 0.05, 0.025], ["square", 659, 0.05, 0.025, 0.06], ["square", 784, 0.05, 0.025, 0.12], ["square", 1047, 0.14, 0.03, 0.18]],
+};
+let noise = null;
+export function sound(name) {
+  if (!soundOn() || !TONES[name]) return;
+  lastSound = performance.now();
+  try {
+    if (!audio) {
+      if (navigator.audioSession) navigator.audioSession.type = "ambient";
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audio.state === "suspended") audio.resume();
+    const out = audio.createBiquadFilter();
+    out.type = "lowpass";
+    out.frequency.value = 3200;
+    out.connect(audio.destination);
+    const t0 = audio.currentTime + 0.005;
+    for (const [wave, f, len, vol, delay = 0, f2] of TONES[name]) {
+      const s = t0 + delay;
+      const g = audio.createGain();
+      g.gain.setValueAtTime(0, s);
+      g.gain.linearRampToValueAtTime(vol, s + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, s + len);
+      g.connect(out);
+      let src;
+      if (wave === "noise") {
+        if (!noise) {
+          noise = audio.createBuffer(1, audio.sampleRate * 0.1, audio.sampleRate);
+          const d = noise.getChannelData(0);
+          for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        }
+        src = audio.createBufferSource();
+        src.buffer = noise;
+        const bp = audio.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = f;
+        bp.Q.value = 1.2;
+        src.connect(bp).connect(g);
+      } else {
+        src = audio.createOscillator();
+        src.type = wave;
+        src.frequency.setValueAtTime(f, s);
+        if (f2) src.frequency.exponentialRampToValueAtTime(f2, s + len);
+        src.connect(g);
+      }
+      src.start(s);
+      src.stop(s + len + 0.02);
+    }
+  } catch (e) {}
+}
+// every press gets a tick, or on / off when it is a switch: read the state after the lab's own handler has run
+function setupSounds() {
+  document.addEventListener(
+    "click",
+    (e) => {
+      const el = e.target instanceof Element ? e.target.closest("button, [role=tab], summary") : null;
+      if (!el || el.disabled || el.closest("[data-kit-sound]")) return;
+      const toggle = el.hasAttribute("aria-pressed") || el.classList.contains("tg") || el.classList.contains("lg");
+      const t0 = performance.now();
+      // after the handlers: a press that opened or closed a panel already made its own sound
+      setTimeout(() => {
+        if (lastSound > t0) return;
+        if (!toggle) return sound("tap");
+        sound(el.getAttribute("aria-pressed") === "true" || el.classList.contains("on") ? "on" : "off");
+      }, 20);
+    },
+    true,
+  );
+}
+
+// the wordmark's tiles jiggle: once at start, then on hover or tap (kit.css; nothing with reduced motion)
+function setupWordmark() {
+  const jiggle = (w) => {
+    w.classList.remove("jiggle");
+    void w.offsetWidth;
+    w.classList.add("jiggle");
+  };
+  for (const w of document.querySelectorAll(".word")) {
+    w.addEventListener("pointerenter", () => jiggle(w));
+    w.addEventListener("click", () => jiggle(w));
+    w.addEventListener("animationend", (e) => e.target === w.lastElementChild && w.classList.remove("jiggle"));
+    setTimeout(() => jiggle(w), 400);
+  }
+}
+
 // tab rows: .tight when the labels do not fit on one line (kit.css then shows icons, and the label of the open tab only)
 function fitTabs(row) {
   const f = () => {
@@ -646,6 +774,8 @@ export function initKit(options = {}) {
   if (darkQuery) darkQuery.addEventListener("change", () => theme === "auto" && applyTheme());
   if (cfg.guardSliders) guardSliders();
   enhanceNumbers(document);
+  setupWordmark();
+  setupSounds();
   document.querySelectorAll(".slide").forEach(slide);
   document.querySelectorAll(".tabs").forEach(fitTabs);
   setupPWA();

@@ -9,11 +9,16 @@ export let dpr=1,W=300,H=300;
 export const C={};
 export function readColors(){const cs=getComputedStyle(document.documentElement);
   for(const k of['surface','ink','muted','accent','onaccent','gridline','wt','ten','drag','vel','acc','app','liquid','liquid2','glass','ball','ball2','spr','bg'])C[k]=cs.getPropertyValue('--'+k).trim();}
-export function resize(){dpr=window.devicePixelRatio||1;W=Math.max(60,cv.clientWidth);H=Math.max(60,cv.clientHeight);cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr);
-  eb.width=Math.round(eb.clientWidth*dpr);eb.height=Math.round(eb.clientHeight*dpr);
-  gcv.width=Math.round(gcv.clientWidth*dpr);gcv.height=Math.round(gcv.clientHeight*dpr);}
+// a canvas is cleared whenever its size is set, even to the same value: set it only when it changes, and redraw at once
+// (the resize runs after this frame's drawing, so waiting for the next frame would show a blank canvas)
+let onResized=null;
+export function setOnResized(f){onResized=f;}
+function fit(c,w,h){const a=Math.round(w*dpr),b=Math.round(h*dpr);if(c.width===a&&c.height===b)return false;c.width=a;c.height=b;return true;}
+export function resize(){dpr=window.devicePixelRatio||1;W=Math.max(60,cv.clientWidth);H=Math.max(60,cv.clientHeight);
+  const ch=[fit(cv,W,H),fit(eb,eb.clientWidth,eb.clientHeight),fit(gcv,gcv.clientWidth,gcv.clientHeight)].some(Boolean);
+  if(ch&&onResized)onResized();}
 
-export const cam={cx:0,cy:0,s:100,rot:0,labS:null,labX:null};
+export const cam={cx:0,cy:0,s:100,rot:0,labS:null,labX:null,vw:0,vh:0};
 export function rbLab(i){return clamp(9+7*Math.cbrt(Mp(i)),11,26);}
 export function rbBall(){return Math.min(W,H)*.16;}
 export function updateCam(A){
@@ -21,6 +26,8 @@ export function updateCam(A){
   let Lv=LY.two?Math.max(P.L,P.LB):P.L;
   if(P.model==='elastic')Lv=Math.max(Lv*1.25,...A.map(q=>q.r*1.05));
   const dh=LY.drive&&P.dDir==='h'?P.dA:0,dv=LY.drive&&P.dDir==='v'?P.dA:0;
+  // a new stage size (a panel opening or closing) moves the pendulum with it, without the eased zoom
+  if(cam.vw!==W||cam.vh!==H){cam.labS=null;cam.vw=W;cam.vh=H;}
   const halfW=(LY.two?P.d/2:0)+Lv+dh,sT=Math.min(.44*W/halfW,.40*H/(Lv+dv)),xT=LY.two?P.d/2:0;
   cam.labS=cam.labS==null?sT:cam.labS+(sT-cam.labS)*.08;cam.labX=cam.labX==null?xT:cam.labX+(xT-cam.labX)*.08;
   const sL=cam.labS,cyL=-.08*H/sL,sB=Math.max(sL*2.2,Math.min(W,H)*1.0/P.L);
