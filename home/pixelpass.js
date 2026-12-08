@@ -132,7 +132,11 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
         // Orthographic linear depth: exact 1-virtual-pixel foreground ink silhouette
         float depthThresh = 0.0032;
         float maxDiff = max(max(dL - d0, dR - d0), max(dU - d0, dD - d0));
-        float isSilhouette = step(depthThresh, maxDiff);
+        // A surface seen edge-on changes depth steadily from pixel to pixel (by more than the
+        // threshold when steep); a silhouette is a jump. Only a jump (a large second difference)
+        // inks, so walls seen at grazing angles do not turn into solid ink.
+        float jump = max(dL + dR - 2.0 * d0, dU + dD - 2.0 * d0);
+        float isSilhouette = step(depthThresh, maxDiff) * step(depthThresh, jump);
 
         vec3 n0 = getNormal(cUv);
         vec3 nL = getNormal(uvL);
