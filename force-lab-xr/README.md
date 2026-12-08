@@ -16,6 +16,7 @@ Part of the math and physics labs: the look and behaviour follow the shared [lab
 - **Kicks**: close your fist and snap it open with the palm toward the ball (or double-tap the trigger) for an impulse J = F·Δt; the ball's velocity jumps by Δv = J/m in the direction of the kick.
 - **9 tracks** of increasing difficulty, each about one idea (first law, speed, force across v, force against v, alternating forces with a time limit, circular motion, weight, impulse), plus a sandbox. Speed gates, a stop target, time limits, medals.
 - **Readings**: v, a, F arrows, each force separately, a split into the parts along and across v, a strobe trail, a predicted path, slow motion, low or Earth gravity and ball mass in the sandbox.
+- **Little to read at once**: the card next to the track says what the track teaches and what to do next; the options show the arrows and slow motion, everything else is behind "More options"; buttons appear only on the tracks where they can be used.
 - **Small rooms**: grab the knob under the start pad (controller grip, pinch or fist) to move and turn the whole track, resize it with the other hand, or pick a size (50–150 %) in the options; it shrinks around the start pad, so nobody has to walk. The physics does not change (a half-size track wants half-speed throws).
 
 ## Run

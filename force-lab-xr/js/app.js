@@ -37,7 +37,7 @@ export function startApp(kit) {
   const zonesByTrack = {};
   let userZones = (zonesByTrack[track.id] = []);
   let selZone = null;
-  const ui = { xr: null, options: false, gallery: null, galleryIdx: trackIdx, zoneMenu: null, msg: null, msgUntil: 0, lostAt: 0 };
+  const ui = { xr: null, options: false, gallery: null, galleryIdx: trackIdx, zoneMenu: null, more: false, msg: null, msgUntil: 0, lostAt: 0 };
   const lang = () => getLang();
   const gNow = () => (track.sandbox ? opt.g : track.g);
   const mNow = () => (track.sandbox ? opt.mass : track.mass);
@@ -417,7 +417,7 @@ export function startApp(kit) {
     let msg = ui.msg && now < ui.msgUntil ? ui.msg : track.sandbox ? t("msg.sandbox") : t("msg." + (run.state === "held" ? "held" : run.state));
     if (track.sandbox && ui.msg && now < ui.msgUntil) msg = ui.msg;
     const f = liveForces();
-    return { t: t, lang: lang(), track: track, blasts: track.maxBlasts && !track.sandbox ? { left: run.blastsLeft(), max: track.maxBlasts } : null, run: { time: run.time, next: run.next, total: track.gates.length, state: run.state }, v: V.len(liveV()), a: V.len(f.a), F: V.len(f.net), mass: mNow(), g: gNow(), best: best[track.id], msg: msg };
+    return { t: t, lang: lang(), track: track, blasts: track.maxBlasts && !track.sandbox ? { left: run.blastsLeft(), max: track.maxBlasts } : null, run: { time: run.time, next: run.next, total: track.gates.length, state: run.state }, v: V.len(liveV()), a: V.len(f.a), F: V.len(f.net), mass: mNow(), g: gNow(), best: best[track.id], msg: msg, vec: opt.vec };
   }
   function liveV() { return run.state === "held" && held ? held.est.velocity(performance.now(), held.kind) : run.ball.v; }
   const ZERO = { net: [0, 0, 0], a: [0, 0, 0], zone: [0, 0, 0], band: [0, 0, 0], weight: [0, 0, 0] };
@@ -428,13 +428,14 @@ export function startApp(kit) {
   }
 
   // ---------- messaggi ----------
-  function say(s, ms) { ui.msg = s; ui.msgUntil = performance.now() + (ms || 2200); toast(s); }
+  // quiet: solo nel quadro (eventi di routine: via, porta passata), senza avviso sopra la scena
+  function say(s, ms, quiet) { ui.msg = s; ui.msgUntil = performance.now() + (ms || 2200); if (!quiet) toast(s); }
   let toastT = 0;
   function toast(s) { if (ui.xr) return; const el = $("toast"); el.textContent = s; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2000); }
   function handleEvents() {
     while (run.events.length) {
       const e = run.events.shift();
-      if (e.type === "gate") { say(t("ev.gate", { n: e.gate + 1 }), 900); buzzAll(0.5, 40); }
+      if (e.type === "gate") { say(t("ev.gate", { n: e.gate + 1 }), 900, true); buzzAll(0.5, 40); }
       else if (e.type === "done") {
         say(t("ev.done", { t: X.num(e.time, 2, lang()) }) + " " + ["", "🥉", "🥈", "🥇"][e.medal], 5000); buzzAll(0.9, 160);
         if (best[track.id] == null || e.time < best[track.id]) { best[track.id] = e.time; store.setJSON("best", best); syncDom(); }
@@ -443,7 +444,7 @@ export function startApp(kit) {
       else if (e.type === "timeUp") say(t("ev.timeUp"));
       else if (e.type === "void") say(t("ev.void"));
       else if (e.type === "notStart") say(t("ev.notStart"));
-      else if (e.type === "launch") say(t("ev.launch"), 700);
+      else if (e.type === "launch") say(t("ev.launch"), 700, true);
       else if (e.type === "blast") { say(t("ev.blast", { dv: X.num(P.BLAST.J / run.ball.m, 2, lang()), n: e.left }), 1400); kickVis = { J: e.J, vBefore: e.vBefore, until: performance.now() + 1200 }; }
       else if (e.type === "noBlast") say(t("ev.noBlast"));
       else if (e.type === "noBlastsLeft") say(t("ev.noBlastsLeft"));
@@ -464,6 +465,7 @@ export function startApp(kit) {
     else if (k === "g") opt.g = +v;
     else if (k === "mass") { opt.mass = +v; if (track.sandbox) run.ball.m = opt.mass; }
     else if (k === "lang") setLang(v);
+    else if (k === "more") ui.more = !ui.more;
     else if (k === "close") ui.options = false;
     else if (k === "options") { ui.options = !ui.options; ui.gallery = null; }
     else if (k === "exit") { if (xrSession) xrSession.end(); }
@@ -952,7 +954,7 @@ export function startApp(kit) {
   // ---------- pagina: elenco piste, opzioni su canvas, pulsanti ----------
   const optcv = $("optcv");
   function drawOptCanvas() {
-    const L = X.buildOptions({ t, lang: lang(), opt, sandbox: !!track.sandbox, xr: null, scale: stage.scale.x });
+    const L = X.buildOptions({ t, lang: lang(), opt, sandbox: !!track.sandbox, xr: null, scale: stage.scale.x, more: ui.more, zones: userZones.length });
     optcv.width = L.W; optcv.height = L.H; optcv._layout = L;
     X.draw(optcv.getContext("2d"), L, null, null, C);
   }
@@ -974,9 +976,20 @@ export function startApp(kit) {
       b.onclick = () => loadTrack(i);
       list.append(b);
     });
+    // barra: solo i pulsanti che servono su questa pista
+    $("zoneBtn").hidden = track.maxZones === 0;
     $("zoneBtn").disabled = userZones.length >= track.maxZones;
-    $("delZoneBtn").disabled = !selZone || selZone.locked;
+    $("delZoneBtn").hidden = !selZone || selZone.locked;
     drawOptCanvas();
+    syncHint();
+  }
+  // suggerimento sotto la scena: una cosa sola, quella che serve adesso (i comandi della vista stanno nelle informazioni)
+  const hintEl = $("hint");
+  function syncHint() {
+    const idle = run.state === "ready" || run.state === "held";
+    const key = !idle ? "" : track.band ? "hint.band" : track.maxBlasts && !track.sandbox ? "hint.blast" : userZones.length ? "hint.tip" : track.maxZones ? "hint.zone" : track.g ? "hint.shift" : "hint.throw";
+    const s = key ? t(key) : "";
+    if (hintEl.textContent !== s) hintEl.textContent = s;
   }
   $("retryBtn").onclick = () => retry();
   $("zoneBtn").onclick = () => addZone();
@@ -989,12 +1002,13 @@ export function startApp(kit) {
   const xrOk = {}, vrBtn = $("vrBtn"), arBtn = $("arBtn"), note = $("xrnote");
   function syncXrButtons() {
     for (const [m, b, key] of [["immersive-vr", vrBtn, "vr"], ["immersive-ar", arBtn, "ar"]]) {
+      b.hidden = !xrOk[m]; // un ingresso che qui non può funzionare non si mostra (lo spiega la nota sotto la scena)
       b.disabled = !xrOk[m] || (!!xrSession && ui.xr !== m);
       b.querySelector(".lbl").textContent = t(ui.xr === m ? "leave" : key);
     }
   }
   (async function initXR() {
-    if (!navigator.xr || !navigator.xr.isSessionSupported) { note.textContent = t("noxr"); return; }
+    if (!navigator.xr || !navigator.xr.isSessionSupported) { note.textContent = t("noxr"); syncXrButtons(); return; }
     for (const m of ["immersive-vr", "immersive-ar"]) { try { xrOk[m] = await navigator.xr.isSessionSupported(m); } catch (e) { xrOk[m] = false; } }
     syncXrButtons();
     if (!xrOk["immersive-vr"]) note.textContent = t("noimm");
@@ -1049,17 +1063,17 @@ export function startApp(kit) {
     safe("hud", () => {
       hudP.mesh.visible = presenting;
       const hs = hudState(), sig0 = hudP.sig;
-      hudP.render(X.buildHud(hs), JSON.stringify([hs.msg, X.num(hs.run.time, 2, "en"), hs.run.next, hs.v.toFixed(2), hs.a.toFixed(2), hs.F.toFixed(2), hs.best, hs.mass, hs.g, lang(), hs.blasts && hs.blasts.left]));
+      hudP.render(X.buildHud(hs), JSON.stringify([hs.msg, X.num(hs.run.time, 2, "en"), hs.run.next, hs.v.toFixed(2), hs.a.toFixed(2), hs.F.toFixed(2), hs.best, hs.mass, hs.g, lang(), hs.blasts && hs.blasts.left, track.id, opt.vec]));
       if (!presenting && hudP.sig !== sig0) { const hc = $("hudcv"); if (hc.width !== hudP.cv.width || hc.height !== hudP.cv.height) { hc.width = hudP.cv.width; hc.height = hudP.cv.height; } const c2 = hc.getContext("2d"); c2.clearRect(0, 0, hc.width, hc.height); c2.drawImage(hudP.cv, 0, 0); }
-      if (optP.mesh.visible || ui.options) { const L = X.buildOptions({ t, lang: lang(), opt, sandbox: !!track.sandbox, xr: ui.xr, scale: stage.scale.x }); optP.render(L, JSON.stringify(opt) + lang() + track.id + stage.scale.x.toFixed(2)); }
+      if (optP.mesh.visible || ui.options) { const L = X.buildOptions({ t, lang: lang(), opt, sandbox: !!track.sandbox, xr: ui.xr, scale: stage.scale.x, more: ui.more, zones: userZones.length }); optP.render(L, JSON.stringify(opt) + lang() + track.id + stage.scale.x.toFixed(2) + ui.more + userZones.length); }
       if (ui.gallery) {
         const tr = TR.TRACKS[ui.galleryIdx];
-        galP.render(X.buildGallery({ t, lang: lang(), track: tr, index: tr.n, count: TR.TRACKS.length - 1, best: best[tr.id], medal: TR.medalFor(tr, best[tr.id]), palm: !!ui.gallery.palm, canAdd: userZones.length < track.maxZones }), ui.galleryIdx + lang() + !!ui.gallery.palm + userZones.length);
+        galP.render(X.buildGallery({ t, lang: lang(), track: tr, index: tr.n, count: TR.TRACKS.length - 1, best: best[tr.id], medal: TR.medalFor(tr, best[tr.id]), palm: !!ui.gallery.palm, canAdd: userZones.length < track.maxZones, zonesAllowed: track.maxZones > 0 }), ui.galleryIdx + lang() + !!ui.gallery.palm + userZones.length + track.id);
       }
       if (ui.zoneMenu) zoneP.render(X.buildZoneMenu({ t, lang: lang(), F: V.len(ui.zoneMenu.F), snap: opt.snap, canAdd: userZones.length < track.maxZones }), V.len(ui.zoneMenu.F).toFixed(2) + opt.snap + lang() + userZones.length);
       if (monP && frameN % 6 === 0) monP.render(monitorLayout(), String(frameN));
     });
-    if (!presenting && frameN % 15 === 0) $("delZoneBtn").disabled = !selZone || selZone.locked;
+    if (!presenting && frameN % 15 === 0) { $("delZoneBtn").hidden = !selZone || selZone.locked; syncHint(); }
     renderer.render(scene, camera);
   });
 

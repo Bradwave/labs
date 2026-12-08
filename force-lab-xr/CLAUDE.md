@@ -23,6 +23,10 @@ Frames: `scene` > `stage` (grabbable: move, rotate, two-hand scale; comfort only
 coordinates**: hand positions are converted with `stage.worldToLocal`, so moving or scaling the stage never changes the difficulty (and gravity
 turns with the stage). The user stands at the origin facing −z; the start pad is at about (0, 1.2, −0.45).
 
+**Keep it light for students** (v0.2): a new option goes behind "More options" (`buildOptions`, `s.more`) unless every student needs it on every track;
+page buttons that cannot be used on the current track are hidden, not disabled; the HUD is the one place for "what to do now" (`msg`) and the
+hint under the scene says one thing at a time (`syncHint`). View and keyboard controls live in the info dialog.
+
 Tests: `node tests/physics.test.mjs`, `tracks.test.mjs` (every track's reference `solution` must earn gold), `input.test.mjs`, `panel.test.mjs`
 (buttons ≥ 4 cm, no overlaps). When you add a track, give it a `solution`; when you add a panel item, handle its id in `doAction`.
 Headless XR checks used so far: in the page, set `__app.SRC[i]` (`kind`, `gp` with `buttons`/`axes`), write `__app.grips[i].matrix` /

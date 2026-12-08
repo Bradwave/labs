@@ -240,9 +240,9 @@ All tracks are open from the start (a teacher must be able to jump to any); the 
 - **HUD card** above the start pad, facing the user: track name, timer, gates, |v|, |a|, |F|, medal times; "Launch from the pad" hint.
 - **Gallery** (controller or palm): one track at a time as a **real 3D miniature** (the same builder as the full track at 1/16 scale,
   turning slowly; tracks are a few primitives, so no thumbnails needed), name, idea sentence, best time and medal, ◀ ▶.
-- **Options** (short on purpose): Language IT/EN · Arrows v / a / F · Forces: net / each · Split a (∥, ⊥) · Strobe trail ·
-  Prediction (when the track allows it) · Slow motion ×1 ×½ ×¼ · Snap · Sandbox: gravity off / low / Earth, mass 0.25 / 0.5 / 1 kg ·
-  Stage: reset position · Exit VR.
+- **Options** (short on purpose; since v0.2 in two levels). In view: Arrows v / a / F · Slow motion ×1 ×½ ×¼ · Sandbox: gravity off / low / Earth,
+  mass 0.25 / 0.5 / 1 kg · Exit VR. Behind "More options": Each force · Split a (∥, ⊥) · Strobe trail · Snap · Prediction · Rubber band dead zone ·
+  Track size (headset only) · Language (headset only, the page uses the kit settings) · Clear zones (when there are any) · Reset track position (headset only).
 - Storage: `localStorage['force-lab-xr.v1']` (options, medals, best times).
 
 ---
@@ -301,6 +301,7 @@ replay ghost, track editor and sharing tracks by link/QR, sounds, obstacles.
 | Date | What |
 |---|---|
 | 2026-11-09 | Plan written (Opus 5.5). |
+| 2026-12-09 | v0.2 ported onto v0.1.3: two-level options (arrows, slow motion, and sandbox gravity/mass in view; rest behind "More options"); HUD shows track idea, contextual next step in accent, kicks budget, and only active arrow readouts (inline units); page toolbar hides unusable zone/VR/AR buttons; one contextual hint under the scene (including Kicks); quiet routine events (go, gate n); palm card offers "Zone" only on tracks that allow zones. Fixed: on-screen HUD kept previous track name after a track change. **Not verified on a Quest yet.** |
 | 2026-11-09 | v0.1.3: hands can move, turn and resize the track by the knob; track size presets around the start pad; knob highlight. |
 | 2026-11-09 | v0.1.2: kicks (hand fist→open, controller double tap, desktop B), track 9 Kicks, swipe on the palm card. Tests: 14 physics, 28 tracks, 7 input, 37 panel. |
 | 2026-11-09 | v0.1.1: controller boxes removed; band keeps pulling while the hand/controller is out of view; dead zone adjustable (default 5 cm). |
