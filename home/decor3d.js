@@ -1,33 +1,38 @@
 // Labs · home/decor3d.js
-// Set dressing for a room, chosen by its theme. The room shell (room3d.js) offers the same spots
-// in every room: the shelf wall left of the board, the back wall right of it, the left wall between
-// the windows, the front-right corner and the spare slot on every other bench. Each theme fills
-// them in its own file:
-//   physics  decor-physics.js  working lab: counter and sink, apparatus cabinet, pegboard, safety kit
-//   math     decor-math.js     study: bookcases, drafting table, models cabinet, armchair, cork board
-//   xr       decor-xr.js       studio: steel racks, server rack, workstation, acoustic panels, LEDs
-//   generic  decor-generic.js  workshop: storage shelving, workbench and tools, crates, dust sheets
-// A room with an unknown theme gets the generic workshop. Small choices inside a theme (portrait,
-// counter prop, corner piece) come from room.decor in benches.js, or from the room id.
-//
-// Static pieces are merged into one mesh per material by DecorBatch, so the extra detail costs a
-// couple of dozen draw calls rather than hundreds. Only animated or see-through parts stay separate.
+// Set dressing for a room, chosen by its theme.
+// - Physics kit is bundled upfront (initial room); math, xr, and generic kits are lazy-loaded via
+//   dynamic import() and prefetched during idle time so first paint stays fast.
+// - Shares the room's ThemePalette & DecorBatch when supplied, collapsing all flat-colored static
+//   architecture + decor into 1 single draw call.
 
-import { toonMat } from "./cel.js";
+import { toonMat, markNoPixelEdge, SHARED_RESOURCES } from "./cel.js";
 import { DecorBatch } from "./decor-common.js";
 import buildPhysics from "./decor-physics.js";
-import buildMath from "./decor-math.js";
-import buildXR from "./decor-xr.js";
-import buildGeneric from "./decor-generic.js";
 
-const KITS = { physics: buildPhysics, math: buildMath, xr: buildXR, generic: buildGeneric };
+const KITS = { physics: buildPhysics };
+const KIT_LOADERS = {
+  math: () => import("./decor-math.js"),
+  xr: () => import("./decor-xr.js"),
+  generic: () => import("./decor-generic.js"),
+};
 
 /**
- * @param ctx {
- *   root, halfW, halfD, roomWidth, roomId, theme, accent, benches, winZs, winW, boardW, shelfXs,
- *   backFree: { x0, x1 }, mats: { oak, steel, trim, brass, wainscot, drawer }, floorBlob
- * }
+ * Ensure a theme's decoration kit module is loaded before building that room.
  */
+export async function preloadDecorTheme(theme) {
+  const key = theme in KITS || theme in KIT_LOADERS ? theme : "generic";
+  if (KITS[key]) return KITS[key];
+  const mod = await KIT_LOADERS[key]();
+  KITS[key] = mod.default;
+  return KITS[key];
+}
+
+export function preloadAllDecorThemes() {
+  for (const key of Object.keys(KIT_LOADERS)) {
+    preloadDecorTheme(key).catch(() => {});
+  }
+}
+
 export function buildDecor(ctx) {
   const { root, halfW, halfD, winZs, winW } = ctx;
   const animators = [];
@@ -66,8 +71,6 @@ export function buildDecor(ctx) {
     bookMats: [0x8b9eb0, 0xa8927c, 0x7d998c, 0xb28787, 0x8e8aa8, 0xa3a987, 0xc46b54, 0x5f7f99].map((h) => toonMat(h)),
   };
 
-  // Wall frames. Left wall: local +z points into the room and local x = −(world z), so
-  // L(z) turns a world z into the local x. Back wall: local = world shifted to the wall.
   const leftFrame = new THREE.Matrix4().compose(
     new THREE.Vector3(-halfW, 0, 0),
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2),
@@ -86,12 +89,11 @@ export function buildDecor(ctx) {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
     m.position.set(x, y, z);
     m.receiveShadow = true;
-    if (!edge) m.userData.noPixelEdge = true;
+    if (!edge) markNoPixelEdge(m);
     group.add(m);
     return m;
   }
 
-  // Free stretch of left wall between the first two windows (world z from gA to gB)
   let gap = null;
   if (winZs.length >= 2) {
     const gA = winZs[0] + winW / 2 + 0.32;
@@ -99,7 +101,8 @@ export function buildDecor(ctx) {
     gap = { gA, gB, len: gB - gA };
   }
 
-  const batch = new DecorBatch();
+  const ownsBatch = !ctx.batch;
+  const batch = ctx.batch || new DecorBatch(ctx.palette || null);
   const k = {
     ...ctx,
     accent: ctx.accent || {},
@@ -121,8 +124,9 @@ export function buildDecor(ctx) {
     gap,
   };
 
-  (KITS[ctx.theme] || KITS.generic)(k);
-  batch.build(root);
+  const kitFn = KITS[ctx.theme] || KITS.generic || buildPhysics;
+  kitFn(k);
+  if (ownsBatch) batch.build(root);
 
   function applyTheme(isDark) {
     dark = isDark;
@@ -137,7 +141,18 @@ export function buildDecor(ctx) {
       for (const fn of animators) fn(t);
     },
     dispose() {
-      for (const t of textures) t.dispose();
+      for (const t of textures) {
+        if (t && !SHARED_RESOURCES.has(t)) t.dispose();
+      }
+      for (const [m] of themed) {
+        if (m && !SHARED_RESOURCES.has(m)) m.dispose();
+      }
+      for (const [m] of themedBasic) {
+        if (m && !SHARED_RESOURCES.has(m)) m.dispose();
+      }
+      for (const m of p.bookMats) {
+        if (m && !SHARED_RESOURCES.has(m)) m.dispose();
+      }
     },
   };
 }

@@ -5,12 +5,11 @@
 
 import {
   toonMat,
-  addShell,
-  addCreases,
-  apparatusShellMat,
-  detailShellMat,
-  apparatusCreaseMat,
+  markNoPixelEdge,
+  registerShared,
+  disposeObjectTree,
 } from "./cel.js";
+import { DecorBatch } from "./decor-common.js";
 
 function hexNum(cssHex, fallback = 0x8ccbeb) {
   if (!cssHex || typeof cssHex !== "string") return fallback;
@@ -22,52 +21,84 @@ function makeMat(color, opts = {}) {
   return toonMat(color, opts);
 }
 
-const sharedDarkMetal = makeMat(0x283542);
-const sharedChrome = makeMat(0xd5dee6);
-const sharedGlass = makeMat(0xdff4ff, { transparent: true, opacity: 0.34 });
+const sharedVCMat = registerShared(toonMat(0xffffff, { vertexColors: true }));
+const sharedDarkMetal = registerShared(makeMat(0x283542));
+const sharedChrome = registerShared(makeMat(0xd5dee6));
+const sharedGlass = registerShared(makeMat(0xdff4ff, { transparent: true, opacity: 0.34 }));
+const sharedPos = registerShared(makeMat(0x2350d8, { emissive: 0x2350d8, emissiveIntensity: 0.12 }));
+const sharedVel = registerShared(makeMat(0x0f9a63, { emissive: 0x0f9a63, emissiveIntensity: 0.12 }));
+const sharedForce = registerShared(makeMat(0xe2412a, { emissive: 0xe2412a, emissiveIntensity: 0.22 }));
+const sharedMom = registerShared(makeMat(0x6e3fe0, { emissive: 0x6e3fe0, emissiveIntensity: 0.14 }));
 
-function addOutline(mesh, threshold = 24, shellMat = apparatusShellMat) {
-  const mat = mesh.material;
-  if (!mat || !mat.transparent) addShell(mesh, shellMat);
-  addCreases(mesh, apparatusCreaseMat, threshold);
+const sharedSelectRingGeo = registerShared(new THREE.RingGeometry(0.68, 0.82, 4));
+const sharedBeaconGeo = registerShared(new THREE.OctahedronGeometry(0.14, 0));
+const sharedHitBoxGeo = registerShared(new THREE.BoxGeometry(1.58, 1.38, 1.28));
+const sharedHitBoxMat = registerShared(new THREE.MeshBasicMaterial({ visible: false }));
+const _dummyObj = new THREE.Object3D();
+
+/**
+ * Merge all flat opaque MeshToonMaterial direct children of `group` (except those in `exclude`)
+ * into a single vertex-colored draw call. Preserves exact appearance, shadows, and hierarchy.
+ */
+function mergeDirectMeshes(group, exclude = null) {
+  const toMerge = [];
+  group.updateMatrixWorld(true);
+  const invParent = new THREE.Matrix4().copy(group.matrixWorld).invert();
+  for (const ch of [...group.children]) {
+    if (exclude && exclude.has(ch)) continue;
+    if (!ch.isMesh || !ch.geometry || !ch.material || Array.isArray(ch.material)) continue;
+    const m = ch.material;
+    if (
+      !m.isMeshToonMaterial ||
+      m.map ||
+      m.emissiveMap ||
+      m.transparent ||
+      (m.emissiveIntensity || 0) !== 0 ||
+      m.side !== THREE.FrontSide
+    ) {
+      continue;
+    }
+    toMerge.push(ch);
+  }
+  if (toMerge.length < 2) return;
+  const batch = new DecorBatch(null, { vertexColorMatSingle: sharedVCMat });
+  const localM = new THREE.Matrix4();
+  for (const mesh of toMerge) {
+    localM.multiplyMatrices(invParent, mesh.matrixWorld);
+    batch.frame(localM);
+    batch.geo(mesh.geometry, mesh.material, 0, 0, 0);
+    group.remove(mesh);
+  }
+  batch.build(group, { castShadow: true, receiveShadow: true });
+}
+
+function addOutline(mesh) {
   return mesh;
 }
 
-function addBox(parent, w, h, d, mat, x = 0, y = 0, z = 0, outlined = true) {
+function addBox(parent, w, h, d, mat, x = 0, y = 0, z = 0) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  if (outlined) {
-    const small = Math.min(w, h, d) < 0.09;
-    addOutline(mesh, 24, small ? detailShellMat : apparatusShellMat);
-  }
   parent.add(mesh);
   return mesh;
 }
 
-function addCyl(parent, rt, rb, h, mat, x = 0, y = 0, z = 0, segs = 16, outlined = false) {
+function addCyl(parent, rt, rb, h, mat, x = 0, y = 0, z = 0, segs = 14) {
   const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  if (!mat.transparent) {
-    const small = Math.max(rt, rb) < 0.08;
-    addShell(mesh, small ? detailShellMat : apparatusShellMat);
-    if (outlined) addCreases(mesh, apparatusCreaseMat, 32);
-  }
   parent.add(mesh);
   return mesh;
 }
 
-function addSphere(parent, r, mat, x = 0, y = 0, z = 0, segs = 16) {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, segs, segs), mat);
+function addSphere(parent, r, mat, x = 0, y = 0, z = 0, segs = 12) {
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, segs, Math.max(8, Math.round(segs * 0.75))), mat);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  if (!mat.transparent) {
-    addShell(mesh, r < 0.09 ? detailShellMat : apparatusShellMat);
-  }
   parent.add(mesh);
   return mesh;
 }
@@ -109,14 +140,14 @@ function paletteMats(app, allApps) {
     tile2Hex,
     inkHex,
     brand: makeMat(hexNum(brandHex)),
-    surface: makeMat(hexNum(surfHex), { roughness: 0.85 }),
+    surface: makeMat(hexNum(surfHex)),
     accent: makeMat(hexNum(accentHex), { emissive: hexNum(accentHex), emissiveIntensity: 0.14 }),
     tile2: makeMat(hexNum(tile2Hex), { emissive: hexNum(tile2Hex), emissiveIntensity: 0.1 }),
-    ink: makeMat(hexNum(inkHex), { roughness: 0.65 }),
-    pos: makeMat(0x2350d8, { emissive: 0x2350d8, emissiveIntensity: 0.12 }),
-    vel: makeMat(0x0f9a63, { emissive: 0x0f9a63, emissiveIntensity: 0.12 }),
-    force: makeMat(0xe2412a, { emissive: 0xe2412a, emissiveIntensity: 0.22 }),
-    mom: makeMat(0x6e3fe0, { emissive: 0x6e3fe0, emissiveIntensity: 0.14 }),
+    ink: makeMat(hexNum(inkHex)),
+    pos: sharedPos,
+    vel: sharedVel,
+    force: sharedForce,
+    mom: sharedMom,
   };
 }
 
@@ -161,6 +192,8 @@ const BUILDERS = {
     sw.add(hand);
     addBox(hand, 0.022, 0.12, 0.016, m.accent, 0, 0.05, 0, false);
 
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(sw);
     return (t) => {
       arm.rotation.z = Math.sin(t * 2.55) * 0.52;
       hand.rotation.z = -t * 1.3;
@@ -192,6 +225,7 @@ const BUILDERS = {
         }
       }
       g.position.y = 0.43;
+      mergeDirectMeshes(g);
       root.add(g);
       return g;
     };
@@ -199,6 +233,7 @@ const BUILDERS = {
     const cartA = makeCart(m.tile2, m.brand);
     const cartB = makeCart(m.surface, m.accent);
     cartB.rotation.y = Math.PI;
+    mergeDirectMeshes(root);
 
     // 3D impact burst octahedron above collision point
     const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), m.accent);
@@ -257,6 +292,8 @@ const BUILDERS = {
     // Two 3D pucks
     const pA = addCyl(table, 0.12, 0.12, 0.07, m.tile2, -0.35, 0.115, -0.04, 18, true);
     const pB = addCyl(table, 0.12, 0.12, 0.07, m.accent, 0.02, 0.115, 0.06, 18, true);
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(table, new Set([pA, pB]));
 
     return (t) => {
       const p = (t % 3.2) / 3.2;
@@ -415,6 +452,8 @@ const BUILDERS = {
       }
     }
 
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(cart);
     return (t) => {
       const p = (t % 3.2) / 3.2;
       const u = Math.min(1, p / 0.78);
@@ -454,6 +493,8 @@ const BUILDERS = {
       }
     }
 
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(train);
     const ball = addSphere(root, 0.085, m.tile2, 0, 0.9, 0);
 
     return (t) => {
@@ -490,20 +531,20 @@ const BUILDERS = {
     addBox(root, 0.64, 0.08, 0.44, m.brand, 0.34, 0.04, -0.02);
     addBox(root, 0.56, 1.12, 0.08, m.surface, 0.34, 0.64, -0.12);
 
-    // 5 stroboscopic target rings at y ∝ t²
+    // 5 stroboscopic target rings at y ∝ t² (shared geometry + material)
+    const ringGeo = new THREE.TorusGeometry(0.065, 0.014, 6, 14);
+    const ringMat = makeMat(hexNum(m.accentHex), { emissive: hexNum(m.accentHex), emissiveIntensity: 0.35 });
     const rings = [];
-    const ringMats = [];
     for (let i = 0; i < 5; i++) {
       const f = i / 4;
       const ry = 1.08 - 0.88 * f * f;
-      const rm = makeMat(hexNum(m.accentHex), { emissive: hexNum(m.accentHex), emissiveIntensity: 0.35, transparent: true, opacity: 1 });
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.014, 8, 16), rm);
+      const ring = new THREE.Mesh(ringGeo, ringMat);
       ring.position.set(0.34, ry, -0.05);
       root.add(ring);
       rings.push(ring);
-      ringMats.push(rm);
     }
 
+    mergeDirectMeshes(root);
     const ball = addSphere(root, 0.08, m.tile2, 0.34, 1.08, 0.04);
 
     return (t) => {
@@ -563,6 +604,9 @@ const BUILDERS = {
     addCyl(flag, 0.012, 0.012, 0.22, sharedDarkMetal, 0, 0.11, 0, 6);
     addBox(flag, 0.14, 0.09, 0.02, m.accent, 0.07, 0.18, 0);
 
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(panL);
+    mergeDirectMeshes(panR);
     return (t) => {
       const ang = Math.sin(t * 2.1) * 0.18;
       beam.rotation.z = ang;
@@ -630,6 +674,8 @@ const BUILDERS = {
     addBox(hmd, 0.08, 0.12, 0.46, m.ink, 0.4, 0.02, -0.18);
     // Yellow XR badge on top
     addBox(hmd, 0.18, 0.06, 0.1, m.tile2, 0.24, 0.22, 0.06);
+    mergeDirectMeshes(hmd);
+    mergeDirectMeshes(root);
 
     // Floating holographic orbit right in front of the visor!
     const holo = new THREE.Group();
@@ -683,6 +729,7 @@ const BUILDERS = {
     const hit1 = addBox(root, 0.04, 0.09, 0.12, hitMat, 0.44, 0.74, 0, false);
     const hit2 = addBox(root, 0.04, 0.09, 0.12, hitMat, 0.44, 0.26, 0, false);
 
+    mergeDirectMeshes(root);
     // Paired I₂⁻ spheres splitting at laser
     const a1 = addSphere(root, 0.055, m.tile2, -0.4, 0.52, 0, 12);
     const a2 = addSphere(root, 0.055, m.tile2, -0.35, 0.52, 0, 12);
@@ -733,7 +780,6 @@ const BUILDERS = {
     hoop.rotation.y = Math.PI / 2;
     hoop.rotation.x = 0.42;
     hoop.castShadow = true;
-    addShell(hoop, detailShellMat);
     root.add(hoop);
 
     const ball = addSphere(root, 0.075, m.tile2, -0.4, 0.24, 0);
@@ -769,32 +815,30 @@ const BUILDERS = {
     addBox(board, 1.24, 0.1, 0.96, m.brand, 0, 0, 0);
     addBox(board, 0.96, 0.04, 0.78, m.surface, -0.06, 0.06, 0, false);
 
-    // 5×5 grid of 3D tiles that pop up inside/on the ellipse
-    const tiles = [];
+    // 5×5 grid of 3D tiles rendered via 2 InstancedMeshes (1 inside/accent, 1 outside/brand)
+    const tileGeo = new THREE.BoxGeometry(0.14, 0.07, 0.12);
+    const inItems = [];
+    const outItems = [];
+    let orderIdx = 0;
     for (let r = 0; r < 5; r++) {
       for (let c = 0; c < 5; c++) {
         const nx = (c - 2) / 2.2;
         const ny = (r - 2) / 2.2;
         const d2 = nx * nx + ny * ny;
         if (d2 > 1.28) continue;
-        const inside = d2 < 0.55;
-        const tile = addBox(
-          board,
-          0.14,
-          0.07,
-          0.12,
-          inside ? m.accent : m.brand,
-          -0.06 + (c - 2) * 0.16,
-          0.1,
-          (r - 2) * 0.14,
-          true,
-        );
-        tiles.push({ mesh: tile, order: tiles.length });
+        const entry = { x: -0.06 + (c - 2) * 0.16, z: (r - 2) * 0.14, order: orderIdx++ };
+        if (d2 < 0.55) inItems.push(entry);
+        else outItems.push(entry);
       }
     }
+    const inInst = new THREE.InstancedMesh(tileGeo, m.accent, inItems.length);
+    const outInst = new THREE.InstancedMesh(tileGeo, m.brand, outItems.length);
+    inInst.castShadow = inInst.receiveShadow = true;
+    outInst.castShadow = outInst.receiveShadow = true;
+    board.add(inInst, outInst);
 
     // Elliptical outline ring floating over grid
-    const ellipse = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.018, 8, 32), m.ink);
+    const ellipse = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.018, 8, 28), m.ink);
     ellipse.rotation.x = Math.PI / 2;
     ellipse.scale.set(1.08, 0.9, 1);
     ellipse.position.set(-0.06, 0.15, 0);
@@ -803,16 +847,28 @@ const BUILDERS = {
     // Support legs
     addBox(root, 0.12, 0.46, 0.12, sharedDarkMetal, -0.46, 0.23, -0.28);
     addBox(root, 0.12, 0.46, 0.12, sharedDarkMetal, 0.46, 0.23, -0.28);
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(board, new Set([inInst, outInst]));
+
+    const total = orderIdx;
+    const syncGroup = (inst, list, p) => {
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        const thresh = (item.order / total) * 0.72;
+        const on = p >= thresh && p < 0.94;
+        _dummyObj.position.set(item.x, on ? 0.105 : 0.072, item.z);
+        _dummyObj.rotation.set(0, 0, 0);
+        _dummyObj.scale.set(1, on ? 1 : 0.15, 1);
+        _dummyObj.updateMatrix();
+        inst.setMatrixAt(i, _dummyObj.matrix);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+    };
 
     return (t) => {
       const p = (t % 4.0) / 4.0;
-      const total = tiles.length;
-      for (const item of tiles) {
-        const thresh = (item.order / total) * 0.72;
-        const on = p >= thresh && p < 0.94;
-        item.mesh.scale.y = on ? 1 : 0.15;
-        item.mesh.position.y = on ? 0.105 : 0.072;
-      }
+      syncGroup(inInst, inItems, p);
+      syncGroup(outInst, outItems, p);
     };
   },
 
@@ -830,27 +886,35 @@ const BUILDERS = {
     addBox(easel, 0.82, 0.76, 0.04, m.surface, 0, 0, 0.055, false);
     addBox(easel, 1.04, 0.07, 0.16, m.surface, 0, -0.48, 0.06);
 
-    // Taxicab stair-step glowing segments
+    // Taxicab stair-step glowing segments rendered via 1 InstancedMesh
     const steps = [
       [-0.26, -0.24], [-0.14, -0.24], [-0.14, -0.12], [-0.02, -0.12],
       [-0.02, 0.0], [0.1, 0.0], [0.1, 0.12], [0.22, 0.12], [0.22, 0.24],
     ];
-    const cubes = steps.map(([sx, sy]) => addBox(easel, 0.085, 0.085, 0.07, m.accent, sx, sy, 0.09, false));
+    const stepInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.085, 0.085, 0.07), m.accent, steps.length);
+    stepInst.castShadow = stepInst.receiveShadow = true;
+    easel.add(stepInst);
 
     // Euclidean direct bar
-    const chord = addBox(easel, 0.72, 0.036, 0.05, m.ink, -0.02, 0, 0.135, false);
+    const chord = addBox(easel, 0.72, 0.036, 0.05, m.ink, -0.02, 0, 0.135);
     chord.rotation.z = Math.PI / 4;
 
     // Mint endpoints A & B
     addBox(easel, 0.12, 0.12, 0.1, m.tile2, -0.26, -0.24, 0.11);
     addBox(easel, 0.12, 0.12, 0.1, m.tile2, 0.22, 0.24, 0.11);
+    mergeDirectMeshes(easel, new Set([chord, stepInst]));
 
     return (t) => {
       const p = (t % 4.0) / 4.0;
-      cubes.forEach((c, i) => {
-        const on = p >= (i / cubes.length) * 0.45 && p < 0.92;
-        c.visible = on;
-      });
+      for (let i = 0; i < steps.length; i++) {
+        const on = p >= (i / steps.length) * 0.45 && p < 0.92;
+        _dummyObj.position.set(steps[i][0], steps[i][1], 0.09);
+        _dummyObj.rotation.set(0, 0, 0);
+        _dummyObj.scale.setScalar(on ? 1 : 0.0001);
+        _dummyObj.updateMatrix();
+        stepInst.setMatrixAt(i, _dummyObj.matrix);
+      }
+      stepInst.instanceMatrix.needsUpdate = true;
       const eu = p > 0.52 && p < 0.92 ? Math.min(1, (p - 0.52) / 0.24) : 0.001;
       chord.scale.x = eu;
       chord.visible = p > 0.52 && p < 0.92;
@@ -860,21 +924,17 @@ const BUILDERS = {
   // 15 · Attractor Lab: orchid IFS fractal plotter console building a 3D Sierpinski fractal pyramid
   "attractor-lab": (root, m) => {
     addBox(root, 1.12, 0.14, 0.84, m.brand, 0, 0.07, 0);
-    addBox(root, 0.94, 0.05, 0.68, m.surface, 0, 0.165, 0, false);
+    addBox(root, 0.94, 0.05, 0.68, m.surface, 0, 0.165, 0);
+    mergeDirectMeshes(root);
     const ledMat = makeMat(hexNum(m.accentHex), { emissive: hexNum(m.accentHex), emissiveIntensity: 0.9 });
-    addBox(root, 0.14, 0.06, 0.05, ledMat, 0.36, 0.08, 0.43, false);
+    addBox(root, 0.14, 0.06, 0.05, ledMat, 0.36, 0.08, 0.43);
 
-    // 16 level-2 Sierpinski sub-tetrahedra forming a 3D fractal pyramid!
+    // 16 level-2 Sierpinski sub-tetrahedra rendered via 1 InstancedMesh!
     const subGeo = new THREE.ConeGeometry(0.14, 0.22, 3);
-    const prisms = [];
+    const coords = [];
     const build = (cx, cy, cz, s, depth) => {
       if (depth === 0) {
-        const mesh = new THREE.Mesh(subGeo, m.accent);
-        mesh.position.set(cx, cy, cz);
-        mesh.castShadow = true;
-        addOutline(mesh, 15);
-        root.add(mesh);
-        prisms.push(mesh);
+        coords.push([cx, cy, cz]);
         return;
       }
       const r = s * 0.5;
@@ -886,16 +946,23 @@ const BUILDERS = {
       }
     };
     build(0, 0.3, 0, 0.56, 2);
+    const prismInst = new THREE.InstancedMesh(subGeo, m.accent, coords.length);
+    prismInst.castShadow = true;
+    root.add(prismInst);
 
     return (t) => {
       const p = (t % 4.2) / 4.2;
-      prisms.forEach((mesh, i) => {
-        const order = (i * 7) % prisms.length;
-        const thresh = (order / prisms.length) * 0.65;
+      for (let i = 0; i < coords.length; i++) {
+        const order = (i * 7) % coords.length;
+        const thresh = (order / coords.length) * 0.65;
         const on = p >= thresh && p < 0.92;
-        mesh.scale.setScalar(on ? 1 : 0.001);
-        mesh.visible = on;
-      });
+        _dummyObj.position.set(coords[i][0], coords[i][1], coords[i][2]);
+        _dummyObj.rotation.set(0, 0, 0);
+        _dummyObj.scale.setScalar(on ? 1 : 0.0001);
+        _dummyObj.updateMatrix();
+        prismInst.setMatrixAt(i, _dummyObj.matrix);
+      }
+      prismInst.instanceMatrix.needsUpdate = true;
       ledMat.emissiveIntensity = Math.sin(t * 7) > 0 ? 1.1 : 0.15;
     };
   },
@@ -907,6 +974,7 @@ const BUILDERS = {
     // Side knobs
     addCyl(root, 0.075, 0.075, 0.06, m.tile2, 0.43, 0.62, 0.26, 14).rotation.x = Math.PI / 2;
     addCyl(root, 0.075, 0.075, 0.06, m.surface, 0.43, 0.4, 0.26, 14).rotation.x = Math.PI / 2;
+    mergeDirectMeshes(root);
     addBox(root, 0.16, 0.08, 0.05, m.accent, 0.43, 0.2, 0.26);
 
     // 3D polygonal partial-sum segments standing proud of the Argand screen
@@ -1004,11 +1072,11 @@ const BUILDERS = {
       cPts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0));
     }
     const cardioid = new THREE.Mesh(
-      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cPts, true), 48, 0.022, 8, true),
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cPts, true), 40, 0.022, 6, true),
       m.pos,
     );
-    addShell(cardioid, detailShellMat);
     rotor.add(cardioid);
+    mergeDirectMeshes(root);
     addSphere(rotor, 0.065, m.accent, 0.08, 0, 0.02, 14);
 
     return (t) => {
@@ -1066,9 +1134,9 @@ const BUILDERS = {
       const u = i / 18;
       pts.push(new THREE.Vector3(-0.38 + 0.76 * u, 0.24 + 0.52 * Math.sin(u * Math.PI * 0.55) + 0.08 * Math.sin(u * 5), -0.2));
     }
-    const curve = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.024, 8, false), m.mom);
-    addShell(curve, detailShellMat);
+    const curve = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.024, 6, false), m.mom);
     root.add(curve);
+    mergeDirectMeshes(root);
 
     // Input x bar + yellow bead & green linked output bead
     addCyl(root, 0.016, 0.016, 0.82, sharedDarkMetal, 0, 0.22, 0.12, 8).rotation.z = Math.PI / 2;
@@ -1192,6 +1260,7 @@ function buildFallback3D(root, m, app) {
   const dial = addCyl(root, 0.075, 0.075, 0.07, m.tile2, 0.49, 0.52, 0.04, 12);
   dial.rotation.z = Math.PI / 2;
   addCyl(root, 0.016, 0.016, 0.28, sharedChrome, -0.32, 1.1, -0.18, 8);
+  mergeDirectMeshes(root);
   const tip = addSphere(root, 0.045, m.accent, -0.32, 1.25, -0.18, 10);
 
   // Pixel-art CRT screen canvas (48x48 NearestFilter)
@@ -1236,9 +1305,12 @@ function buildFallback3D(root, m, app) {
   screenTex.encoding = THREE.sRGBEncoding;
 
   // Progressively load the lab's favicon.svg onto the pixel CRT screen if available
+  const loadState = { disposed: false };
+  root.userData._fallbackState = loadState;
   if (app?.slug && typeof Image !== "undefined") {
     const img = new Image();
     img.onload = () => {
+      if (loadState.disposed) return;
       sctx.clearRect(0, 0, 48, 48);
       sctx.fillStyle = m.surfHex;
       sctx.fillRect(0, 0, 48, 48);
@@ -1298,11 +1370,12 @@ export function createApparatus3D(app, allApps) {
     opacity: 0,
     depthWrite: false,
   });
-  const selectRing = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.82, 4), ringMat);
+  const selectRing = new THREE.Mesh(sharedSelectRingGeo, ringMat);
   selectRing.rotation.x = -Math.PI / 2;
   selectRing.rotation.z = Math.PI / 4;
   selectRing.position.y = 0.038;
-  selectRing.userData.noPixelEdge = true;
+  selectRing.visible = false;
+  markNoPixelEdge(selectRing);
   group.add(selectRing);
 
   // Floating bouncing 3D target crystal beacon above apparatus (revealed on hover / search highlight)
@@ -1310,17 +1383,13 @@ export function createApparatus3D(app, allApps) {
     emissive: hexNum(m.brandHex),
     emissiveIntensity: 0.55,
   });
-  const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), beaconMat);
+  const beacon = new THREE.Mesh(sharedBeaconGeo, beaconMat);
   beacon.position.set(0, 1.55, 0);
   beacon.visible = false;
-  addOutline(beacon, 12);
   group.add(beacon);
 
   // Generous invisible raycast collider box so clicking/tapping anywhere on the apparatus feels effortless
-  const hitBox = new THREE.Mesh(
-    new THREE.BoxGeometry(1.58, 1.38, 1.28),
-    new THREE.MeshBasicMaterial({ visible: false }),
-  );
+  const hitBox = new THREE.Mesh(sharedHitBoxGeo, sharedHitBoxMat);
   hitBox.position.set(0, 0.69, 0);
   hitBox.userData = { slug: app.slug, app };
   group.add(hitBox);
@@ -1336,6 +1405,12 @@ export function createApparatus3D(app, allApps) {
     inkHex: m.inkHex,
     group,
     hitBox,
+    dispose() {
+      if (machine.userData._fallbackState) machine.userData._fallbackState.disposed = true;
+      disposeObjectTree(group);
+      // Dispose per-apparatus palette materials that may have been merged into sharedVCMat
+      for (const mat of [m.brand, m.surface, m.accent, m.tile2, m.ink]) mat.dispose();
+    },
     setHovered(v) {
       hovered = v;
     },

@@ -3,7 +3,86 @@
 // builders used by more than one theme (bookcases, shelving, framed pictures, the cat, the waste
 // bin, floor cables, bench-top notebooks). The themes themselves live in decor-<theme>.js.
 
-import { toonMat } from "./cel.js";
+import { toonMat, markNoPixelEdge, registerShared } from "./cel.js";
+
+const texCache = new Map();
+function cachedTex(key, buildFn) {
+  let t = texCache.get(key);
+  if (!t) {
+    t = registerShared(buildFn());
+    texCache.set(key, t);
+  }
+  return t;
+}
+
+/**
+ * 1D palette DataTexture (LinearEncoding so raw RGB matches MeshToonMaterial.color bit-for-bit).
+ * Merges every untextured flat-colored static material in a room into 1 single draw call while
+ * preserving instant light/dark theme switching via sync() (512-byte texture upload).
+ */
+export class ThemePalette {
+  constructor(size = 128) {
+    this.size = size;
+    this.data = new Uint8Array(size * 4);
+    this.data.fill(255);
+    this.tex = new THREE.DataTexture(this.data, size, 1, THREE.RGBAFormat);
+    this.tex.minFilter = THREE.NearestFilter;
+    this.tex.magFilter = THREE.NearestFilter;
+    this.tex.generateMipmaps = false;
+    this.tex.encoding = THREE.LinearEncoding;
+    this.tex.needsUpdate = true;
+    this.material = toonMat(0xffffff, { map: this.tex });
+    this.matToSlot = new Map();
+    this.slots = [];
+  }
+
+  canBatch(mat) {
+    return (
+      mat &&
+      mat.isMeshToonMaterial &&
+      !mat.map &&
+      !mat.emissiveMap &&
+      !mat.transparent &&
+      !mat.vertexColors &&
+      (mat.emissiveIntensity || 0) === 0 &&
+      mat.side === THREE.FrontSide &&
+      this.slots.length < this.size
+    );
+  }
+
+  slotFor(mat) {
+    let idx = this.matToSlot.get(mat);
+    if (idx !== undefined) return idx;
+    idx = this.slots.length;
+    this.slots.push(mat);
+    this.matToSlot.set(mat, idx);
+    this._writeSlot(idx, mat.color);
+    this.tex.needsUpdate = true;
+    return idx;
+  }
+
+  _writeSlot(idx, color) {
+    const o = idx * 4;
+    this.data[o + 0] = Math.round(color.r * 255);
+    this.data[o + 1] = Math.round(color.g * 255);
+    this.data[o + 2] = Math.round(color.b * 255);
+    this.data[o + 3] = 255;
+  }
+
+  sync() {
+    for (let i = 0; i < this.slots.length; i++) {
+      this._writeSlot(i, this.slots[i].color);
+    }
+    this.tex.needsUpdate = true;
+  }
+
+  dispose() {
+    this.tex.dispose();
+    this.material.dispose();
+    this.matToSlot.clear();
+    this.slots.length = 0;
+  }
+}
 
 // ─────────────────────────────────────────────────────────── helpers
 
@@ -35,11 +114,16 @@ export function pixelTex(c, repeat = false) {
 }
 
 /**
- * Collects transformed geometries per material and merges them into one mesh per material.
- * frame(m) sets a base matrix (e.g. a wall's local frame) for the calls that follow.
+ * Collects transformed geometries per material and merges them into one indexed mesh per material.
+ * - Preserves index buffers (2x-4x fewer vertices than toNonIndexed)
+ * - When given a ThemePalette, collapses all flat-colored MeshToonMaterials into 1 draw call
+ * - When given vertexColorMatSingle/Double, bakes flat colors into vertex color attributes
  */
 export class DecorBatch {
-  constructor() {
+  constructor(palette = null, opts = {}) {
+    this.palette = palette;
+    this.vertexColorMatSingle = opts.vertexColorMatSingle || null;
+    this.vertexColorMatDouble = opts.vertexColorMatDouble || null;
     this.groups = new Map();
     this.base = new THREE.Matrix4();
     this._m = new THREE.Matrix4();
@@ -55,15 +139,39 @@ export class DecorBatch {
   }
 
   geo(geometry, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
-    const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+    const g = geometry.clone();
     geometry.dispose();
     this._e.set(rx, ry, rz);
     this._q.setFromEuler(this._e);
     this._m.compose(this._p.set(x, y, z), this._q, this._s.set(sx, sy, sz));
     this._m.premultiply(this.base);
     g.applyMatrix4(this._m);
-    if (!this.groups.has(mat)) this.groups.set(mat, []);
-    this.groups.get(mat).push(g);
+
+    let targetMat = mat;
+    let paletteSlot = -1;
+    let bakeColor = null;
+
+    if (this.palette && this.palette.canBatch(mat)) {
+      paletteSlot = this.palette.slotFor(mat);
+      targetMat = this.palette.material;
+    } else if (
+      (this.vertexColorMatSingle || this.vertexColorMatDouble) &&
+      mat &&
+      mat.isMeshToonMaterial &&
+      !mat.map &&
+      !mat.emissiveMap &&
+      !mat.transparent &&
+      (mat.emissiveIntensity || 0) === 0
+    ) {
+      const vcMat = mat.side === THREE.DoubleSide ? this.vertexColorMatDouble : this.vertexColorMatSingle;
+      if (vcMat) {
+        targetMat = vcMat;
+        bakeColor = mat.color;
+      }
+    }
+
+    if (!this.groups.has(targetMat)) this.groups.set(targetMat, []);
+    this.groups.get(targetMat).push({ g, paletteSlot, bakeColor });
   }
 
   box(w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
@@ -74,30 +182,76 @@ export class DecorBatch {
     this.geo(new THREE.CylinderGeometry(rTop, rBot, h, seg), mat, x, y, z, rx, ry, rz);
   }
 
-  build(parent) {
+  build(parent, opts = {}) {
+    const castShadow = opts.castShadow ?? true;
+    const receiveShadow = opts.receiveShadow ?? true;
     const meshes = [];
     for (const [mat, list] of this.groups) {
-      let n = 0;
-      for (const g of list) n += g.attributes.position.count;
-      const pos = new Float32Array(n * 3);
-      const nor = new Float32Array(n * 3);
-      const uv = new Float32Array(n * 2);
-      let o = 0;
-      for (const g of list) {
-        const cnt = g.attributes.position.count;
-        pos.set(g.attributes.position.array, o * 3);
-        nor.set(g.attributes.normal.array, o * 3);
-        if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
-        o += cnt;
+      let totalVerts = 0;
+      let totalIndices = 0;
+      const needsColors = !!mat.vertexColors;
+      for (const item of list) {
+        const g = item.g;
+        const vc = g.attributes.position.count;
+        totalVerts += vc;
+        totalIndices += g.index ? g.index.count : vc;
+      }
+      const pos = new Float32Array(totalVerts * 3);
+      const nor = new Float32Array(totalVerts * 3);
+      const uv = new Float32Array(totalVerts * 2);
+      const col = needsColors ? new Float32Array(totalVerts * 3) : null;
+      const idxArr = totalVerts > 65535 ? new Uint32Array(totalIndices) : new Uint16Array(totalIndices);
+
+      let vOff = 0;
+      let iOff = 0;
+      const invPal = this.palette ? 1 / this.palette.size : 0;
+
+      for (const { g, paletteSlot, bakeColor } of list) {
+        const vc = g.attributes.position.count;
+        pos.set(g.attributes.position.array, vOff * 3);
+        if (g.attributes.normal) nor.set(g.attributes.normal.array, vOff * 3);
+        if (paletteSlot >= 0) {
+          const u = (paletteSlot + 0.5) * invPal;
+          for (let i = 0; i < vc; i++) {
+            uv[(vOff + i) * 2] = u;
+            uv[(vOff + i) * 2 + 1] = 0.5;
+          }
+        } else if (g.attributes.uv) {
+          uv.set(g.attributes.uv.array, vOff * 2);
+        }
+        if (col) {
+          const r = bakeColor ? bakeColor.r : 1;
+          const gr = bakeColor ? bakeColor.g : 1;
+          const b = bakeColor ? bakeColor.b : 1;
+          for (let i = 0; i < vc; i++) {
+            const o = (vOff + i) * 3;
+            col[o] = r;
+            col[o + 1] = gr;
+            col[o + 2] = b;
+          }
+        }
+        if (g.index) {
+          const srcIdx = g.index.array;
+          for (let i = 0; i < srcIdx.length; i++) idxArr[iOff + i] = srcIdx[i] + vOff;
+          iOff += srcIdx.length;
+        } else {
+          for (let i = 0; i < vc; i++) idxArr[iOff + i] = vOff + i;
+          iOff += vc;
+        }
+        vOff += vc;
         g.dispose();
       }
+
       const merged = new THREE.BufferGeometry();
       merged.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       merged.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
       merged.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      if (col) merged.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      merged.setIndex(new THREE.BufferAttribute(idxArr, 1));
+
       const mesh = new THREE.Mesh(merged, mat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = receiveShadow;
       parent.add(mesh);
       meshes.push(mesh);
     }
@@ -109,7 +263,8 @@ export class DecorBatch {
 // ─────────────────────────────────────────────────────────── textures
 
 export function drawPeriodicTable() {
-  const { c, ctx } = canvas(240, 152);
+  return cachedTex("periodicTable", () => {
+    const { c, ctx } = canvas(240, 152);
   ctx.fillStyle = "#f3eee1";
   ctx.fillRect(0, 0, 240, 152);
   ctx.fillStyle = "#14202b";
@@ -153,7 +308,8 @@ export function drawPeriodicTable() {
       cell(ox + (i + 3) * cw, oy + 7 * ch + 6 + r * ch, "#b8dcae", r * 17 + i * 5);
     }
   }
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 export const PORTRAITS = {
@@ -171,7 +327,8 @@ export const PORTRAITS = {
 };
 
 export function drawPortrait(p) {
-  const { c, ctx } = canvas(64, 80);
+  return cachedTex(`portrait:${p.name}`, () => {
+    const { c, ctx } = canvas(64, 80);
   const bg = ["#5b4a3a", "#544436", "#4c3d31", "#43362c", "#3b3028"];
   bg.forEach((col, i) => {
     ctx.fillStyle = col;
@@ -241,11 +398,13 @@ export function drawPortrait(p) {
     ctx.strokeRect(33.5, 31.5, 6, 5);
     ctx.fillRect(30, 33, 4, 1);
   }
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 export function drawNamePlate(name) {
-  const { c, ctx } = canvas(160, 20);
+  return cachedTex(`nameplate:${name}`, () => {
+    const { c, ctx } = canvas(160, 20);
   ctx.fillStyle = "#c9a24e";
   ctx.fillRect(0, 0, 160, 20);
   ctx.fillStyle = "#8a6a2c";
@@ -255,11 +414,13 @@ export function drawNamePlate(name) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(name, 80, 10);
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 export function drawThemePoster(theme) {
-  const { c, ctx } = canvas(192, 72);
+  return cachedTex(`poster:${theme}`, () => {
+    const { c, ctx } = canvas(192, 72);
   if (theme === "math") {
     // Golden rectangles (squares peeled off in turn) with the spiral of quarter arcs
     ctx.fillStyle = "#f3eee1";
@@ -364,20 +525,24 @@ export function drawThemePoster(theme) {
     for (let i = 0; i <= 4; i++) ctx.fillRect(62 + i * 30, 56, 1, 4);
     ctx.fillRect(62, 60, 121, 1);
   }
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 export function drawPegboard() {
-  const { c, ctx } = canvas(96, 64);
+  return cachedTex("pegboard", () => {
+    const { c, ctx } = canvas(96, 64);
   ctx.fillStyle = "#cfae82";
   ctx.fillRect(0, 0, 96, 64);
   ctx.fillStyle = "#93744f";
   for (let y = 3; y < 64; y += 5) for (let x = 3; x < 96; x += 5) ctx.fillRect(x, y, 1, 1);
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 export function drawSign(kind) {
-  const { c, ctx } = canvas(16, 16);
+  return cachedTex(`sign:${kind}`, () => {
+    const { c, ctx } = canvas(16, 16);
   ctx.fillStyle = kind === "fire" ? "#d9503f" : "#1f8a4c";
   ctx.fillRect(0, 0, 16, 16);
   ctx.fillStyle = "#ffffff";
@@ -398,21 +563,25 @@ export function drawSign(kind) {
     ctx.fillRect(8, 3, 1, 2);
     ctx.fillRect(11, 4, 1, 2);
   }
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 export function drawTiles() {
-  const { c, ctx } = canvas(32, 16);
+  return cachedTex("tiles", () => {
+    const { c, ctx } = canvas(32, 16);
   ctx.fillStyle = "#eef2f4";
   ctx.fillRect(0, 0, 32, 16);
   ctx.fillStyle = "#c3ccd4";
   for (let x = 0; x < 32; x += 8) ctx.fillRect(x, 0, 1, 16);
   for (let y = 0; y < 16; y += 8) ctx.fillRect(0, y, 32, 1);
-  return pixelTex(c, true);
+    return pixelTex(c, true);
+  });
 }
 
 export function drawNotebookPage(kind = "wave") {
-  const { c, ctx } = canvas(48, 64);
+  return cachedTex(`notebook:${kind}`, () => {
+    const { c, ctx } = canvas(48, 64);
   ctx.fillStyle = "#f8f6ee";
   ctx.fillRect(0, 0, 48, 64);
   ctx.fillStyle = kind === "geometry" ? "#d3dde8" : "#b5cde4";
@@ -465,11 +634,13 @@ export function drawNotebookPage(kind = "wave") {
       ctx.fillRect(x, Math.round(52 - Math.sin(t * 14) * 7 * Math.exp(-t * 2.2)), 1, 1);
     }
   }
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 export function drawScopeGrid() {
-  const { c, ctx } = canvas(48, 36);
+  return cachedTex("scopeGrid", () => {
+    const { c, ctx } = canvas(48, 36);
   ctx.fillStyle = "#0f2a1e";
   ctx.fillRect(0, 0, 48, 36);
   ctx.fillStyle = "#245a40";
@@ -478,22 +649,26 @@ export function drawScopeGrid() {
   ctx.fillStyle = "#3b8a63";
   ctx.fillRect(24, 0, 1, 36);
   ctx.fillRect(0, 18, 48, 1);
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 export function drawScopeTrace() {
-  const { c, ctx } = canvas(64, 36);
+  return cachedTex("scopeTrace", () => {
+    const { c, ctx } = canvas(64, 36);
   ctx.clearRect(0, 0, 64, 36);
   ctx.fillStyle = "#8dffbf";
   for (let x = 0; x < 64; x++) {
     const y = Math.round(18 - Math.sin((x / 64) * Math.PI * 4) * 11);
     ctx.fillRect(x, y, 1, 2);
   }
-  return pixelTex(c, true);
+    return pixelTex(c, true);
+  });
 }
 
 export function drawLaptopScreen() {
-  const { c, ctx } = canvas(64, 40);
+  return cachedTex("laptopScreen", () => {
+    const { c, ctx } = canvas(64, 40);
   ctx.fillStyle = "#10202e";
   ctx.fillRect(0, 0, 64, 40);
   ctx.strokeStyle = "#8ccbeb";
@@ -509,7 +684,8 @@ export function drawLaptopScreen() {
   ctx.fillStyle = "#ffd23f";
   ctx.fillRect(2, 2, 10, 2);
   ctx.fillRect(2, 36, 18, 2);
-  return pixelTex(c);
+    return pixelTex(c);
+  });
 }
 
 // ─────────────────────────────────────────────────────────── shared builders
@@ -622,9 +798,9 @@ export function floorCable(k, outletZ) {
     new THREE.Vector3(-halfW + 0.24, 0.05, outletZ),
     new THREE.Vector3(-halfW + 0.15, 0.24, outletZ),
   ];
-  const pts = new THREE.CatmullRomCurve3(ctrl, false, "centripetal").getPoints(80);
+  const pts = new THREE.CatmullRomCurve3(ctrl, false, "centripetal").getPoints(32);
   for (const q of pts) q.y = Math.max(0.024, q.y);
-  batch.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 96, 0.022, 5, false), p.rubber, 0, 0, 0);
+  batch.geo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "centripetal"), 28, 0.022, 5, false), p.rubber, 0, 0, 0);
   // Wall socket with the plug in it
   batch.frame(leftFrame);
   batch.box(0.16, 0.22, 0.03, p.white, L(outletZ), 0.32, 0.095);
@@ -638,111 +814,133 @@ const CAT_HEAD_Y = 0.3;
 function getCatMats() {
   if (catMats) return catMats;
   catMats = {
-    ginger: toonMat(0xf0a45e),
-    stripe: toonMat(0xd9833f),
-    white: toonMat(0xfbf4ea),
-    pink: toonMat(0xf2a0a6),
-    mouth: toonMat(0x9a4848),
-    ink: toonMat(0x2a1f1c),
-    iris: toonMat(0xd9a63a),
-    shine: new THREE.MeshBasicMaterial({ color: 0xffffff }),
+    vc: registerShared(toonMat(0xffffff, { vertexColors: true })),
+    ginger: registerShared(toonMat(0xf0a45e)),
+    stripe: registerShared(toonMat(0xd9833f)),
+    white: registerShared(toonMat(0xfbf4ea)),
+    pink: registerShared(toonMat(0xf2a0a6)),
+    mouth: registerShared(toonMat(0x9a4848)),
+    ink: registerShared(toonMat(0x2a1f1c)),
+    iris: registerShared(toonMat(0xd9a63a)),
+    shine: registerShared(new THREE.MeshBasicMaterial({ color: 0xffffff })),
   };
   return catMats;
 }
 
 /**
- * A grown ginger cat lying in the sphinx pose ("loaf"): one even ginger with white socks, chest
- * and muzzle, a long body with haunches, a head in proportion with almond amber eyes. The tail is a
- * chain of short segments with a ball at every joint, so it stays in one piece as it curls round
- * the body and as its tip moves. Origin under its middle; it faces +x. Moving parts in userData.
+ * A grown ginger cat lying in the sphinx pose ("loaf").
+ * Uses vertex-color batching (1 draw call per animated part) and merges the 6 stationary base
+ * tail segments directly into the body (8-9 draw calls, ~1,100 tris instead of 27 draw calls / 5,304 tris).
  */
 export function createCat() {
   const m = getCatMats();
+  const vcOpts = { vertexColorMatSingle: m.vc };
   const cat = new THREE.Group();
   const body = new THREE.Group();
   cat.add(body);
-  const b = new DecorBatch();
+  const b = new DecorBatch(null, vcOpts);
   // Body: a long, settled loaf with haunches; a neck and white bib; front paws tucked forward
-  b.geo(new THREE.SphereGeometry(0.2, 18, 12), m.ginger, -0.06, 0.14, 0, 0, 0, 0, 1.45, 0.7, 0.8);
-  for (const z of [-0.05, 0.05]) b.geo(new THREE.SphereGeometry(0.1, 12, 10), m.ginger, -0.2, 0.11, z, 0, 0, 0, 1.3, 1.0, 1.0);
-  b.geo(new THREE.SphereGeometry(0.09, 12, 10), m.ginger, 0.17, 0.2, 0);
-  b.geo(new THREE.SphereGeometry(0.085, 12, 10), m.white, 0.19, 0.12, 0, 0, 0, 0, 0.8, 1.1, 1.0);
-  for (const z of [-0.055, 0.055]) b.geo(new THREE.SphereGeometry(0.04, 10, 8), m.white, 0.29, 0.03, z, 0, 0, 0, 1.7, 0.6, 0.9);
-  b.build(body);
+  b.geo(new THREE.SphereGeometry(0.2, 10, 8), m.ginger, -0.06, 0.14, 0, 0, 0, 0, 1.45, 0.7, 0.8);
+  for (const z of [-0.05, 0.05]) b.geo(new THREE.SphereGeometry(0.1, 8, 6), m.ginger, -0.2, 0.11, z, 0, 0, 0, 1.3, 1.0, 1.0);
+  b.geo(new THREE.SphereGeometry(0.09, 8, 6), m.ginger, 0.17, 0.2, 0);
+  b.geo(new THREE.SphereGeometry(0.085, 8, 6), m.white, 0.19, 0.12, 0, 0, 0, 0, 0.8, 1.1, 1.0);
+  for (const z of [-0.055, 0.055]) b.geo(new THREE.SphereGeometry(0.04, 6, 5), m.white, 0.29, 0.03, z, 0, 0, 0, 1.7, 0.6, 0.9);
 
-  // Tail: segments from the rump round the near side to the front paws
+  // Tail: first 6 joints are stationary and merged into body; only the last 3 joints animate
   const seg = 0.075;
   const last = TAIL_BEND.length - 1;
-  const joints = [];
-  let parent = cat;
-  const tail = new THREE.Group();
-  tail.position.set(-0.33, 0.045, 0.03);
-  tail.rotation.y = -Math.PI / 2;
-  cat.add(tail);
-  parent = tail;
-  for (let n = 0; n <= last; n++) {
+  const firstMoving = last - 2;
+  const joints = new Array(TAIL_BEND.length).fill(null);
+
+  const curM = new THREE.Matrix4().compose(
+    new THREE.Vector3(-0.33, 0.045, 0.03),
+    new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2),
+    new THREE.Vector3(1, 1, 1),
+  );
+  const stepTrans = new THREE.Matrix4().makeTranslation(seg, 0, 0);
+  const stepRot = new THREE.Matrix4();
+
+  for (let n = 0; n < firstMoving; n++) {
+    if (n) curM.multiply(stepTrans);
+    stepRot.makeRotationY(TAIL_BEND[n]);
+    curM.multiply(stepRot);
+    const r = 0.034 - n * 0.0015;
+    b.frame(curM);
+    b.geo(new THREE.SphereGeometry(r, 6, 5), m.ginger, 0, 0, 0);
+    b.geo(new THREE.CylinderGeometry(r - 0.0015, r, seg, 6), m.ginger, seg / 2, 0, 0, 0, 0, Math.PI / 2);
+  }
+  b.build(body);
+
+  // Attach moving tail tip (last 3 joints) at the exact end of the static tail base
+  curM.multiply(stepTrans);
+  const tipRoot = new THREE.Group();
+  curM.decompose(tipRoot.position, tipRoot.quaternion, tipRoot.scale);
+  cat.add(tipRoot);
+  let parent = tipRoot;
+  for (let n = firstMoving; n <= last; n++) {
     const j = new THREE.Group();
-    if (n) j.position.x = seg;
+    if (n > firstMoving) j.position.x = seg;
     j.rotation.y = TAIL_BEND[n];
     parent.add(j);
     const r = 0.034 - n * 0.0015;
-    const tb = new DecorBatch();
-    tb.geo(new THREE.SphereGeometry(r, 10, 8), n === last ? m.white : m.ginger, 0, 0, 0);
-    if (n < last) tb.geo(new THREE.CylinderGeometry(r - 0.0015, r, seg, 10), n === last - 1 ? m.white : m.ginger, seg / 2, 0, 0, 0, 0, Math.PI / 2);
+    const tb = new DecorBatch(null, vcOpts);
+    tb.geo(new THREE.SphereGeometry(r, 6, 5), n === last ? m.white : m.ginger, 0, 0, 0);
+    if (n < last) tb.geo(new THREE.CylinderGeometry(r - 0.0015, r, seg, 6), n === last - 1 ? m.white : m.ginger, seg / 2, 0, 0, 0, 0, Math.PI / 2);
     tb.build(j);
-    joints.push(j);
+    joints[n] = j;
     parent = j;
   }
 
-  // Head: an adult's, smaller than the body and a little long in the face: a muzzle, a chin, a
-  // pink nose, almond amber eyes with slit pupils, tall ears, the tabby "M" on the brow
+  // Head
   const head = new THREE.Group();
   head.position.set(0.27, CAT_HEAD_Y, 0);
   cat.add(head);
-  const h = new DecorBatch();
-  h.geo(new THREE.SphereGeometry(0.115, 18, 14), m.ginger, 0, 0, 0, 0, 0, 0, 0.98, 0.88, 1.0);
-  for (const z of [-0.06, 0.06]) h.geo(new THREE.SphereGeometry(0.05, 12, 10), m.ginger, 0.035, -0.045, z);
-  for (const z of [-0.023, 0.023]) h.geo(new THREE.SphereGeometry(0.037, 10, 8), m.white, 0.086, -0.042, z, 0, 0, 0, 0.95, 0.75, 1.0);
-  h.geo(new THREE.SphereGeometry(0.024, 8, 6), m.white, 0.075, -0.07, 0, 0, 0, 0, 1.0, 0.7, 1.0);
-  h.geo(new THREE.SphereGeometry(0.013, 8, 6), m.pink, 0.116, -0.024, 0, 0, 0, 0, 0.8, 0.7, 1.2);
+  const h = new DecorBatch(null, vcOpts);
+  h.geo(new THREE.SphereGeometry(0.115, 12, 8), m.ginger, 0, 0, 0, 0, 0, 0, 0.98, 0.88, 1.0);
+  for (const z of [-0.06, 0.06]) h.geo(new THREE.SphereGeometry(0.05, 8, 6), m.ginger, 0.035, -0.045, z);
+  for (const z of [-0.023, 0.023]) h.geo(new THREE.SphereGeometry(0.037, 7, 5), m.white, 0.086, -0.042, z, 0, 0, 0, 0.95, 0.75, 1.0);
+  h.geo(new THREE.SphereGeometry(0.024, 6, 5), m.white, 0.075, -0.07, 0, 0, 0, 0, 1.0, 0.7, 1.0);
+  h.geo(new THREE.SphereGeometry(0.013, 6, 4), m.pink, 0.116, -0.024, 0, 0, 0, 0, 0.8, 0.7, 1.2);
   for (const z of [-0.016, 0, 0.016]) h.box(0.04, 0.006, 0.009, m.stripe, 0.04, 0.093, z, 0, 0, -0.5);
-  // Closed eyes: little dark arcs (shown when the open eyes shrink away)
-  for (const z of [-0.042, 0.042]) h.geo(new THREE.TorusGeometry(0.018, 0.004, 4, 8, Math.PI), m.ink, 0.096, 0.012, z, 0, Math.PI / 2 + (z > 0 ? -0.5 : 0.5), Math.PI);
+  for (const z of [-0.042, 0.042]) h.geo(new THREE.TorusGeometry(0.018, 0.004, 4, 7, Math.PI), m.ink, 0.096, 0.012, z, 0, Math.PI / 2 + (z > 0 ? -0.5 : 0.5), Math.PI);
   h.build(head);
+
   const eyes = new THREE.Group();
   head.add(eyes);
-  const e = new DecorBatch();
+  const e = new DecorBatch(null, vcOpts);
   for (const z of [-0.042, 0.042]) {
     const turn = z > 0 ? -0.5 : 0.5;
     const nx = Math.cos(turn);
     const nz = -Math.sin(turn);
-    e.geo(new THREE.SphereGeometry(0.025, 10, 8), m.iris, 0.088, 0.012, z, 0, turn, 0, 0.4, 0.62, 1.15);
+    e.geo(new THREE.SphereGeometry(0.025, 7, 5), m.iris, 0.088, 0.012, z, 0, turn, 0, 0.4, 0.62, 1.15);
     e.box(0.004, 0.026, 0.007, m.ink, 0.088 + nx * 0.01, 0.012, z + nz * 0.01, 0, turn, 0);
   }
   e.build(eyes);
+  const sb = new DecorBatch();
   for (const z of [-0.042, 0.042]) {
-    const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.004, 0.006, 0.006), m.shine);
-    s1.position.set(0.1, 0.021, z + (z > 0 ? 0.005 : -0.002));
-    s1.userData.noPixelEdge = true;
-    eyes.add(s1);
+    sb.box(0.004, 0.006, 0.006, m.shine, 0.1, 0.021, z + (z > 0 ? 0.005 : -0.002));
   }
+  for (const sm of sb.build(eyes, { castShadow: false, receiveShadow: false })) markNoPixelEdge(sm);
+
   const mouth = new THREE.Group();
   mouth.position.set(0.1, -0.062, 0);
   head.add(mouth);
-  const mb = new DecorBatch();
-  mb.geo(new THREE.SphereGeometry(0.022, 10, 8), m.mouth, 0, -0.01, 0, 0, 0, 0, 0.6, 1.0, 1.0);
-  mb.geo(new THREE.SphereGeometry(0.012, 8, 6), m.pink, 0.007, -0.018, 0, 0, 0, 0, 0.6, 0.6, 1.0);
+  const mb = new DecorBatch(null, vcOpts);
+  mb.geo(new THREE.SphereGeometry(0.022, 7, 5), m.mouth, 0, -0.01, 0, 0, 0, 0, 0.6, 1.0, 1.0);
+  mb.geo(new THREE.SphereGeometry(0.012, 6, 4), m.pink, 0.007, -0.018, 0, 0, 0, 0, 0.6, 0.6, 1.0);
   mb.build(mouth);
   mouth.scale.set(1, 0.001, 1);
+  mouth.visible = false;
+
   const ears = [];
   for (const z of [-0.058, 0.058]) {
     const ear = new THREE.Group();
     ear.position.set(-0.01, 0.075, z);
     ear.rotation.x = z > 0 ? 0.26 : -0.26;
     head.add(ear);
-    const eb = new DecorBatch();
-    eb.geo(new THREE.ConeGeometry(0.046, 0.1, 12), m.ginger, 0, 0.045, 0, 0, 0, 0, 0.7, 1, 1);
-    eb.geo(new THREE.ConeGeometry(0.027, 0.066, 10), m.pink, 0.015, 0.036, 0, 0, 0, 0, 0.45, 1, 1);
+    const eb = new DecorBatch(null, vcOpts);
+    eb.geo(new THREE.ConeGeometry(0.046, 0.1, 7), m.ginger, 0, 0.045, 0, 0, 0, 0, 0.7, 1, 1);
+    eb.geo(new THREE.ConeGeometry(0.027, 0.066, 6), m.pink, 0.015, 0.036, 0, 0, 0, 0, 0.45, 1, 1);
     eb.build(ear);
     ears.push(ear);
   }
@@ -782,9 +980,12 @@ export function catNap(k, group, x, y, z, rotY = -0.25) {
     head.rotation.z = -0.3 * asleep + 0.35 * yawn;
     head.rotation.x = Math.sin(c * 0.5) * 0.08 * awake;
     head.position.y = CAT_HEAD_Y - 0.05 * asleep;
-    mouth.scale.y = 0.001 + yawn;
+    mouth.visible = yawn > 0.01;
+    if (mouth.visible) mouth.scale.y = 0.001 + yawn;
     const blink = c % 4.3 < 0.14 ? 0 : 1;
-    eyes.scale.set(1, Math.max(0.001, awake * blink * (1 - yawn)), 1);
+    const eyeScale = awake * blink * (1 - yawn);
+    eyes.visible = eyeScale > 0.02;
+    if (eyes.visible) eyes.scale.set(1, eyeScale, 1);
     // Tail: the last joints sway when awake; a quick flick now and then
     const flick = (t + phase) % 7 < 0.5 ? Math.sin(((t + phase) % 7) * 25) * 0.25 : 0;
     const sway = (Math.sin(t * 1.6) * 0.18 + flick) * (0.15 + 0.85 * awake);
@@ -1000,7 +1201,7 @@ export function glowStrip(k, group, w, h, d, x, y, z, light, dark) {
   k.themedBasic.push([m, light, dark]);
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
   mesh.position.set(x, y, z);
-  mesh.userData.noPixelEdge = true;
+  markNoPixelEdge(mesh);
   group.add(mesh);
   return mesh;
 }
@@ -1015,18 +1216,29 @@ export function rod(k, mat, a, b, radius = 0.006, seg = 4) {
   k.batch.geo(g, mat, 0, 0, 0);
 }
 
-/** A warm lamp bulb (emissive) and, at night, a small point light; both follow the theme. */
-export function lampGlow(k, group, x, y, z, { radius = 0.06, light = 0.35, dark = 1.5, reach = 4.5, power = 0.9, color = 0xffc070 } = {}) {
+/** A warm lamp bulb (emissive) and, at night, a soft light cone (avoids extra dynamic PointLights). */
+export function lampGlow(k, group, x, y, z, { radius = 0.06, light = 0.35, dark = 1.5, reach = 4.5, color = 0xffc070 } = {}) {
   const bulbMat = toonMat(0xfff0c8, { emissive: 0xffc46b, emissiveIntensity: light });
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(radius, 10, 8), bulbMat);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(radius, 8, 6), bulbMat);
   bulb.position.set(x, y, z);
   group.add(bulb);
-  const pt = new THREE.PointLight(color, 0, reach, 2);
-  pt.position.set(x, y - 0.05, z);
-  group.add(pt);
+  const coneH = Math.min(1.6, reach * 0.34);
+  const coneR = Math.min(0.95, reach * 0.2);
+  const coneMat = new THREE.MeshBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.13,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(coneR, coneH, 12, 1, true), coneMat);
+  cone.position.set(x, y - coneH / 2 - radius * 0.5, z);
+  cone.visible = false;
+  markNoPixelEdge(cone);
+  group.add(cone);
   k.onTheme((isDark) => {
     bulbMat.emissiveIntensity = isDark ? dark : light;
-    pt.intensity = isDark ? power : 0;
+    cone.visible = isDark;
   });
-  return { bulb, pt };
+  return { bulb, cone };
 }

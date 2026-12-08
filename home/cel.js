@@ -1,10 +1,18 @@
 // Labs · home/cel.js
 // Crisp 3-band cel-shading material helper tailored for the 3D pixel-art pipeline.
-// Screen-space 1-pixel silhouettes and convex rim highlights are handled by home/pixelpass.js,
-// so addShell/addCreases stay zero-overhead no-ops to maximize frame rate and pixel clarity.
+// Also provides shared resource tracking, layer-based noPixelEdge tagging, and clean GPU disposal.
 
 export const INK_LIGHT = 0x14202b;
 export const INK_DARK = 0x070d14;
+export const NO_PIXEL_EDGE_LAYER = 1;
+
+// Module-level singleton GPU resources that must never be disposed on room switch
+export const SHARED_RESOURCES = new Set();
+
+export function registerShared(resource) {
+  if (resource) SHARED_RESOURCES.add(resource);
+  return resource;
+}
 
 function createToonGradient() {
   // 3 crisp graphic bands (clean shadow, midtone, bright lit face) harmonized with DESIGN.md
@@ -21,7 +29,7 @@ function createToonGradient() {
   tex.magFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
   tex.needsUpdate = true;
-  return tex;
+  return registerShared(tex);
 }
 
 export const sharedToonGradient = createToonGradient();
@@ -37,8 +45,59 @@ export function toonMat(color, opts = {}) {
     transparent: opts.transparent ?? false,
     opacity: opts.opacity ?? 1,
     side: opts.side ?? THREE.FrontSide,
+    vertexColors: opts.vertexColors ?? false,
+    alphaTest: opts.alphaTest ?? 0,
   });
   return m;
+}
+
+/**
+ * Tag an Object3D so Pass 1 (normals) skips it via camera.layers instead of a per-frame scene.traverse().
+ */
+export function markNoPixelEdge(obj) {
+  obj.userData.noPixelEdge = true;
+  obj.layers.set(NO_PIXEL_EDGE_LAYER);
+  return obj;
+}
+
+/**
+ * Recursively dispose every non-shared BufferGeometry, Material, and Texture under an Object3D subtree.
+ */
+export function disposeObjectTree(root) {
+  if (!root) return;
+  const geos = new Set();
+  const mats = new Set();
+  const texs = new Set();
+
+  const collectMat = (m) => {
+    if (!m || SHARED_RESOURCES.has(m)) return;
+    mats.add(m);
+    for (const k of ["map", "alphaMap", "emissiveMap", "lightMap", "aoMap", "bumpMap", "normalMap"]) {
+      const t = m[k];
+      if (t && !SHARED_RESOURCES.has(t)) texs.add(t);
+    }
+    if (m.uniforms) {
+      for (const u of Object.values(m.uniforms)) {
+        if (u && u.value && u.value.isTexture && !SHARED_RESOURCES.has(u.value)) texs.add(u.value);
+      }
+    }
+  };
+
+  root.traverse((obj) => {
+    if (obj.geometry && !SHARED_RESOURCES.has(obj.geometry)) geos.add(obj.geometry);
+    if (obj.material) {
+      if (Array.isArray(obj.material)) obj.material.forEach(collectMat);
+      else collectMat(obj.material);
+    }
+    if (obj.customDepthMaterial) collectMat(obj.customDepthMaterial);
+    if (obj.shadow && typeof obj.shadow.dispose === "function" && !SHARED_RESOURCES.has(obj.shadow)) {
+      obj.shadow.dispose();
+    }
+  });
+
+  for (const g of geos) g.dispose();
+  for (const m of mats) m.dispose();
+  for (const t of texs) t.dispose();
 }
 
 export const apparatusShellMat = null;

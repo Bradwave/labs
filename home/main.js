@@ -10,7 +10,8 @@
 import { initKit, t, getLang, onLang, isDark, onTheme } from "../kit/kit.js";
 import { ROOMS, createLabPlan } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
-import { buildLabRoom3D } from "./room3d.js";
+import { buildLabRoom3D, refreshRoomTextTextures } from "./room3d.js";
+import { preloadDecorTheme, preloadAllDecorThemes } from "./decor3d.js";
 import { createPixelPipeline } from "./pixelpass.js";
 
 const strings = {
@@ -74,6 +75,7 @@ let pixelPresetIdx = 0;
 function cyclePixelPreset() {
   pixelPresetIdx = (pixelPresetIdx + 1) % PIXEL_PRESETS.length;
   if (pixelPass) pixelPass.setPixelSize(computePixelSize(camState.zoom));
+  markDirty();
 }
 
 initKit({
@@ -122,6 +124,26 @@ let pixelPass = null;
 let sceneRef = null;
 let canvasRef = null;
 let pinLayerRef = null;
+let wrapRef = null;
+
+// Cached DOM refs & viewport metrics (avoid per-frame layout reads & DOM queries)
+const dom = {
+  overviewBtn: null,
+  hudCount: null,
+  searchResults: null,
+  roomMenu: null,
+  rtCode: null,
+  rtName: null,
+  rtCnt: null,
+};
+let viewW = window.innerWidth || 960;
+let viewH = window.innerHeight || 600;
+let canvasRect = { left: 0, top: 0, width: viewW, height: viewH };
+let cachedOverviewZoom = 1.0;
+let needsRender = true;
+function markDirty() {
+  needsRender = true;
+}
 
 // Tactile 3D diorama room-switch animation state
 const roomAnim = {
@@ -170,19 +192,24 @@ function matchesQuery(app, q) {
     .every((w) => hay.includes(w));
 }
 
-function getOverviewZoom() {
-  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+function recomputeOverviewZoom() {
+  const aspect = viewW / Math.max(1, viewH);
   const span = layout ? Math.max(layout.roomWidth, layout.roomDepth) : 18;
   const fit = 22.5 / Math.max(14.5, span);
-  if (aspect < 0.8) return 0.62 * fit;
-  if (aspect < 1.25) return 0.84 * fit;
-  return 0.98 * fit;
+  if (aspect < 0.8) cachedOverviewZoom = 0.62 * fit;
+  else if (aspect < 1.25) cachedOverviewZoom = 0.84 * fit;
+  else cachedOverviewZoom = 0.98 * fit;
+  return cachedOverviewZoom;
+}
+
+function getOverviewZoom() {
+  return cachedOverviewZoom;
 }
 
 function computePixelSize(zoom) {
-  const baseZoom = Math.max(0.45, getOverviewZoom());
+  const baseZoom = Math.max(0.45, cachedOverviewZoom);
   const ratio = Math.max(0.5, zoom / baseZoom);
-  const mobileFactor = window.innerWidth <= 600 ? 0.85 : 1.0;
+  const mobileFactor = viewW <= 600 ? 0.85 : 1.0;
   const presetMult = PIXEL_PRESETS[pixelPresetIdx].mult;
   const raw = 1.65 * Math.pow(ratio, 0.62) * mobileFactor * presetMult;
   return Math.max(1.35, Math.min(4.8, raw));
@@ -200,6 +227,7 @@ function flyToOverview(snapImmediate = false) {
     camState.pitch = camState.goalPitch;
     camState.zoom = camState.goalZoom;
   }
+  markDirty();
   updateZoneButtons();
 }
 
@@ -208,8 +236,9 @@ function flyToBench(bench) {
   camState.goalTarget.set(bench.x, 1.3, bench.z);
   camState.goalYaw = 0.22;
   camState.goalPitch = 0.56;
-  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const aspect = viewW / Math.max(1, viewH);
   camState.goalZoom = Math.max(getOverviewZoom() * 1.65, aspect < 0.85 ? 1.55 : 2.15);
+  markDirty();
   updateZoneButtons();
 }
 
@@ -220,6 +249,7 @@ function flyToStation(st) {
   camState.goalYaw = ISO_YAW * 0.72;
   camState.goalPitch = 0.52;
   camState.goalZoom = Math.max(getOverviewZoom() * 2.1, 3.1);
+  markDirty();
   updateZoneButtons();
 }
 
@@ -244,12 +274,14 @@ function flyToMatches(matched) {
   camState.goalTarget.set(cx, 1.2, cz);
   camState.goalPitch = ISO_PITCH;
   camState.goalZoom = Math.min(2.9, Math.max(getOverviewZoom() * 1.45, 16.0 / span));
+  markDirty();
   updateZoneButtons();
 }
 
 function setHovered(slug) {
   if (hoveredSlug === slug) return;
   hoveredSlug = slug;
+  markDirty();
   if (canvasRef) canvasRef.style.cursor = slug ? "pointer" : "grab";
   for (const st of stations) {
     const h = st.slug === slug || st.slug === focusedSlug;
@@ -259,10 +291,10 @@ function setHovered(slug) {
 }
 
 function renderRoomTabs(highlightId = activeRoomId) {
-  const menu = document.getElementById("roomMenu");
-  const codeEl = document.getElementById("rtCode");
-  const nameEl = document.getElementById("rtName");
-  const cntEl = document.getElementById("rtCnt");
+  const menu = dom.roomMenu || document.getElementById("roomMenu");
+  const codeEl = dom.rtCode || document.getElementById("rtCode");
+  const nameEl = dom.rtName || document.getElementById("rtName");
+  const cntEl = dom.rtCnt || document.getElementById("rtCnt");
   const lang = getLang();
 
   const rooms = plan.rooms;
@@ -295,13 +327,13 @@ function renderRoomTabs(highlightId = activeRoomId) {
 }
 
 function updateZoneButtons() {
-  const btn = document.getElementById("overviewBtn");
+  const btn = dom.overviewBtn;
   if (!btn) return;
   const awayFromOverview =
     activeBenchId !== "overview" ||
-    Math.abs(camState.goalZoom - getOverviewZoom()) > 0.25 ||
+    Math.abs(camState.goalZoom - cachedOverviewZoom) > 0.25 ||
     Math.hypot(camState.goalTarget.x, camState.goalTarget.z + 0.25) > 1.2;
-  btn.hidden = !awayFromOverview;
+  if (btn.hidden === awayFromOverview) btn.hidden = !awayFromOverview;
 }
 
 function renderZoneBar() {
@@ -309,7 +341,7 @@ function renderZoneBar() {
 }
 
 function updateHudCount(globalMatchedCount = null) {
-  const el = document.getElementById("hudCount");
+  const el = dom.hudCount || document.getElementById("hudCount");
   if (!el) return;
   const q = query.trim().toLowerCase();
   if (!q) {
@@ -328,7 +360,7 @@ function updateHudCount(globalMatchedCount = null) {
 }
 
 function renderSearchTray(globalMatches) {
-  const tray = document.getElementById("searchResults");
+  const tray = dom.searchResults || document.getElementById("searchResults");
   if (!tray) return;
   const q = query.trim();
   if (!q || !globalMatches.length) {
@@ -368,13 +400,17 @@ function loadRoom(roomId, snapCamera = false) {
     room3d.dispose();
     room3d = null;
   }
-  for (const st of stations) roomStage.remove(st.group);
+  for (const st of stations) {
+    roomStage.remove(st.group);
+    st.dispose?.();
+  }
   stations = [];
   benchPins = [];
   hitTargets = [];
   pinLayerRef.innerHTML = "";
 
   layout = plan.layout(roomId);
+  recomputeOverviewZoom();
   room3d = buildLabRoom3D(sceneRef, layout, getLang());
   roomStage.add(room3d.root);
   if (room3d.doorHit) hitTargets.push(room3d.doorHit);
@@ -386,7 +422,7 @@ function loadRoom(roomId, snapCamera = false) {
   for (const bench of layout.benches) {
     const bPin = document.createElement("button");
     bPin.type = "button";
-    bPin.className = "bench-pin";
+    bPin.className = "bench-pin hidden-lod";
     const bTitle = bench.title?.[lang] || bench.title?.en || bench.id;
     bPin.innerHTML = `<b>${esc(bench.displayCode)}</b><span>${esc(bTitle)}</span>`;
     bPin.addEventListener("click", () => flyToBench(bench));
@@ -395,6 +431,7 @@ function loadRoom(roomId, snapCamera = false) {
       bench,
       el: bPin,
       anchor: new THREE.Vector3(bench.x, 0.56, bench.z + bench.depth / 2 + 0.04),
+      ui: { visible: false, sx: NaN, sy: NaN, z: "", active: false },
     });
 
     for (const slot of bench.slots) {
@@ -404,7 +441,7 @@ function loadRoom(roomId, snapCamera = false) {
       hitTargets.push(st.hitBox);
 
       const pin = document.createElement("a");
-      pin.className = "lab-pin";
+      pin.className = "lab-pin hidden-lod";
       pin.href = `${slot.app.slug}/`;
       pin.dataset.slug = slot.app.slug;
       pin.style.setProperty("--pin-brand", st.brandHex);
@@ -427,7 +464,9 @@ function loadRoom(roomId, snapCamera = false) {
 
       pinLayerRef.append(pin);
       st.pinEl = pin;
+      st.isMatch = false;
       st.anchor = new THREE.Vector3(slot.worldX, slot.worldY + 0.04, slot.worldZ + 0.72);
+      st.ui = { visible: false, sx: NaN, sy: NaN, z: "" };
       stations.push(st);
     }
   }
@@ -442,26 +481,40 @@ function loadRoom(roomId, snapCamera = false) {
     const target = layout.door.id;
     dPin.addEventListener("click", () => switchRoom(target));
     pinLayerRef.append(dPin);
-    benchPins.push({ bench: doorBench, el: dPin, anchor: room3d.doorAnchor });
+    benchPins.push({
+      bench: doorBench,
+      el: dPin,
+      anchor: room3d.doorAnchor,
+      ui: { visible: false, sx: NaN, sy: NaN, z: "", active: false },
+    });
   }
 
   renderRoomTabs();
   renderZoneBar();
   flyToOverview(snapCamera);
+  markDirty();
 }
 
 /**
  * Animated 3D diorama swap between laboratory wings (slides & dips out, swaps room,
  * glides in with staggered apparatus pop-in; instant under prefers-reduced-motion).
  */
+let kitReadyPromise = Promise.resolve();
+
 function switchRoom(targetRoomId, afterSwap = null) {
   if (targetRoomId === activeRoomId && roomAnim.phase === "idle") {
     afterSwap?.();
     return;
   }
+  const targetRoom = plan.rooms.find((r) => r.id === targetRoomId);
+  const targetTheme = targetRoom?.theme || "generic";
+  kitReadyPromise = preloadDecorTheme(targetTheme);
+
   if (isReducedMotion()) {
-    loadRoom(targetRoomId, true);
-    afterSwap?.();
+    kitReadyPromise.then(() => {
+      loadRoom(targetRoomId, true);
+      afterSwap?.();
+    });
     return;
   }
   const curIdx = plan.rooms.findIndex((r) => r.id === activeRoomId);
@@ -471,6 +524,7 @@ function switchRoom(targetRoomId, afterSwap = null) {
   roomAnim.afterSwap = afterSwap;
   renderRoomTabs(targetRoomId);
   pinLayerRef?.classList.add("swapping");
+  markDirty();
   if (roomAnim.phase !== "out") {
     roomAnim.phase = "out";
     roomAnim.t = 0;
@@ -498,18 +552,22 @@ function applySearch(shouldFly = true) {
     const ok = matchesQuery(st.app, q);
     if (!q) {
       st.setSearchState("normal");
+      st.isMatch = false;
       st.pinEl.classList.remove("match", "dim");
     } else if (ok) {
       st.setSearchState("match");
+      st.isMatch = true;
       st.pinEl.classList.add("match");
       st.pinEl.classList.remove("dim");
       matchedHere.push(st);
     } else {
       st.setSearchState("dim");
+      st.isMatch = false;
       st.pinEl.classList.add("dim");
       st.pinEl.classList.remove("match");
     }
   }
+  markDirty();
 
   if (shouldFly) {
     if (!q) flyToOverview();
@@ -529,20 +587,41 @@ function renderFallbackLinks(allApps) {
 
 function bootScene(allApps) {
   const wrap = document.getElementById("sceneWrap");
+  wrapRef = wrap;
   canvasRef = document.getElementById("labCanvas");
   pinLayerRef = document.getElementById("pinLayer");
+  dom.overviewBtn = document.getElementById("overviewBtn");
+  dom.hudCount = document.getElementById("hudCount");
+  dom.searchResults = document.getElementById("searchResults");
+  dom.roomMenu = document.getElementById("roomMenu");
+  dom.rtCode = document.getElementById("rtCode");
+  dom.rtName = document.getElementById("rtName");
+  dom.rtCnt = document.getElementById("rtCnt");
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvasRef, antialias: false, powerPreference: "high-performance" });
+    renderer = new THREE.WebGLRenderer({ canvas: canvasRef, antialias: false, powerPreference: "default" });
   } catch (e) {
     renderFallbackLinks(allApps);
     return;
   }
 
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.BasicShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
+
+  let contextLost = false;
+  canvasRef.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    contextLost = true;
+  });
+  canvasRef.addEventListener("webglcontextrestored", () => {
+    contextLost = false;
+    pixelPass.resize(viewW, viewH);
+    loadRoom(activeRoomId, true);
+    markDirty();
+  });
 
   sceneRef = new THREE.Scene();
   roomStage = new THREE.Group();
@@ -550,15 +629,14 @@ function bootScene(allApps) {
   const camera = new THREE.OrthographicCamera(-12, 12, 10, -10, 4, 88);
 
   pixelPass = createPixelPipeline(renderer, 1.65);
-  loadRoom(plan.rooms[0].id, true);
-  updateHudCount();
 
   let frustumW = 24;
   let frustumH = BASE_FRUSTUM_H;
   function resize() {
-    const w = wrap.clientWidth || window.innerWidth;
-    const h = wrap.clientHeight || window.innerHeight;
-    const aspect = w / Math.max(1, h);
+    viewW = wrap.clientWidth || window.innerWidth;
+    viewH = wrap.clientHeight || window.innerHeight;
+    canvasRect = canvasRef.getBoundingClientRect();
+    const aspect = viewW / Math.max(1, viewH);
     frustumH = BASE_FRUSTUM_H;
     frustumW = frustumH * aspect;
     camera.left = -frustumW / 2;
@@ -566,10 +644,27 @@ function bootScene(allApps) {
     camera.top = frustumH / 2;
     camera.bottom = -frustumH / 2;
     camera.updateProjectionMatrix();
-    pixelPass.resize(w, h);
+    recomputeOverviewZoom();
+    pixelPass.resize(viewW, viewH);
+    markDirty();
   }
   resize();
+  loadRoom(plan.rooms[0].id, true);
+  updateHudCount();
   window.addEventListener("resize", resize);
+
+  // Refresh text-bearing canvas textures once Space Mono finishes loading
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      refreshRoomTextTextures();
+      markDirty();
+    });
+  }
+
+  // Silently prefetch non-initial theme decoration kits during idle time after first paint
+  const warmKits = () => preloadAllDecorThemes();
+  if (typeof requestIdleCallback === "function") requestIdleCallback(warmKits, { timeout: 2500 });
+  else setTimeout(warmKits, 900);
 
   // Scalable Room Switcher: ◀ [ Kit Drop-Up Room Menu ] ▶ (triggers tactile 3D diorama swap)
   const roomTrigger = document.getElementById("roomTrigger");
@@ -611,7 +706,8 @@ function bootScene(allApps) {
   roomMenu?.addEventListener("click", (e) => {
     const opt = e.target.closest(".rm-opt[data-room]");
     if (!opt) return;
-    closeRoomMenu(true);
+    // Refocus trigger for keyboard activation (detail === 0), not mouse/touch tap
+    closeRoomMenu(e.detail === 0);
     switchRoom(opt.dataset.room, () => {
       if (query.trim()) applySearch(false);
     });
@@ -661,6 +757,23 @@ function bootScene(allApps) {
   const activeTouches = new Map();
   let lastPinchDist = 0;
   let lastPinchAngle = 0;
+  let lastMidX = 0;
+  let lastMidY = 0;
+  let pinchTwistAccum = 0;
+  let pinchTwistUnlocked = false;
+  const PINCH_TWIST_DEADZONE = 0.14; // ~8° deliberate twist before yaw unlocks (keeps pinch-zoom straight)
+
+  function beginTwoFingerGesture() {
+    pointerMode = "pinch";
+    const [a, b] = [...activeTouches.values()];
+    lastPinchDist = Math.hypot(b.x - a.x, b.y - a.y);
+    lastPinchAngle = Math.atan2(b.y - a.y, b.x - a.x);
+    lastMidX = (a.x + b.x) * 0.5;
+    lastMidY = (a.y + b.y) * 0.5;
+    pinchTwistAccum = 0;
+    pinchTwistUnlocked = false;
+    dragMoved = 99;
+  }
 
   function clampCamera() {
     if (!layout) return;
@@ -672,19 +785,21 @@ function bootScene(allApps) {
   }
 
   function panByPixels(dx, dy) {
-    const worldPerPx = frustumH / (Math.max(1, wrap.clientHeight) * camState.zoom);
+    const worldPerPx = frustumH / (Math.max(1, viewH) * camState.zoom);
     const sinY = Math.sin(camState.yaw);
     const cosY = Math.cos(camState.yaw);
     const pitchBoost = 1 / Math.max(0.35, Math.sin(camState.pitch));
     camState.goalTarget.x += (-dx * cosY - dy * sinY * pitchBoost) * worldPerPx;
     camState.goalTarget.z += (dx * sinY - dy * cosY * pitchBoost) * worldPerPx;
     activeBenchId = "";
+    markDirty();
     updateZoneButtons();
     clampCamera();
   }
 
   function pickAtClient(cx, cy) {
-    const r = canvasRef.getBoundingClientRect();
+    const r = canvasRect;
+    if (!r.width || !r.height) return null;
     ndc.x = ((cx - r.left) / r.width) * 2 - 1;
     ndc.y = -((cy - r.top) / r.height) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
@@ -692,18 +807,20 @@ function bootScene(allApps) {
     return hits.length ? hits[0].object.userData.slug : null;
   }
 
+  // Throttle hover raycasting to once per rAF
+  let hoverPending = false;
+  let hoverClientX = 0;
+  let hoverClientY = 0;
+
   canvasRef.addEventListener("contextmenu", (e) => e.preventDefault());
 
   canvasRef.addEventListener("pointerdown", (e) => {
     canvasRef.setPointerCapture(e.pointerId);
     activeTouches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    markDirty();
 
     if (activeTouches.size === 2) {
-      pointerMode = "pinch";
-      const [a, b] = [...activeTouches.values()];
-      lastPinchDist = Math.hypot(b.x - a.x, b.y - a.y);
-      lastPinchAngle = Math.atan2(b.y - a.y, b.x - a.x);
-      dragMoved = 99;
+      beginTwoFingerGesture();
       return;
     }
 
@@ -723,14 +840,37 @@ function bootScene(allApps) {
       const [a, b] = [...activeTouches.values()];
       const d = Math.hypot(b.x - a.x, b.y - a.y);
       const ang = Math.atan2(b.y - a.y, b.x - a.x);
+      const midX = (a.x + b.x) * 0.5;
+      const midY = (a.y + b.y) * 0.5;
+
+      // Anchor point under both fingers (midpoint pan + pinch zoom)
+      panByPixels(midX - lastMidX, midY - lastMidY);
       if (lastPinchDist > 0) camState.goalZoom *= d / Math.max(10, lastPinchDist);
-      let dAng = ang - lastPinchAngle;
-      if (dAng > Math.PI) dAng -= Math.PI * 2;
-      if (dAng < -Math.PI) dAng += Math.PI * 2;
-      camState.goalYaw -= dAng * 0.85;
+
+      // Two-finger twist rotates the room WITH your fingers (+dAng matches screen CW -> room CW)
+      if (d > 24) {
+        let dAng = ang - lastPinchAngle;
+        if (dAng > Math.PI) dAng -= Math.PI * 2;
+        if (dAng < -Math.PI) dAng += Math.PI * 2;
+        if (!pinchTwistUnlocked) {
+          pinchTwistAccum += dAng;
+          if (Math.abs(pinchTwistAccum) > PINCH_TWIST_DEADZONE) {
+            pinchTwistUnlocked = true;
+            // Apply only the overshoot past the deadzone for a seamless start
+            const excess = pinchTwistAccum - Math.sign(pinchTwistAccum) * PINCH_TWIST_DEADZONE;
+            camState.goalYaw += excess;
+          }
+        } else {
+          camState.goalYaw += dAng;
+        }
+        lastPinchAngle = ang;
+      }
+
       lastPinchDist = d;
-      lastPinchAngle = ang;
+      lastMidX = midX;
+      lastMidY = midY;
       clampCamera();
+      markDirty();
       updateZoneButtons();
       return;
     }
@@ -752,26 +892,39 @@ function bootScene(allApps) {
       camState.goalYaw -= dx * 0.0065;
       camState.goalPitch += dy * 0.0055;
       clampCamera();
+      markDirty();
       lastX = e.clientX;
       lastY = e.clientY;
       return;
     }
 
     if (e.pointerType !== "touch") {
-      setHovered(pickAtClient(e.clientX, e.clientY));
+      hoverClientX = e.clientX;
+      hoverClientY = e.clientY;
+      hoverPending = true;
     }
   });
 
   function endPointer(e) {
-    const wasTap = pointerMode === "pan" && dragMoved < 8 && activeTouches.size <= 1;
+    // Only pointerup (never pointercancel from OS edge-swipes/notifications!) can trigger navigation
+    const wasTap = e.type === "pointerup" && pointerMode === "pan" && dragMoved < 10 && activeTouches.size <= 1;
     activeTouches.delete(e.pointerId);
     if (activeTouches.size === 0) {
       pointerMode = null;
       canvasRef.style.cursor = hoveredSlug ? "pointer" : "grab";
+    } else if (activeTouches.size === 2) {
+      // Re-anchor cleanly if a 3rd finger lifts back to 2
+      beginTwoFingerGesture();
+    } else if (pointerMode === "pinch" && activeTouches.size === 1) {
+      // Smooth pinch-to-pan handoff when lifting one finger
+      const [rem] = activeTouches.values();
+      pointerMode = "pan";
+      lastX = rem.x;
+      lastY = rem.y;
+      dragMoved = 99;
     }
     if (wasTap) {
       const slug = pickAtClient(e.clientX, e.clientY);
-      // The door in the back wall walks to the next room; anything else is an apparatus
       if (slug?.startsWith("room:")) switchRoom(slug.slice(5));
       else if (slug) window.location.href = `${slug}/`;
     }
@@ -785,6 +938,7 @@ function bootScene(allApps) {
       e.preventDefault();
       camState.goalZoom *= 1 - Math.sign(e.deltaY) * Math.min(0.15, Math.abs(e.deltaY) * 0.0014);
       clampCamera();
+      markDirty();
       updateZoneButtons();
     },
     { passive: false },
@@ -795,26 +949,32 @@ function bootScene(allApps) {
     const k = e.key.toLowerCase();
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
       keys.add(k);
+      markDirty();
     } else if (k === "r" || k === "escape") {
       flyToOverview();
     } else if (k === "q") {
       camState.goalYaw -= Math.PI / 4;
+      markDirty();
     } else if (k === "e") {
       camState.goalYaw += Math.PI / 4;
+      markDirty();
     }
   });
   window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 
   document.getElementById("rotLeftBtn")?.addEventListener("click", () => {
     camState.goalYaw -= Math.PI / 4;
+    markDirty();
   });
   document.getElementById("rotRightBtn")?.addEventListener("click", () => {
     camState.goalYaw += Math.PI / 4;
+    markDirty();
   });
 
   onTheme((dark) => {
     room3d?.applyTheme(dark);
     pixelPass.setTheme(dark);
+    markDirty();
   });
   onLang((newLang) => {
     room3d?.updateLanguage(newLang);
@@ -830,27 +990,53 @@ function bootScene(allApps) {
       const desc = st.app.description?.[newLang] || st.app.description?.en || "";
       st.pinEl.setAttribute("aria-label", `${st.app.name} — ${desc}`);
     }
+    markDirty();
   });
 
-  // ── MAIN RENDER LOOP WITH SEMANTIC ZOOM LABELS ──
+  // ── MAIN RENDER LOOP (60fps paced on 120Hz displays, idle-paused on reduced-motion, dirty-checked pins) ──
   const proj = new THREE.Vector3();
   const camRight = new THREE.Vector3();
   const camUp = new THREE.Vector3();
   const camFwd = new THREE.Vector3();
   const snappedTarget = new THREE.Vector3();
 
+  const MIN_FRAME_MS = 15.5; // Caps 120Hz mobile displays to 60fps while never dropping frames at 60Hz
+  let lastRender = 0;
   let lastTime = performance.now();
   let elapsed = 0;
+  let swappingAwait = false;
 
   function tick(now) {
     requestAnimationFrame(tick);
-    if (document.hidden) {
+    if (document.hidden || contextLost) {
       lastTime = now;
       return;
     }
+
+    // Pace to 60fps on 120Hz/144Hz screens
+    if (now - lastRender < MIN_FRAME_MS) return;
+    lastRender = now;
+
+    if (hoverPending) {
+      hoverPending = false;
+      setHovered(pickAtClient(hoverClientX, hoverClientY));
+    }
+
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     const reduced = isReducedMotion();
+
+    const camMoving =
+      keys.size > 0 ||
+      roomAnim.phase !== "idle" ||
+      camState.target.distanceToSquared(camState.goalTarget) > 1e-6 ||
+      Math.abs(camState.goalZoom - camState.zoom) > 1e-4 ||
+      Math.abs(camState.goalYaw - camState.yaw) > 1e-4 ||
+      Math.abs(camState.goalPitch - camState.pitch) > 1e-4;
+
+    // Under prefers-reduced-motion, pause WebGL & DOM work completely when settled
+    if (reduced && !camMoving && !needsRender) return;
+
     if (!reduced) elapsed += dt;
 
     if (keys.size) {
@@ -877,8 +1063,10 @@ function bootScene(allApps) {
     camState.pitch += (camState.goalPitch - camState.pitch) * ease;
     camState.zoom += (camState.goalZoom - camState.zoom) * ease;
 
-    camera.zoom = camState.zoom;
-    camera.updateProjectionMatrix();
+    if (Math.abs(camera.zoom - camState.zoom) > 1e-5) {
+      camera.zoom = camState.zoom;
+      camera.updateProjectionMatrix();
+    }
 
     pixelPass.setPixelSize(computePixelSize(camState.zoom));
 
@@ -931,18 +1119,23 @@ function bootScene(allApps) {
       roomStage.position.set(camRight.x * slideDist, -easeIn * 1.25, camRight.z * slideDist);
       roomStage.rotation.y = -roomAnim.dir * easeIn * 0.11;
       roomStage.scale.setScalar(1 - easeIn * 0.08);
-      if (u >= 1) {
+      if (u >= 1 && !swappingAwait) {
+        swappingAwait = true;
         const nextId = roomAnim.nextRoomId;
         const cb = roomAnim.afterSwap;
         roomAnim.afterSwap = null;
-        loadRoom(nextId, true);
-        cb?.();
-        roomAnim.phase = "in";
-        roomAnim.t = 0;
-        const enterDist = roomAnim.dir * 14.5;
-        roomStage.position.set(camRight.x * enterDist, -1.15, camRight.z * enterDist);
-        roomStage.rotation.y = roomAnim.dir * 0.1;
-        roomStage.scale.setScalar(0.92);
+        kitReadyPromise.then(() => {
+          swappingAwait = false;
+          loadRoom(nextId, true);
+          cb?.();
+          roomAnim.phase = "in";
+          roomAnim.t = 0;
+          const enterDist = roomAnim.dir * 14.5;
+          roomStage.position.set(camRight.x * enterDist, -1.15, camRight.z * enterDist);
+          roomStage.rotation.y = roomAnim.dir * 0.1;
+          roomStage.scale.setScalar(0.92);
+          markDirty();
+        });
       }
     } else if (roomAnim.phase === "in") {
       roomAnim.t += dt;
@@ -954,7 +1147,6 @@ function bootScene(allApps) {
       roomStage.rotation.y = roomAnim.dir * (1 - easeOut) * 0.1;
       roomStage.scale.setScalar(0.92 + 0.08 * easeOut);
 
-      // Charming staggered bounce pop-in for each apparatus on the incoming benches!
       for (let i = 0; i < stations.length; i++) {
         const delay = Math.min(0.32, i * 0.032);
         const pu = Math.max(0, Math.min(1, (u - delay) / Math.max(0.25, 1 - delay)));
@@ -972,16 +1164,18 @@ function bootScene(allApps) {
       }
     }
 
-    pixelPass.render(sceneRef, camera);
+    pixelPass.render(sceneRef, camera, true);
+    needsRender = false;
 
-    // ── SEMANTIC ZOOM LABEL VISIBILITY (Zero overlap!) ──
-    const w = wrap.clientWidth;
-    const h = wrap.clientHeight;
-    const zoomedIn = camState.zoom >= getOverviewZoom() * 1.38;
+    // ── SEMANTIC ZOOM LABEL VISIBILITY (dirty-checked: 0 DOM writes when camera is stationary!) ──
+    const w = viewW;
+    const h = viewH;
+    const zoomedIn = camState.zoom >= cachedOverviewZoom * 1.38;
     const hasSearch = query.trim().length > 0;
     const isSwapping = roomAnim.phase !== "idle";
 
     for (const bp of benchPins) {
+      const ui = bp.ui;
       proj.copy(bp.anchor).project(camera);
       const inView =
         !isSwapping &&
@@ -994,25 +1188,50 @@ function bootScene(allApps) {
         proj.y > -1.06 &&
         proj.y < 1.06;
       if (!inView) {
-        bp.el.classList.add("hidden-lod");
+        if (ui.visible) {
+          bp.el.classList.add("hidden-lod");
+          ui.visible = false;
+        }
         continue;
       }
-      const sx = (proj.x * 0.5 + 0.5) * w;
-      const sy = (-proj.y * 0.5 + 0.5) * h;
-      bp.el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
-      bp.el.classList.remove("hidden-lod");
-      bp.el.classList.toggle("active", activeBenchId === bp.bench.tableId);
-      bp.el.style.zIndex = String(Math.max(1, Math.round((1 - proj.z) * 10)));
+      const sx = Math.round((proj.x * 0.5 + 0.5) * w * 2) / 2;
+      const sy = Math.round((-proj.y * 0.5 + 0.5) * h * 2) / 2;
+      const z = String(Math.max(1, Math.round((1 - proj.z) * 10)));
+      const active = activeBenchId === bp.bench.tableId;
+      if (!ui.visible) {
+        bp.el.classList.remove("hidden-lod");
+        ui.visible = true;
+      }
+      if (sx !== ui.sx || sy !== ui.sy) {
+        bp.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%)`;
+        ui.sx = sx;
+        ui.sy = sy;
+      }
+      if (active !== ui.active) {
+        bp.el.classList.toggle("active", active);
+        ui.active = active;
+      }
+      if (z !== ui.z) {
+        bp.el.style.zIndex = z;
+        ui.z = z;
+      }
     }
 
     for (const st of stations) {
+      const ui = st.ui;
       const isHot = st.slug === hoveredSlug || st.slug === focusedSlug;
-      const isMatch = st.pinEl.classList.contains("match");
-      const shouldShow = zoomedIn || isHot || isMatch;
+      const shouldShow = zoomedIn || isHot || st.isMatch;
+
+      if (!shouldShow) {
+        if (ui.visible) {
+          st.pinEl.classList.add("hidden-lod");
+          ui.visible = false;
+        }
+        continue;
+      }
 
       proj.copy(st.anchor).project(camera);
       const inView =
-        shouldShow &&
         proj.z > -1 &&
         proj.z < 1 &&
         proj.x > -1.08 &&
@@ -1020,14 +1239,28 @@ function bootScene(allApps) {
         proj.y > -1.08 &&
         proj.y < 1.08;
       if (!inView) {
-        st.pinEl.classList.add("hidden-lod");
+        if (ui.visible) {
+          st.pinEl.classList.add("hidden-lod");
+          ui.visible = false;
+        }
         continue;
       }
-      const sx = (proj.x * 0.5 + 0.5) * w;
-      const sy = (-proj.y * 0.5 + 0.5) * h;
-      st.pinEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -18%)`;
-      st.pinEl.classList.remove("hidden-lod");
-      st.pinEl.style.zIndex = isHot ? "35" : String(Math.round((1 - proj.z) * 20));
+      const sx = Math.round((proj.x * 0.5 + 0.5) * w * 2) / 2;
+      const sy = Math.round((-proj.y * 0.5 + 0.5) * h * 2) / 2;
+      const z = isHot ? "35" : String(Math.round((1 - proj.z) * 20));
+      if (!ui.visible) {
+        st.pinEl.classList.remove("hidden-lod");
+        ui.visible = true;
+      }
+      if (sx !== ui.sx || sy !== ui.sy) {
+        st.pinEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -18%)`;
+        ui.sx = sx;
+        ui.sy = sy;
+      }
+      if (z !== ui.z) {
+        st.pinEl.style.zIndex = z;
+        ui.z = z;
+      }
     }
   }
 

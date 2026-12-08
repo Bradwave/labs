@@ -8,6 +8,8 @@
 // Layers are authored for the default isometric view (rIso) and only the difference from that view
 // is applied, so the composition looks as designed at rest and drifts plausibly when orbiting.
 
+import { registerShared } from "./cel.js";
+
 const PX = 32; // texels per world unit (chunky, matches the sprite-stacked props)
 
 // Layer placement in pane-local world units: tile width, bottom y, height, parallax depth.
@@ -262,19 +264,24 @@ function drawBranch(dark) {
   return finish(c, false);
 }
 
-/** Build the per-theme layer textures once; dispose with disposeWindowLayers. */
+const layerCache = { light: null, dark: null };
+
+/** Build or reuse the per-theme window layer textures (identical across all rooms). */
 export function makeWindowLayers(dark) {
-  return {
-    sky: drawSky(dark),
-    far: drawFar(dark),
-    near: drawNear(dark),
-    branch: drawBranch(dark),
+  const key = dark ? "dark" : "light";
+  if (layerCache[key]) return layerCache[key];
+  const layers = {
+    sky: registerShared(drawSky(dark)),
+    far: registerShared(drawFar(dark)),
+    near: registerShared(drawNear(dark)),
+    branch: registerShared(drawBranch(dark)),
   };
+  layerCache[key] = layers;
+  return layers;
 }
 
-export function disposeWindowLayers(layers) {
-  if (!layers) return;
-  for (const k of Object.keys(layers)) layers[k].dispose();
+export function disposeWindowLayers() {
+  // Cached globally across room switches; retained in SHARED_RESOURCES
 }
 
 const vertexShader = `
