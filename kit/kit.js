@@ -704,21 +704,6 @@ function setupSounds() {
   );
 }
 
-// the wordmark's tiles jiggle: once at start, then on hover or tap (kit.css; nothing with reduced motion)
-function setupWordmark() {
-  const jiggle = (w) => {
-    w.classList.remove("jiggle");
-    void w.offsetWidth;
-    w.classList.add("jiggle");
-  };
-  for (const w of document.querySelectorAll(".word")) {
-    w.addEventListener("pointerenter", () => jiggle(w));
-    w.addEventListener("click", () => jiggle(w));
-    w.addEventListener("animationend", (e) => e.target === w.lastElementChild && w.classList.remove("jiggle"));
-    setTimeout(() => jiggle(w), 400);
-  }
-}
-
 // tab rows: .tight when the labels do not fit on one line (kit.css then shows icons, and the label of the open tab only)
 function fitTabs(row) {
   const f = () => {
@@ -774,7 +759,6 @@ export function initKit(options = {}) {
   if (darkQuery) darkQuery.addEventListener("change", () => theme === "auto" && applyTheme());
   if (cfg.guardSliders) guardSliders();
   enhanceNumbers(document);
-  setupWordmark();
   setupSounds();
   document.querySelectorAll(".slide").forEach(slide);
   document.querySelectorAll(".tabs").forEach(fitTabs);
