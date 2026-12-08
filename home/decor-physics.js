@@ -250,39 +250,43 @@ export default function buildPhysics(k) {
     const top = 0.99;
     const prop = pickAccent(k, "counter", ["cradle", "scope"]);
     if (prop === "cradle") {
-      // Newton's cradle: the outer balls swing; the row runs along the counter (world z)
+      // Newton's cradle: static frame & middle 3 balls merge into k.batch; only outer 2 balls animate (2 draw calls)
       const g = new THREE.Group();
       g.position.set(-halfW + 0.45, top, pz);
       root.add(g);
-      const b = new DecorBatch();
-      b.box(0.3, 0.03, 0.66, darkWood, 0, 0.015, 0);
-      for (const sx of [-0.1, 0.1]) {
-        for (const sz of [-0.3, 0.3]) b.cyl(0.008, 0.008, 0.42, 5, steel, sx, 0.24, sz);
-        b.cyl(0.008, 0.008, 0.6, 5, steel, sx, 0.45, 0, Math.PI / 2, 0, 0);
-      }
-      b.build(g);
       const ballMat = k.M(0xd5dde4, 0x5b6670);
+      batch.frame(new THREE.Matrix4().makeTranslation(-halfW + 0.45, top, pz));
+      batch.box(0.3, 0.03, 0.66, darkWood, 0, 0.015, 0);
+      for (const sx of [-0.1, 0.1]) {
+        for (const sz of [-0.3, 0.3]) batch.cyl(0.008, 0.008, 0.42, 5, steel, sx, 0.24, sz);
+        batch.cyl(0.008, 0.008, 0.6, 5, steel, sx, 0.45, 0, Math.PI / 2, 0, 0);
+      }
       const pivots = [];
       for (let i = 0; i < 5; i++) {
-        const p = new THREE.Group();
-        p.position.set(0, 0.45, (i - 2) * 0.105);
-        g.add(p);
-        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), ballMat);
-        ball.position.y = -0.3;
-        ball.castShadow = true;
-        p.add(ball);
-        for (const sx of [-0.1, 0.1]) {
-          const str = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.32, 0.005), steel);
-          str.position.set(sx / 2, -0.15, 0);
-          str.rotation.z = sx > 0 ? -0.32 : 0.32;
-          p.add(str);
+        const zOff = (i - 2) * 0.105;
+        if (i === 0 || i === 4) {
+          const p = new THREE.Group();
+          p.position.set(0, 0.45, zOff);
+          g.add(p);
+          const pb = new DecorBatch(k.palette || null);
+          pb.geo(new THREE.SphereGeometry(0.05, 8, 6), ballMat, 0, -0.3, 0);
+          for (const sx of [-0.1, 0.1]) {
+            pb.box(0.005, 0.32, 0.005, steel, sx / 2, -0.15, 0, 0, 0, sx > 0 ? -0.32 : 0.32);
+          }
+          pb.build(p);
+          pivots.push(p);
+        } else {
+          // Middle 3 balls never swing — merge directly into the room's static batch
+          batch.geo(new THREE.SphereGeometry(0.05, 8, 6), ballMat, 0, 0.15, zOff);
+          for (const sx of [-0.1, 0.1]) {
+            batch.box(0.005, 0.32, 0.005, steel, sx / 2, 0.3, zOff, 0, 0, sx > 0 ? -0.32 : 0.32);
+          }
         }
-        pivots.push(p);
       }
       animators.push((t) => {
         const s = Math.sin(t * 4.2);
         pivots[0].rotation.x = Math.max(0, s) * 0.55;
-        pivots[4].rotation.x = Math.min(0, s) * 0.55;
+        pivots[1].rotation.x = Math.min(0, s) * 0.55;
       });
     } else {
       // Oscilloscope facing into the room with a scrolling trace

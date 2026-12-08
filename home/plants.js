@@ -6,41 +6,44 @@
 // Group whose origin is the bottom of the pot; the parts are merged per material (DecorBatch).
 // Which plant goes where is set per theme in themes.js (plants.hero, plants.sill).
 
-import { toonMat } from "./cel.js";
+import { toonMat, registerShared } from "./cel.js";
 import { DecorBatch, rng } from "./decor-common.js";
 
 const DOUBLE = { side: THREE.DoubleSide };
 
-// Materials are shared by every plant in the page
+// Materials and leaf templates are shared by every plant in the page (2 vertex-colored draw calls per plant)
 let M = null;
 function mats() {
   if (M) return M;
+  const reg = (m) => registerShared(m);
   M = {
-    terracotta: toonMat(0xc4693f),
-    terracottaRim: toonMat(0xd8875a),
-    soil: toonMat(0x4a3222),
-    ceramic: toonMat(0xeeeae2),
-    glaze: toonMat(0x3f5468),
-    charcoal: toonMat(0x3a4048),
-    moss: toonMat(0x6f9a3c),
-    stem: toonMat(0x3f7a3a),
-    bark: toonMat(0x5d4636),
-    leafDark: toonMat(0x2f7a43, DOUBLE),
-    leafMid: toonMat(0x3f9550, DOUBLE),
-    leafLight: toonMat(0x6bb85a, DOUBLE),
-    leafYellow: toonMat(0xb9cf5a, DOUBLE),
-    bladeEdge: toonMat(0xd6c75a, DOUBLE),
-    bladeDark: toonMat(0x2c5e3a, DOUBLE),
-    bladeMid: toonMat(0x3d7448, DOUBLE),
-    maple: [toonMat(0xb8361f), toonMat(0xd24b2a), toonMat(0xe8673a), toonMat(0xf08a4b)],
-    fig: toonMat(0x2e6b3c, DOUBLE),
-    figLight: toonMat(0x47864a, DOUBLE),
-    fern: toonMat(0x7fbf4d, DOUBLE),
-    fernDark: toonMat(0x5e9e3e, DOUBLE),
-    cactus: toonMat(0x5f8f4a),
-    cactusRib: toonMat(0x7aa85c),
-    flower: toonMat(0xe8668a),
-    basket: toonMat(0xc9a46a),
+    vcSingle: reg(toonMat(0xffffff, { vertexColors: true })),
+    vcDouble: reg(toonMat(0xffffff, { vertexColors: true, side: THREE.DoubleSide })),
+    terracotta: reg(toonMat(0xc4693f)),
+    terracottaRim: reg(toonMat(0xd8875a)),
+    soil: reg(toonMat(0x4a3222)),
+    ceramic: reg(toonMat(0xeeeae2)),
+    glaze: reg(toonMat(0x3f5468)),
+    charcoal: reg(toonMat(0x3a4048)),
+    moss: reg(toonMat(0x6f9a3c)),
+    stem: reg(toonMat(0x3f7a3a)),
+    bark: reg(toonMat(0x5d4636)),
+    leafDark: reg(toonMat(0x2f7a43, DOUBLE)),
+    leafMid: reg(toonMat(0x3f9550, DOUBLE)),
+    leafLight: reg(toonMat(0x6bb85a, DOUBLE)),
+    leafYellow: reg(toonMat(0xb9cf5a, DOUBLE)),
+    bladeEdge: reg(toonMat(0xd6c75a, DOUBLE)),
+    bladeDark: reg(toonMat(0x2c5e3a, DOUBLE)),
+    bladeMid: reg(toonMat(0x3d7448, DOUBLE)),
+    maple: [reg(toonMat(0xb8361f)), reg(toonMat(0xd24b2a)), reg(toonMat(0xe8673a)), reg(toonMat(0xf08a4b))],
+    fig: reg(toonMat(0x2e6b3c, DOUBLE)),
+    figLight: reg(toonMat(0x47864a, DOUBLE)),
+    fern: reg(toonMat(0x7fbf4d, DOUBLE)),
+    fernDark: reg(toonMat(0x5e9e3e, DOUBLE)),
+    cactus: reg(toonMat(0x5f8f4a)),
+    cactusRib: reg(toonMat(0x7aa85c)),
+    flower: reg(toonMat(0xe8668a)),
+    basket: reg(toonMat(0xc9a46a)),
   };
   return M;
 }
@@ -55,48 +58,81 @@ function limb(batch, mat, a, b, ra, rb, seg = 6) {
   batch.geo(g, mat, 0, 0, 0);
 }
 
-/** Flat leaf geometry, base at the origin, pointing along +y, lying in the xy plane. */
-function leafShape(len, wid, kind) {
+// Cached unit leaf geometries (1x1 in xy, base at origin, pointing +y) so ShapeGeometry triangulation
+// runs once per leaf kind instead of hundreds of times per room load.
+const unitLeafCache = new Map();
+
+function getUnitLeaf(kind) {
+  let g = unitLeafCache.get(kind);
+  if (g) return g;
+  if (kind === "leaflet") {
+    // Crisp 4-triangle leaflet for dense palm/fern fronds (2-4 virtual pixels wide)
+    const pos = new Float32Array([
+      -0.5, 0.0, 0,
+       0.5, 0.0, 0,
+      -0.55, 0.5, 0,
+       0.55, 0.5, 0,
+       0.0, 1.0, 0,
+    ]);
+    const nor = new Float32Array([
+      0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
+    ]);
+    const uv = new Float32Array([0, 0, 1, 0, 0, 0.5, 1, 0.5, 0.5, 1]);
+    g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    g.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 4]);
+    unitLeafCache.set(kind, registerShared(g));
+    return g;
+  }
   const s = new THREE.Shape();
-  const w = wid / 2;
+  const w = 0.5;
   if (kind === "heart") {
-    s.moveTo(0, len * 0.12);
-    s.quadraticCurveTo(-w * 0.7, -len * 0.08, -w, len * 0.3);
-    s.quadraticCurveTo(-w * 1.05, len * 0.72, 0, len);
-    s.quadraticCurveTo(w * 1.05, len * 0.72, w, len * 0.3);
-    s.quadraticCurveTo(w * 0.7, -len * 0.08, 0, len * 0.12);
+    s.moveTo(0, 0.12);
+    s.quadraticCurveTo(-w * 0.7, -0.08, -w, 0.3);
+    s.quadraticCurveTo(-w * 1.05, 0.72, 0, 1);
+    s.quadraticCurveTo(w * 1.05, 0.72, w, 0.3);
+    s.quadraticCurveTo(w * 0.7, -0.08, 0, 0.12);
   } else if (kind === "fiddle") {
-    // Fiddle-leaf fig: narrow at the stalk, broad and rounded toward the tip
     s.moveTo(0, 0);
-    s.quadraticCurveTo(-w * 0.45, len * 0.18, -w * 0.62, len * 0.45);
-    s.quadraticCurveTo(-w * 1.12, len * 0.92, 0, len);
-    s.quadraticCurveTo(w * 1.12, len * 0.92, w * 0.62, len * 0.45);
-    s.quadraticCurveTo(w * 0.45, len * 0.18, 0, 0);
+    s.quadraticCurveTo(-w * 0.45, 0.18, -w * 0.62, 0.45);
+    s.quadraticCurveTo(-w * 1.12, 0.92, 0, 1);
+    s.quadraticCurveTo(w * 1.12, 0.92, w * 0.62, 0.45);
+    s.quadraticCurveTo(w * 0.45, 0.18, 0, 0);
   } else if (kind === "blade") {
     s.moveTo(-w, 0);
-    s.quadraticCurveTo(-w * 1.15, len * 0.55, 0, len);
-    s.quadraticCurveTo(w * 1.15, len * 0.55, w, 0);
+    s.quadraticCurveTo(-w * 1.15, 0.55, 0, 1);
+    s.quadraticCurveTo(w * 1.15, 0.55, w, 0);
     s.lineTo(-w, 0);
   } else {
-    // Monstera: a broad heart with the familiar holes and slits
-    s.moveTo(0, len * 0.1);
-    s.quadraticCurveTo(-w * 0.75, -len * 0.1, -w, len * 0.32);
-    s.quadraticCurveTo(-w * 1.02, len * 0.76, 0, len);
-    s.quadraticCurveTo(w * 1.02, len * 0.76, w, len * 0.32);
-    s.quadraticCurveTo(w * 0.75, -len * 0.1, 0, len * 0.1);
-    // Long slits running out from the midrib toward the edge, and small holes near the midrib
+    // Monstera: broad heart with fenestration slits and holes
+    s.moveTo(0, 0.1);
+    s.quadraticCurveTo(-w * 0.75, -0.1, -w, 0.32);
+    s.quadraticCurveTo(-w * 1.02, 0.76, 0, 1);
+    s.quadraticCurveTo(w * 1.02, 0.76, w, 0.32);
+    s.quadraticCurveTo(w * 0.75, -0.1, 0, 0.1);
     for (const side of [-1, 1]) {
       for (const [v, cx, half, ang] of [[0.3, 0.55, 0.34, 0.35], [0.47, 0.55, 0.34, 0.25], [0.63, 0.5, 0.3, 0.15], [0.78, 0.38, 0.2, 0.05]]) {
         const h = new THREE.Path();
-        h.absellipse(side * w * cx, len * v, w * half, len * 0.022, 0, Math.PI * 2, false, side * ang);
+        h.absellipse(side * w * cx, v, w * half, 0.022, 0, Math.PI * 2, false, side * ang);
         s.holes.push(h);
       }
       const h = new THREE.Path();
-      h.absellipse(side * w * 0.2, len * 0.42, wid * 0.035, len * 0.03, 0, Math.PI * 2, false, 0);
+      h.absellipse(side * w * 0.2, 0.42, 0.035, 0.03, 0, Math.PI * 2, false, 0);
       s.holes.push(h);
     }
   }
-  return new THREE.ShapeGeometry(s, 5);
+  g = new THREE.ShapeGeometry(s, kind === "monstera" ? 4 : 4);
+  unitLeafCache.set(kind, registerShared(g));
+  return g;
+}
+
+/** Flat leaf geometry, base at the origin, pointing along +y, lying in the xy plane. */
+function leafShape(len, wid, kind) {
+  const g = getUnitLeaf(kind).clone();
+  g.scale(wid, len, 1);
+  return g;
 }
 
 /** Leaf placed with its base at p, heading h (about y), rising at angle tilt, rolled by roll. */
@@ -264,7 +300,7 @@ function palm(batch, m, s, r) {
       const lsize = (0.24 * Math.sin(Math.PI * (0.15 + u * 0.8)) + 0.06) * s;
       for (const side of [-1, 1]) {
         // Leaflets angle forward along the frond and hang a little below it
-        const g = leafShape(lsize, 0.035 * s, "blade");
+        const g = leafShape(lsize, 0.035 * s, "leaflet");
         placeLeaf(batch, (j + i) % 3 ? m.leafLight : m.leafMid, g, pt, heading + side * 0.95, pitch * 0.6 - 0.35, side * 0.5);
       }
     }
@@ -316,7 +352,7 @@ function fern(batch, m, s, r) {
       const pitch = Math.asin(Math.max(-1, Math.min(1, tg.y)));
       const lsize = (0.09 * Math.sin(Math.PI * (0.2 + u * 0.75)) + 0.025) * s;
       for (const side of [-1, 1]) {
-        placeLeaf(batch, (i + j) % 4 ? m.fern : m.fernDark, leafShape(lsize, 0.03 * s, "blade"), pt, heading + side * 1.2, pitch * 0.7 - 0.2, side * 0.4);
+        placeLeaf(batch, (i + j) % 4 ? m.fern : m.fernDark, leafShape(lsize, 0.03 * s, "leaflet"), pt, heading + side * 1.2, pitch * 0.7 - 0.2, side * 0.4);
       }
     }
   }
@@ -362,8 +398,9 @@ const BUILDERS = { monstera, bonsai, snake: snakePlant, pothos, palm, fiddle, fe
  */
 export function createPlant(kind, scale = 1, seed = 1) {
   const g = new THREE.Group();
-  const batch = new DecorBatch();
-  (BUILDERS[kind] || monstera)(batch, mats(), scale, rng(seed));
+  const m = mats();
+  const batch = new DecorBatch(null, { vertexColorMatSingle: m.vcSingle, vertexColorMatDouble: m.vcDouble });
+  (BUILDERS[kind] || monstera)(batch, m, scale, rng(seed));
   batch.build(g);
   return g;
 }

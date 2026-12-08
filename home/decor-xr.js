@@ -6,7 +6,7 @@
 // corner the VR play area: a mat in a glowing boundary, a headset on a display head, a base
 // station on a tripod, a floor sign and a bean bag. The foam, mat and bean bag bring the colour.
 
-import { toonMat } from "./cel.js";
+import { toonMat, markNoPixelEdge } from "./cel.js";
 import {
   canvas,
   pixelTex,
@@ -312,7 +312,11 @@ export default function buildXR(k) {
     const washMat = new THREE.MeshBasicMaterial({ color: 0x3fd5ff, map: washTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
     const wash = plane(group, len, 1.6, washMat, x, 5.06, 0.02);
     wash.renderOrder = 2;
-    k.onTheme((isDark) => (washMat.opacity = isDark ? 0.28 : 0.0));
+    wash.visible = false;
+    k.onTheme((isDark) => {
+      wash.visible = isDark;
+      washMat.opacity = isDark ? 0.28 : 0.0;
+    });
   };
   strip(backGroup, roomWidth - 0.4, 0.1);
   strip(leftGroup, roomDepth - 0.4, -0.1);
@@ -348,7 +352,7 @@ export default function buildXR(k) {
       const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.36), new THREE.MeshBasicMaterial({ map: T(drawMonitor(kind)) }));
       scr.applyMatrix4(at(mx, 1.42, 0.3, turn));
       scr.position.add(new THREE.Vector3(Math.sin(turn) * 0.021, 0, Math.cos(turn) * 0.021));
-      scr.userData.noPixelEdge = true;
+      markNoPixelEdge(scr);
       leftGroup.add(scr);
     }
     batch.frame(leftFrame);
@@ -450,7 +454,7 @@ export default function buildXR(k) {
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.02), new THREE.MeshBasicMaterial({ color: 0x48e08a }));
     led.position.set(bx - 0.07, topY + 0.04, bz + 0.07);
     led.rotation.y = -Math.PI / 4;
-    led.userData.noPixelEdge = true;
+    markNoPixelEdge(led);
     root.add(led);
     animators.push((t) => {
       led.visible = t % 1.6 < 1.2;
@@ -512,7 +516,7 @@ export default function buildXR(k) {
       new THREE.Matrix4().compose(new THREE.Vector3(0, 0.18, -0.068), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.2, 0, 0)), new THREE.Vector3(1, 1, 1)),
     );
     scr.applyMatrix4(m);
-    scr.userData.noPixelEdge = true;
+    markNoPixelEdge(scr);
     root.add(scr);
   });
 }

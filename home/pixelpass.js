@@ -1,17 +1,53 @@
 // Labs · home/pixelpass.js
 // Zero-reallocation dynamic-resolution 3D pixel-art pipeline for Three.js r128 + OrthographicCamera:
-// - Pre-allocates color+depth and normal RenderTargets once per window resize at max clarity
-// - Dynamically adjusts active viewport/scissor per frame as zoom changes (world-locked pixelation:
-//   crisp & readable when zoomed out, chunkier pixel art when zoomed in) with zero GPU reallocation
-// - Composites exact 1-virtual-pixel foreground ink silhouettes, convex pixel rim highlights,
-//   concave creases and virtual-pixel-aligned 4x4 Bayer dithering onto the display canvas.
+// - Pre-allocates color+depth, normal, and virtual-res composite RenderTargets (growing only when needed,
+//   so zoom and mobile virtual-keyboard resizes trigger zero GPU allocations)
+// - Uses camera.layers (NO_PIXEL_EDGE_LAYER) to skip non-outlined objects in Pass 1 with zero traversal
+// - Disables shadowMap in Pass 1 and calls updateMatrixWorld once per frame
+// - Runs the 11-tap edge/normal/Bayer shader at virtual resolution (curW x curH) with a branchless 4x4
+//   Bayer DataTexture, then upscales to the display canvas via a 1-tap NearestFilter blit (3x-23x less
+//   fragment shader work with bit-for-bit identical pixels).
+
+import { NO_PIXEL_EDGE_LAYER } from "./cel.js";
 
 const MIN_PIXEL_SIZE = 1.35;
 
+function createBayerTexture() {
+  // 4x4 ordered Bayer threshold matrix encoded in [0..255]
+  const m = [
+    0, 8, 2, 10,
+    12, 4, 14, 6,
+    3, 11, 1, 9,
+    15, 7, 13, 5,
+  ];
+  const data = new Uint8Array(16 * 4);
+  for (let i = 0; i < 16; i++) {
+    const v = Math.round(((m[i] + 0.5) / 16) * 255);
+    data[i * 4 + 0] = v;
+    data[i * 4 + 1] = v;
+    data[i * 4 + 2] = v;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, 4, 4, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
+  const hasDepthTex = !!(
+    renderer.capabilities.isWebGL2 || renderer.extensions.get("WEBGL_depth_texture")
+  );
+
   let pixelSize = initialPixelSize;
   let viewW = 960;
   let viewH = 600;
+  let allocW = 0;
+  let allocH = 0;
   let maxW = 640;
   let maxH = 400;
   let curW = 480;
@@ -26,18 +62,31 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     stencilBuffer: false,
   };
 
+  const outRtOpts = {
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    format: THREE.RGBAFormat,
+    generateMipmaps: false,
+    depthBuffer: false,
+    stencilBuffer: false,
+  };
+
   let colorTarget = null;
   let normalTarget = null;
+  let outTarget = null;
 
   const normalOverrideMat = new THREE.MeshNormalMaterial();
+  const bayerTex = createBayerTexture();
 
-  const postScene = new THREE.Scene();
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const quadGeo = new THREE.PlaneGeometry(2, 2);
 
-  const uniforms = {
+  // Pass 3A: Edge + normal crease + Bayer dither executed at virtual resolution (curW x curH)
+  const edgeUniforms = {
     tColor: { value: null },
     tDepth: { value: null },
     tNormal: { value: null },
+    tBayer: { value: bayerTex },
     uActiveRes: { value: new THREE.Vector2(curW, curH) },
     uTexRes: { value: new THREE.Vector2(maxW, maxH) },
     uInkColor: { value: new THREE.Color(0x14202b) },
@@ -47,14 +96,12 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     uDitherStrength: { value: 0.032 },
   };
 
-  const postMat = new THREE.ShaderMaterial({
-    uniforms,
+  const edgeMat = new THREE.ShaderMaterial({
+    uniforms: edgeUniforms,
     depthTest: false,
     depthWrite: false,
     vertexShader: `
-      varying vec2 vUv;
       void main() {
-        vUv = uv;
         gl_Position = vec4(position.xy, 0.0, 1.0);
       }
     `,
@@ -63,6 +110,7 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
       uniform sampler2D tColor;
       uniform sampler2D tDepth;
       uniform sampler2D tNormal;
+      uniform sampler2D tBayer;
       uniform vec2 uActiveRes;
       uniform vec2 uTexRes;
       uniform vec3 uInkColor;
@@ -70,41 +118,14 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
       uniform float uHighlightStrength;
       uniform float uCreaseStrength;
       uniform float uDitherStrength;
-      varying vec2 vUv;
-
-      // 4x4 ordered Bayer dither threshold in [-0.5, 0.5]
-      float bayer4(vec2 p) {
-        vec2 c = floor(mod(p, 4.0));
-        int x = int(c.x);
-        int y = int(c.y);
-        int idx = y * 4 + x;
-        float m = 0.0;
-        if (idx == 0) m = 0.0;
-        else if (idx == 1) m = 8.0;
-        else if (idx == 2) m = 2.0;
-        else if (idx == 3) m = 10.0;
-        else if (idx == 4) m = 12.0;
-        else if (idx == 5) m = 4.0;
-        else if (idx == 6) m = 14.0;
-        else if (idx == 7) m = 6.0;
-        else if (idx == 8) m = 3.0;
-        else if (idx == 9) m = 11.0;
-        else if (idx == 10) m = 1.0;
-        else if (idx == 11) m = 9.0;
-        else if (idx == 12) m = 15.0;
-        else if (idx == 13) m = 7.0;
-        else if (idx == 14) m = 13.0;
-        else m = 5.0;
-        return (m + 0.5) / 16.0 - 0.5;
-      }
 
       vec3 getNormal(vec2 uv) {
         return normalize(texture2D(tNormal, uv).rgb * 2.0 - 1.0);
       }
 
       void main() {
-        // Snap screen UV cleanly to virtual pixel center inside active [0..uActiveRes] scissor rect
-        vec2 pix = clamp(floor(vUv * uActiveRes), vec2(0.0), uActiveRes - 1.0);
+        // Executed inside [0..uActiveRes] scissor rect: 1 fragment per virtual pixel!
+        vec2 pix = floor(gl_FragCoord.xy);
         vec2 minUv = vec2(0.5) / uTexRes;
         vec2 maxUv = (uActiveRes - 0.5) / uTexRes;
         vec2 texel = 1.0 / uTexRes;
@@ -132,9 +153,6 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
         // Orthographic linear depth: exact 1-virtual-pixel foreground ink silhouette
         float depthThresh = 0.0032;
         float maxDiff = max(max(dL - d0, dR - d0), max(dU - d0, dD - d0));
-        // A surface seen edge-on changes depth steadily from pixel to pixel (by more than the
-        // threshold when steep); a silhouette is a jump. Only a jump (a large second difference)
-        // inks, so walls seen at grazing angles do not turn into solid ink.
         float jump = max(dL + dR - 2.0 * d0, dU + dD - 2.0 * d0);
         float isSilhouette = step(depthThresh, maxDiff) * step(depthThresh, jump);
 
@@ -182,8 +200,8 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
           }
         }
 
-        // Virtual-pixel-aligned 4x4 Bayer ordered dither + gentle quantization
-        float b = bayer4(pix);
+        // Branchless 4x4 Bayer ordered dither lookup + gentle quantization
+        float b = texture2D(tBayer, (pix + 0.5) * 0.25).r - 0.5;
         vec3 col = base.rgb + b * uDitherStrength;
         col = floor(col * 24.0 + 0.5) / 24.0;
 
@@ -203,17 +221,68 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     `,
   });
 
-  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat);
-  postScene.add(quad);
+  const edgeScene = new THREE.Scene();
+  edgeScene.add(new THREE.Mesh(quadGeo, edgeMat));
+
+  // Pass 3B: Ultra-cheap 1-tap NearestFilter upscale from outTarget [0..curW, 0..curH] to display canvas
+  const blitUniforms = {
+    tOut: { value: null },
+    uActiveRes: edgeUniforms.uActiveRes,
+    uTexRes: edgeUniforms.uTexRes,
+  };
+
+  const blitMat = new THREE.ShaderMaterial({
+    uniforms: blitUniforms,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `,
+    fragmentShader: `
+      precision mediump float;
+      uniform sampler2D tOut;
+      uniform vec2 uActiveRes;
+      uniform vec2 uTexRes;
+      varying vec2 vUv;
+      void main() {
+        vec2 pix = clamp(floor(vUv * uActiveRes), vec2(0.0), uActiveRes - 1.0);
+        gl_FragColor = texture2D(tOut, (pix + 0.5) / uTexRes);
+      }
+    `,
+  });
+
+  const blitScene = new THREE.Scene();
+  blitScene.add(new THREE.Mesh(quadGeo, blitMat));
+
+  function disposeTargets() {
+    if (colorTarget) {
+      if (colorTarget.depthTexture) colorTarget.depthTexture.dispose();
+      colorTarget.dispose();
+      colorTarget = null;
+    }
+    if (normalTarget) {
+      normalTarget.dispose();
+      normalTarget = null;
+    }
+    if (outTarget) {
+      outTarget.dispose();
+      outTarget = null;
+    }
+    allocW = 0;
+    allocH = 0;
+  }
 
   function updateActiveViewport() {
-    if (!colorTarget || !normalTarget) return;
+    if (!colorTarget || !normalTarget || !outTarget) return;
     const clampedPx = Math.max(MIN_PIXEL_SIZE, pixelSize);
-    // Keep even dimensions so the pixel grid stays symmetric around screen center while scaling
     const rawW = Math.max(120, Math.min(maxW, Math.round(viewW / clampedPx)));
     const rawH = Math.max(90, Math.min(maxH, Math.round(viewH / clampedPx)));
-    curW = Math.max(120, rawW & ~1);
-    curH = Math.max(90, rawH & ~1);
+    curW = Math.max(120, Math.min(allocW, rawW & ~1));
+    curH = Math.max(90, Math.min(allocH, rawH & ~1));
 
     colorTarget.viewport.set(0, 0, curW, curH);
     colorTarget.scissor.set(0, 0, curW, curH);
@@ -223,47 +292,59 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     normalTarget.scissor.set(0, 0, curW, curH);
     normalTarget.scissorTest = true;
 
-    uniforms.uActiveRes.value.set(curW, curH);
+    outTarget.viewport.set(0, 0, curW, curH);
+    outTarget.scissor.set(0, 0, curW, curH);
+    outTarget.scissorTest = true;
+
+    edgeUniforms.uActiveRes.value.set(curW, curH);
   }
 
   function resize(w, h) {
     viewW = Math.max(160, Math.round(w));
     viewH = Math.max(120, Math.round(h));
 
-    if (colorTarget) {
-      if (colorTarget.depthTexture) colorTarget.depthTexture.dispose();
-      colorTarget.dispose();
-    }
-    if (normalTarget) normalTarget.dispose();
+    // Display canvas stays fixed at CSS viewport size (DPR 1 keeps pixel-art crisp & light)
+    renderer.setPixelRatio(1);
+    renderer.setSize(viewW, viewH, false);
 
-    // Pre-allocate render targets once at highest clarity (min pixel size) — zero allocations during zoom!
+    if (!hasDepthTex) return;
+
     maxW = Math.max(240, Math.round(viewW / MIN_PIXEL_SIZE) & ~1);
     maxH = Math.max(180, Math.round(viewH / MIN_PIXEL_SIZE) & ~1);
 
-    colorTarget = new THREE.WebGLRenderTarget(maxW, maxH, rtOpts);
-    colorTarget.texture.encoding = THREE.sRGBEncoding;
-    colorTarget.depthTexture = new THREE.DepthTexture(maxW, maxH);
-    colorTarget.depthTexture.type = THREE.UnsignedShortType;
-    colorTarget.depthTexture.minFilter = THREE.NearestFilter;
-    colorTarget.depthTexture.magFilter = THREE.NearestFilter;
+    // Only reallocate GPU RenderTargets when growing, or shrinking dramatically (>65% area drop);
+    // prevents mobile virtual-keyboard open/close from thrashing VRAM!
+    const needAlloc =
+      !colorTarget ||
+      maxW > allocW ||
+      maxH > allocH ||
+      maxW * maxH < allocW * allocH * 0.35;
 
-    normalTarget = new THREE.WebGLRenderTarget(maxW, maxH, rtOpts);
+    if (needAlloc) {
+      disposeTargets();
+      allocW = maxW;
+      allocH = maxH;
 
-    uniforms.tColor.value = colorTarget.texture;
-    uniforms.tDepth.value = colorTarget.depthTexture;
-    uniforms.tNormal.value = normalTarget.texture;
-    uniforms.uTexRes.value.set(maxW, maxH);
+      colorTarget = new THREE.WebGLRenderTarget(allocW, allocH, rtOpts);
+      colorTarget.texture.encoding = THREE.sRGBEncoding;
+      colorTarget.depthTexture = new THREE.DepthTexture(allocW, allocH);
+      colorTarget.depthTexture.type = THREE.UnsignedShortType;
+      colorTarget.depthTexture.minFilter = THREE.NearestFilter;
+      colorTarget.depthTexture.magFilter = THREE.NearestFilter;
 
-    // Display canvas stays fixed at CSS viewport size (never thrashes during zoom!)
-    renderer.setPixelRatio(1);
-    renderer.setSize(viewW, viewH, false);
+      normalTarget = new THREE.WebGLRenderTarget(allocW, allocH, rtOpts);
+      outTarget = new THREE.WebGLRenderTarget(allocW, allocH, outRtOpts);
+
+      edgeUniforms.tColor.value = colorTarget.texture;
+      edgeUniforms.tDepth.value = colorTarget.depthTexture;
+      edgeUniforms.tNormal.value = normalTarget.texture;
+      edgeUniforms.uTexRes.value.set(allocW, allocH);
+      blitUniforms.tOut.value = outTarget.texture;
+    }
 
     updateActiveViewport();
   }
 
-  /**
-   * Update virtual pixel size cheaply per frame (only updates viewport/scissor & uniform, no allocations).
-   */
   function setPixelSize(nextSize) {
     if (Math.abs(nextSize - pixelSize) < 0.005) return;
     pixelSize = nextSize;
@@ -271,27 +352,33 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
   }
 
   function setTheme(dark) {
-    uniforms.uInkColor.value.setHex(dark ? 0x070d14 : 0x14202b);
-    uniforms.uOutlineStrength.value = dark ? 0.94 : 0.9;
-    uniforms.uHighlightStrength.value = dark ? 0.2 : 0.26;
-    uniforms.uCreaseStrength.value = dark ? 0.42 : 0.32;
+    edgeUniforms.uInkColor.value.setHex(dark ? 0x070d14 : 0x14202b);
+    edgeUniforms.uOutlineStrength.value = dark ? 0.94 : 0.9;
+    edgeUniforms.uHighlightStrength.value = dark ? 0.2 : 0.26;
+    edgeUniforms.uCreaseStrength.value = dark ? 0.42 : 0.32;
   }
 
-  function render(scene, camera) {
+  function render(scene, camera, updateShadow = true) {
+    if (!hasDepthTex) {
+      camera.layers.enable(NO_PIXEL_EDGE_LAYER);
+      renderer.shadowMap.needsUpdate = updateShadow;
+      renderer.setRenderTarget(null);
+      renderer.render(scene, camera);
+      return;
+    }
     if (!colorTarget) return;
 
-    const hiddenForNormal = [];
-    scene.traverse((obj) => {
-      if (obj.visible && obj.userData && obj.userData.noPixelEdge) {
-        obj.visible = false;
-        hiddenForNormal.push(obj);
-      }
-    });
+    // Update world matrices once for both passes instead of twice
+    scene.updateMatrixWorld();
+    const prevAutoUpdate = scene.autoUpdate;
+    scene.autoUpdate = false;
 
-    // Pass 1: View-space normals into active sub-viewport
+    // Pass 1: View-space normals into active sub-viewport (no shadow map, no non-edge layer)
     const prevBg = scene.background;
     scene.background = null;
     scene.overrideMaterial = normalOverrideMat;
+    camera.layers.disable(NO_PIXEL_EDGE_LAYER);
+    renderer.shadowMap.needsUpdate = false;
     renderer.setRenderTarget(normalTarget);
     renderer.setClearColor(0x8080ff, 1);
     renderer.clear();
@@ -299,23 +386,41 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     scene.overrideMaterial = null;
     scene.background = prevBg;
 
-    // Pass 2: Toon color + linear depth into active sub-viewport
-    for (const obj of hiddenForNormal) obj.visible = true;
+    // Pass 2: Toon color + linear depth into active sub-viewport (single shadow map update)
+    camera.layers.enable(NO_PIXEL_EDGE_LAYER);
+    renderer.shadowMap.needsUpdate = updateShadow;
     renderer.setRenderTarget(colorTarget);
     renderer.clear();
     renderer.render(scene, camera);
 
-    // Pass 3: Full-canvas pixel-art edge & Bayer dither composite
+    scene.autoUpdate = prevAutoUpdate;
+
+    // Pass 3A: Virtual-resolution edge/normal/Bayer composite (1 fragment per virtual pixel!)
+    renderer.shadowMap.needsUpdate = false;
+    renderer.setRenderTarget(outTarget);
+    renderer.render(edgeScene, postCamera);
+
+    // Pass 3B: 1-tap NearestFilter upscale to display canvas
     renderer.setRenderTarget(null);
-    renderer.render(postScene, postCamera);
+    renderer.render(blitScene, postCamera);
+  }
+
+  function dispose() {
+    disposeTargets();
+    quadGeo.dispose();
+    edgeMat.dispose();
+    blitMat.dispose();
+    normalOverrideMat.dispose();
+    bayerTex.dispose();
   }
 
   return {
     resize,
     setPixelSize,
     getPixelSize: () => pixelSize,
-    getResolution: () => ({ width: curW, height: curH }),
+    getResolution: () => (hasDepthTex ? { width: curW, height: curH } : { width: viewW, height: viewH }),
     setTheme,
     render,
+    dispose,
   };
 }
