@@ -1,7 +1,8 @@
 // Labs · home/benches.js
-// Scalable multi-room (Wing) laboratory architecture:
-// Subdivides labs into cozy, uncrowded topical rooms (4–7 apparatuses across 2 benches each)
-// so every room stays intimate and readable, scaling seamlessly to many rooms via the HUD picker.
+// Rooms of the 3D lab: topical rooms of 4–8 apparatuses on two benches, grouped into wings by
+// theme (physics, mathematics, XR, generic). A room is only data (title, theme, benches, a few
+// decoration choices); its furniture comes from its theme. New apps are placed automatically and
+// open annex rooms when their theme runs out of space (createLabPlan).
 
 export const MAX_STATIONS_PER_BENCH = 4;
 
@@ -13,6 +14,7 @@ export const ROOMS = [
   {
     id: "mechanics",
     theme: "physics",
+    decor: { portrait: "galileo", counter: "cradle", corner: "incline" },
     title: { it: "Meccanica e moto", en: "Mechanics & motion" },
     benches: [
       {
@@ -32,6 +34,7 @@ export const ROOMS = [
   {
     id: "modern",
     theme: "physics",
+    decor: { portrait: "curie", counter: "scope", corner: "telescope" },
     title: { it: "Misure, orbite e fasci", en: "Measures, orbits & beams" },
     benches: [
       {
@@ -51,6 +54,7 @@ export const ROOMS = [
   {
     id: "math",
     theme: "math",
+    decor: { portrait: "hilbert" },
     title: { it: "Matematica", en: "Mathematics" },
     benches: [
       {
@@ -70,6 +74,7 @@ export const ROOMS = [
   {
     id: "xr",
     theme: "xr",
+    decor: { portrait: "lovelace" },
     title: { it: "XR Studio", en: "XR Studio" },
     benches: [
       {
@@ -103,41 +108,140 @@ for (const room of ROOMS) {
   }
 }
 
-export function locateApp(app) {
-  if (app.room && ROOMS.some((r) => r.id === app.room)) {
-    const room = ROOMS.find((r) => r.id === app.room);
-    const benchId =
-      app.bench && room.benches.some((b) => b.id === app.bench)
-        ? app.bench
-        : NEW_BENCH_TEMPLATE.id;
-    return { roomId: room.id, benchId };
-  }
-  const known = SLUG_TO_LOC.get(app.slug);
-  if (known) return known;
+/**
+ * Wings group the rooms by theme, in this order, in the room picker. Each theme has its own set of
+ * furniture and decoration (home/decor-<theme>.js); "generic" is the fallback for anything else.
+ */
+export const WINGS = [
+  { id: "physics", title: { it: "Fisica", en: "Physics" } },
+  { id: "math", title: { it: "Matematica", en: "Mathematics" } },
+  { id: "xr", title: { it: "XR Studio", en: "XR Studio" } },
+  { id: "generic", title: { it: "Officina", en: "Workshop" } },
+];
 
-  // Automatic wing assignment for any future app added to apps.json
-  if (app.kind === "xr") return { roomId: "xr", benchId: NEW_BENCH_TEMPLATE.id };
-  if (app.subject === "mathematics") return { roomId: "math", benchId: NEW_BENCH_TEMPLATE.id };
-  return { roomId: "modern", benchId: NEW_BENCH_TEMPLATE.id };
+/** New apps of one theme that fit on the arrivals bench of that theme's last room; more open an annex. */
+export const ARRIVALS_MAX = MAX_STATIONS_PER_BENCH;
+/** Apps per annex room (two benches); more open a second annex. */
+export const ANNEX_CAPACITY = MAX_STATIONS_PER_BENCH * 2;
+
+/** Theme an app belongs to when it is not placed by hand: XR first, then subject. */
+export function themeOfApp(app) {
+  if (app.kind === "xr") return "xr";
+  if (app.subject === "mathematics") return "math";
+  if (app.subject === "physics") return "physics";
+  return "generic";
 }
 
-export function appsInRoom(roomId, allApps) {
-  return allApps.filter((a) => locateApp(a).roomId === roomId);
+function annexTitle(wing, n, total) {
+  const num = total > 1 ? ` ${n}` : "";
+  if (wing.id === "generic") {
+    return { it: `Officina · Nuovi arrivi${num}`, en: `Workshop · New arrivals${num}` };
+  }
+  return { it: `${wing.title.it} · Annesso${num}`, en: `${wing.title.en} · Annex${num}` };
+}
+
+/**
+ * Places every app in a room and returns the rooms to show, in wing order.
+ *
+ * - An app listed in ROOMS stays on its bench; `room`/`bench` in apps.json place an app by hand.
+ * - Other apps go to the New arrivals bench of the last room of their theme, as long as there are
+ *   at most ARRIVALS_MAX of them. Past that (or when the theme has no room yet, e.g. "generic"),
+ *   they all move to annex rooms of that theme, which disappear once the apps are given a room.
+ */
+export function createLabPlan(allApps) {
+  const loc = new Map();
+  const pending = new Map();
+
+  for (const app of allApps) {
+    if (app.room && ROOMS.some((r) => r.id === app.room)) {
+      const room = ROOMS.find((r) => r.id === app.room);
+      const benchId = app.bench && room.benches.some((b) => b.id === app.bench) ? app.bench : NEW_BENCH_TEMPLATE.id;
+      loc.set(app.slug, { roomId: room.id, benchId });
+      continue;
+    }
+    const known = SLUG_TO_LOC.get(app.slug);
+    if (known) {
+      loc.set(app.slug, known);
+      continue;
+    }
+    const theme = themeOfApp(app);
+    if (!pending.has(theme)) pending.set(theme, []);
+    pending.get(theme).push(app);
+  }
+
+  const annexes = [];
+  for (const wing of WINGS) {
+    const list = pending.get(wing.id);
+    if (!list?.length) continue;
+    const home = ROOMS.filter((r) => r.theme === wing.id).pop();
+    if (home && list.length <= ARRIVALS_MAX) {
+      for (const app of list) loc.set(app.slug, { roomId: home.id, benchId: NEW_BENCH_TEMPLATE.id });
+      continue;
+    }
+    const total = Math.ceil(list.length / ANNEX_CAPACITY);
+    for (let n = 0; n < total; n++) {
+      const id = n ? `annex-${wing.id}-${n + 1}` : `annex-${wing.id}`;
+      annexes.push({ id, theme: wing.id, annex: true, title: annexTitle(wing, n + 1, total), benches: [] });
+      for (const app of list.slice(n * ANNEX_CAPACITY, (n + 1) * ANNEX_CAPACITY)) {
+        loc.set(app.slug, { roomId: id, benchId: NEW_BENCH_TEMPLATE.id });
+      }
+    }
+  }
+
+  // Unknown themes in ROOMS fall into the generic wing
+  const wingOf = (r) => {
+    const i = WINGS.findIndex((w) => w.id === r.theme);
+    return i < 0 ? WINGS.length - 1 : i;
+  };
+  // Each room of a wing gets its own paint and floor (themes.js VARIANTS): the n-th room of a
+  // wing uses variant n, unless its decor names one.
+  const perWing = new Map();
+  const rooms = [...ROOMS, ...annexes]
+    .map((r, i) => ({ r, i }))
+    .sort((a, b) => wingOf(a.r) - wingOf(b.r) || a.i - b.i)
+    .map(({ r }) => {
+      const w = wingOf(r);
+      const n = perWing.get(w) || 0;
+      perWing.set(w, n + 1);
+      return { ...r, variant: r.decor?.variant ?? n };
+    });
+
+  // The door in each room's back wall leads to the next room in the tour (the last one back to the first)
+  const doorTo = (room) => {
+    if (rooms.length < 2) return null;
+    const i = rooms.indexOf(room);
+    const j = (i + 1) % rooms.length;
+    const next = rooms[j];
+    return { id: next.id, code: String(j + 1).padStart(2, "0"), title: next.title, theme: next.theme, variant: next.variant };
+  };
+
+  const locate = (app) => loc.get(app.slug) || { roomId: rooms[0].id, benchId: NEW_BENCH_TEMPLATE.id };
+  const appsInRoom = (roomId) => allApps.filter((a) => locate(a).roomId === roomId);
+
+  return {
+    rooms,
+    wings: WINGS,
+    wingOf: (room) => WINGS[wingOf(room)],
+    locate,
+    appsInRoom,
+    layout: (roomId) => {
+      const room = rooms.find((r) => r.id === roomId) || rooms[0];
+      return { ...buildRoomLayout(room, appsInRoom(room.id), locate), door: doorTo(room) };
+    },
+  };
 }
 
 /**
  * Build a cozy, well-proportioned 3D floorplan for a single laboratory wing.
  */
-export function buildRoomLayout(roomId, allApps) {
-  const room = ROOMS.find((r) => r.id === roomId) || ROOMS[0];
-  const roomApps = appsInRoom(room.id, allApps);
+function buildRoomLayout(room, roomApps, locate) {
 
   const buckets = new Map();
   for (const b of room.benches) buckets.set(b.id, []);
   buckets.set(NEW_BENCH_TEMPLATE.id, []);
 
   for (const app of roomApps) {
-    const { benchId } = locateApp(app);
+    const { benchId } = locate(app);
     if (!buckets.has(benchId)) buckets.set(NEW_BENCH_TEMPLATE.id, [...(buckets.get(NEW_BENCH_TEMPLATE.id) || []), app]);
     else buckets.get(benchId).push(app);
   }

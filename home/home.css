@@ -536,6 +536,20 @@ body {
 .rm-opt[aria-selected="true"] .rm-cnt {
   opacity: 0.9;
 }
+/* Wing headings (Physics, Mathematics, XR Studio, Workshop) once the picker has many rooms */
+.rm-wing {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 10px 4px;
+  background: var(--tile2);
+  color: #14202b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--ink);
+}
 .cam-actions {
   pointer-events: auto;
   display: flex;

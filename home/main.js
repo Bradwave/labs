@@ -8,7 +8,7 @@
 //   and automatic pixel-CRT fallback consoles for future apps.
 
 import { initKit, t, getLang, onLang, isDark, onTheme } from "../kit/kit.js";
-import { ROOMS, appsInRoom, locateApp, buildRoomLayout } from "./benches.js";
+import { ROOMS, createLabPlan } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
 import { buildLabRoom3D } from "./room3d.js";
 import { createPixelPipeline } from "./pixelpass.js";
@@ -108,6 +108,10 @@ const BASE_FRUSTUM_H = 19.5;
 
 let apps = [];
 let activeRoomId = ROOMS[0].id;
+// Rooms in wing order, including annexes opened by new apps (benches.js); set once apps load
+let plan = createLabPlan([]);
+// The room picker shows wing headings once there are enough rooms to need them
+const WING_HEADINGS_FROM = 6;
 let layout = null;
 let stations = [];
 let benchPins = [];
@@ -261,19 +265,28 @@ function renderRoomTabs(highlightId = activeRoomId) {
   const cntEl = document.getElementById("rtCnt");
   const lang = getLang();
 
-  const curIdx = Math.max(0, ROOMS.findIndex((r) => r.id === highlightId));
-  const cur = ROOMS[curIdx];
+  const rooms = plan.rooms;
+  const curIdx = Math.max(0, rooms.findIndex((r) => r.id === highlightId));
+  const cur = rooms[curIdx];
   if (codeEl) codeEl.textContent = String(curIdx + 1).padStart(2, "0");
   if (nameEl) nameEl.textContent = cur.title?.[lang] || cur.title?.en || cur.id;
-  if (cntEl) cntEl.textContent = `(${appsInRoom(cur.id, apps).length})`;
+  if (cntEl) cntEl.textContent = `(${plan.appsInRoom(cur.id).length})`;
 
   if (!menu) return;
-  menu.innerHTML = ROOMS.map((r, i) => {
-    const n = appsInRoom(r.id, apps).length;
+  const headings = rooms.length >= WING_HEADINGS_FROM;
+  let lastWing = null;
+  menu.innerHTML = rooms.map((r, i) => {
+    const n = plan.appsInRoom(r.id).length;
+    const wing = plan.wingOf(r);
+    let head = "";
+    if (headings && wing.id !== lastWing) {
+      head = `<div class="rm-wing" role="presentation">${esc(wing.title?.[lang] || wing.title?.en || wing.id)}</div>`;
+    }
+    lastWing = wing.id;
     const label = r.title?.[lang] || r.title?.en || r.id;
     const num = String(i + 1).padStart(2, "0");
     const on = r.id === highlightId;
-    return `<button type="button" class="rm-opt" role="option" data-room="${esc(r.id)}" aria-selected="${on}">
+    return `${head}<button type="button" class="rm-opt" role="option" data-room="${esc(r.id)}" aria-selected="${on}">
       <b class="rm-code">${num}</b>
       <span class="rm-name">${esc(label)}</span>
       <span class="rm-cnt">${n}</span>
@@ -324,12 +337,12 @@ function renderSearchTray(globalMatches) {
     return;
   }
   const lang = getLang();
-  const roomMap = new Map(ROOMS.map((r) => [r.id, r.title?.[lang] || r.title?.en || r.id]));
+  const roomMap = new Map(plan.rooms.map((r) => [r.id, r.title?.[lang] || r.title?.en || r.id]));
   tray.hidden = false;
   tray.innerHTML = globalMatches
     .slice(0, 8)
     .map((app) => {
-      const { roomId } = locateApp(app);
+      const { roomId } = plan.locate(app);
       const pal = app.palette?.light || apps.find((b) => b.slug === app.sharesPaletteWith)?.palette?.light || {};
       const sw = pal.bg || "#8CCBEB";
       return `<a class="sr-item" href="${esc(app.slug)}/" data-slug="${esc(app.slug)}" data-room="${esc(roomId)}">
@@ -361,9 +374,10 @@ function loadRoom(roomId, snapCamera = false) {
   hitTargets = [];
   pinLayerRef.innerHTML = "";
 
-  layout = buildRoomLayout(roomId, apps);
+  layout = plan.layout(roomId);
   room3d = buildLabRoom3D(sceneRef, layout, getLang());
   roomStage.add(room3d.root);
+  if (room3d.doorHit) hitTargets.push(room3d.doorHit);
   const darkNow = isDark();
   room3d.applyTheme(darkNow);
   if (pixelPass) pixelPass.setTheme(darkNow);
@@ -418,6 +432,19 @@ function loadRoom(roomId, snapCamera = false) {
     }
   }
 
+  // Name of the next room over the door in the back wall; a click walks there, as the door does
+  if (layout.door && room3d.doorAnchor) {
+    const doorBench = { id: "door", tableId: "door", displayCode: `→ ${layout.door.code}`, title: layout.door.title };
+    const dPin = document.createElement("button");
+    dPin.type = "button";
+    dPin.className = "bench-pin door-pin hidden-lod";
+    dPin.innerHTML = `<b>${esc(doorBench.displayCode)}</b><span>${esc(doorBench.title?.[lang] || doorBench.title?.en || layout.door.id)}</span>`;
+    const target = layout.door.id;
+    dPin.addEventListener("click", () => switchRoom(target));
+    pinLayerRef.append(dPin);
+    benchPins.push({ bench: doorBench, el: dPin, anchor: room3d.doorAnchor });
+  }
+
   renderRoomTabs();
   renderZoneBar();
   flyToOverview(snapCamera);
@@ -437,8 +464,8 @@ function switchRoom(targetRoomId, afterSwap = null) {
     afterSwap?.();
     return;
   }
-  const curIdx = ROOMS.findIndex((r) => r.id === activeRoomId);
-  const nextIdx = ROOMS.findIndex((r) => r.id === targetRoomId);
+  const curIdx = plan.rooms.findIndex((r) => r.id === activeRoomId);
+  const nextIdx = plan.rooms.findIndex((r) => r.id === targetRoomId);
   roomAnim.dir = nextIdx >= curIdx ? 1 : -1;
   roomAnim.nextRoomId = targetRoomId;
   roomAnim.afterSwap = afterSwap;
@@ -458,9 +485,9 @@ function applySearch(shouldFly = true) {
 
   // If search matches exist ONLY in another room, animate smoothly into that wing!
   if (q && globalMatches.length) {
-    const inCurrent = globalMatches.some((a) => locateApp(a).roomId === activeRoomId);
+    const inCurrent = globalMatches.some((a) => plan.locate(a).roomId === activeRoomId);
     if (!inCurrent) {
-      const targetRoomId = locateApp(globalMatches[0]).roomId;
+      const targetRoomId = plan.locate(globalMatches[0]).roomId;
       switchRoom(targetRoomId, () => applySearch(shouldFly));
       return;
     }
@@ -523,7 +550,7 @@ function bootScene(allApps) {
   const camera = new THREE.OrthographicCamera(-12, 12, 10, -10, 4, 88);
 
   pixelPass = createPixelPipeline(renderer, 1.65);
-  loadRoom(ROOMS[0].id, true);
+  loadRoom(plan.rooms[0].id, true);
   updateHudCount();
 
   let frustumW = 24;
@@ -566,8 +593,9 @@ function bootScene(allApps) {
   const stepRoom = (delta) => {
     closeRoomMenu(false);
     const baseId = roomAnim.phase === "out" && roomAnim.nextRoomId ? roomAnim.nextRoomId : activeRoomId;
-    const idx = ROOMS.findIndex((r) => r.id === baseId);
-    const next = ROOMS[(idx + delta + ROOMS.length) % ROOMS.length];
+    const rooms = plan.rooms;
+    const idx = rooms.findIndex((r) => r.id === baseId);
+    const next = rooms[(idx + delta + rooms.length) % rooms.length];
     switchRoom(next.id, () => {
       if (query.trim()) applySearch(false);
     });
@@ -743,7 +771,9 @@ function bootScene(allApps) {
     }
     if (wasTap) {
       const slug = pickAtClient(e.clientX, e.clientY);
-      if (slug) window.location.href = `${slug}/`;
+      // The door in the back wall walks to the next room; anything else is an apparatus
+      if (slug?.startsWith("room:")) switchRoom(slug.slice(5));
+      else if (slug) window.location.href = `${slug}/`;
     }
   }
   canvasRef.addEventListener("pointerup", endPointer);
@@ -888,6 +918,7 @@ function bootScene(allApps) {
       camera.updateMatrixWorld();
     }
 
+    room3d?.setView(camState.yaw, camState.pitch);
     room3d?.update(elapsed, reduced);
     for (const st of stations) st.update(elapsed, dt, reduced);
 
@@ -1041,5 +1072,6 @@ fetch("apps.json")
   .then((r) => r.json())
   .then((data) => {
     apps = data.apps || [];
+    plan = createLabPlan(apps);
     bootScene(apps);
   });
