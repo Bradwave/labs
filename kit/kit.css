@@ -4,11 +4,14 @@
    Each app defines its brand tokens (--bg --bgline --surface --ink --muted --accent --onaccent --tile2 --gridline)
    in css/app.css for light and dark; everything else is here. See DESIGN.md. */
 
-/* ---------- fonts (bundled, no external requests) ---------- */
+/* ---------- fonts (bundled, no external requests) ----------
+   Space Mono for everything; Space Grotesk Bold only as a display face: group titles, dialog headings, stickers */
 @font-face { font-family: "Space Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/space-mono-latin-400-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Space Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/space-mono-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "Space Mono"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/space-mono-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Space Mono"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/space-mono-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/space-grotesk-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 /* ---------- physics tokens: identical in every lab (DESIGN.md §3) ---------- */
 :root {
@@ -75,7 +78,7 @@ body {
     linear-gradient(90deg, var(--bgline) 1.5px, transparent 1.5px);
   background-size: 28px 28px;
   color: var(--ink);
-  font-family: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 14px;
   line-height: 1.45;
   -webkit-text-size-adjust: 100%;
@@ -95,6 +98,20 @@ textarea {
   font-family: inherit;
   color: inherit;
 }
+:root {
+  --font-mono: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
+  --font-display: "Space Grotesk", "Space Mono", ui-sans-serif, system-ui, sans-serif;
+}
+/* the display face, always bold: loud titles and stickers against the monospaced body */
+h3.grp,
+dialog h2,
+dialog h3,
+.kit-toast,
+.hint,
+.kit-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
 /* no grey-blue flash on tap: pressed states below give the touch feedback, and :focus-visible keeps the keyboard ring */
 html {
   -webkit-tap-highlight-color: transparent;
@@ -113,7 +130,7 @@ html {
   box-shadow: 2px 2px 0 var(--ink);
 }
 /* stickers: the paper is a ::before cut to a shape (clip-path); the ink outline and the hard shadow are drop-shadows
-   on the element, so they follow the cut. Toast: a strip of tape with torn ends. Hint: a note with a folded corner */
+   on the element, so they follow the cut. Toast: a ticket with notched ends. Hint: a note with a folded corner */
 .kit-toast,
 .hint {
   --sticker-ink: var(--ink);
@@ -129,10 +146,14 @@ html {
   background: var(--tile2);
 }
 .kit-toast::before {
-  clip-path: polygon(
-    6px 0, calc(100% - 6px) 0, 100% 12%, calc(100% - 5px) 26%, 100% 41%, calc(100% - 6px) 56%, 100% 71%, calc(100% - 5px) 86%,
-    calc(100% - 6px) 100%, 6px 100%, 0 86%, 5px 71%, 0 56%, 6px 41%, 0 26%, 5px 12%
-  );
+  /* a ticket: a round notch cut into each end, and a perforation by the left notch */
+  -webkit-mask: radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
+    radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.5) 50%, transparent 0) 22px 0 / 1.5px 6px repeat-y,
+    var(--tile2);
 }
 .hint::before {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
@@ -815,6 +836,32 @@ input.field[aria-invalid="true"] {
   border-width: 1.5px;
   box-shadow: none;
 }
+/* the preset in use wears a stamp: a spiky badge with a tick, until a setting changes (the lab sets .stamped) */
+.presets {
+  padding-top: 8px;
+}
+.presets .btn {
+  position: relative;
+}
+.presets .btn.stamped {
+  background: var(--ink);
+  color: var(--surface);
+}
+.presets .btn.stamped::after {
+  content: "\2713";
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font: 700 11px/1 var(--font-display);
+  color: #111;
+  background: var(--tile2);
+  clip-path: polygon(50.0% 0.0%, 59.3% 15.2%, 75.0% 6.7%, 75.5% 24.5%, 93.3% 25.0%, 84.8% 40.7%, 100.0% 50.0%, 84.8% 59.3%, 93.3% 75.0%, 75.5% 75.5%, 75.0% 93.3%, 59.3% 84.8%, 50.0% 100.0%, 40.7% 84.8%, 25.0% 93.3%, 24.5% 75.5%, 6.7% 75.0%, 15.2% 59.3%, 0.0% 50.0%, 15.2% 40.7%, 6.7% 25.0%, 24.5% 24.5%, 25.0% 6.7%, 40.7% 15.2%);
+  transform: rotate(12deg);
+}
 .presets .btn:active {
   transform: none;
   background: var(--tile2);
@@ -952,11 +999,12 @@ input.field[aria-invalid="true"] {
   box-shadow: 2px 2px 0 var(--ink);
 }
 h3.grp {
-  font-size: 12px;
-  margin: 16px 0 6px;
+  font-size: 16px;
+  line-height: 1.1;
+  margin: 18px 0 8px;
   color: var(--accent);
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: -0.01em;
 }
 h3.grp:first-child {
   margin-top: 2px;
@@ -1046,8 +1094,8 @@ h3.grp:first-child {
   left: 50%;
   transform: translate(-50%, -14px) rotate(-6deg) scale(0.8);
   color: #111;
-  padding: 9px 18px;
-  font-size: 12px;
+  padding: 10px 22px 10px 34px;
+  font-size: 13px;
   font-weight: 700;
   opacity: 0;
   pointer-events: none;
@@ -1146,11 +1194,12 @@ dialog::backdrop {
 }
 dialog h2 {
   margin: 14px 0 6px;
-  font-size: 22px;
+  font-size: 26px;
+  line-height: 1.05;
   letter-spacing: -0.03em;
 }
 dialog h3 {
-  font-size: 13px;
+  font-size: 17px;
   color: var(--accent);
   margin: 16px 0 4px;
 }

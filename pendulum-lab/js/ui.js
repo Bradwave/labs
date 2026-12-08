@@ -145,10 +145,14 @@ const PRESETS={
   kap:()=>{LY.drive=true;afterLayer('drive',true);P.dDir='v';segSet('#dSeg','v');P.dA=.05;P.dF=30;releaseAngle(165,0,0);toast(t('t.kap'));},
   two:()=>{LY.two=true;afterLayer('two',true);P.coupled=true;segSet('#cpSeg','spring');releaseAngle(40,0,0);toast(t('t.two'));}
 };
-$('#presets').onclick=e=>{const b=e.target.closest('[data-pre]');if(!b)return;basePreset();PRESETS[b.dataset.pre]();sound('done');syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
+$('#presets').onclick=e=>{const b=e.target.closest('[data-pre]');if(!b)return;basePreset();PRESETS[b.dataset.pre]();sound('done');$$('#presets .btn').forEach(x=>x.classList.toggle('stamped',x===b));syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
 // changed chips: what is not at its default, each with a ✕ that puts it back
 $('#changed').onclick=e=>{const b=e.target.closest('[data-chg]');if(!b)return;CHG.find(c=>c[0]===b.dataset.chg)[3]();syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
 $('#pane-setup').addEventListener('input',syncChanged);
+// the preset stamp comes off as soon as a setting changes
+{const unstamp=()=>$$('#presets .btn.stamped').forEach(x=>x.classList.remove('stamped'));
+$('#pane-setup').addEventListener('input',unstamp);
+$('#pane-setup').addEventListener('click',e=>{const c=e.target.closest('button');if(c&&!c.closest('#presets')&&c.id!=='moreBtn')unstamp();});}
 // More settings
 $('#moreBtn').onclick=()=>{const box=$('#moreBox'),open=box.hidden;box.hidden=!open;$('#moreBtn').setAttribute('aria-expanded',open);};
 // keys (the info dialog and settings menu come from the kit)
