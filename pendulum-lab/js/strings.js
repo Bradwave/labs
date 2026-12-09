@@ -3,6 +3,19 @@
 // Placeholders in braces: {n}, {v}, {f}. Keys ending in a html-bearing value are used with data-i18n-html.
 export default {
   it: {
+    // names drawn on the canvas next to the arrows
+    "cv.tPush": "T spinge",
+    "cv.springA": "molla→A",
+    "cv.springB": "molla→B",
+    "cv.along": "∥ filo",
+    "cv.across": "⊥ filo",
+    "cv.centrifugal": "F centrifuga",
+    "cv.tangential": "F tangenziale",
+    "cv.frameAcc": "a sistema",
+    "cv.ballRope": "pallina→filo",
+    "cv.supportRope": "supporto→filo",
+    "cv.ropeSupport": "filo→supporto",
+    "cv.ballEarth": "pallina A→Terra",
     // toolbar and stage
     play: "Avvia",
     pause: "Pausa",
@@ -291,6 +304,19 @@ export default {
       "<p>La scheda Grafici cronometra ogni oscillazione completa e la confronta con la formula delle piccole oscillazioni 2π√(L/g) e con il periodo esatto per quell'ampiezza (calcolato con la media aritmetico-geometrica).</p>",
   },
   en: {
+    // names drawn on the canvas next to the arrows
+    "cv.tPush": "T push",
+    "cv.springA": "spring→A",
+    "cv.springB": "spring→B",
+    "cv.along": "∥ rope",
+    "cv.across": "⊥ rope",
+    "cv.centrifugal": "F centrifugal",
+    "cv.tangential": "F tangential",
+    "cv.frameAcc": "a frame",
+    "cv.ballRope": "ball→rope",
+    "cv.supportRope": "support→rope",
+    "cv.ropeSupport": "rope→support",
+    "cv.ballEarth": "ball A→Earth",
     play: "Play",
     pause: "Pause",
     step: "Step",

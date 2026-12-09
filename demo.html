@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#8CCBEB">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A1630">
 <link rel="stylesheet" href="kit/kit.css">
+<link rel="stylesheet" href="kit/phone.css">
 <style>
 /* demo brand tokens (Pendulum Lab palette) */
 :root{--bg:#8CCBEB;--bgline:rgba(11,27,58,.12);--surface:#F5F9FC;--ink:#0B1B3A;--muted:#4D6585;--accent:#FF6A3D;--onaccent:#0B1B3A;--tile2:#FFC23D;--gridline:rgba(11,27,58,.16)}
@@ -23,6 +24,10 @@
 .phys span{display:inline-flex;align-items:center;gap:6px}
 .phys i{width:28px;height:4px;display:inline-block}
 .demo-plot{width:100%;height:220px;display:block}
+/* quick chips under the joined stage: the toolbar's inset, so the first chip sits under the first button */
+.quick{padding:8px var(--stage-pad);flex:none}
+@media (max-width:540px){.quick{padding-block:6px}}
+.demo-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
 </style>
 </head>
 <body class="scrolls">
@@ -35,7 +40,7 @@
 </header>
 
 <main class="layout">
-  <section class="stage">
+  <section class="stage card joined">
     <div class="toolbar card">
       <button class="btn primary" type="button" id="play" data-ic="play"><span class="lbl" data-i18n="play">Avvia</span></button>
       <button class="btn" type="button" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
@@ -44,23 +49,24 @@
       <span class="grow"></span>
       <span class="num-t" id="tRead">t = 0,00 s</span>
     </div>
-    <div class="canvas-wrap card">
+    <div class="canvas-wrap card" id="wrap">
       <canvas id="cv" aria-label="plot"></canvas>
       <div class="readout"><span>s</span><b id="rs">0</b><span>v</span><b id="rv">0</b></div>
       <div class="hint" data-i18n="hint">Trascina sul grafico · i cursori ignorano gli scorrimenti verticali</div>
     </div>
-    <div class="card" style="padding:10px">
-      <div class="chips"><button class="lg on" type="button" style="color:var(--pos)"><i class="sw"></i>s</button><button class="lg on" type="button" style="color:var(--vel)"><i class="sw"></i>v</button><button class="lg" type="button" style="color:var(--acc)"><i class="sw"></i>a</button></div>
+    <div class="quick card slide" role="group" aria-label="quick">
+      <button class="lg on" type="button" style="color:var(--pos)"><i class="sw"></i>s</button><button class="lg on" type="button" style="color:var(--vel)"><i class="sw"></i>v</button><button class="lg" type="button" style="color:var(--acc)"><i class="sw"></i>a</button><button class="lg na" type="button" style="color:var(--force)"><i class="sw"></i>F</button><button class="lg" type="button" style="color:var(--mom)"><i class="sw"></i>p</button><button class="lg" type="button" style="color:var(--ek)"><i class="sw"></i>K</button><button class="lg" type="button" style="color:var(--ep)"><i class="sw"></i>U</button>
     </div>
   </section>
 
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" aria-selected="true" type="button" data-ic="sliders"><span class="t" data-i18n="tab.controls">Comandi</span></button>
+      <button class="tab" role="tab" aria-selected="false" type="button" data-ic="sound"><span class="t" data-i18n="tab.feel">Effetti</span></button>
       <button class="tab" role="tab" aria-selected="false" type="button" data-ic="palette"><span class="t" data-i18n="tab.palettes">Palette</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane0">
-      <div class="presets slide" role="group" aria-label="presets"><button class="btn" type="button" data-i18n="pre.a">Semplice</button><button class="btn" type="button" data-i18n="pre.b">Smorzato</button><button class="btn" type="button" data-i18n="pre.c">Risonanza</button><button class="btn" type="button" data-i18n="pre.d">Due corpi</button></div>
+      <div class="presets slide" id="presets" role="group" aria-label="presets"><button class="btn stamped" type="button" data-i18n="pre.a">Semplice</button><button class="btn" type="button" data-i18n="pre.b">Smorzato</button><button class="btn" type="button" data-i18n="pre.c">Risonanza</button><button class="btn" type="button" data-i18n="pre.d">Due corpi</button></div>
       <h3 class="grp" data-i18n="g.sliders">Cursori</h3>
       <div class="ctl"><label><span>m</span><b id="mOut">1,00 kg</b></label><input type="range" id="m" min="0.1" max="5" step="0.01" value="1"></div>
       <div class="ctl"><label><span>g</span><b id="gOut">9,81 m/s²</b></label><input type="range" id="g" min="1" max="25" step="0.01" value="9.81"></div>
@@ -94,6 +100,19 @@
       <p class="note" data-i18n="note">Questa pagina mostra ogni componente del kit. Prova il menu delle impostazioni e il tema.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane1" hidden>
+      <h3 class="grp" data-i18n="g.toasts">Avvisi</h3>
+      <div class="demo-row" id="toasts">
+        <button class="btn" type="button" data-kind="info">info</button><button class="btn" type="button" data-kind="ok">ok</button><button class="btn" type="button" data-kind="warn">warn</button><button class="btn" type="button" data-kind="error">error</button><button class="btn" type="button" data-kind="title" data-i18n="toast.titled">con titolo</button><button class="btn" type="button" data-kind="panel" data-i18n="toast.panel">sul pannello</button>
+      </div>
+      <h3 class="grp" data-i18n="g.sounds">Suoni</h3>
+      <div class="demo-row" id="sounds" data-kit-sound>
+        <button class="btn" type="button">tap</button><button class="btn" type="button">page</button><button class="btn" type="button">pageShut</button><button class="btn" type="button">on</button><button class="btn" type="button">off</button><button class="btn" type="button">open</button><button class="btn" type="button">close</button><button class="btn" type="button">pick</button><button class="btn" type="button">stop</button><button class="btn" type="button">done</button>
+      </div>
+      <p class="note" data-i18n="sounds.note">Tocca per sentire ogni suono del kit; sui telefoni vibrano anche on, off, pick e stop.</p>
+      <h3 class="grp" data-i18n="g.enter">Ingresso</h3>
+      <button class="btn" type="button" id="replay" data-ic="reset"><span class="lbl" data-i18n="enter.replay">Rivedi l'ingresso</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane2" hidden>
       <h3 class="grp" data-i18n="g.current">Palette attuali</h3>
       <div class="board" id="boardNow"></div>
       <h3 class="grp" data-i18n="g.proposed">Con le proposte</h3>
@@ -112,7 +131,8 @@
 </dialog>
 
 <script type="module">
-import { initKit, t, readColors, onTheme, onLang, fmtNum, niceTicks, toast, icon, showQR } from "./kit/kit.js";
+import { initKit, t, readColors, onTheme, onLang, fmtNum, niceTicks, toast, icon, showQR, markDefaults, sound, haptic } from "./kit/kit.js";
+import { initCompositions } from "./kit/phone.js";
 import { drawMath } from "./kit/mathtext.js";
 
 const strings = {
@@ -122,14 +142,20 @@ const strings = {
     "chk.a": "Mostra la tabella", "chk.b": "Esporta in CSV", note: "Questa pagina mostra ogni componente del kit. Prova il menu delle impostazioni e il tema.",
     "info.p": "Pagina di prova del kit condiviso dei laboratori di matematica e fisica.", "info.h": "Come funziona", "info.l1": "Tutti i laboratori usano lo stesso kit/.", "info.l2": "Le regole sono in DESIGN.md.",
     "m.share": "Copia il link", "m.reset": "Ricomincia", "m.level": "Livello", copied: "Link copiato",
-    "pre.a": "Semplice", "pre.b": "Smorzato", "pre.c": "Risonanza", "pre.d": "Due corpi", "chg.air": "Aria", "chg.b": "Corpo B", "more.t": "Altre impostazioni", "more.w": "numeri, scelte, interruttori, colori, tabella" },
+    "pre.a": "Semplice", "pre.b": "Smorzato", "pre.c": "Risonanza", "pre.d": "Due corpi", "chg.air": "Aria", "chg.b": "Corpo B", "more.t": "Altre impostazioni", "more.w": "numeri, scelte, interruttori, colori, tabella",
+    "tab.feel": "Effetti", "g.toasts": "Avvisi", "g.sounds": "Suoni", "g.enter": "Ingresso", "toast.titled": "con titolo", "toast.panel": "sul pannello",
+    "sounds.note": "Tocca per sentire ogni suono del kit; sui telefoni vibrano anche on, off, pick e stop.", "enter.replay": "Rivedi l'ingresso",
+    "t.info": "Un avviso qualsiasi", "t.ok": "Fatto: link copiato", "t.warn": "Al massimo 5 grafici", "t.error": "Non riesco a leggere il file", "t.titleT": "Smorzato", "t.titleX": "Aria e attrito: l'ampiezza si spegne", "t.panel": "Riguarda il pannello" },
   en: { play: "Play", step: "Step", reset: "Reset", hint: "Drag on the plot · sliders ignore vertical swipes", "tab.controls": "Controls", "tab.palettes": "Palettes",
     "g.sliders": "Sliders", "g.numbers": "Numbers", "g.choices": "Choices", "g.toggles": "Switches", "g.physics": "Physics colours", "g.table": "Table", "g.current": "Current palettes", "g.proposed": "With the proposals",
     "opt.rod": "Rod", "opt.string": "String", "opt.spring": "Spring", "tg.vectors": "Vectors", "tg.vectorsHint": "velocity and acceleration on the object", "tg.trail": "Trail",
     "chk.a": "Show the table", "chk.b": "Export as CSV", note: "This page shows every kit component. Try the settings menu and the theme.",
     "info.p": "Test page of the shared kit of the math and physics labs.", "info.h": "How it works", "info.l1": "Every lab uses the same kit/.", "info.l2": "The rules are in DESIGN.md.",
     "m.share": "Copy link", "m.reset": "Start over", "m.level": "Level", copied: "Link copied",
-    "pre.a": "Simple", "pre.b": "Damped", "pre.c": "Resonance", "pre.d": "Two bodies", "chg.air": "Air drag", "chg.b": "Body B", "more.t": "More settings", "more.w": "numbers, choices, switches, colours, table" },
+    "pre.a": "Simple", "pre.b": "Damped", "pre.c": "Resonance", "pre.d": "Two bodies", "chg.air": "Air drag", "chg.b": "Body B", "more.t": "More settings", "more.w": "numbers, choices, switches, colours, table",
+    "tab.feel": "Effects", "g.toasts": "Toasts", "g.sounds": "Sounds", "g.enter": "Entrance", "toast.titled": "with title", "toast.panel": "on the panel",
+    "sounds.note": "Tap to hear every kit sound; on phones on, off, pick and stop also buzz.", "enter.replay": "Replay the entrance",
+    "t.info": "Any notice", "t.ok": "Done: link copied", "t.warn": "At most 5 graphs", "t.error": "Cannot read the file", "t.titleT": "Damped", "t.titleX": "Air and friction: the swing dies out", "t.panel": "About the panel" },
 };
 let level = 1;
 initKit({ slug: "kit-lab", name: "Kit Lab", version: "0.1.0", strings, sw: false, menu: [
@@ -141,6 +167,25 @@ initKit({ slug: "kit-lab", name: "Kit Lab", version: "0.1.0", strings, sw: false
 
 for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
 showSliders0();
+// the arrow at each slider's default, once the starting values are set
+markDefaults();
+// phones in portrait: Watch, Work, Edit
+initCompositions({ rest: "watch", split: 0.5 });
+// presets wear the stamp until a setting changes; each says what it is
+const presets = document.getElementById("presets");
+presets.addEventListener("click", (e) => { const b = e.target.closest(".btn"); if (!b) return; presets.querySelectorAll(".btn").forEach((x) => x.classList.toggle("stamped", x === b)); sound("done"); toast(t("t.titleX"), { title: b.textContent }); });
+document.querySelector(".panel").addEventListener("input", (e) => { if (e.target.type === "range") presets.querySelectorAll(".stamped").forEach((x) => x.classList.remove("stamped")); });
+// toasts: every kind, a title, and one placed over the panel
+document.getElementById("toasts").addEventListener("click", (e) => { const k = e.target.closest("[data-kind]")?.dataset.kind; if (!k) return;
+  if (k === "title") toast(t("t.titleX"), { title: t("t.titleT") });
+  else if (k === "panel") toast(t("t.panel"), { kind: "ok", at: document.querySelector(".tabpane:not([hidden])") });
+  else toast(t("t." + k), { kind: k }); });
+// sounds: each one on its own (the row is data-kit-sound, so the kit's own clack stays out)
+document.getElementById("sounds").addEventListener("click", (e) => { const b = e.target.closest(".btn"); if (!b) return; sound(b.textContent); haptic(b.textContent); });
+// the entrance again
+document.getElementById("replay").addEventListener("click", () => { const r = document.documentElement; r.classList.remove("kit-enter"); void r.offsetHeight; r.classList.add("kit-enter"); setTimeout(() => r.classList.remove("kit-enter"), 1000); });
+// the hint goes once its gesture has been used
+document.getElementById("cv").addEventListener("pointerdown", () => document.querySelector(".hint").classList.add("away"), { once: true });
 // tabs
 const tabs = [...document.querySelectorAll(".tab")];
 tabs.forEach((b, i) => b.addEventListener("click", () => { tabs.forEach((x, j) => { x.setAttribute("aria-selected", i === j); document.getElementById("pane" + j).hidden = i !== j; }); }));

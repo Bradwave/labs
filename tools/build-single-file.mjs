@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Labs · tools/build-single-file.mjs
 // Packs a lab into one self-contained HTML file: kit and app CSS inlined, fonts as data URLs,
-// kit.js + mathtext.js + strings.js + main.js merged into one module script.
+// kit.js + mathtext.js (+ phone.js when the lab uses it) + strings.js + main.js merged into one module script.
 // Used for the Cowork starter (DESIGN.md §18) and for sharing a prototype as a single file.
 // Usage: node tools/build-single-file.mjs                       → template/single-file.html (starter, "New Lab")
 //        node tools/build-single-file.mjs <app-folder> <out.html>  any app that follows the template layout
@@ -42,6 +42,10 @@ let kitCss = read(join(kitDir, "kit.css")).replace(/url\(fonts\/([^)]+)\)/g, (m,
   return `url(data:font/woff2;base64,${b64})`;
 });
 const appCss = existsSync(join(src, "css", "app.css")) ? read(join(src, "css", "app.css")) : "";
+// phone compositions (kit/phone.css + phone.js), only when the lab links them
+const indexHtml = read(join(src, "index.html"));
+const usesPhone = /href="(\.\.\/)?kit\/phone\.css"/.test(indexHtml);
+const phoneCss = usesPhone ? read(join(kitDir, "phone.css")) : "";
 
 // JS: strip imports and the export keyword, rename the strings default export
 const strip = (code) =>
@@ -51,18 +55,21 @@ const strip = (code) =>
     .replace(/^export\s+(const|let|function|class|async function)/gm, "$1");
 const kitJs = strip(read(join(kitDir, "kit.js")));
 const mathJs = strip(read(join(kitDir, "mathtext.js")));
+const phoneJs = usesPhone ? strip(read(join(kitDir, "phone.js"))) : "";
 const stringsJs = existsSync(join(src, "js", "strings.js")) ? read(join(src, "js", "strings.js")).replace(/export default/, "const STRINGS =") : "const STRINGS = { it: {}, en: {} };";
 const mainJs = strip(read(join(src, "js", "main.js"))).replace(/initKit\(\{/, "initKit({ sw: false,"); // prototypes: no service worker
 const script = [
   "// ===== kit/kit.js =====", kitJs,
   "// ===== kit/mathtext.js =====", mathJs,
+  ...(usesPhone ? ["// ===== kit/phone.js =====", phoneJs] : []),
   "// ===== js/strings.js =====", stringsJs,
   "// ===== js/main.js =====", mainJs,
 ].join("\n");
 
-let html = read(join(src, "index.html"))
+let html = indexHtml
   .replace(/<link rel="stylesheet" href="(\.\.\/)?kit\/kit.css">\s*/, "")
-  .replace(/<link rel="stylesheet" href="css\/app.css">/, `<style>\n${kitCss}\n${appCss}\n</style>`)
+  .replace(/<link rel="stylesheet" href="(\.\.\/)?kit\/phone.css">\s*/, "")
+  .replace(/<link rel="stylesheet" href="css\/app.css">/, () => `<style>\n${kitCss}\n${phoneCss}\n${appCss}\n</style>`)
   .replace(/<link rel="manifest"[^>]*>\s*/, "")
   .replace(/<link rel="apple-touch-icon"[^>]*>\s*/, "")
   .replace(/<link rel="icon"[^>]*>/, () => {

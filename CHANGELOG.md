@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.3.0 · 2026-12-07
+## 0.3.0 · 2026-12-09
+
+- Release: `demo.html` shows every 0.3 piece (joined stage, quick chips, slider defaults, preset stamp, phone compositions, and an Effects tab to try each toast kind, each sound and the entrance); `template/` starts new labs on the joined stage with phone compositions and slider defaults; `tools/build-single-file.mjs` inlines `phone.css` and `phone.js` when a lab links them; DESIGN.md reorganised (Feel, Sounds and haptics, the settings menu's rows, the component table brought up to date) and MIGRATION.md has the steps for adopting 0.3.
+- The entrance waits only on pages with a kit layout (a header followed by `.layout`), so a page that borrows `kit.css` without `initKit()` (the landing page) shows at once; it waits for the kit's own fonts by name.
+- Pendulum: the names on the canvas arrows (T push, spring→A, ∥ rope, F centrifugal, ball→rope…) follow the language.
 
 - `kit/phone.js` and `kit/phone.css`, opt-in: phone portrait compositions Watch, Work and Edit (DESIGN.md §4). `initCompositions({ rest, split, monitor })` after `initKit()` (`split`: one stage share for every tab, so the panel keeps its height when switching tabs); the toolbar becomes the dock, tabs open the panel and the open tab closes it, the full-screen button ⤢/⤡ at the end of the tab row (or a text field) moves to Edit with the stage as a live monitor, Back steps down, a first visit shows the panel once. Every rule needs `html.kit-comp`, so labs that do not opt in are unchanged. Both files are precached by `sync-kit`.
 - Joined stage in `kit.css`: `.stage.card.joined` holds toolbar, canvas and chips in one card, divided by lines. With compositions, phones in portrait hide the app bar: the gear ends the tab row, the menu shows the wordmark and an About item (`kit.js`), and the play controls sit under the canvas.

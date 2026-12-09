@@ -1,6 +1,6 @@
 # Lab design standard
 
-Version 0.1.0 (draft, 2026-11-07). This file is the single source of truth for how the math and physics labs look and behave. All the labs live in one repository (`Bradwave/labs`, served at labs.matephis.com): the shared files that implement this standard are in `kit/`, the list of labs with their names, palettes and descriptions is `apps.json`, and each lab is a folder.
+Version 0.3.0 (2026-12-09; kit 0.3.0). This file is the single source of truth for how the math and physics labs look and behave. All the labs live in one repository (`Bradwave/labs`, served at labs.matephis.com): the shared files that implement this standard are in `kit/`, the list of labs with their names, palettes and descriptions is `apps.json`, and each lab is a folder.
 
 Rules use three words on purpose: **must** (the checker fails), **should** (the checker warns, or a reviewer asks why), **may** (free choice).
 
@@ -82,6 +82,7 @@ Other forces (normal, friction, drag) use the app's own tokens, named `--f-norma
 ### Shape, type, spacing
 - Borders 2 px `--ink` (1.5 px for chips and plot frames). **No border radius anywhere** except dots and circles that represent physical objects.
 - Shadows are hard: cards `6px 6px 0 var(--ink)` (4 px on phones), buttons `3px 3px 0`, small controls `2px 2px 0`. No blur.
+- Scrollbars are the kit's: an accent thumb framed in ink, on the surface colour. A row of chips that slides (`.slide`) has none.
 - Fonts, bundled in `kit/fonts/`: **Space Mono** 400/700 (`--font-mono`) for everything, canvases included; **Unbounded Black** (`--font-display`) only as a loud display face, a few words at a time: group titles (14 px, uppercase), dialog headings, stickers, and `.kit-display` for a lab's own titles. It is wide: keep titles short. Body 14 px / 1.45. Control text 12.5 px bold. Notes 11.5 px. Numbers use `font-variant-numeric: tabular-nums`.
 - Spacing scale: 4, 6, 8, 10, 12, 16, 22 px. Gaps between cards 22 px desktop, 10 px phones.
 
@@ -92,15 +93,16 @@ Breakpoints are fixed for every app:
 | Name | Media query | Layout |
 |---|---|---|
 | desktop | default | header; grid `minmax(0,1fr) | minmax(330px,440px)`, max width 1400 px |
-| phone portrait | `(max-width: 920px) and (orientation: portrait)` | app bar; stage on top, panel below at `clamp(220px, 38dvh, 560px)` |
+| phone portrait | `(max-width: 920px) and (orientation: portrait)` | app bar; stage on top, panel below at `clamp(220px, 38dvh, 560px)` (with phone compositions: no app bar, see below) |
 | short landscape | `(max-height: 600px) and (orientation: landscape)` | no header; two columns, panel `minmax(290px,380px)`; info and settings buttons at the end of the tab row |
-| narrow | `(max-width: 540px)` | tab labels hidden (icons only), button labels `.lbl` hidden |
+| narrow | `(max-width: 540px)` | tabs keep their label and drop their icon (`.tabs.tight` when even that does not fit: icons, and only the open tab labelled); buttons with an icon hide their `.lbl` |
 | touch | `(pointer: coarse)` | every hit target at least 44 × 44 px |
 
 - **Stage column**: toolbar card → canvas card (`flex: 1`) → optional control bar card.
 - **Panel column**: folder tabs (`.tabs`) over one `.tabpane.card` that scrolls internally (`overscroll-behavior: contain`). The page itself does not scroll on desktop or in short landscape.
 - **Phone compositions (kit 0.3, opt-in, piloted on Pendulum Lab)**: link `../kit/phone.css` and call `initCompositions({ rest, split })` from `../kit/phone.js`. In phone portrait there is no app bar (the gear ends the tab row, after ⤢; the menu carries the wordmark and About), the play controls sit right under the experiment inside the stage card, and the screen takes one of three compositions: **Watch** (stage only), **Work** (stage and the open panel, one split for every tab, so switching tabs never changes the panel's height), **Edit** (the panel, with the stage as a 96 px live monitor). A tab opens the panel and tapping the open tab again closes it (no mark: the chevron only means "expand here", as on More and on a graph header); the full-screen button ⤢ at the end of the tab row moves to Edit and, as ⤡, back (tapping the monitor also comes back); a text field moves to Edit; Back steps down. Scrolling never changes the composition. In Watch the tabs close into a row of their own; the settings sheet sits on a scrim. A lab's canvas must survive a resize without a blank frame: set its size only when it changes, and redraw at once (Pendulum's `view.js`). Keep a tab's first screen useful in Work: the main content (a graph) first, its options folded behind one header row (on every screen size). A lab that rests in Watch raises the panel once on the first visit. Design notes: `docs/kit-v1/ui_audit_claude.md` §0.1.
-- **Joined stage (kit 0.3, opt-in)**: `<section class="stage card joined">` makes one card of the toolbar, the canvas and the quick chips, divided by 1.5 px ink lines instead of gaps and separate frames, so a lab shows two cards: the experiment and the panel. Every row of the stage takes its side padding from `--stage-pad` (the toolbar does), so the first chip sits under the first button. Show, don't explain: what does not apply is hidden (a switch's settings while it is off) or faded (`.na`), a swatch only marks a quantity drawn in that colour, and a note never repeats what a preset, a hint on the canvas or a label already says. Neo-brutalism is meant to be fun: toasts and the canvas hint are stickers, knobs snap, chips stand up when on, stickers have shaped contours (the toast is an equipment label whose ink block gives the kind: `toast(msg, ms, "ok" | "warn" | "error")`, info by default, hazard stripes only for errors; a toast that explains a preset has a title, `toast(text, { title })`; on a wide screen a toast lands at the top of the canvas, where the experiment is, or over the element given as `at` (the panel, for something done there), or at the top of the page with `at: "page"` (the app: installed, updated); the open tab a page with its top corner folded down (a dog-ear) and the closed ones the pages behind it, their words faded; the hint a note with a folded corner, which teaches a gesture and goes once it has been used: the lab adds `.away` and it falls off), the preset in use wears a stamp, presses push in by the depth of their shadow (`--lift`; one rule in the kit, so a new raised button sets `--lift` and gets it; no hover-only effects: phones never see them; never with reduced motion; never on the canvas, where the physics is the show). Nothing pops in while a lab builds itself: the kit holds the header and the layout's blocks unseen until the lab is ready, then they rise onto their places one after the other (kit.css, `html.kit-ready`); a lab needs nothing for it, as long as `initKit()` runs at start-up. Sounds come from the kit (`sound()`), on by default and quiet (every sound peaks 22 to 27 dB under full scale, about 20 dB under music at the same volume; slider ticks 8 dB lower), so the device's volume is the only volume: no volume slider, just Sounds on/off in the menu, and on iPhones the silent switch mutes them. Chiptune not chime: a clack per press, paper for tabs (a page turning, a page laid down), on/off for switches, open/close for the phone panel, a pick when a dropdown changes, a tick at each twentieth of a slider (higher towards the top) and a clunk at its ends; a lab adds its own only for real events (a collision, a release), never for other continuous changes. `data-kit-sound` on an element (or an ancestor) silences the kit's sounds there. On phones the same moments buzz under the finger (`haptic()`): switches, chips and segments, a dropdown's pick, slider ticks and ends; never plain presses or panels, never the simulation. Vibration has its own row in the menu, shown only where the phone can buzz (Android's `navigator.vibrate`; on an iPhone with iOS 18 or later, the system tap of a hidden native switch). Inside a card, frames are 1.5 px with no shadow (readouts, overlays, graphs, header rows); 2 px and a shadow are for cards and buttons. A row of chips that slides is a `.slide` row. Scrollbars are the kit's: an accent thumb framed in ink, on the surface colour.
+- **Joined stage (kit 0.3, opt-in)**: `<section class="stage card joined">` makes one card of the toolbar, the canvas and the quick chips, divided by 1.5 px ink lines instead of gaps and separate frames, so a lab shows two cards: the experiment and the panel. Every row of the stage takes its side padding from `--stage-pad` (the toolbar does), so the first chip sits under the first button. Inside a card, frames are 1.5 px with no shadow (readouts, overlays, graphs, header rows); 2 px and a shadow are for cards and buttons.
+- **Show, don't explain**: what does not apply is hidden (a switch's settings while it is off) or faded (`.na`), a swatch only marks a quantity drawn in that colour, and a note never repeats what a preset, a hint on the canvas or a label already says.
 - Safe areas: side padding is `max(16px, env(safe-area-inset-left))` (8 px on phones); top and bottom use `env(safe-area-inset-*)`.
 - Apps whose main view is a form or a game (Units Lab) may scroll the page, but keep the header, cards and components.
 
@@ -114,17 +116,20 @@ Breakpoints are fixed for every app:
 - Right: `#infoBtn` and `#settingsBtn`, in that order, and before them the kit's own ⌂ (all the labs, a link to the landing page in the same tab; the lab writes nothing for it). Nothing else lives in the header: share, scenes, levels, reset and import/export go in the settings menu or the toolbar.
 
 ### Phone portrait: the app bar
-A 48 px bar: smaller wordmark (tiles 22 px), the same two buttons (40 px), no ⌂: on phones "All labs" is an item of the settings menu. The app keeps its identity when installed and there is no browser bar.
+A 48 px bar: smaller wordmark (tiles 22 px), the same two buttons (40 px), no ⌂: on phones "All labs" is an item of the settings menu. The app keeps its identity when installed and there is no browser bar. With phone compositions (§4) there is no app bar at all: the gear ends the tab row and the menu carries the wordmark and About.
 
 ### Short landscape
 The header is hidden; `#infoBtn` and `#settingsBtn` are cloned by the kit to the end of the tab row (`.tabs .kit-mini`).
 
 ### Settings menu (gear)
 Built by `kit.js`, always in this order:
+0. only where they are not in the header: the wordmark and **About** (phone compositions), **All labs** (wherever ⌂ is not on screen), then a divider
 1. **Language**: segmented `IT | EN`
 2. **Theme**: segmented `Auto | Light | Dark` (icons + labels)
-3. divider, then the app's own items (each: icon, label, optional value on the right), e.g. share link, scenes, import, export, level, reset
-4. divider, **Install app** (only when the browser offers it), **version** line (`v1.4.0 · kit 0.1.0`)
+3. **Sounds**: `On | Off`, on by default (§6, Sounds and haptics)
+4. **Vibration**: `On | Off`, on by default, only on a phone that can buzz
+5. divider, then the app's own items (each: icon, label, optional value on the right), e.g. share link, scenes, import, export, level, reset
+6. divider, **Install app** (only when the browser offers it), **version** line (`v1.4.0 · kit 0.3.0`)
 
 It opens under the gear on desktop and as a bottom sheet on phones; closes on outside click, Escape and after an item runs.
 
@@ -138,7 +143,7 @@ All classes below are defined in `kit/kit.css`; `demo.html` shows each one in bo
 | Component | Markup | Rules |
 |---|---|---|
 | Card | `.card` | surface, 2 px border, 6 px shadow |
-| Button | `button.btn` (+ `.primary`, `.on`, `.ic`) | 36 px tall (44 on touch); `:active` moves 3 px and drops the shadow; label in `.lbl` so it can hide on phones; icon first |
+| Button | `button.btn` (+ `.primary`, `.on`, `.ic`) | 36 px tall (44 on touch); pressed, it sinks by the depth of its shadow (`--lift`) and the shadow goes; label in `.lbl` so it can hide on phones; icon first |
 | Icon button | `button.icon-btn` | 42 px square; must have `aria-label` |
 | Segmented | `.seg` (+ `.small`) > `button` | one choice from **2–4** options. Active = ink fill. Labels short (≤ 10 characters). On phones more than 4 options must become a select. Never wraps: `white-space: nowrap` |
 | Select | `label.sel > select` | for 5+ options or long labels. Closed box styled like `.btn` with a chevron; the open list stays native (best on phones). Progressive enhancement: `appearance: base-select` where supported |
@@ -151,10 +156,10 @@ All classes below are defined in `kit/kit.css`; `demo.html` shows each one in bo
 | More | `button.more[aria-expanded] > .mt + .ms + chevron`, then a `hidden` box | folds everything beyond the essentials (≤ 5–6 controls stay open). `.ms` lists what is inside |
 | Slider | `.ctl > label (text + <b>value</b>) + input[type=range]` | 10 px groove filled with the accent up to the value, fat 16 × 28 accent cap with a grip line, a ruler of 20 ticks, an arrow at the default (`data-default` or `kit.markDefaults()`). While it is dragged (finger, pen or mouse, not the keyboard), the value rides above the cap as a sticker (it copies the label's `<b>`) and the label's value steps back. Must be guarded (below). Value shown bold on the right with units |
 | Number | `.num > span + input[type=text][inputmode=decimal]` (+ `data-step`) | **never `type=number`**. Accepts comma or point, Unicode minus, spaces. With `data-step` the kit adds − / + buttons. Invalid input: red border, value kept, toast with the reason |
-| Chip | `button.lg` (+ `.on`) | legends and quick toggles; dims when off |
-| Tabs | `.tabs > button.tab[role=tab]` + `.tabpane.card[role=tabpanel]` | icon + `.t` label; label hidden under 540 px |
-| Toast | `kit.toast(msg)` | ink on surface, top centre of the stage, 2.4 s |
-| Hint | `.hint` | small boxed caption at the bottom left of the canvas; hidden on phones |
+| Chip | `button.lg` (+ `.on`) | legends and quick toggles; on, it stands up on a hard shadow; off, a dashed edge and a faint swatch (unavailable is `.na`, faded) |
+| Tabs | `.tabs > button.tab[role=tab]` + `.tabpane.card[role=tabpanel]` | icon + `.t` label (narrow screens: §4). The open tab (`aria-selected="true"` or `.on`) is the page in front: it joins the pane and its top corner is folded down; the closed ones are the pages behind, their words faded. A tab turns a page (paper sound) |
+| Toast | `kit.toast(msg, ms \| { ms, kind, title, at })` | a sticker shaped like an equipment label, 2.4 s. `kind`: `info` (`i`, default), `ok` (`✓`), `warn` (`!`, a limit or a refusal), `error` (hazard stripes, something failed). `title` (a preset's name) goes on its own line in the display face. Where: top of the canvas on a wide screen; `at: el` over that element (the panel, for something done there); `at: "page"` top of the window (installed, updated) |
+| Hint | `.hint` | a note with a folded corner at the bottom left of the canvas, teaching one gesture; the lab adds `.away` once the gesture has been used and it falls off. Hidden on phones |
 | Readout | `.readout` | boxed key/value grid over the canvas, tabular numbers |
 | Dialog | `<dialog>` | 2 px border, 6 px shadow, max 660 px; `h2` 22 px, `h3` accent 13 px |
 | Menu | `.menu.card` | rows with icon, label, value; dotted separators |
@@ -162,6 +167,19 @@ All classes below are defined in `kit/kit.css`; `demo.html` shows each one in bo
 
 ### Slider guard (touch)
 `kit.guardSliders()` is on by default. On touch, a slider only changes once the finger has moved **8 px sideways and more sideways than vertically**; a vertical swipe that starts on a slider scrolls the panel instead, and a tap on the track does not jump the value. Mouse, pen and keyboard are unaffected. Sliders have `touch-action: pan-y`.
+
+### Feel
+Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas (the physics is the show there):
+- **Stickers**: toasts, the canvas hint and the preset stamp are stickers with shaped contours, slightly crooked; knobs snap past and back; chips stand up when on; the preset in use wears a stamp until a setting changes.
+- **Presses**: everything raised sinks by the depth of its own shadow (`--lift`, one rule in the kit: a new raised button sets `--lift` and gets it). No hover-only effects: phones never see them.
+- **Entrance**: nothing pops in while a lab builds itself. The kit holds the header and the layout's blocks unseen until the lab is ready (the kit's fonts loaded, the lab's start-up after `initKit()` done), then they rise onto their places one after the other, about half a second in all (`html.kit-ready`, `html.kit-enter`). A lab needs nothing for it beyond calling `initKit()` at start-up; if the script fails, the page shows after 3 s anyway.
+- **Reduced motion**: none of this moves (the entrance only fades); the simulation still runs.
+
+### Sounds and haptics
+- **Sounds** come from the kit (`sound(name)`), synthesised, no files. On by default and quiet: every sound peaks 22 to 27 dB under full scale, about 20 dB under music at the same volume, slider ticks 8 dB lower. The device's volume is the only volume: no volume slider, only Sounds on/off in the menu; on iPhones the silent switch mutes them.
+- **Vocabulary**, chiptune rather than chime, with paper for the pages: a clack per press (`tap`); a page turning when a tab opens or switches (`page`) and laid down when the phone's open tab closes (`pageShut`); `on`/`off` for switches, chips and segments; `open`/`close` when the phone panel is moved by its other controls; a clack and a `pick` for dropdowns; a `tick` at each twentieth of a slider (higher towards the top) and a clunk (`stop`) at its ends; `done` for a lab's own success.
+- A lab adds its own only for real events (a collision, a release, a preset), never for continuous changes. `data-kit-sound` on an element or an ancestor silences the kit's sounds there.
+- **Haptics** (`haptic(name)`): on phones the same moments buzz under the finger: switches, chips and segments, a dropdown's pick, slider ticks and ends; never plain presses, panels or the simulation. Android uses `navigator.vibrate`; an iPhone with iOS 18 or later gets the system tap of a hidden native switch. Vibration has its own menu row, shown only where the phone can buzz.
 
 ### Numbers in Italian
 `kit.parseNum("0,5")` → 0.5; `kit.fmtNum(x, digits)` writes a decimal comma in Italian and a point in English, a real minus sign (−), and a thin space before units in readouts (`3,2 m/s`).
@@ -212,7 +230,7 @@ All classes below are defined in `kit/kit.css`; `demo.html` shows each one in bo
 - Transport in the toolbar, left side, always in this order: **Play/Pause** (primary), **Step**, **Reset**, then a speed segmented control (`¼× ½× 1× 2×` or similar), then the time readout `t = 1,25 s`.
 - Keyboard: Space play/pause, → step, R reset (shown as `<kbd>` hints, hidden on touch).
 - Simulation time is separate from screen time (fixed physics step, rendering at display rate); the time shown is simulation time.
-- UI transitions 150 ms (controls) and 250 ms (panels, toasts), `ease-out`. Under `prefers-reduced-motion`: no UI transitions, no wordmark animation; the simulation itself still runs.
+- UI transitions 150 ms (controls) and 250 ms (panels, toasts), `ease-out`; the entrance (§6, Feel) about half a second. Under `prefers-reduced-motion`: no UI transitions, no wordmark animation, the entrance only fades; the simulation itself still runs.
 
 ## 13. Accessibility
 
@@ -268,7 +286,7 @@ They do not follow sections 4 and 6 inside the immersive view.
 
 ## 18. Prototyping a new lab
 
-1. **Cowork, any device**: start from `template/single-file.html` (the kit inlined in one file, about 140 kB) and this document. Focus on the physics and the teaching; use only kit components; new needs get `x-` classes.
+1. **Cowork, any device**: start from `template/single-file.html` (the kit inlined in one file, fonts included, about 290 kB) and this document. Focus on the physics and the teaching; use only kit components; new needs get `x-` classes.
 2. **Identity**: pick the name and slug, add the app to `apps.json` with a palette that passes `node tools/check-palettes.mjs`, and draw its animated `logo.svg` (§2).
 3. **Claude Code**: `node tools/new-app.mjs <slug>` creates the folder from `template/` and writes its manifest and service worker; draw the lab's `logo.svg` (§2), then `node tools/logos.mjs <slug>` makes the favicon and PNG icons from it. Then port the prototype into modules, move physics into pure tested modules, and resolve every `x-` piece (section 1).
 4. **Release**: `node tools/sync-kit.mjs <slug>` (refreshes the manifest and the service worker's file list and cache name), then the checklist below passes; pushing to `main` deploys after CI.

@@ -675,12 +675,11 @@ function setupPWA() {
   });
 }
 
-// ---------- init ----------
-// initKit({ slug, name, version, strings: { it, en }, menu: [{ icon, label, onClick, value?, hidden?, keepOpen? }] })
 // ---------- sounds: short synthesised ticks, quiet, one setting for every lab (DESIGN.md §5) ----------
 // Level: every sound peaks between -22 and -27 dBFS, about 20 dB under music at the same volume (ticks 8 dB lower),
 // so they are on by default and the device's own volume is the only volume control.
-// tap: any button or tab; on / off: a switch, chip or segment turning on or off; open / close: a panel (phone.js).
+// tap: any button; page / pageShut: a tab opening or closing its page; on / off: a switch, chip or segment turning on or
+// off; open / close: the phone's panel moved by its other controls (phone.js); pick, tick, stop: dropdowns and sliders.
 // Labs may call sound(name) for their own moments. On iOS the "ambient" audio session follows the silent switch.
 let audio = null;
 let lastSound = 0;
@@ -1034,12 +1033,15 @@ export function markDefaults(root = document) {
   }
 }
 
-// the entrance (kit.css): once the fonts are in (at most 1.5 s) and the lab's own start-up after initKit() has run
-// (two frames), html.kit-ready shows the lab and html.kit-enter plays its entrance once
+// the entrance (kit.css): once the kit's fonts are in (at most 1.5 s) and the lab's own start-up after initKit() has run
+// (two frames), html.kit-ready shows the lab and html.kit-enter plays its entrance once. The fonts are asked for by name:
+// fonts.ready alone can resolve before the browser has even started on them, and the swap would then show
 function enter() {
   const root = document.documentElement;
   if (root.classList.contains("kit-ready")) return;
-  const fonts = document.fonts ? document.fonts.ready : Promise.resolve();
+  const fonts = document.fonts
+    ? Promise.all(['400 1em "Space Mono"', '700 1em "Space Mono"', '900 1em "Unbounded"'].map((f) => document.fonts.load(f).catch(() => {})))
+    : Promise.resolve();
   Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -1050,6 +1052,8 @@ function enter() {
   );
 }
 
+// ---------- init ----------
+// initKit({ slug, name, version, strings: { it, en }, menu: [{ icon, label, onClick, value?, hidden?, keepOpen? }] })
 export function initKit(options = {}) {
   Object.assign(cfg, options);
   dict = {

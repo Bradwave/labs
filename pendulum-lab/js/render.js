@@ -61,7 +61,7 @@ export function draw(A){
     if(LY.W){const v=F(o.W);arrow(Bs[0],Bs[1],v[0],v[1],C.wt,{label:lbl('W',mag(o.W),'N')});}
     if(LY.R&&Math.abs(o.T)>1e-6){const v=F(o.R);arrow(Bs[0],Bs[1],v[0],v[1],C.ten,{label:lbl('T',Math.abs(o.T),'N')});}
     if(LY.D&&mag(o.D)>1e-4*o.m*gRef){const v=F(o.D);arrow(Bs[0],Bs[1],v[0],v[1],C.drag,{label:lbl('D',mag(o.D),'N')});}
-    if(LY.S&&coupled()&&mag(o.Fs)>1e-4){const v=F(o.Fs);arrow(Bs[0],Bs[1],v[0],v[1],C.spr,{hollow:true,label:lbl('spring→B',mag(o.Fs),'N'),badge:pairs?'4':null});}
+    if(LY.S&&coupled()&&mag(o.Fs)>1e-4){const v=F(o.Fs);arrow(Bs[0],Bs[1],v[0],v[1],C.spr,{hollow:true,label:lbl(t('cv.springB'),mag(o.Fs),'N'),badge:pairs?'4':null});}
     if(LY.vel&&!ballView){const v=v2s(o.vx*kV,o.vy*kV);arrow(Bs[0],Bs[1],v[0],v[1],C.vel,{w:4,label:lbl('v',o.sp,'m/s')});}
   }
   const o=A[0],Bs=BS[0],Ps=PS[0],rb=RBs[0];
@@ -69,8 +69,8 @@ export function draw(A){
   if(LY.decomp&&(LY.W||LY.net||LY.app&&ballView)){
     ctx.save();ctx.setLineDash([3,5]);ctx.strokeStyle=C.muted;ctx.lineWidth=1.3;const ax=mn*.38;
     ctx.beginPath();ctx.moveTo(Bs[0]-u[0]*ax,Bs[1]-u[1]*ax);ctx.lineTo(Bs[0]+u[0]*ax,Bs[1]+u[1]*ax);ctx.moveTo(Bs[0]-p[0]*ax,Bs[1]-p[1]*ax);ctx.lineTo(Bs[0]+p[0]*ax,Bs[1]+p[1]*ax);ctx.stroke();ctx.restore();
-    tag(Bs[0]+u[0]*(ax+4),Bs[1]+u[1]*(ax+4),'∥ rope',C.muted,null,u[0],u[1]);
-    tag(Bs[0]+p[0]*(ax+4),Bs[1]+p[1]*(ax+4),'⊥ rope',C.muted,null,p[0],p[1]);
+    tag(Bs[0]+u[0]*(ax+4),Bs[1]+u[1]*(ax+4),t('cv.along'),C.muted,null,u[0],u[1]);
+    tag(Bs[0]+p[0]*(ax+4),Bs[1]+p[1]*(ax+4),t('cv.across'),C.muted,null,p[0],p[1]);
   }
   const comp=(vec,col,name,k)=>{
     const a=vec[0]*u[0]+vec[1]*u[1],b=vec[0]*p[0]+vec[1]*p[1];
@@ -80,9 +80,9 @@ export function draw(A){
     arrow(Bs[0],Bs[1],p[0]*b,p[1]*b,col,{w:2,dash:[6,3],alpha:.9,label:LY.values?`${name}⊥ = ${fmt(Math.abs(b)/k)} N`:name+'⊥'});
   };
   if(LY.W){const v=F(o.W);arrow(Bs[0],Bs[1],v[0],v[1],C.wt,{label:lbl('W',mag(o.W),'N'),badge:pairs&&LY.earth&&!ballView?'3':null});if(LY.decomp)comp(v,C.wt,'W',kF);}
-  if(LY.R&&mag(o.R)>1e-6){const v=F(o.R);arrow(Bs[0],Bs[1],v[0],v[1],C.ten,{label:lbl(o.T<0?'T push':'T',mag(o.R),'N'),badge:pairs&&LY.ropeEnds?'1':null});}
+  if(LY.R&&mag(o.R)>1e-6){const v=F(o.R);arrow(Bs[0],Bs[1],v[0],v[1],C.ten,{label:lbl(o.T<0?t('cv.tPush'):'T',mag(o.R),'N'),badge:pairs&&LY.ropeEnds?'1':null});}
   if(LY.D&&mag(o.D)>1e-4*P.m*gRef){const v=F(o.D);arrow(Bs[0],Bs[1],v[0],v[1],C.drag,{label:lbl('D',mag(o.D),'N')});}
-  if(LY.S&&coupled()&&mag(o.Fs)>1e-4){const v=F(o.Fs);arrow(Bs[0],Bs[1],v[0],v[1],C.spr,{label:lbl('spring→A',mag(o.Fs),'N'),badge:pairs?'4':null});}
+  if(LY.S&&coupled()&&mag(o.Fs)>1e-4){const v=F(o.Fs);arrow(Bs[0],Bs[1],v[0],v[1],C.spr,{label:lbl(t('cv.springA'),mag(o.Fs),'N'),badge:pairs?'4':null});}
   if(!ballView){
     if(LY.net){const v=F(o.N);arrow(Bs[0],Bs[1],v[0],v[1],C.ink,{w:4,label:lbl('ΣF',mag(o.N),'N')});if(LY.decomp)comp(v,C.ink,'ΣF',kF);}
     if(LY.acc){const v=F(o.a,kA);arrow(Bs[0],Bs[1],v[0],v[1],C.acc,{w:3,dash:[9,4],label:lbl('a',mag(o.a),'m/s²')});}
@@ -94,9 +94,9 @@ export function draw(A){
     const fa=[-P.m*o.a[0],-P.m*o.a[1]];
     if(LY.app){const v=F(fa);arrow(Bs[0],Bs[1],v[0],v[1],C.app,{w:4,dash:[10,5],label:lbl('−ma',mag(fa),'N')});if(LY.decomp)comp(v,C.app,'−ma',kF);}
     if(LY.appComp){const cf=v2s(o.ux*P.m*o.ac*kF,o.uy*P.m*o.ac*kF),tg=v2s(-o.px*P.m*o.at*kF,-o.py*P.m*o.at*kF);
-      arrow(Bs[0],Bs[1],cf[0],cf[1],C.app,{w:2.5,dash:[4,3],label:lbl('F centrifugal',Math.abs(P.m*o.ac),'N')});
-      arrow(Bs[0],Bs[1],tg[0],tg[1],C.app,{w:2.5,dash:[4,3],label:lbl('F tangential',Math.abs(P.m*o.at),'N')});}
-    if(LY.frameAcc){const v=F(o.a,kA);arrow(Bs[0],Bs[1],v[0],v[1],C.acc,{w:3,dash:[2,4],label:lbl('a frame',mag(o.a),'m/s²')});}
+      arrow(Bs[0],Bs[1],cf[0],cf[1],C.app,{w:2.5,dash:[4,3],label:lbl(t('cv.centrifugal'),Math.abs(P.m*o.ac),'N')});
+      arrow(Bs[0],Bs[1],tg[0],tg[1],C.app,{w:2.5,dash:[4,3],label:lbl(t('cv.tangential'),Math.abs(P.m*o.at),'N')});}
+    if(LY.frameAcc){const v=F(o.a,kA);arrow(Bs[0],Bs[1],v[0],v[1],C.acc,{w:3,dash:[2,4],label:lbl(t('cv.frameAcc'),mag(o.a),'m/s²')});}
     if(LY.geff){const v=F(o.geff,kA);arrow(Bs[0],Bs[1],v[0],v[1],C.liquid,{w:3,label:lbl('g−a',mag(o.geff),'m/s²')});}
   }
   if(LY.speed&&!ballView)tag(Bs[0]+rb+6,Bs[1]+rb+12,`|v| = ${o.sp.toFixed(2)} m/s`,C.vel,null,1,0);
@@ -106,12 +106,12 @@ export function draw(A){
     const Rv=F(o.R),off=10,Lr=Math.hypot(Bs[0]-Ps[0],Bs[1]-Ps[1])||1,ex=(Bs[0]-Ps[0])/Lr,ey=(Bs[1]-Ps[1])/Lr,nx=-ey,ny=ex;
     if(LY.ropeEnds){
       const ax=Bs[0]-ex*rb+nx*off,ay=Bs[1]-ey*rb+ny*off; // ball pulls the rope: −R, head at the rope's lower end
-      arrow(ax+Rv[0],ay+Rv[1],-Rv[0],-Rv[1],C.ten,{w:2.5,hollow:true,label:lbl('ball→rope',mag(o.R),'N'),badge:pairs?'1':null});
+      arrow(ax+Rv[0],ay+Rv[1],-Rv[0],-Rv[1],C.ten,{w:2.5,hollow:true,label:lbl(t('cv.ballRope'),mag(o.R),'N'),badge:pairs?'1':null});
       const tx=Ps[0]+nx*off,ty=Ps[1]+ny*off; // support pulls the rope: +R, head at the top
-      arrow(tx-Rv[0],ty-Rv[1],Rv[0],Rv[1],C.ten,{w:2.5,label:lbl('support→rope',mag(o.R),'N'),badge:pairs&&LY.support?'2':null});
+      arrow(tx-Rv[0],ty-Rv[1],Rv[0],Rv[1],C.ten,{w:2.5,label:lbl(t('cv.supportRope'),mag(o.R),'N'),badge:pairs&&LY.support?'2':null});
     }
     if(LY.support){const tx=Ps[0]-nx*off,ty=Ps[1]-ny*off;
-      arrow(tx,ty,-Rv[0],-Rv[1],C.ten,{w:2.5,hollow:true,label:lbl('rope→support',mag(o.R),'N'),badge:pairs&&LY.ropeEnds?'2':null});}
+      arrow(tx,ty,-Rv[0],-Rv[1],C.ten,{w:2.5,hollow:true,label:lbl(t('cv.ropeSupport'),mag(o.R),'N'),badge:pairs&&LY.ropeEnds?'2':null});}
   }
   if(LY.polygon)drawPolygon(o,ballView);
   drawEnergy(A);
@@ -154,7 +154,7 @@ export function drawEarth(A){
   ctx.strokeStyle=C.wt;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x0,y-10);ctx.lineTo(x0+gw,y-10);ctx.stroke();
   ctx.fillStyle=C.wt;ctx.font=FONT;ctx.textAlign='right';ctx.fillText(t('r.earth'),x0+gw-6,y+2);ctx.restore();
   const len=P.arrow*Math.min(W,H)*.13*P.g/Math.max(P.g,1);
-  if(len>2)arrow(W/2,y-10,0,-len,C.wt,{w:3,hollow:true,label:lbl('ball A→Earth',P.m*P.g,'N'),badge:LY.pairs?'3':null});
+  if(len>2)arrow(W/2,y-10,0,-len,C.wt,{w:3,hollow:true,label:lbl(t('cv.ballEarth'),P.m*P.g,'N'),badge:LY.pairs?'3':null});
 }
 export function mixHex(a,b,t){const pa=hex(a),pb=hex(b);if(!pa||!pb)return b;return`rgb(${pa.map((v,i)=>Math.round(v+(pb[i]-v)*t)).join(',')})`;}
 export function hex(h){h=h.replace('#','');if(h.length!==6)return null;return[0,2,4].map(i=>parseInt(h.slice(i,i+2),16));}

@@ -91,6 +91,18 @@ onLang(() => relabel());   // rebuild everything generated in JS
 ### 11. Commit
 One commit ("<Name>: migrate to the lab kit", with a bullet list); kit changes in the same commit or a separate one. Ask before pushing.
 
+## Adopting kit 0.3 (a lab already on the kit)
+
+What a lab gets for free from kit 0.3: the entrance, sounds and haptics, toasts, the slider look and sticker, the tab fold, the press rule, the home link. What it opts into, one step at a time (Pendulum Lab has all of them):
+- **Joined stage**: `<section class="stage card joined">`; a row of the lab's own under the canvas (quick chips) gets `padding-inline: var(--stage-pad)` so it lines up with the toolbar.
+- **Phone compositions**: link `../kit/phone.css` after `kit.css` and call `initCompositions({ rest, split })` from `../../kit/phone.js` after `initKit()`. Check that the canvas survives a resize without a blank frame (DESIGN.md §4).
+- **Slider defaults**: `markDefaults()` once the starting values are set (or `data-default` in the markup).
+- **Setup**: `.presets.slide` with a stamp on the one in use, `.changed` chips, `.more` (DESIGN.md §6).
+- **Toasts**: give each call its kind (`ok`, `warn`, `error`), a `title` when it explains a preset, and `at` when it is about the panel.
+- **Hint**: add `.away` once its gesture has been used.
+- **Sounds**: `sound("done")` (or another kit sound) only for the lab's real events; nothing for continuous changes.
+- Then sync, test, screenshot, and look at it in both themes on desktop and phone.
+
 ## Session prompt (copy, fill in the slug)
 
 > Migrate `<slug>` to the lab kit. Follow `MIGRATION.md` step by step and `DESIGN.md`; Pendulum Lab (`pendulum-lab/`) is the reference migration. Read the notes for `<slug>` at the bottom of MIGRATION.md first. Ask me before choosing a palette, a wordmark or removing a feature. Done means check-app reports 0 failures and 0 warnings, test-all passes and you have checked desktop, phone portrait and short landscape in both themes and both languages in the preview. Commit locally, do not push, and end with a list of anything you could not verify and any Italian wording you were unsure of.

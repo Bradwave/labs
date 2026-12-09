@@ -1646,7 +1646,8 @@ kbd {
    Until kit.js says the lab is ready (fonts loaded, the lab's own start-up done: html.kit-ready), the header and the
    blocks of the layout wait unseen; then they come in together, one after the other, rising onto their places.
    If the script never says so (an error), they show anyway after 3 s. Only opacity and translate move, so the
-   layout and every measurement the lab makes are already final while they wait. */
+   layout and every measurement the lab makes are already final while they wait. Only a page with a kit layout waits
+   (a header followed by .layout): a page that only borrows kit.css, like the landing page, shows at once. */
 .top {
   --kit-i: 0;
   --kit-from: 0 -10px;
@@ -1660,7 +1661,7 @@ kbd {
 .layout > :nth-child(n + 3) {
   --kit-i: 3;
 }
-html:not(.kit-ready) :is(.top, .layout > *) {
+html:not(.kit-ready) :is(.top:has(~ .layout), .layout > *) {
   animation: kit-wait 0.3s 3s both;
 }
 html.kit-enter :is(.top, .layout > *) {
@@ -1690,7 +1691,7 @@ html.kit-enter :is(.top, .layout > *) {
     animation: none !important;
   }
   /* the entrance still waits unseen, then fades in without moving */
-  html:not(.kit-ready) :is(.top, .layout > *) {
+  html:not(.kit-ready) :is(.top:has(~ .layout), .layout > *) {
     animation: kit-wait 0.3s 3s both !important;
   }
   html.kit-enter :is(.top, .layout > *) {

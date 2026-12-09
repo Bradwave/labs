@@ -1,6 +1,7 @@
 // __NAME__ · main.js
 // Entry point: kit setup, tabs, a minimal simulation loop to replace with the real one.
-import { initKit, t, icon, readColors, onTheme, onLang, fmtNum, parseNum, store, toast } from "../../kit/kit.js";
+import { initKit, t, icon, readColors, onTheme, onLang, fmtNum, parseNum, store, toast, markDefaults } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 
 const VERSION = "0.1.0";
@@ -106,3 +107,6 @@ new ResizeObserver(draw).observe(cv);
 onTheme(() => { C = readColors(); draw(); });
 onLang(syncUI);
 syncUI();
+// the arrow at each slider's default (once the starting values are set) and the phone compositions (DESIGN.md §4)
+markDefaults();
+initCompositions({ rest: "watch", split: 0.5 });
