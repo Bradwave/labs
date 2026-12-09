@@ -766,7 +766,12 @@ const TONES = {
   tick: (p = 0.5) => [["square", 260 * 4 ** p, 0.014, 0.018]],
   // a slider hitting either end
   stop: [["noise", 600, 0.05, 0.13], ["square", 95, 0.05, 0.03, 0, 60]],
+  // paper: a tab turns a page (a rustle rising through three grains), closing lays it down (falling, then a soft pat)
+  page: [["noise", 1400, 0.05, 0.11, 0, 3200], ["noise", 2600, 0.045, 0.09, 0.022, 5200], ["noise", 4200, 0.04, 0.055, 0.045, 7000]],
+  pageShut: [["noise", 4800, 0.045, 0.07, 0, 2200], ["noise", 2400, 0.04, 0.08, 0.025, 1200], ["noise", 700, 0.035, 0.12, 0.055]],
 };
+// paper needs its highs: these sounds skip most of the chiptune's low-pass
+const BRIGHT = { page: 9000, pageShut: 9000 };
 let noise = null;
 // name: a key of TONES; arg goes to the tones that take one (tick: 0 to 1)
 export function sound(name, arg) {
@@ -781,7 +786,7 @@ export function sound(name, arg) {
     if (audio.state === "suspended") audio.resume();
     const out = audio.createBiquadFilter();
     out.type = "lowpass";
-    out.frequency.value = 3200;
+    out.frequency.value = BRIGHT[name] || 3200;
     out.connect(audio.destination);
     const t0 = audio.currentTime + 0.005;
     for (const [wave, f, len, vol, delay = 0, f2] of tones) {
@@ -802,7 +807,8 @@ export function sound(name, arg) {
         src.buffer = noise;
         const bp = audio.createBiquadFilter();
         bp.type = "bandpass";
-        bp.frequency.value = f;
+        bp.frequency.setValueAtTime(f, s);
+        if (f2) bp.frequency.exponentialRampToValueAtTime(f2, s + len);
         bp.Q.value = 1.2;
         src.connect(bp).connect(g);
       } else {
@@ -829,6 +835,8 @@ function setupSounds() {
       // after the handlers: a press that opened or closed a panel already made its own sound
       setTimeout(() => {
         if (lastSound > t0) return;
+        // a tab turns a page
+        if (el.matches(".tab, [role=tab]")) return sound("page");
         if (!toggle) return sound("tap");
         const cue = el.getAttribute("aria-pressed") === "true" || el.classList.contains("on") ? "on" : "off";
         sound(cue);
@@ -1026,6 +1034,22 @@ export function markDefaults(root = document) {
   }
 }
 
+// the entrance (kit.css): once the fonts are in (at most 1.5 s) and the lab's own start-up after initKit() has run
+// (two frames), html.kit-ready shows the lab and html.kit-enter plays its entrance once
+function enter() {
+  const root = document.documentElement;
+  if (root.classList.contains("kit-ready")) return;
+  const fonts = document.fonts ? document.fonts.ready : Promise.resolve();
+  Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        root.classList.add("kit-ready", "kit-enter");
+        setTimeout(() => root.classList.remove("kit-enter"), 1000);
+      }),
+    ),
+  );
+}
+
 export function initKit(options = {}) {
   Object.assign(cfg, options);
   dict = {
@@ -1046,6 +1070,7 @@ export function initKit(options = {}) {
   document.querySelectorAll(".slide").forEach(slide);
   document.querySelectorAll(".tabs").forEach(fitTabs);
   setupPWA();
+  enter();
   return { t, getLang, setLang, onLang, getTheme, setTheme, onTheme, isDark, readColors, toast, store };
 }
 export { enhanceNumbers };

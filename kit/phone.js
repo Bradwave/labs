@@ -131,9 +131,10 @@ export function initCompositions(options = {}) {
     relayout(instant);
   }
   // up pushes history entries so that Back steps down; down by our own controls pops them
-  function go(p) {
+  // cue: the sound of the move; a tab turns a page, the other controls slide the panel
+  function go(p, cue = p > pos ? "open" : "close") {
     if (!active || p === pos) return;
-    sound(p > pos ? "open" : "close");
+    sound(cue);
     if (p > pos) {
       for (let i = pos + 1; i <= p; i++) {
         history.pushState({ kitComp: i }, "");
@@ -169,10 +170,10 @@ export function initCompositions(options = {}) {
       if (!b || !tabBtns.includes(b)) return;
       if (pos > 1 && b === openTab()) {
         e.stopPropagation();
-        go(1);
+        go(1, "pageShut");
         return;
       }
-      setTimeout(() => (pos === 1 ? go(2) : relayout()));
+      setTimeout(() => (pos === 1 ? go(2, "page") : relayout()));
     },
     true,
   );

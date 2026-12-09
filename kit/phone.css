@@ -26,6 +26,24 @@ html.kit-comp .layout {
 html.kit-comp .layout > .panel {
   display: contents;
 }
+/* the panel has no box of its own here, so the entrance (kit.css) goes to what is in it: the tab row and the pane */
+html.kit-comp .layout > .panel > * {
+  --kit-i: 2;
+}
+html.kit-comp:not(.kit-ready) .layout > .panel > * {
+  animation: kit-wait 0.3s 3s both;
+}
+html.kit-comp.kit-enter .layout > .panel > * {
+  animation: kit-in 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.12) calc(var(--kit-i, 0) * 75ms) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.kit-comp:not(.kit-ready) .layout > .panel > * {
+    animation: kit-wait 0.3s 3s both !important;
+  }
+  html.kit-comp.kit-enter .layout > .panel > * {
+    animation: kit-wait 0.2s both !important;
+  }
+}
 /* the stage column keeps its own box (a joined card or a column of cards): stage, extras, then the toolbar, so the
    play controls sit right under the experiment */
 html.kit-comp .layout > .stage {
@@ -74,11 +92,18 @@ html.kit-comp[data-comp="watch"] .tab {
 }
 html.kit-comp[data-comp="watch"] .tab.on,
 html.kit-comp[data-comp="watch"] .tab[aria-selected="true"] {
+  /* no page is open in Watch: every tab is one of the pages behind (.tab:not(.on) in kit.css) */
+  color: color-mix(in srgb, var(--ink) 55%, var(--bg));
   background: var(--bg);
-  opacity: 0.85;
   margin-bottom: 0;
   padding-bottom: 7px;
+  padding-right: 12px;
+  min-height: 44px;
+  clip-path: none;
   z-index: auto;
+}
+html.kit-comp[data-comp="watch"] .tab::after {
+  content: none;
 }
 
 /* the full-screen button: the end of the tab row, before the gear and the same size (.kit-mini .icon-btn); not in Watch */
