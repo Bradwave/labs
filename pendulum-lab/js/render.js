@@ -33,7 +33,7 @@ export function tag(x,y,text,col,badge,ux=0,uy=0){
   if(badge){ctx.fillStyle=col;ctx.fillRect(lx,ly-11,13,13);ctx.fillStyle=C.surface;ctx.font='700 10px "Space Mono",monospace';ctx.fillText(badge,lx+3.5,ly-1);}
   ctx.restore();
 }
-export const lbl=(name,mag,unit)=>LY.values?`${name} ${fmt(mag)} ${unit}`:name;
+export const lbl=(name,mag,unit)=>LY.values?`${name} = ${fmt(mag)} ${unit}`:name;
 
 // ---------- main draw ----------
 export function draw(A){
@@ -76,8 +76,8 @@ export function draw(A){
     const a=vec[0]*u[0]+vec[1]*u[1],b=vec[0]*p[0]+vec[1]*p[1];
     ctx.save();ctx.setLineDash([2,3]);ctx.strokeStyle=col;ctx.lineWidth=1;ctx.globalAlpha=.7;
     ctx.beginPath();ctx.moveTo(Bs[0]+vec[0],Bs[1]+vec[1]);ctx.lineTo(Bs[0]+u[0]*a,Bs[1]+u[1]*a);ctx.moveTo(Bs[0]+vec[0],Bs[1]+vec[1]);ctx.lineTo(Bs[0]+p[0]*b,Bs[1]+p[1]*b);ctx.stroke();ctx.restore();
-    arrow(Bs[0],Bs[1],u[0]*a,u[1]*a,col,{w:2,dash:[6,3],alpha:.9,label:LY.values?`${name}∥ ${fmt(Math.abs(a)/k)}`:name+'∥'});
-    arrow(Bs[0],Bs[1],p[0]*b,p[1]*b,col,{w:2,dash:[6,3],alpha:.9,label:LY.values?`${name}⊥ ${fmt(Math.abs(b)/k)}`:name+'⊥'});
+    arrow(Bs[0],Bs[1],u[0]*a,u[1]*a,col,{w:2,dash:[6,3],alpha:.9,label:LY.values?`${name}∥ = ${fmt(Math.abs(a)/k)} N`:name+'∥'});
+    arrow(Bs[0],Bs[1],p[0]*b,p[1]*b,col,{w:2,dash:[6,3],alpha:.9,label:LY.values?`${name}⊥ = ${fmt(Math.abs(b)/k)} N`:name+'⊥'});
   };
   if(LY.W){const v=F(o.W);arrow(Bs[0],Bs[1],v[0],v[1],C.wt,{label:lbl('W',mag(o.W),'N'),badge:pairs&&LY.earth&&!ballView?'3':null});if(LY.decomp)comp(v,C.wt,'W',kF);}
   if(LY.R&&mag(o.R)>1e-6){const v=F(o.R);arrow(Bs[0],Bs[1],v[0],v[1],C.ten,{label:lbl(o.T<0?'T push':'T',mag(o.R),'N'),badge:pairs&&LY.ropeEnds?'1':null});}
@@ -230,8 +230,8 @@ export function drawPhone(o,Bs,rb){
   ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.strokeRect(-w/2,-h/2,w,h);ctx.fillStyle=C.ink;ctx.fillRect(-w*.15,-h/2+3,w*.3,2);
   ctx.restore();
   const p=v2s(o.px,o.py),L=Math.max(28,rb*1.1),f=phone(o);
-  arrow(Bs[0],Bs[1],up[0]*L,up[1]*L,C.acc,{w:2,label:`y ${f[1].toFixed(2)}`});
-  arrow(Bs[0],Bs[1],p[0]*L,p[1]*L,C.acc,{w:2,label:`x ${f[0].toFixed(2)}`});
+  arrow(Bs[0],Bs[1],up[0]*L,up[1]*L,C.acc,{w:2,label:`y = ${f[1].toFixed(2)} m/s²`});
+  arrow(Bs[0],Bs[1],p[0]*L,p[1]*L,C.acc,{w:2,label:`x = ${f[0].toFixed(2)} m/s²`});
 }
 // forces of ball A tip to tail
 export function drawPolygon(o,ballView){

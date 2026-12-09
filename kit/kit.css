@@ -99,6 +99,8 @@ textarea {
   color: inherit;
 }
 :root {
+  /* the side inset of the rows of a stage (the toolbar, a lab's chip row): one value, so their first items line up */
+  --stage-pad: 10px;
   --font-mono: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
   --font-display: "Unbounded", "Space Mono", ui-sans-serif, system-ui, sans-serif;
 }
@@ -121,8 +123,18 @@ html {
     background: color-mix(in srgb, var(--ink) 12%, var(--surface));
   }
 }
-/* segments and presets press in like the buttons do (chips stamp instead, below) */
-:is(.seg button, .presets .btn):active {
+/* one press for everything raised (.btn, .icon-btn, a dropdown, the phone's full-screen button): it sinks by the depth
+   of its own shadow (--lift, set where the shadow is), so the face lands exactly where the shadow was. A flat one
+   (--lift: 0) does not move; a dropdown's chevron sinks with it */
+:is(.btn, .icon-btn, .kit-max, .sel select):active {
+  transform: translate(var(--lift), var(--lift));
+  box-shadow: none;
+}
+.sel:has(select:active)::after {
+  translate: 3px 3px;
+}
+/* segments press in a little, inside their frame */
+.seg button:active {
   transform: translate(1px, 1px);
 }
 /* a chip that is on stands up (solid edge, hard shadow); off lies flat (dashed) */
@@ -168,8 +180,11 @@ html {
   font-weight: 700;
   font-size: 17px;
 }
-/* a warning: hazard stripes in the block */
 .kit-toast[data-kind="warn"]::after {
+  content: "!";
+}
+/* an error: hazard stripes in the block */
+.kit-toast[data-kind="error"]::after {
   content: "";
   inset: 4px auto 4px 4px;
   width: 24px;
@@ -177,6 +192,18 @@ html {
 }
 .hint::before {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+}
+/* a toast with a title: the title in the display face, the text below it in Space Mono */
+.kit-toast .tt {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-transform: uppercase;
+}
+.kit-toast .tx {
+  display: block;
+  margin-top: 2px;
+  font: 700 12px/1.35 var(--font-mono);
 }
 .hint::after {
   content: "";
@@ -190,6 +217,8 @@ html {
 }
 @media (prefers-reduced-motion: reduce) {
   .kit-toast,
+  .kit-val,
+  .kit-def,
   .tg .box::after {
     transition: none;
   }
@@ -302,16 +331,12 @@ html {
   height: 42px;
   display: grid;
   place-items: center;
-  box-shadow: 3px 3px 0 var(--ink);
+  --lift: 3px;
+  box-shadow: var(--lift) var(--lift) 0 var(--ink);
   cursor: pointer;
   flex: none;
   padding: 0;
   touch-action: manipulation;
-}
-.icon-btn:active,
-.icon-btn[aria-expanded="true"] {
-  transform: translate(3px, 3px);
-  box-shadow: none;
 }
 
 /* ---------- layout (DESIGN.md §4) ---------- */
@@ -345,7 +370,7 @@ html {
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  padding: 10px;
+  padding: 10px var(--stage-pad);
   flex: none;
 }
 .canvas-wrap {
@@ -399,7 +424,8 @@ html {
   background: var(--surface);
   color: var(--ink);
   padding: 6px 10px;
-  box-shadow: 3px 3px 0 var(--ink);
+  --lift: 3px;
+  box-shadow: var(--lift) var(--lift) 0 var(--ink);
   display: inline-flex;
   gap: 6px;
   align-items: center;
@@ -410,10 +436,6 @@ html {
   min-height: 36px;
   white-space: nowrap;
   touch-action: manipulation;
-}
-.btn:active {
-  transform: translate(3px, 3px);
-  box-shadow: none;
 }
 .btn.primary {
   background: var(--accent);
@@ -428,6 +450,9 @@ html {
   min-width: 36px;
 }
 .btn[disabled],
+a.icon-btn {
+  text-decoration: none;
+}
 .icon-btn[disabled] {
   opacity: 0.35;
   pointer-events: none;
@@ -493,7 +518,8 @@ html {
   appearance: none;
   -webkit-appearance: none;
   border-radius: 0;
-  box-shadow: 3px 3px 0 var(--ink);
+  --lift: 3px;
+  box-shadow: var(--lift) var(--lift) 0 var(--ink);
   min-height: 36px;
   max-width: 100%;
   text-overflow: ellipsis;
@@ -511,10 +537,6 @@ html {
   border-bottom: 2px solid var(--ink);
   transform: rotate(45deg);
   pointer-events: none;
-}
-.sel select:active {
-  transform: translate(3px, 3px);
-  box-shadow: none;
 }
 /* customizable select where the browser supports it: same tile look for the open list */
 @supports (appearance: base-select) {
@@ -682,44 +704,154 @@ html {
 .ctl b {
   color: var(--ink);
 }
+/* sliders: a 10 px groove framed in ink, filled with the accent up to the value (--p, kept by kit.js), a fat 16 × 28 cap
+   with a grip line, a ruler of 20 ticks (the sound's detents) with a long one every quarter, and an arrow at the default.
+   No border on the track (Chrome would move the thumb inside it): the cap's centre runs from 8 px to 100% − 8 px, and
+   the fill, the ticks, the arrow and the value sticker all use that run. Tick strips are the run plus one tick width,
+   their period the strip minus one tick width, so tick n sits exactly where the cap's centre is at n/20 */
 input[type="range"] {
+  --p: 0.5;
+  --tick: color-mix(in srgb, var(--ink) 50%, var(--surface));
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 28px;
-  background: transparent;
+  height: 42px;
   margin: 0;
   touch-action: pan-y;
-  cursor: pointer;
+  cursor: grab;
+  background:
+    repeating-linear-gradient(90deg, var(--tick) 0 2px, transparent 2px calc(25% - 0.5px)) 7px 29px / calc(100% - 14px) 8px no-repeat,
+    repeating-linear-gradient(90deg, var(--tick) 0 1px, transparent 1px calc(5% - 0.05px)) 7.5px 29px / calc(100% - 15px) 4px no-repeat;
 }
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
-  background: var(--ink);
+  height: 10px;
+  background: linear-gradient(90deg, var(--accent) calc(8px + var(--p) * (100% - 16px)), color-mix(in srgb, var(--ink) 10%, var(--surface)) 0);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 22px;
-  height: 22px;
+  box-sizing: border-box;
+  width: 16px;
+  height: 28px;
   margin-top: -9px;
-  background: var(--accent);
+  background: linear-gradient(90deg, transparent 5px, var(--ink) 5px 7px, transparent 7px) var(--accent);
   border: 2px solid var(--ink);
   border-radius: 0;
-  box-shadow: 2px 2px 0 var(--ink);
+  box-shadow: 3px 3px 0 var(--thumb-shadow, var(--ink));
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+/* a slider is dragged, not clicked: an open hand, a closed one while it is held */
+input[type="range"]:active {
+  cursor: grabbing;
+}
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--thumb-shadow, var(--ink));
 }
 input[type="range"]::-moz-range-track {
-  height: 4px;
-  background: var(--ink);
+  box-sizing: border-box;
+  height: 10px;
+  background: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  border: 2px solid var(--ink);
 }
-input[type="range"]::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border-radius: 0;
+input[type="range"]::-moz-range-progress {
+  box-sizing: border-box;
+  height: 10px;
   background: var(--accent);
   border: 2px solid var(--ink);
-  box-shadow: 2px 2px 0 var(--ink);
+}
+input[type="range"]::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 16px;
+  height: 28px;
+  border-radius: 0;
+  background: linear-gradient(90deg, transparent 5px, var(--ink) 5px 7px, transparent 7px) var(--accent);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--thumb-shadow, var(--ink));
+}
+/* in dark the ink is light, and a light shadow under the cap reads as a glow: the cap's shadow is the panel's colour
+   instead, so it cuts a gap out of the groove and the ruler behind it */
+:root[data-theme="dark"] {
+  --thumb-shadow: var(--surface);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --thumb-shadow: var(--surface);
+  }
+}
+/* a .ctl holding a slider (kit.js adds .kit-sl): its own stacking context, so the default arrow can sit behind the cap */
+.ctl.kit-sl {
+  position: relative;
+  isolation: isolate;
+}
+/* the default: an arrow under the ruler pointing up at it; while the cap stands on it (back at the default) it sinks
+   away, and it pops back up when the cap leaves */
+.kit-def {
+  position: absolute;
+  z-index: -1;
+  top: calc(var(--vt, 0px) + 32px);
+  left: calc(8px + var(--d) * (100% - 16px));
+  width: 12px;
+  height: 9px;
+  transform: translateX(-50%);
+  background: var(--ink);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  transition:
+    transform 0.25s cubic-bezier(0.34, 1.7, 0.64, 1),
+    opacity 0.15s;
+}
+.ctl.at-def .kit-def {
+  opacity: 0;
+  transform: translateX(-50%) translateY(4px) scale(0.2);
+  transition:
+    transform 0.15s ease-in,
+    opacity 0.15s 0.05s;
+}
+/* while a slider is dragged (finger, pen or mouse; a finger hides the cap), the value rides above it as a sticker, and the
+   label's value steps back */
+.kit-val {
+  position: absolute;
+  z-index: 3;
+  top: calc(var(--vt, 0px) + 2px);
+  left: calc(8px + var(--p) * (100% - 16px));
+  padding: 4px 8px;
+  color: #111;
+  font: 900 11px/1 var(--font-display);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, calc(-100% + 8px)) rotate(-4deg) scale(0.6);
+  transition:
+    opacity 0.1s,
+    transform 0.22s cubic-bezier(0.34, 1.7, 0.64, 1);
+  filter: drop-shadow(1.5px 0 0 var(--ink)) drop-shadow(-1.5px 0 0 var(--ink)) drop-shadow(0 1.5px 0 var(--ink))
+    drop-shadow(0 -1.5px 0 var(--ink)) drop-shadow(2px 2px 0 var(--ink));
+}
+.kit-val::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 -5px;
+  z-index: -1;
+  background: var(--tile2);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(50% + 5px) calc(100% - 5px), 50% 100%, calc(50% - 5px) calc(100% - 5px), 0 calc(100% - 5px));
+}
+.ctl.held .kit-val {
+  opacity: 1;
+  transform: translate(-50%, -100%) rotate(-4deg) scale(1);
+}
+.ctl.kit-sl label b {
+  transition: opacity 0.15s;
+}
+.ctl.held label b {
+  opacity: 0.3;
 }
 input[type="range"]:disabled {
   opacity: 0.35;
+  cursor: default;
 }
 
 /* ---------- number and text inputs: never type=number ---------- */
@@ -854,6 +986,7 @@ input.field[aria-invalid="true"] {
   padding: 6px 10px;
   font-size: 11.5px;
   border-width: 1.5px;
+  --lift: 0px;
   box-shadow: none;
 }
 /* the preset in use wears a stamp: a spiky badge with a tick, until a setting changes (the lab sets .stamped) */
@@ -883,7 +1016,6 @@ input.field[aria-invalid="true"] {
   transform: rotate(12deg);
 }
 .presets .btn:active {
-  transform: none;
   background: var(--tile2);
 }
 /* changed chips: whatever is not at its default, each with a ✕ that puts it back */
@@ -1016,7 +1148,7 @@ input.field[aria-invalid="true"] {
 .kit-mini .icon-btn {
   width: 38px;
   height: 38px;
-  box-shadow: 2px 2px 0 var(--ink);
+  --lift: 2px;
 }
 h3.grp {
   font-size: 14px;
@@ -1050,6 +1182,16 @@ h3.grp:first-child {
 }
 .hint:empty {
   display: none;
+}
+/* a note that has done its job (the lab adds .away) peels off and falls away */
+.hint {
+  transition:
+    opacity 0.35s,
+    transform 0.35s ease-in;
+}
+.hint.away {
+  opacity: 0;
+  transform: translateY(14px) rotate(-6deg);
 }
 .readout {
   position: absolute;
@@ -1157,7 +1299,8 @@ h3.grp:first-child {
 .menu .seg {
   flex: none;
 }
-.menu button.mitem {
+.menu .mitem {
+  text-decoration: none;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1173,7 +1316,7 @@ h3.grp:first-child {
   text-align: left;
   cursor: pointer;
 }
-.menu button.mitem b {
+.menu .mitem b {
   margin-left: auto;
   font-weight: 400;
   color: var(--muted);
@@ -1183,9 +1326,10 @@ h3.grp:first-child {
   background: var(--ink);
   margin: 4px 0;
 }
+/* the lab's name heading the phone's menu: flush with the icons below it, with room above like a title */
 .menu .mword {
   font-size: 15px;
-  margin: 2px 4px 8px;
+  margin: 14px 0 10px;
   pointer-events: none;
 }
 .menu .mver {
@@ -1307,6 +1451,10 @@ kbd {
 
 /* ---------- phone portrait: app bar, stacked layout ---------- */
 @media (max-width: 920px) and (orientation: portrait) {
+  /* phones stay clean: all the labs are in the settings menu there */
+  .top .kit-home {
+    display: none;
+  }
   .top {
     padding-block: 6px 0;
     padding-left: max(8px, env(safe-area-inset-left, 0px));
@@ -1319,7 +1467,7 @@ kbd {
   .top .icon-btn {
     width: 40px;
     height: 40px;
-    box-shadow: 2px 2px 0 var(--ink);
+    --lift: 2px;
   }
   .layout {
     display: flex;
@@ -1340,8 +1488,11 @@ kbd {
   .card {
     box-shadow: 4px 4px 0 var(--ink);
   }
+  :root {
+    --stage-pad: 6px;
+  }
   .toolbar {
-    padding: 6px;
+    padding-block: 6px;
     gap: 6px;
   }
   .btn:has(.ki) .lbl {
@@ -1396,8 +1547,11 @@ kbd {
   .card {
     box-shadow: 4px 4px 0 var(--ink);
   }
+  :root {
+    --stage-pad: 6px;
+  }
   .toolbar {
-    padding: 6px;
+    padding-block: 6px;
     gap: 6px;
   }
   .btn:has(.ki) .lbl,
@@ -1460,9 +1614,6 @@ kbd {
   .icon-btn {
     width: 44px;
     height: 44px;
-  }
-  input[type="range"] {
-    height: 36px;
   }
 }
 

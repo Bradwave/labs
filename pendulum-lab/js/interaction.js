@@ -5,7 +5,7 @@ import { FL } from './fluid.js';
 import { G } from './panels.js';
 import { cur, pivot, syncCart } from './physics.js';
 import { LY, Lp, P, PEN, S } from './state.js';
-import { setPlaying } from './ui.js';
+import { setPlaying, updateHint } from './ui.js';
 import { DEG, nf } from './util.js';
 import { t, toast } from '../../kit/kit.js';
 import { cv, s2w, w2s } from './view.js';
@@ -23,6 +23,7 @@ export const endDrag=()=>{
   if(pts.length>=2){const a=pts[0],b=pts[pts.length-1],dt=(b.t-a.t)/1000;if(dt>.012&&now-b.t<70){vx=(b.w[0]-a.w[0])/dt;vy=(b.w[1]-a.w[1])/dt;}}
   const vmax=Math.max(3,4*Math.sqrt(Math.max(P.g,1)*Lp(i))),sp=Math.hypot(vx,vy);if(sp>vmax){vx*=vmax/sp;vy*=vmax/sp;}
   if(Math.hypot(vx,vy)<.08){vx=0;vy=0;}
+  if((vx||vy)&&!S.thrown){S.thrown=true;updateHint();}
   release(i,vx,vy);
 };
 export function release(i,vx,vy){

@@ -27,6 +27,7 @@ const KIT_STRINGS = {
     "kit.privacy": "Tutto avviene su questo dispositivo: nessun dato viene inviato.",
     "kit.license": "Licenza MIT",
     "kit.more": "Altri laboratori",
+    "kit.home": "Tutti i laboratori",
     "kit.qr": "Mostra il QR",
     "kit.qrNote": "Inquadra il codice per aprire questa pagina così com'è adesso.",
     "kit.qrFail": "Non riesco a creare il QR di questo link",
@@ -51,6 +52,7 @@ const KIT_STRINGS = {
     "kit.privacy": "Everything runs on this device: no data is sent anywhere.",
     "kit.license": "MIT licence",
     "kit.more": "More labs",
+    "kit.home": "All labs",
     "kit.qr": "Show QR code",
     "kit.qrNote": "Scan the code to open this page as it is now.",
     "kit.qrFail": "Cannot make a QR code of this link",
@@ -60,6 +62,7 @@ const KIT_STRINGS = {
 // ---------- icons (inline SVG, 24 × 24 grid) ----------
 const ICONS = {
   qr: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect class="f" x="5.5" y="5.5" width="2" height="2"/><rect class="f" x="16.5" y="5.5" width="2" height="2"/><rect class="f" x="5.5" y="16.5" width="2" height="2"/><path d="M14 14h3v3M21 14v7h-4M14 18v3"/>',
+  home: '<path d="M3 11.5L12 3.5l9 8"/><path d="M5.5 9.5V20.5h13V9.5"/><rect class="f" x="10" y="14" width="4" height="6.5"/>',
   info: '<rect x="3" y="3" width="18" height="18"/><path d="M12 10.5v7"/><rect class="f" x="10.75" y="6" width="2.5" height="2.5"/>',
   settings:
     '<path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M5.5 18.5l2.1-2.1M16.4 7.6l2.1-2.1"/><rect x="7.5" y="7.5" width="9" height="9"/><rect x="10.5" y="10.5" width="3" height="3"/>',
@@ -295,7 +298,7 @@ function enhanceNumbers(root = document) {
     input.addEventListener("change", () => {
       const bad = input.value.trim() !== "" && Number.isNaN(parseNum(input.value));
       input.setAttribute("aria-invalid", bad ? "true" : "false");
-      if (bad) toast(t("kit.badNumber"), 2400, "warn");
+      if (bad) toast(t("kit.badNumber"), { kind: "warn", at: input.closest(".tabpane, .card") || null });
     });
     if (input.dataset.step == null) continue;
     const wrap = document.createElement("span");
@@ -372,9 +375,15 @@ export function guardSliders() {
 // ---------- toast ----------
 let toastEl = null,
   toastTimer = 0;
-// kind: "info" (default), "ok" (something done) or "warn" (something refused or wrong); ms may also be { ms, kind }
+// kind: "info" (default), "ok" (something done), "warn" (a limit or a refusal) or "error" (something failed).
+// ms may also be { ms, kind, title, at }: a title (a preset's name, say) goes on its own line in the display face, msg
+// below it. Where: on a wide screen a toast lands at the top of the experiment (the stage's canvas), where the eye is;
+// at: an element puts it over that one instead (a toast about something done in the panel), at: "page" at the top of the
+// window (about the app: installed, updated). Phones in a composition keep the top of the screen, already the experiment
 export function toast(msg, ms = 2400, kind = "info") {
-  if (ms && typeof ms === "object") ({ ms = 2400, kind = "info" } = ms);
+  let title = "",
+    at = null;
+  if (ms && typeof ms === "object") ({ ms = 2400, kind = "info", title = "", at = null } = ms);
   if (!toastEl) {
     toastEl = document.createElement("div");
     toastEl.className = "kit-toast";
@@ -382,11 +391,34 @@ export function toast(msg, ms = 2400, kind = "info") {
     toastEl.setAttribute("aria-live", "polite");
     document.body.append(toastEl);
   }
-  toastEl.textContent = msg;
+  if (title) {
+    const tt = document.createElement("b"),
+      tx = document.createElement("span");
+    tt.className = "tt";
+    tt.textContent = title;
+    tx.className = "tx";
+    tx.textContent = msg;
+    toastEl.replaceChildren(tt, tx);
+  } else toastEl.textContent = msg;
   toastEl.dataset.kind = kind;
+  placeToast(at);
   toastEl.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
+}
+
+function placeToast(at) {
+  const st = toastEl.style;
+  st.left = st.top = st.maxWidth = "";
+  if (at === "page" || document.documentElement.classList.contains("kit-comp")) return;
+  const host = at instanceof Element ? at : document.querySelector(".stage .canvas-wrap") || document.querySelector(".stage");
+  if (!host) return;
+  const r = host.getBoundingClientRect();
+  // only when the host is on screen and wide enough to hold a label; otherwise the top of the window
+  if (r.width < 240 || r.bottom < 60 || r.top > innerHeight - 60) return;
+  st.left = `${r.left + r.width / 2}px`;
+  st.top = `${Math.max(r.top, 0) + 12}px`;
+  st.maxWidth = `${Math.min(480, r.width - 24)}px`;
 }
 
 // ---------- QR code of a link, large enough to project (DESIGN.md §14) ----------
@@ -400,7 +432,7 @@ export async function showQR(url = location.href) {
     const { qrSVG } = await import("./qr.js");
     svg = qrSVG(url, { title: url });
   } catch (e) {
-    toast(t("kit.qrFail"), 2400, "warn");
+    toast(t("kit.qrFail"), { kind: "error", at: "page" });
     return;
   }
   if (!qrDialog) {
@@ -442,8 +474,12 @@ function renderMenu() {
   if (document.documentElement.classList.contains("kit-comp")) {
     const w = document.querySelector(".top .word");
     if (w) html += `<div class="word mword" aria-hidden="true">${w.innerHTML}</div>`;
-    html += `<button type="button" class="mitem" data-kit-about>${icon("info")}<span>${t("kit.info")}</span></button><div class="msep" role="separator"></div>`;
+    html += `<button type="button" class="mitem" data-kit-about>${icon("info")}<span>${t("kit.info")}</span></button>`;
   }
+  // the way back to all the labs: an icon by Info in a wide header, a menu item wherever that icon is not on screen
+  const homeBtn = document.querySelector(".top .kit-home");
+  if (cfg.landing && !(homeBtn && homeBtn.offsetParent)) html += `<a class="mitem" href="${cfg.landing}">${icon("home")}<span>${t("kit.home")}</span></a>`;
+  if (html) html += '<div class="msep" role="separator"></div>';
   html += `<div class="mrow">${icon("lang")}<span>${t("kit.lang")}</span>${seg("lang", lang, [["it", "IT"], ["en", "EN"]])}</div>`;
   html += `<div class="mrow">${icon(isDark() ? "dark" : "light")}<span>${t("kit.theme")}</span>${seg("theme", theme, [
     ["auto", t("kit.theme.auto"), "auto"],
@@ -525,6 +561,18 @@ function setupHeader() {
   };
   wire(info, "info");
   wire(gear, "settings");
+  // all the labs, before Info (a link: the same tab, so Back returns here); kit.css hides it on phones
+  if (cfg.landing && info && !document.querySelector(".top .kit-home")) {
+    const home = document.createElement("a");
+    home.className = "icon-btn kit-home";
+    home.href = cfg.landing;
+    home.innerHTML = icon("home");
+    home.dataset.i18nAria = "kit.home";
+    home.dataset.i18nTitle = "kit.home";
+    home.setAttribute("aria-label", t("kit.home"));
+    home.title = t("kit.home");
+    info.before(home);
+  }
 
   // short landscape: the header is hidden, so the two buttons are cloned into the tab row (or toolbar when there are no tabs)
   const miniHost = document.querySelector(".tabs") || document.querySelector(".toolbar");
@@ -599,13 +647,13 @@ function setupPWA() {
   });
   addEventListener("appinstalled", () => {
     installEvent = null;
-    toast(t("kit.installed"), 2400, "ok");
+    toast(t("kit.installed"), { kind: "ok", at: "page" });
   });
   if (!cfg.sw || !("serviceWorker" in navigator) || location.protocol === "file:") return;
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register("sw.js").catch(() => {});
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hadController) toast(t("kit.updated"), 6000, "ok");
+    if (hadController) toast(t("kit.updated"), { ms: 6000, kind: "ok", at: "page" });
   });
 }
 
@@ -619,9 +667,10 @@ let lastSound = 0;
 const SOUND_KEY = "kit.sound";
 export function soundOn() {
   try {
-    return localStorage.getItem(SOUND_KEY) !== "off";
+    // off until someone turns it on: a classroom of phones should be quiet by default
+    return localStorage.getItem(SOUND_KEY) === "on";
   } catch (e) {
-    return true;
+    return false;
   }
 }
 export function setSound(on) {
@@ -781,6 +830,119 @@ export function slide(el) {
   f();
 }
 
+// ---------- sliders (DESIGN.md): the fill, the value sticker while it is dragged, the default arrow ----------
+// kit.css draws them from --p (where the value is, 0 to 1), --d (where the default is) and --vt (the slider's top in its .ctl)
+// (looked up on first use: kit.js also loads in Node for the tests, where there is no DOM)
+let RANGE_VALUE = null,
+  RANGE_NUMBER = null,
+  sliderBoxes = null;
+function rangeAt(el, v) {
+  const lo = el.min === "" ? 0 : +el.min,
+    hi = el.max === "" ? 100 : +el.max;
+  return hi > lo ? Math.min(1, Math.max(0, (+v - lo) / (hi - lo))) : 0;
+}
+function syncSlider(el) {
+  const p = rangeAt(el, RANGE_VALUE.get.call(el)),
+    ctl = el.parentElement;
+  el.style.setProperty("--p", p);
+  if (!ctl || !ctl.classList.contains("kit-sl")) return;
+  ctl.style.setProperty("--p", p);
+  ctl.style.setProperty("--vt", el.offsetTop + "px");
+  if (el.dataset.default == null) return;
+  const d = rangeAt(el, el.dataset.default);
+  ctl.style.setProperty("--d", d);
+  // the arrow sinks away while the cap stands on it (the cap is 16 px wide, its centre runs over the width − 16 px)
+  ctl.classList.toggle("at-def", Math.abs(p - d) * (el.clientWidth - 16) < 8);
+}
+// the sticker shows what the label shows (the lab's own formatting and unit), read once the lab's handler has run
+function syncSticker(el) {
+  const ctl = el.parentElement,
+    tag = ctl && ctl.querySelector(":scope > .kit-val");
+  if (!tag) return;
+  const b = ctl.querySelector("label b");
+  tag.textContent = b && b.textContent.trim() ? b.textContent : RANGE_VALUE.get.call(el);
+}
+// initKit wires the sliders in the page; call it for sliders a lab adds later
+export function sliders(root = document) {
+  RANGE_VALUE ||= Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value");
+  RANGE_NUMBER ||= Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "valueAsNumber");
+  // a slider's top in its .ctl changes when the label above it wraps or its panel is shown (hidden, it measures 0)
+  sliderBoxes ||= new ResizeObserver((es) =>
+    es.forEach((e) => {
+      const el = e.target.querySelector(':scope > input[type="range"]');
+      if (el) syncSlider(el);
+    }),
+  );
+  for (const el of root.querySelectorAll('input[type="range"]')) {
+    if (el.dataset.kitSl) continue;
+    el.dataset.kitSl = "1";
+    // a value set in code (a preset, a reset) moves the fill too
+    Object.defineProperty(el, "value", {
+      configurable: true,
+      get() {
+        return RANGE_VALUE.get.call(this);
+      },
+      set(v) {
+        RANGE_VALUE.set.call(this, v);
+        syncSlider(this);
+      },
+    });
+    Object.defineProperty(el, "valueAsNumber", {
+      configurable: true,
+      get() {
+        return RANGE_NUMBER.get.call(this);
+      },
+      set(v) {
+        RANGE_NUMBER.set.call(this, v);
+        syncSlider(this);
+      },
+    });
+    const ctl = el.parentElement;
+    if (ctl && ctl.classList.contains("ctl")) {
+      ctl.classList.add("kit-sl");
+      sliderBoxes.observe(ctl);
+      const tag = document.createElement("span");
+      tag.className = "kit-val";
+      tag.setAttribute("aria-hidden", "true");
+      ctl.append(tag);
+      let drag = false;
+      const up = () => {
+        drag = false;
+        ctl.classList.remove("held");
+      };
+      // a finger, a pen or a mouse: the keyboard's arrows step it without one, the label is enough there
+      el.addEventListener("pointerdown", () => {
+        drag = true;
+        // a mouse let go outside the slider still ends the drag
+        window.addEventListener("pointerup", up, { once: true });
+      });
+      for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(ev, up);
+      // only once the value really moves: a swipe that scrolls past the slider shows nothing
+      el.addEventListener("input", () => {
+        if (drag) ctl.classList.add("held");
+        requestAnimationFrame(() => syncSticker(el));
+      });
+    }
+    el.addEventListener("input", () => syncSlider(el));
+    syncSlider(el);
+  }
+}
+// the arrow at each slider's default: data-default in the markup, or call this once the lab has set its starting values
+export function markDefaults(root = document) {
+  sliders(root);
+  for (const el of root.querySelectorAll('input[type="range"]')) {
+    if (el.dataset.default == null) el.dataset.default = RANGE_VALUE.get.call(el);
+    const ctl = el.parentElement;
+    if (ctl && ctl.classList.contains("kit-sl") && !ctl.querySelector(":scope > .kit-def")) {
+      const a = document.createElement("span");
+      a.className = "kit-def";
+      a.setAttribute("aria-hidden", "true");
+      ctl.append(a);
+    }
+    syncSlider(el);
+  }
+}
+
 export function initKit(options = {}) {
   Object.assign(cfg, options);
   dict = {
@@ -797,6 +959,7 @@ export function initKit(options = {}) {
   if (cfg.guardSliders) guardSliders();
   enhanceNumbers(document);
   setupSounds();
+  sliders();
   document.querySelectorAll(".slide").forEach(slide);
   document.querySelectorAll(".tabs").forEach(fitTabs);
   setupPWA();

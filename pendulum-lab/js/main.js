@@ -1,6 +1,6 @@
 // Pendulum Lab · main.js
 // Entry point: kit (language, theme, settings, info), animation loop and start-up.
-import { initKit, onLang } from '../../kit/kit.js';
+import { initKit, onLang, markDefaults } from '../../kit/kit.js';
 import { initCompositions } from '../../kit/phone.js';
 import STRINGS from './strings.js';
 import { periodTrack, sample } from './data.js';
@@ -50,6 +50,8 @@ initView();initInteraction();initUI();
 readColors();resize();setModel('rod');syncLayers();syncG();syncSetup();updateHint();
 document.fonts&&document.fonts.ready.then(()=>{resize();});
 releaseAngle(40,0,0);
+// the starting values are the defaults: an arrow under each slider marks them
+markDefaults();
 // phones in portrait: Watch, Work, Edit; the pendulum needs a little more room than the graph
 initCompositions({rest:'watch',split:.5});
 {const A=cur();S.psi=Math.atan2(A[0].geff[1],A[0].geff[0]);}

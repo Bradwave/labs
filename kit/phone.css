@@ -99,16 +99,13 @@ html.kit-comp[data-comp="watch"] .tabs .kit-mini {
   border: 2px solid var(--ink);
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 2px 2px 0 var(--ink);
+  --lift: 2px;
+  box-shadow: var(--lift) var(--lift) 0 var(--ink);
   cursor: pointer;
 }
 .kit-max .ki {
   width: 20px;
   height: 20px;
-}
-.kit-max:active {
-  transform: translate(2px, 2px);
-  box-shadow: none;
 }
 
 /* Edit: the stage is a monitor; tap it to go back */

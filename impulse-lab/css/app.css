@@ -194,7 +194,7 @@ textarea.ta {
 
 /* quick toggles under the stage */
 .quick {
-  padding: 8px 10px;
+  padding: 8px var(--stage-pad); /* the kit's toolbar inset: chips line up with the buttons */
   flex: none;
 }
 .quickset {
@@ -358,7 +358,7 @@ textarea.ta {
     width: 132px;
   }
   .quick {
-    padding: 6px 8px;
+    padding-block: 6px;
   }
   .gc {
     height: 200px;

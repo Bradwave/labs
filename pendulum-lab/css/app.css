@@ -139,7 +139,7 @@
 
 /* quick toggles under the stage: chips with a small arrow in the quantity's colour */
 .quick {
-  padding: 8px 10px;
+  padding: 8px var(--stage-pad); /* the kit's toolbar inset: chips line up with the buttons */
   flex: none;
 }
 .lg .vs {
@@ -279,7 +279,7 @@
     padding: 4px 7px;
   }
   .quick {
-    padding: 6px 8px;
+    padding-block: 6px;
   }
   #gcv {
     height: 220px;

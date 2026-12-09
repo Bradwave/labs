@@ -50,7 +50,7 @@ export function drawGraph(){
     const col=C[v.c]||C.ink;g.strokeStyle=col;g.lineWidth=2;g.beginPath();
     for(let i=i0;i<arr.length;i++){const x=X(T[i]),y=Y(arr[i]);i===i0?g.moveTo(x,y):g.lineTo(x,y);}g.stroke();
     const last=arr[arr.length-1];g.fillStyle=col;g.beginPath();g.arc(X(T[T.length-1]),Y(last),3.5,0,TAU);g.fill();
-    g.font='700 11px "Space Mono",monospace';g.fillText(`${vl(v)}  ${fmt(last)} ${v.u}`,padL+2,y0+13);
+    g.font='700 11px "Space Mono",monospace';g.fillText(`${vl(v)} = ${fmt(last)}${v.u==='°'?'':' '}${v.u}`,padL+2,y0+13);
     g.font='9px "Space Mono",monospace';g.fillStyle=C.muted;g.fillText(fmt(mx-pad,1),w-padR+4,Y(mx-pad)+3);if(mn<0)g.fillText(fmt(mn+pad,1),w-padR+4,Y(mn+pad)+3);g.fillText('0',w-padR+4,Y(0)+3);
   });
   g.strokeStyle=C.ink;g.lineWidth=1.5;g.beginPath();g.moveTo(padL,h-axisH+.5);g.lineTo(w-padR,h-axisH+.5);g.stroke();

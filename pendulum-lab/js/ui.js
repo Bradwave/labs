@@ -16,9 +16,12 @@ export function setPlaying(p){S.playing=p;$('#playIcon').innerHTML=icon(p?'pause
 export function segBind(id,fn){$$(id+' button').forEach(b=>b.onclick=()=>{$$(id+' button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v,b);});}
 export function segSet(id,v){$$(id+' button').forEach(x=>x.classList.toggle('on',x.dataset.v===String(v)));}
 export function setView(v){S.view=v;segSet('#viewSeg',v);cv.classList.toggle('locked',v!=='lab');updateHint();syncLayers();}
-// switched by hand (button or V): say which frame it is now; presets and Release switch quietly, they have their own toast
-function pickView(v){if(v===S.view)return;setView(v);toast(t(v==='lab'?'t.vLab':'t.vBall'));}
-export function updateHint(){$('#hint').textContent=t(S.view==='lab'?'hint.lab':'hint.ball');}
+// switched by hand (button or V): say which frame it is now, once per frame per visit; presets and Release switch quietly, they have their own toast
+const toldView=new Set();
+function pickView(v){if(v===S.view)return;setView(v);if(toldView.has(v))return;toldView.add(v);const k=v==='lab'?'t.vLab':'t.vBall';toast(t(k),{title:t(k+'.t')});}
+// the note teaches the two gestures of the Lab frame: after the first throw (which takes both) it has done its job and
+// goes, for the rest of the visit; the Ball frame has no note, its toast already says what it is
+export function updateHint(){const h=$('#hint');if(S.view!=='lab'){h.textContent='';return;}h.textContent=t('hint.lab');h.classList.toggle('away',!!S.thrown);}
 
 // groups of switches: [group key, [[layer, colour token], ...]]; labels "ly.<layer>", hints "ly.<layer>.s" when present
 export const SHOW=[
@@ -40,7 +43,7 @@ export function buildLists(){
     `<button class="tg" type="button" data-ly="${k}"><span class="sw${NOSW.has(k)?' none':DOT.has(k)?' dot':''}" style="${NOSW.has(k)?'':DOT.has(k)?`background:var(--${c})`:`color:var(--${c})`}"></span><span class="txt">${t('ly.'+k)}${hasKey('ly.'+k+'.s')?`<small>${t('ly.'+k+'.s')}</small>`:''}</span><span class="box"></span></button>`).join('')).join('');
   $('#quick').innerHTML=QUICK.map(([k,l,c])=>`<button class="lg" type="button" data-ly="${k}" style="color:var(--${c})"><span class="vs"></span><span style="color:var(--ink)">${t(l)}</span></button>`).join('');
   $('#gchips').innerHTML=VARS.map(v=>`<button class="lg" type="button" data-g="${v.k}"><i style="background:var(--${v.c})"></i>${vl(v)}</button>`).join('');
-  $$('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;if(gSel.has(k))gSel.delete(k);else{const n=VARS.filter(v=>gSel.has(v.k)&&vAv(v)).length;if(n>=5){toast(t('t.max5'),2400,'warn');return;}gSel.add(k);}syncG();});
+  $$('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;if(gSel.has(k))gSel.delete(k);else{const n=VARS.filter(v=>gSel.has(v.k)&&vAv(v)).length;if(n>=5){toast(t('t.max5'),{kind:'warn',at:$('#pane-graphs')});return;}gSel.add(k);}syncG();});
 }
 export function afterLayer(k,on){
   if(k==='two'){if(on){const p=PEN[1];setAngle(p,0,0);p.trail.length=0;p.cross=[];}cam.labS=null;rescaleE();syncSetup();}
@@ -108,8 +111,8 @@ segBind('#gMode',v=>{G.mode=v;syncG();});segBind('#gWin',v=>{G.win=+v;syncGHead(
 $('#gHead').onclick=()=>{const on=$('#pane-graphs').classList.toggle('choosing');$('#gHead').setAttribute('aria-expanded',on);};
 $('#csvBtn').onclick=async()=>{
   const txt=csv(),ta=$('#csvOut');
-  try{await navigator.clipboard.writeText(txt);toast(t('t.copied',{n:DATA.t.length}),2400,'ok');ta.hidden=true;}
-  catch{ta.hidden=false;ta.value=txt;ta.focus();ta.select();toast(t('t.blocked'),2400,'warn');}
+  try{await navigator.clipboard.writeText(txt);toast(t('t.copied',{n:DATA.t.length}),{kind:'ok',at:$('#pane-graphs')});ta.hidden=true;}
+  catch{ta.hidden=false;ta.value=txt;ta.focus();ta.select();toast(t('t.blocked'),{kind:'error',at:$('#pane-graphs')});}
 };
 // setup controls
 bindR('#LR','#LL',()=>P.L,v=>{P.L=v;const p=PEN[0];if(p.polar)syncCart(p);else if(P.model==='string'&&Math.hypot(p.x,p.y)>=P.L)enterPolar(p);cam.labS=null;rescaleE();},()=>nf(P.L,2,'m'));
@@ -137,15 +140,15 @@ segBind('#cpSeg',v=>{P.coupled=v==='spring';syncSetup();syncG();rescaleE();});
 segBind('#modelSeg',v=>setModel(v));
 const num=(id,d=0)=>{const v=parseNum($(id).value);return Number.isNaN(v)?d:v;};
 $('#relBtn').onclick=()=>{const th=num('#th0'),v=num('#v0'),tb=num('#thB');if(S.view!=='lab')setView('lab');releaseAngle(clamp(th,-180,180),clamp(v,-30,30),clamp(tb,-180,180));};
-$('#dMatch').onclick=()=>{P.dF=f0();syncBinds();toast(t('t.match',{f:nf(P.dF,3)}),2400,'ok');};
+$('#dMatch').onclick=()=>{P.dF=f0();syncBinds();toast(t('t.match',{f:nf(P.dF,3)}),{kind:'ok',at:$('#pane-setup')});};
 // presets: each starts from the simple pendulum (no friction, no driven support, no pendulum B, rigid rod)
 const basePreset=()=>{if(S.view!=='lab')setView('lab');if(LY.two){LY.two=false;afterLayer('two',false);}if(LY.drive){LY.drive=false;afterLayer('drive',false);}P.c=0;P.b=0;P.beta=0;if(P.model!=='rod')setModel('rod');};
 const PRESETS={
-  simple:()=>{releaseAngle(40,0,0);toast(t('t.simple'));},
-  damped:()=>{P.b=.2;releaseAngle(40,0,0);toast(t('t.damped'));},
-  res:()=>{LY.drive=true;afterLayer('drive',true);P.dDir='h';segSet('#dSeg','h');P.dA=.01;P.dF=f0();releaseAngle(0,0,0);toast(t('t.res'));},
-  kap:()=>{LY.drive=true;afterLayer('drive',true);P.dDir='v';segSet('#dSeg','v');P.dA=.05;P.dF=30;releaseAngle(165,0,0);toast(t('t.kap'));},
-  two:()=>{LY.two=true;afterLayer('two',true);P.coupled=true;segSet('#cpSeg','spring');releaseAngle(40,0,0);toast(t('t.two'));}
+  simple:()=>{releaseAngle(40,0,0);toast(t('t.simple'),{title:t('pre.simple')});},
+  damped:()=>{P.b=.2;releaseAngle(40,0,0);toast(t('t.damped'),{title:t('pre.damped')});},
+  res:()=>{LY.drive=true;afterLayer('drive',true);P.dDir='h';segSet('#dSeg','h');P.dA=.01;P.dF=f0();releaseAngle(0,0,0);toast(t('t.res'),{title:t('pre.res')});},
+  kap:()=>{LY.drive=true;afterLayer('drive',true);P.dDir='v';segSet('#dSeg','v');P.dA=.05;P.dF=30;releaseAngle(165,0,0);toast(t('t.kap'),{title:t('pre.kap')});},
+  two:()=>{LY.two=true;afterLayer('two',true);P.coupled=true;segSet('#cpSeg','spring');releaseAngle(40,0,0);toast(t('t.two'),{title:t('pre.two')});}
 };
 $('#presets').onclick=e=>{const b=e.target.closest('[data-pre]');if(!b)return;basePreset();PRESETS[b.dataset.pre]();sound('done');$$('#presets .btn').forEach(x=>x.classList.toggle('stamped',x===b));syncBinds();syncSetup();syncLayers();syncG();rescaleE();};
 // changed chips: what is not at its default, each with a ✕ that puts it back
