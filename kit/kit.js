@@ -15,6 +15,9 @@ const KIT_STRINGS = {
     "kit.sound": "Suoni",
     "kit.sound.on": "Attivi",
     "kit.sound.off": "Spenti",
+    "kit.haptic": "Vibrazione",
+    "kit.haptic.on": "Attiva",
+    "kit.haptic.off": "Spenta",
     "kit.theme.auto": "Auto",
     "kit.theme.light": "Chiaro",
     "kit.theme.dark": "Scuro",
@@ -40,6 +43,9 @@ const KIT_STRINGS = {
     "kit.sound": "Sounds",
     "kit.sound.on": "On",
     "kit.sound.off": "Off",
+    "kit.haptic": "Vibration",
+    "kit.haptic.on": "On",
+    "kit.haptic.off": "Off",
     "kit.theme.auto": "Auto",
     "kit.theme.light": "Light",
     "kit.theme.dark": "Dark",
@@ -99,6 +105,8 @@ const ICONS = {
   image: '<rect x="3" y="4" width="18" height="16"/><path d="M3 17l5-5 4 4 3-3 6 6"/><rect class="f" x="14" y="7" width="3" height="3"/>',
   sound: '<path class="f" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path class="f" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l5 6M21 9l-5 6"/>',
+  haptic: '<rect x="8" y="3" width="8" height="18"/><rect class="f" x="10.5" y="16" width="3" height="2.5"/><path d="M4.5 8v8M1.5 10v4M19.5 8v8M22.5 10v4"/>',
+  still: '<rect x="8" y="3" width="8" height="18"/><rect class="f" x="10.5" y="16" width="3" height="2.5"/>',
   help: '<rect x="3" y="3" width="18" height="18"/><path d="M9 9.5a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V15"/><rect class="f" x="10.75" y="16.5" width="2.5" height="2.5"/>',
 };
 export function icon(name, cls = "ki") {
@@ -490,6 +498,11 @@ function renderMenu() {
     ["on", t("kit.sound.on"), "sound"],
     ["off", t("kit.sound.off"), "mute"],
   ])}</div>`;
+  if (canHaptic())
+    html += `<div class="mrow">${icon(hapticOn() ? "haptic" : "still")}<span>${t("kit.haptic")}</span>${seg("haptic", hapticOn() ? "on" : "off", [
+      ["on", t("kit.haptic.on"), "haptic"],
+      ["off", t("kit.haptic.off"), "still"],
+    ])}</div>`;
   const items = cfg.menu.filter((it) => !it.hidden || !it.hidden());
   if (items.length) {
     html += '<div class="msep" role="separator"></div>';
@@ -601,6 +614,11 @@ function setupHeader() {
       renderMenu();
       return;
     }
+    if (el.dataset.kitHaptic) {
+      setHaptic(el.dataset.kitHaptic === "on");
+      renderMenu();
+      return;
+    }
     if (el.dataset.kitAbout !== undefined) {
       closeMenu();
       openInfo();
@@ -660,6 +678,8 @@ function setupPWA() {
 // ---------- init ----------
 // initKit({ slug, name, version, strings: { it, en }, menu: [{ icon, label, onClick, value?, hidden?, keepOpen? }] })
 // ---------- sounds: short synthesised ticks, quiet, one setting for every lab (DESIGN.md §5) ----------
+// Level: every sound peaks between -22 and -27 dBFS, about 20 dB under music at the same volume (ticks 8 dB lower),
+// so they are on by default and the device's own volume is the only volume control.
 // tap: any button or tab; on / off: a switch, chip or segment turning on or off; open / close: a panel (phone.js).
 // Labs may call sound(name) for their own moments. On iOS the "ambient" audio session follows the silent switch.
 let audio = null;
@@ -667,10 +687,10 @@ let lastSound = 0;
 const SOUND_KEY = "kit.sound";
 export function soundOn() {
   try {
-    // off until someone turns it on: a classroom of phones should be quiet by default
-    return localStorage.getItem(SOUND_KEY) === "on";
+    // on until someone turns them off; quiet enough for a classroom, and on iPhones the silent switch mutes them
+    return localStorage.getItem(SOUND_KEY) !== "off";
   } catch (e) {
-    return false;
+    return true;
   }
 }
 export function setSound(on) {
@@ -678,6 +698,60 @@ export function setSound(on) {
     localStorage.setItem(SOUND_KEY, on ? "on" : "off");
   } catch (e) {}
   if (on) sound("on");
+  haptic(on ? "on" : "off");
+}
+
+// ---------- haptics: a short buzz under the finger for the same moments, phones only, a setting of its own ----------
+// Android: navigator.vibrate. iPhone (iOS 18+): Safari has no vibrate, but toggling a native switch (<input switch>) gives
+// the system's own tap, so a hidden one is flipped; its click is stopped at the window so no handler takes it for a press.
+const HAPTIC_KEY = "kit.haptic";
+// milliseconds on Android; on an iPhone any entry is one tap
+const BUZZ = { on: 10, off: 10, pick: 10, tick: 5, stop: 20 };
+let hapticEl = null;
+let lastBuzz = 0;
+const isIPhone = () => /iPhone/.test(navigator.userAgent) && "switch" in HTMLInputElement.prototype;
+export function canHaptic() {
+  try {
+    return matchMedia("(pointer: coarse)").matches && ("vibrate" in navigator || isIPhone());
+  } catch (e) {
+    return false;
+  }
+}
+export function hapticOn() {
+  try {
+    return localStorage.getItem(HAPTIC_KEY) !== "off";
+  } catch (e) {
+    return true;
+  }
+}
+export function setHaptic(on) {
+  try {
+    localStorage.setItem(HAPTIC_KEY, on ? "on" : "off");
+  } catch (e) {}
+}
+// name: a key of BUZZ; ticks at most one every 40 ms
+export function haptic(name) {
+  if (!BUZZ[name] || !hapticOn() || !canHaptic()) return;
+  const now = performance.now();
+  if (name === "tick" && now - lastBuzz < 40) return;
+  lastBuzz = now;
+  try {
+    if ("vibrate" in navigator) return void navigator.vibrate(BUZZ[name]);
+    if (!hapticEl) {
+      hapticEl = document.createElement("label");
+      hapticEl.setAttribute("aria-hidden", "true");
+      hapticEl.style.display = "none";
+      const sw = document.createElement("input");
+      sw.type = "checkbox";
+      sw.setAttribute("switch", "");
+      sw.tabIndex = -1;
+      hapticEl.append(sw);
+      document.head.append(hapticEl);
+      const stop = (e) => hapticEl.contains(e.target) && e.stopImmediatePropagation();
+      for (const type of ["click", "input", "change"]) addEventListener(type, stop, true);
+    }
+    hapticEl.click();
+  } catch (e) {}
 }
 // [wave, frequency, length, volume, delay, end frequency]: square blips and a noise clack, chiptune more than chime
 const TONES = {
@@ -756,7 +830,9 @@ function setupSounds() {
       setTimeout(() => {
         if (lastSound > t0) return;
         if (!toggle) return sound("tap");
-        sound(el.getAttribute("aria-pressed") === "true" || el.classList.contains("on") ? "on" : "off");
+        const cue = el.getAttribute("aria-pressed") === "true" || el.classList.contains("on") ? "on" : "off";
+        sound(cue);
+        haptic(cue);
       }, 20);
     },
     true,
@@ -764,7 +840,11 @@ function setupSounds() {
   const quiet = (el) => el.closest("[data-kit-sound]");
   // dropdowns: a clack when they open, a pick when the choice changes
   document.addEventListener("pointerdown", (e) => e.target instanceof HTMLSelectElement && !e.target.disabled && !quiet(e.target) && sound("tap"), true);
-  document.addEventListener("change", (e) => e.target instanceof HTMLSelectElement && !quiet(e.target) && sound("pick"), true);
+  document.addEventListener("change", (e) => {
+    if (!(e.target instanceof HTMLSelectElement) || quiet(e.target)) return;
+    sound("pick");
+    haptic("pick");
+  }, true);
   // sliders: a tick at each of 20 detents, higher towards the top of the range (at most one every 30 ms), a clunk at either end
   const detent = new WeakMap();
   let lastTick = 0;
@@ -780,10 +860,13 @@ function setupSounds() {
       if (detent.get(el) === d) return;
       detent.set(el, d);
       const now = performance.now();
-      if (p <= 0 || p >= 1) sound("stop");
-      else if (now - lastTick > 30) {
+      if (p <= 0 || p >= 1) {
+        sound("stop");
+        haptic("stop");
+      } else if (now - lastTick > 30) {
         lastTick = now;
         sound("tick", p);
+        haptic("tick");
       }
     },
     true,
