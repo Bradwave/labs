@@ -295,7 +295,7 @@ function enhanceNumbers(root = document) {
     input.addEventListener("change", () => {
       const bad = input.value.trim() !== "" && Number.isNaN(parseNum(input.value));
       input.setAttribute("aria-invalid", bad ? "true" : "false");
-      if (bad) toast(t("kit.badNumber"));
+      if (bad) toast(t("kit.badNumber"), 2400, "warn");
     });
     if (input.dataset.step == null) continue;
     const wrap = document.createElement("span");
@@ -372,7 +372,9 @@ export function guardSliders() {
 // ---------- toast ----------
 let toastEl = null,
   toastTimer = 0;
-export function toast(msg, ms = 2400) {
+// kind: "info" (default), "ok" (something done) or "warn" (something refused or wrong); ms may also be { ms, kind }
+export function toast(msg, ms = 2400, kind = "info") {
+  if (ms && typeof ms === "object") ({ ms = 2400, kind = "info" } = ms);
   if (!toastEl) {
     toastEl = document.createElement("div");
     toastEl.className = "kit-toast";
@@ -381,6 +383,7 @@ export function toast(msg, ms = 2400) {
     document.body.append(toastEl);
   }
   toastEl.textContent = msg;
+  toastEl.dataset.kind = kind;
   toastEl.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), ms);
@@ -397,7 +400,7 @@ export async function showQR(url = location.href) {
     const { qrSVG } = await import("./qr.js");
     svg = qrSVG(url, { title: url });
   } catch (e) {
-    toast(t("kit.qrFail"));
+    toast(t("kit.qrFail"), 2400, "warn");
     return;
   }
   if (!qrDialog) {
@@ -596,13 +599,13 @@ function setupPWA() {
   });
   addEventListener("appinstalled", () => {
     installEvent = null;
-    toast(t("kit.installed"));
+    toast(t("kit.installed"), 2400, "ok");
   });
   if (!cfg.sw || !("serviceWorker" in navigator) || location.protocol === "file:") return;
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register("sw.js").catch(() => {});
   navigator.serviceWorker.addEventListener("controllerchange", () => {
-    if (hadController) toast(t("kit.updated"), 6000);
+    if (hadController) toast(t("kit.updated"), 6000, "ok");
   });
 }
 
@@ -635,10 +638,17 @@ const TONES = {
   open: [["square", 392, 0.03, 0.025], ["square", 523, 0.03, 0.025, 0.03], ["square", 784, 0.06, 0.025, 0.06]],
   close: [["square", 784, 0.03, 0.025], ["square", 523, 0.03, 0.025, 0.03], ["square", 392, 0.06, 0.025, 0.06]],
   done: [["square", 523, 0.05, 0.025], ["square", 659, 0.05, 0.025, 0.06], ["square", 784, 0.05, 0.025, 0.12], ["square", 1047, 0.14, 0.03, 0.18]],
+  pick: [["noise", 2400, 0.025, 0.09], ["square", 523, 0.03, 0.025, 0.02], ["square", 784, 0.05, 0.025, 0.05]],
+  // a slider detent: p from 0 to 1 sets the pitch, two octaves from 260 Hz
+  tick: (p = 0.5) => [["square", 260 * 4 ** p, 0.014, 0.018]],
+  // a slider hitting either end
+  stop: [["noise", 600, 0.05, 0.13], ["square", 95, 0.05, 0.03, 0, 60]],
 };
 let noise = null;
-export function sound(name) {
+// name: a key of TONES; arg goes to the tones that take one (tick: 0 to 1)
+export function sound(name, arg) {
   if (!soundOn() || !TONES[name]) return;
+  const tones = typeof TONES[name] === "function" ? TONES[name](arg) : TONES[name];
   lastSound = performance.now();
   try {
     if (!audio) {
@@ -651,7 +661,7 @@ export function sound(name) {
     out.frequency.value = 3200;
     out.connect(audio.destination);
     const t0 = audio.currentTime + 0.005;
-    for (const [wave, f, len, vol, delay = 0, f2] of TONES[name]) {
+    for (const [wave, f, len, vol, delay = 0, f2] of tones) {
       const s = t0 + delay;
       const g = audio.createGain();
       g.gain.setValueAtTime(0, s);
@@ -699,6 +709,33 @@ function setupSounds() {
         if (!toggle) return sound("tap");
         sound(el.getAttribute("aria-pressed") === "true" || el.classList.contains("on") ? "on" : "off");
       }, 20);
+    },
+    true,
+  );
+  const quiet = (el) => el.closest("[data-kit-sound]");
+  // dropdowns: a clack when they open, a pick when the choice changes
+  document.addEventListener("pointerdown", (e) => e.target instanceof HTMLSelectElement && !e.target.disabled && !quiet(e.target) && sound("tap"), true);
+  document.addEventListener("change", (e) => e.target instanceof HTMLSelectElement && !quiet(e.target) && sound("pick"), true);
+  // sliders: a tick at each of 20 detents, higher towards the top of the range (at most one every 30 ms), a clunk at either end
+  const detent = new WeakMap();
+  let lastTick = 0;
+  document.addEventListener(
+    "input",
+    (e) => {
+      const el = e.target;
+      if (!(el instanceof HTMLInputElement) || el.type !== "range" || quiet(el)) return;
+      const lo = el.min === "" ? 0 : +el.min,
+        hi = el.max === "" ? 100 : +el.max,
+        p = hi > lo ? Math.min(1, Math.max(0, (+el.value - lo) / (hi - lo))) : 0,
+        d = Math.round(p * 20);
+      if (detent.get(el) === d) return;
+      detent.set(el, d);
+      const now = performance.now();
+      if (p <= 0 || p >= 1) sound("stop");
+      else if (now - lastTick > 30) {
+        lastTick = now;
+        sound("tick", p);
+      }
     },
     true,
   );

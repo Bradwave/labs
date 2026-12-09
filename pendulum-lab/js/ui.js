@@ -16,6 +16,8 @@ export function setPlaying(p){S.playing=p;$('#playIcon').innerHTML=icon(p?'pause
 export function segBind(id,fn){$$(id+' button').forEach(b=>b.onclick=()=>{$$(id+' button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset.v,b);});}
 export function segSet(id,v){$$(id+' button').forEach(x=>x.classList.toggle('on',x.dataset.v===String(v)));}
 export function setView(v){S.view=v;segSet('#viewSeg',v);cv.classList.toggle('locked',v!=='lab');updateHint();syncLayers();}
+// switched by hand (button or V): say which frame it is now; presets and Release switch quietly, they have their own toast
+function pickView(v){if(v===S.view)return;setView(v);toast(t(v==='lab'?'t.vLab':'t.vBall'));}
 export function updateHint(){$('#hint').textContent=t(S.view==='lab'?'hint.lab':'hint.ball');}
 
 // groups of switches: [group key, [[layer, colour token], ...]]; labels "ly.<layer>", hints "ly.<layer>.s" when present
@@ -38,7 +40,7 @@ export function buildLists(){
     `<button class="tg" type="button" data-ly="${k}"><span class="sw${NOSW.has(k)?' none':DOT.has(k)?' dot':''}" style="${NOSW.has(k)?'':DOT.has(k)?`background:var(--${c})`:`color:var(--${c})`}"></span><span class="txt">${t('ly.'+k)}${hasKey('ly.'+k+'.s')?`<small>${t('ly.'+k+'.s')}</small>`:''}</span><span class="box"></span></button>`).join('')).join('');
   $('#quick').innerHTML=QUICK.map(([k,l,c])=>`<button class="lg" type="button" data-ly="${k}" style="color:var(--${c})"><span class="vs"></span><span style="color:var(--ink)">${t(l)}</span></button>`).join('');
   $('#gchips').innerHTML=VARS.map(v=>`<button class="lg" type="button" data-g="${v.k}"><i style="background:var(--${v.c})"></i>${vl(v)}</button>`).join('');
-  $$('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;if(gSel.has(k))gSel.delete(k);else{const n=VARS.filter(v=>gSel.has(v.k)&&vAv(v)).length;if(n>=5){toast(t('t.max5'));return;}gSel.add(k);}syncG();});
+  $$('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;if(gSel.has(k))gSel.delete(k);else{const n=VARS.filter(v=>gSel.has(v.k)&&vAv(v)).length;if(n>=5){toast(t('t.max5'),2400,'warn');return;}gSel.add(k);}syncG();});
 }
 export function afterLayer(k,on){
   if(k==='two'){if(on){const p=PEN[1];setAngle(p,0,0);p.trail.length=0;p.cross=[];}cam.labS=null;rescaleE();syncSetup();}
@@ -90,12 +92,12 @@ export function initUI(){
 for(const b of $$('[data-ic]'))b.insertAdjacentHTML('afterbegin',icon(b.dataset.ic));
 $('#playBtn').onclick=()=>setPlaying(!S.playing);
 $('#stepBtn').onclick=()=>{setPlaying(false);const n=40,h=.02/n;let A;for(let i=0;i<n;i++){A=step(h);if(P.liquid==='simple')fluidStep(h,A[0].geff);S.samp+=h;if(S.samp>=.01){S.samp=0;sample(A);}}if(P.liquid==='particles')liquidAdvance(.02,A[0].geff);};
-$('#resetBtn').onclick=()=>{resetToRelease();toast(t('t.reset'));};
+$('#resetBtn').onclick=()=>{resetToRelease();toast(t('t.reset'),2400,'ok');};
 segBind('#speedSeg',v=>{S.speed=+v;syncSpeed();});
 // phone dock: one button that cycles the same four speeds (the segmented control does not fit in one row)
 $('#speedBtn').onclick=()=>{const vs=$$('#speedSeg button').map(b=>+b.dataset.v),i=vs.indexOf(S.speed);S.speed=vs[(i+vs.length-1)%vs.length];segSet('#speedSeg',S.speed);syncSpeed();};
 syncSpeed();
-segBind('#viewSeg',v=>setView(v));
+segBind('#viewSeg',v=>pickView(v));
 // layers: show list, quick chips, graph chips
 buildLists();
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ly]');if(!b)return;const ks=b.dataset.ly.split(','),on=!ks.every(k=>LY[k]);ks.forEach(k=>LY[k]=on);ks.forEach(k=>afterLayer(k,on));syncLayers();});
@@ -106,8 +108,8 @@ segBind('#gMode',v=>{G.mode=v;syncG();});segBind('#gWin',v=>{G.win=+v;syncGHead(
 $('#gHead').onclick=()=>{const on=$('#pane-graphs').classList.toggle('choosing');$('#gHead').setAttribute('aria-expanded',on);};
 $('#csvBtn').onclick=async()=>{
   const txt=csv(),ta=$('#csvOut');
-  try{await navigator.clipboard.writeText(txt);toast(t('t.copied',{n:DATA.t.length}));ta.hidden=true;}
-  catch{ta.hidden=false;ta.value=txt;ta.focus();ta.select();toast(t('t.blocked'));}
+  try{await navigator.clipboard.writeText(txt);toast(t('t.copied',{n:DATA.t.length}),2400,'ok');ta.hidden=true;}
+  catch{ta.hidden=false;ta.value=txt;ta.focus();ta.select();toast(t('t.blocked'),2400,'warn');}
 };
 // setup controls
 bindR('#LR','#LL',()=>P.L,v=>{P.L=v;const p=PEN[0];if(p.polar)syncCart(p);else if(P.model==='string'&&Math.hypot(p.x,p.y)>=P.L)enterPolar(p);cam.labS=null;rescaleE();},()=>nf(P.L,2,'m'));
@@ -135,7 +137,7 @@ segBind('#cpSeg',v=>{P.coupled=v==='spring';syncSetup();syncG();rescaleE();});
 segBind('#modelSeg',v=>setModel(v));
 const num=(id,d=0)=>{const v=parseNum($(id).value);return Number.isNaN(v)?d:v;};
 $('#relBtn').onclick=()=>{const th=num('#th0'),v=num('#v0'),tb=num('#thB');if(S.view!=='lab')setView('lab');releaseAngle(clamp(th,-180,180),clamp(v,-30,30),clamp(tb,-180,180));};
-$('#dMatch').onclick=()=>{P.dF=f0();syncBinds();toast(t('t.match',{f:nf(P.dF,3)}));};
+$('#dMatch').onclick=()=>{P.dF=f0();syncBinds();toast(t('t.match',{f:nf(P.dF,3)}),2400,'ok');};
 // presets: each starts from the simple pendulum (no friction, no driven support, no pendulum B, rigid rod)
 const basePreset=()=>{if(S.view!=='lab')setView('lab');if(LY.two){LY.two=false;afterLayer('two',false);}if(LY.drive){LY.drive=false;afterLayer('drive',false);}P.c=0;P.b=0;P.beta=0;if(P.model!=='rod')setModel('rod');};
 const PRESETS={
@@ -158,7 +160,7 @@ $('#moreBtn').onclick=()=>{const box=$('#moreBox'),open=box.hidden;box.hidden=!o
 // keys (the info dialog and settings menu come from the kit)
 const info=$('#info');
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||info.open||e.ctrlKey||e.metaKey||e.altKey)return;
-  if(e.code==='Space'){if(e.target.closest('button'))return;e.preventDefault();setPlaying(!S.playing);}else if(e.key==='r'||e.key==='R')resetToRelease();else if(e.key==='v'||e.key==='V')setView(S.view==='lab'?'ball':'lab');});
+  if(e.code==='Space'){if(e.target.closest('button'))return;e.preventDefault();setPlaying(!S.playing);}else if(e.key==='r'||e.key==='R')resetToRelease();else if(e.key==='v'||e.key==='V')pickView(S.view==='lab'?'ball':'lab');});
 }
 export function syncSpeed(){const b=$('#speedBtn'),on=$$('#speedSeg button').find(x=>+x.dataset.v===S.speed);b.textContent=on?on.textContent:S.speed+'×';b.setAttribute('aria-label',t('speed')+': '+b.textContent);b.title=t('speed');}
 const CHG=[

@@ -129,6 +129,8 @@ export default {
     "t.launched": "Lanciata a {v}",
     "t.rest": "Lasciata da ferma",
     "t.switchLab": "Passa alla vista Lab per spostare le palline",
+    "t.vLab": "Sistema del laboratorio: inerziale, il laboratorio è fermo",
+    "t.vBall": "Sistema della pallina: non inerziale, viaggi con lei",
     // show list: groups
     "sh.motion": "Moto",
     "sh.forces": "Forze sulla pallina",
@@ -408,6 +410,8 @@ export default {
     "t.launched": "Launched at {v}",
     "t.rest": "Released at rest",
     "t.switchLab": "Switch to the lab view to move the balls",
+    "t.vLab": "Lab frame: inertial, the lab stands still",
+    "t.vBall": "Ball frame: non-inertial, you ride on the ball",
     "sh.motion": "Motion",
     "sh.forces": "Forces on the ball",
     "sh.third": "Newton's third law",

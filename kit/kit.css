@@ -10,8 +10,8 @@
 @font-face { font-family: "Space Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url(fonts/space-mono-latin-ext-400-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 @font-face { font-family: "Space Mono"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/space-mono-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Space Mono"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/space-mono-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
-@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/space-grotesk-latin-700-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
-@font-face { font-family: "Space Grotesk"; font-style: normal; font-weight: 700; font-display: swap; src: url(fonts/space-grotesk-latin-ext-700-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Unbounded"; font-style: normal; font-weight: 900; font-display: swap; src: url(fonts/unbounded-latin-900-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: "Unbounded"; font-style: normal; font-weight: 900; font-display: swap; src: url(fonts/unbounded-latin-ext-900-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 /* ---------- physics tokens: identical in every lab (DESIGN.md §3) ---------- */
 :root {
@@ -100,9 +100,9 @@ textarea {
 }
 :root {
   --font-mono: "Space Mono", ui-monospace, Menlo, Consolas, monospace;
-  --font-display: "Space Grotesk", "Space Mono", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded", "Space Mono", ui-sans-serif, system-ui, sans-serif;
 }
-/* the display face, always bold: loud titles and stickers against the monospaced body */
+/* the display face, Unbounded Black: wide and loud, for a few words at a time (titles, stickers) against the monospaced body */
 h3.grp,
 dialog h2,
 dialog h3,
@@ -110,7 +110,7 @@ dialog h3,
 .hint,
 .kit-display {
   font-family: var(--font-display);
-  font-weight: 700;
+  font-weight: 900;
 }
 /* no grey-blue flash on tap: pressed states below give the touch feedback, and :focus-visible keeps the keyboard ring */
 html {
@@ -130,7 +130,7 @@ html {
   box-shadow: 2px 2px 0 var(--ink);
 }
 /* stickers: the paper is a ::before cut to a shape (clip-path); the ink outline and the hard shadow are drop-shadows
-   on the element, so they follow the cut. Toast: a ticket with notched ends. Hint: a note with a folded corner */
+   on the element, so they follow the cut. Toast: an equipment label. Hint: a note with a folded corner */
 .kit-toast,
 .hint {
   --sticker-ink: var(--ink);
@@ -146,14 +146,34 @@ html {
   background: var(--tile2);
 }
 .kit-toast::before {
-  /* a ticket: a round notch cut into each end, and a perforation by the left notch */
-  -webkit-mask: radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
-  mask: radial-gradient(circle at 0 50%, transparent 7px, #000 7.5px) left / 51% 100% no-repeat,
-    radial-gradient(circle at 100% 50%, transparent 7px, #000 7.5px) right / 51% 100% no-repeat;
-  background:
-    linear-gradient(rgba(0, 0, 0, 0.5) 50%, transparent 0) 22px 0 / 1.5px 6px repeat-y,
-    var(--tile2);
+  /* an equipment label: an ink block on the left says what kind of message it is */
+  background: linear-gradient(90deg, #111 0 32px, var(--tile2) 0);
+  border-radius: 3px;
+}
+.kit-toast::after {
+  content: "i";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 32px;
+  display: grid;
+  place-items: center;
+  color: var(--tile2);
+  font-size: 15px;
+}
+.kit-toast[data-kind="ok"]::after {
+  content: "\2713";
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 17px;
+}
+/* a warning: hazard stripes in the block */
+.kit-toast[data-kind="warn"]::after {
+  content: "";
+  inset: 4px auto 4px 4px;
+  width: 24px;
+  background: repeating-linear-gradient(-45deg, var(--tile2) 0 4px, transparent 4px 8px);
 }
 .hint::before {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
@@ -999,12 +1019,11 @@ input.field[aria-invalid="true"] {
   box-shadow: 2px 2px 0 var(--ink);
 }
 h3.grp {
-  font-size: 16px;
-  line-height: 1.1;
+  font-size: 14px;
+  line-height: 1.15;
   margin: 18px 0 8px;
   color: var(--accent);
   text-transform: uppercase;
-  letter-spacing: -0.01em;
 }
 h3.grp:first-child {
   margin-top: 2px;
@@ -1094,16 +1113,16 @@ h3.grp:first-child {
   left: 50%;
   transform: translate(-50%, -14px) rotate(-6deg) scale(0.8);
   color: #111;
-  padding: 10px 22px 10px 34px;
-  font-size: 13px;
-  font-weight: 700;
+  padding: 9px 16px 9px 44px;
+  font-size: 12px;
+  line-height: 1.35;
   opacity: 0;
   pointer-events: none;
   transition:
     opacity 0.15s ease-out,
     transform 0.32s cubic-bezier(0.34, 1.7, 0.64, 1);
-  max-width: min(88vw, 520px);
-  text-align: center;
+  max-width: min(88vw, 480px);
+  width: max-content;
   z-index: 50;
 }
 .kit-toast.show {
@@ -1194,12 +1213,12 @@ dialog::backdrop {
 }
 dialog h2 {
   margin: 14px 0 6px;
-  font-size: 26px;
-  line-height: 1.05;
-  letter-spacing: -0.03em;
+  font-size: 23px;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
 }
 dialog h3 {
-  font-size: 17px;
+  font-size: 15px;
   color: var(--accent);
   margin: 16px 0 4px;
 }

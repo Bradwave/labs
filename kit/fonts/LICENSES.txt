@@ -1,7 +1,7 @@
 Fonts bundled with the lab kit
 
 - Space Mono (Google), SIL Open Font License 1.1: files space-mono-*.woff2 (latin and latin-ext, from Fontsource).
-- Space Grotesk (Florian Karsten), SIL Open Font License 1.1: files space-grotesk-*.woff2 (latin and latin-ext, from Fontsource).
+- Unbounded (the NaN type studio), SIL Open Font License 1.1: files unbounded-*-900-normal.woff2 (latin and latin-ext, Black only, from Fontsource).
 
 ================ Space Mono: SIL Open Font License 1.1 ================
 
@@ -101,9 +101,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 
 
-================ Space Grotesk: SIL Open Font License 1.1 ================
+================ Unbounded: SIL Open Font License 1.1 ================
 
-Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
+Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

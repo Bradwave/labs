@@ -60,7 +60,7 @@ export function rescaleE(A){A=A||cur();S.Escale=Math.max(A.E,A.K,A.U,A.Ue,S.Ed,M
 
 export function initInteraction(){
 cv.addEventListener('pointerdown',e=>{
-  if(S.view!=='lab'){toast(t('t.switchLab'));return;}
+  if(S.view!=='lab'){toast(t('t.switchLab'),2400,'warn');return;}
   const r=cv.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top,w=s2w(sx,sy);
   let pick=0;if(LY.two){const A=cur(),d=A.map(o=>{const b=w2s(o.x,o.y);return Math.hypot(b[0]-sx,b[1]-sy);});pick=d[1]<d[0]?1:0;}
   drag={pts:[{t:performance.now(),w}],i:pick};S.held=pick;cv.classList.add('held');placeAt(PEN[pick],w);for(const p of PEN)p.trail.length=0;
