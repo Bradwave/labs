@@ -541,7 +541,7 @@ function paint() {
     cv.height = Math.round(r.height * dpr);
   }
   const hint = $("hint");
-  MARGIN.b = getComputedStyle(hint).display === "none" ? 28 : 46;
+  MARGIN.b = getComputedStyle(hint).display === "none" ? 28 : Math.max(56, (hint.offsetHeight || 24) + 34);
   const compact = r.height < 330,
     tiny = r.height < 190;
   $("readout").hidden = tiny;

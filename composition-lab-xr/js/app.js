@@ -494,6 +494,7 @@ export function startApp(kit) {
     ctrls[i].addEventListener("disconnected", () => { const s = SRC[i]; s.kind = null; s.gp = null; s.eng = null; s.active = false; });
   });
   const jointGeo = new THREE.SphereBufferGeometry(1, 8, 6), jointMat = new THREE.MeshBasicMaterial({ color: 0xeef0f4 });
+  const _hf = new THREE.Vector3(), _hs = new THREE.Vector3(), _hu = new THREE.Vector3(), _hm = new THREE.Matrix4();
   function readSource(s) {
     s.active = false; s.prevDown = s.down; s.down = false; s.stick = 0;
     if (s.kind === "hand") {
@@ -503,6 +504,12 @@ export function startApp(kit) {
       for (const k in J) { const jt = J[k]; if (!jt.userData.vis) { const m = new THREE.Mesh(jointGeo, jointMat); jt.add(m); jt.userData.vis = m; } jt.userData.vis.scale.setScalar(jt.jointRadius || 0.008); }
       s.pinch = Grab.pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
       s.tip.copy(ix.position); s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
+      const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
+      if (wr && mm && im && pm && wr.visible && mm.visible && im.visible && pm.visible) {
+        _hf.copy(mm.position).sub(wr.position).normalize();
+        _hs.copy(im.position).sub(pm.position); _hs.addScaledVector(_hf, -_hs.dot(_hf)).normalize();
+        _hu.crossVectors(_hf, _hs); s.quat.setFromRotationMatrix(_hm.makeBasis(_hs, _hu, _hf));
+      }
       s.down = s.pinch; s.active = true; s.raw = "hand pinch=" + s.pinch;
     } else if (s.kind === "controller" && s.gp) {
       const b = s.gp.buttons || [], ax = s.gp.axes || [];

@@ -7,7 +7,7 @@
   --ink: #2B0A14;
   --muted: color-mix(in srgb, #2B0A14 65%, #FFF5F7);
   --accent: #0F6E8C;
-  --onaccent: #2B0A14;
+  --onaccent: #FFFFFF;
   --tile2: #FFD23F;
   --gridline: color-mix(in srgb, #2B0A14 16%, transparent);
 }
