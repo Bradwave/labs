@@ -4,10 +4,15 @@
 // Riferimento: `stage` (il "palco") contiene il piano (x, y) estruso lungo k, in unità di prototipo (1 unità = `stage.scale` metri):
 //   X = x / W, Z = −y / W (la y del piano punta verso il fondo), Y = (k − k0)/(k1 − k0) · HK (verso l'alto).
 // L'interazione lavora in coordinate del palco (stage.worldToLocal): spostare o scalare il palco non cambia il significato di k.
-/* global THREE, Expr, Engine, Presets, Grab */
+/* global THREE, Expr, Engine, Presets */
+import * as XRW from "../../kit/xr/window.js";
+import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
+import { HandJoints } from "../../kit/xr/hands.js";
+import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, onLang, onTheme, isDark, toast, fmtNum, parseNum, niceTicks, store } = kit;
+  const sound = kit.sound || (() => {});
   const $ = (id) => document.getElementById(id);
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const MONITOR = /[?&]monitor=1/.test(location.search);
@@ -39,7 +44,7 @@ export function startApp(kit) {
 
   // ---------- THREE ----------
   const view = $("view");
-  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
+  const renderer = new THREE.WebGLRenderer(rendererOptions({ canvas: $("cv"), antialias: true, alpha: true }));
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
   const scene = new THREE.Scene();
@@ -528,101 +533,97 @@ export function startApp(kit) {
     return { kx };
   }
 
-  // ---------- pannello flottante (canvas → texture) ----------
-  const PW = 1024, PH = 690, PM = 0.74, PMH = (PM * PH) / PW;
-  const pcv = document.createElement("canvas"); pcv.width = PW; pcv.height = PH;
-  const ptex = new THREE.CanvasTexture(pcv); ptex.anisotropy = 4;
-  const panel = new THREE.Group(); panel.rotation.order = "YXZ"; panel.visible = false; scene.add(panel);
-  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex })); // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
-  const pshadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
-  pshadow.position.set(0.008, -0.008, -0.004);
-  panel.add(pshadow, pmesh);
-  const RB = 600, RW = 412, BH = 66;
-  const items = [
-    { id: "kminus", x: RB, y: 444, w: 120, h: BH }, { id: "sweep", x: RB + 132, y: 444, w: 148, h: BH }, { id: "kplus", x: RB + 292, y: 444, w: 120, h: BH },
-    { id: "prev", x: RB, y: 522, w: 100, h: BH }, { id: "next", x: RB + 112, y: 522, w: 100, h: BH }, { id: "crit", x: RB + 224, y: 522, w: 188, h: BH },
-    { id: "focus", x: RB, y: 600, w: 132, h: BH }, { id: "layers", x: RB + 144, y: 600, w: 132, h: BH }, { id: "recenter", x: RB + 288, y: 600, w: 124, h: BH },
-    { id: "disc", x: RB, y: 336, w: RW, h: 80 }, { id: "plot", x: 20, y: 72, w: 552, h: 552 },
-  ];
-  let pSig = "", pHover = null;
+  // ---------- finestra flottante (kit/xr/window.js) ----------
   const pfont = (n) => FONT.replace("{n}", n);
-  const plotBox = items.find((i) => i.id === "plot"), discBox = items.find((i) => i.id === "disc");
-  function wrap(c, text, x, y, maxW, lh, maxLines) {
-    const words = text.split(" "); let line = "", n = 0;
-    for (const wd of words) {
-      const test = line ? line + " " + wd : wd;
-      if (c.measureText(test).width > maxW && line) { c.fillText(line, x, y + n * lh); n++; line = wd; if (n >= maxLines) return; } else line = test;
-    }
-    if (line && n < maxLines) c.fillText(line, x, y + n * lh);
-  }
   function relLabel(r) { return r ? r.src.replace(/\s+/g, " ") : ""; }
-  function drawPanel() {
-    const c = pcv.getContext("2d");
-    c.clearRect(0, 0, PW, PH);
-    c.fillStyle = C.card; c.fillRect(0, 0, PW, PH);
-    c.strokeStyle = C.ink; c.lineWidth = 8; c.strokeRect(4, 4, PW - 8, PH - 8);
-    c.textBaseline = "alphabetic";
-    // titolo e k
-    c.fillStyle = C.ink; c.textAlign = "left"; c.font = pfont(28);
-    const pname = S.preset === "custom" ? t("custom") : t("pr." + S.preset);
-    c.fillText(pname.length > 28 ? pname.slice(0, 27) + "…" : pname, 28, 52);
-    c.textAlign = "right"; c.font = pfont(46); c.fillStyle = C.accent; c.fillText(`k = ${fmtNum(S.k, 2)}`, PW - 28, 56);
-    // grafico della fetta
-    drawSlice(c, plotBox.x, plotBox.y, plotBox.w, plotBox.h, 19);
-    c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(plotBox.x, plotBox.y, plotBox.w, plotBox.h);
-    // relazioni e risultato
-    c.textAlign = "left"; c.font = pfont(24);
+  // i grafici scrivono con la linea di base alfabetica (il kit disegna i pulsanti con "middle")
+  const onCanvas = (fn) => (c, b) => { c.save(); c.textBaseline = "alphabetic"; fn(c, b); c.restore(); };
+  // le intersezioni alla quota k (fino a quattro righe)
+  function drawPoints(c, b) {
+    c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3);
+    c.textAlign = "left"; c.fillStyle = C.ink; c.font = pfont(24);
+    const pts = slice ? slice.pts : [];
+    pts.slice(0, 4).forEach((p, i) => c.fillText(`(${fmtNum(p[0], 2)} ; ${fmtNum(p[1], 2)})`, b.x + 20, b.y + 40 + i * 34, b.w - 40));
+    if (pts.length > 4) { c.fillStyle = C.muted; c.font = pfont(20); c.textAlign = "right"; c.fillText(`… ${t("x.more")}`, b.x + b.w - 16, b.y + b.h - 14); }
+  }
+  // le due relazioni, con il loro colore
+  function drawRels(c, b) {
+    c.textAlign = "left"; c.font = pfont(26);
     [["A", R.A, C.A], ["B", R.B, C.B]].forEach(([id, r, col], i) => {
-      if (!r) return;
-      const y = 106 + i * 46;
-      c.fillStyle = col; c.fillRect(RB, y - 22, 26, 26); c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(RB, y - 22, 26, 26);
-      c.fillStyle = C.ink; c.fillText(relLabel(r), RB + 40, y, RW - 44);
+      const y = b.y + i * XRW.L.rowH, h = XRW.L.bh;
+      c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(b.x + 1.5, y + 1.5, b.w - 3, h - 3);
+      c.fillStyle = col; c.fillRect(b.x + 20, y + h / 2 - 15, 30, 30); c.lineWidth = 3; c.strokeRect(b.x + 20, y + h / 2 - 15, 30, 30);
+      c.fillStyle = r ? C.ink : C.muted; c.fillText(r ? relLabel(r) : t("x.hidden"), b.x + 68, y + h / 2 + 9, b.w - 90);
     });
-    const n = slice ? slice.pts.length : 0, paired = R.A && R.B;
-    c.fillStyle = C.accent; c.font = pfont(32);
-    c.fillText(paired ? countText(n) : R.A && R.A.kind === "ineq" ? t("slice.region") : t("slice.one"), RB, 232, RW);
-    c.fillStyle = C.ink; c.font = pfont(22);
-    if (slice) slice.pts.slice(0, 3).forEach((p, i) => c.fillText(`(${fmtNum(p[0], 2)} ; ${fmtNum(p[1], 2)})`, RB, 272 + i * 30));
-    if (slice && slice.pts.length > 3) { c.fillStyle = C.muted; c.fillText(`… ${t("x.more")}`, RB + 260, 272); }
-    // discussione
-    c.fillStyle = C.muted; c.font = pfont(18); c.fillText(t("x.disc"), RB, 330);
-    drawDisc(c, discBox.x, discBox.y + 6, discBox.w, discBox.h - 6, 18);
-    // pulsanti
-    for (const it of items) {
-      if (it.id === "plot" || it.id === "disc") continue;
-      const on = (it.id === "focus" && S.focus) || (it.id === "layers" && S.layers) || (it.id === "sweep" && S.playing);
-      const primary = it.id === "sweep", hov = pHover === it.id;
-      c.fillStyle = primary || on ? C.accent : C.card; c.fillRect(it.x, it.y, it.w, it.h);
-      if (hov) { c.fillStyle = "rgba(255,255,255,0.22)"; c.fillRect(it.x, it.y, it.w, it.h); }
-      c.strokeStyle = C.ink; c.lineWidth = hov ? 7 : 4; c.strokeRect(it.x, it.y, it.w, it.h);
-      c.fillStyle = primary || on ? C.onaccent : C.ink; c.textAlign = "center";
-      const lab = { kminus: "−", kplus: "+", sweep: t(S.playing ? "x.pause" : "x.sweep"), prev: "◀", next: "▶" }[it.id] || t("x." + it.id);
-      c.font = pfont(it.id === "kminus" || it.id === "kplus" ? 40 : it.id === "prev" || it.id === "next" ? 30 : lab.length > 8 ? 21 : 26);
-      c.fillText(lab, it.x + it.w / 2, it.y + it.h / 2 + 9, it.w - 10);
-    }
-    if (MONITOR) { c.font = pfont(16); c.fillStyle = C.muted; c.textAlign = "left"; monLines().forEach((l, i) => c.fillText(l, 24 + i * 480, 18)); }
-    ptex.needsUpdate = true;
   }
-  const panelSig = () => [S.k.toFixed(3), S.playing, S.focus, S.layers, S.preset, S.disc, S.a, S.b, S.W, palName, t("x.sweep"), pHover, dis ? dis.crit.length : -1, MONITOR ? Math.floor(performance.now() / 300) : 0].join("|");
-  function itemAt(u, v) { // u, v ∈ [0,1] sul pannello (v verso l'alto)
-    const px = u * PW, py = (1 - v) * PH;
-    return items.find((it) => px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h) || null;
+  const winPal = { C, name: palName };
+  const XL = XRW.L, BODY = 3 * XL.rowH + XL.bh; // tutta l'altezza del corpo (righe 0–3)
+  const items = [
+    // Fetta: il grafico a sinistra; Scorri (accento), k − e k +, le intersezioni a destra
+    { id: "plot", kind: "area", tab: "slice", box: XRW.at(0, 0, 2, BODY), draw: (c, b) => { drawSlice(c, b.x, b.y, b.w, b.h, 19); c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(b.x, b.y, b.w, b.h); } },
+    { id: "sweep", tab: "slice", focal: true, box: XRW.at(2, 0, 2), label: () => t(S.playing ? "x.pause" : "x.sweep"), icon: () => (S.playing ? "pause" : "play") },
+    { id: "kminus", tab: "slice", box: XRW.at(2, 1), label: "k −" },
+    { id: "kplus", tab: "slice", box: XRW.at(3, 1), label: "k +" },
+    { id: "pts", kind: "area", tab: "slice", box: XRW.at(2, 2, 2, XL.rowH + XL.bh), draw: onCanvas(drawPoints) },
+    // Discussione: la barra dei valori di k (toccarla sceglie k), critico, mostra/nascondi, k iniziale
+    { id: "disc", kind: "area", tab: "disc", box: XRW.at(0, 0, 4, XL.rowH + XL.bh), draw: (c, b) => drawDisc(c, b.x, b.y, b.w, b.h, 20),
+      onTouch: (px) => { const b = items[5]; S.playing = false; setK(clamp(S.k0 + ((px - b.x) / b.w) * (S.k1 - S.k0), S.k0, S.k1)); } },
+    { id: "crit", tab: "disc", box: XRW.at(0, 2, 2), label: () => t("x.crit") },
+    { id: "discTg", tab: "disc", box: XRW.at(2, 2), label: () => t("x.disc"), on: () => S.disc },
+    { id: "reset", tab: "disc", box: XRW.at(3, 2), label: "k₀", icon: "reset" },
+    { id: "sweep2", tab: "disc", focal: true, box: XRW.at(0, 3, 2), label: () => t(S.playing ? "x.pause" : "x.sweep"), icon: () => (S.playing ? "pause" : "play") },
+    { id: "kminus2", tab: "disc", box: XRW.at(2, 3), label: "k −" },
+    { id: "kplus2", tab: "disc", box: XRW.at(3, 3), label: "k +" },
+    // Relazioni: ◀ esempio ▶, le due relazioni, viste e ricentra
+    { id: "prev", tab: "rels", box: { x: 28, y: XL.bodyY, w: 110, h: XL.bh }, tri: -1 },
+    { id: "next", tab: "rels", box: { x: 150, y: XL.bodyY, w: 110, h: XL.bh }, tri: 1 },
+    { id: "name", tab: "rels", kind: "label", box: XRW.at(1, 0, 3), label: () => presetName() },
+    { id: "rels", kind: "area", tab: "rels", box: XRW.at(0, 1, 4, XL.rowH + XL.bh), draw: onCanvas(drawRels) },
+    { id: "focus", tab: "rels", box: XRW.at(0, 3), label: () => t("x.focus"), on: () => S.focus },
+    { id: "layers", tab: "rels", box: XRW.at(1, 3), label: () => t("x.layers"), on: () => S.layers },
+    { id: "recenter", tab: "rels", box: XRW.at(3, 3), label: () => t("x.recenter") },
+  ];
+  const presetName = () => (S.preset === "custom" ? t("custom") : t("pr." + S.preset));
+  // un pulsante premuto: il suono del kit che la pagina farebbe (on/off per gli interruttori)
+  function runPanelItem(it) {
+    const id = it.id.replace(/2$/, "");
+    if (id === "discTg") { ACT.disc(); return S.disc ? "on" : "off"; }
+    ACT[id]();
+    if (id === "focus" || id === "layers") return S[id] ? "on" : "off";
+    if (id === "sweep") return S.playing ? "on" : "off";
+    return "tap";
   }
-  const discK = (u) => clamp(S.k0 + ((u * PW - discBox.x) / discBox.w) * (S.k1 - S.k0), S.k0, S.k1);
-  function runItem(it, u) { if (it.id === "disc") { S.playing = false; setK(discK(u)); } else if (it.id !== "plot") ACT[it.id](); }
-  const _rc = new THREE.Raycaster(), _pl = new THREE.Vector3();
-  function rayPanel(o, d) {
-    if (!panel.visible) return null;
-    _rc.set(o, d); _rc.far = 3;
-    const h = _rc.intersectObject(pmesh)[0];
-    return h && h.uv ? { u: h.uv.x, v: h.uv.y, d: h.distance } : null;
-  }
-  function tipPanel(p) {
-    if (!panel.visible) return null;
-    _pl.copy(p); pmesh.worldToLocal(_pl);
-    if (Math.abs(_pl.x) > PM / 2 || Math.abs(_pl.y) > PMH / 2) return null;
-    return { u: _pl.x / PM + 0.5, v: _pl.y / PMH + 0.5, z: _pl.z };
-  }
+  // marchio a tessere (come h1.word in index.html: p a r a m e t e r + lab + xr)
+  const WORD = [["p", "k"], ["a", ""], ["r", "a"], ["a", ""], ["m", "b"], ["e", ""], ["t", "a"], ["e", ""], ["r", "k"]];
+  const win = new XRW.XRWindow(THREE, {
+    palette: () => winPal,
+    icon: kit.icon,
+    t,
+    sound,
+    buzz: (s, k, ms) => buzz(s, k, ms),
+    reduceMotion: () => reduceMotion,
+    word: WORD,
+    tabs: [
+      { id: "slice", icon: "target", label: "tab.slice" },
+      { id: "disc", icon: "axes", label: "tab.disc" },
+      { id: "rels", icon: "layers", label: "tab.rels" },
+    ],
+    items,
+    head: () => ({ value: `k = ${fmtNum(S.k, 2)}`, sub: presetName() }),
+    foot: () => {
+      const n = slice ? slice.pts.length : 0;
+      return {
+        left: MONITOR ? monLines().join("  ") : R.A && R.B ? countText(n) : R.A && R.A.kind === "ineq" ? t("slice.region") : t("slice.one"),
+        right: `${fmtNum(S.k0, 1)} ≤ k ≤ ${fmtNum(S.k1, 1)}`,
+      };
+    },
+    sig: () => [S.k.toFixed(3), S.playing, S.focus, S.layers, S.preset, S.disc, S.a, S.b, S.W, t("x.sweep"), dis ? dis.crit.length : -1,
+      slice ? slice.pts.length : -1, MONITOR ? Math.floor(performance.now() / 300) : 0].join("|"),
+    onPress: (it) => runPanelItem(it),
+    get sources() { return SRC; },
+  });
+  const panel = win.group;
+  scene.add(panel);
 
   // ---------- sorgenti XR: controller e mani ----------
   const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
@@ -638,7 +639,8 @@ export function startApp(kit) {
     ctrls[i].addEventListener("connected", (e) => { const s = SRC[i]; s.kind = e.data && e.data.hand ? "hand" : "controller"; s.gp = (e.data && e.data.gamepad) || null; s.handed = (e.data && e.data.handedness) || null; });
     ctrls[i].addEventListener("disconnected", () => { const s = SRC[i]; s.kind = null; s.gp = null; s.eng = null; s.active = false; });
   });
-  const jointGeo = new THREE.SphereBufferGeometry(1, 8, 6), jointMat = new THREE.MeshBasicMaterial({ color: 0xffe3ee });
+  const jointMat = new THREE.MeshBasicMaterial({ color: 0xffe3ee });
+  const handJoints = hands.map((h) => new HandJoints(THREE, h, jointMat)); // kit/xr: un InstancedMesh per mano
   const _hf = new THREE.Vector3(), _hs = new THREE.Vector3(), _hu = new THREE.Vector3(), _hm = new THREE.Matrix4();
   function readSource(s) {
     s.active = false; s.prevDown = s.down; s.down = false; s.stick = 0;
@@ -646,8 +648,8 @@ export function startApp(kit) {
       const J = hands[s.i].joints || {};
       const th = J["thumb-tip"], ix = J["index-finger-tip"];
       if (!th || !ix || !th.visible || !ix.visible) return;
-      for (const k in J) { const jt = J[k]; if (!jt.userData.vis) { const m = new THREE.Mesh(jointGeo, jointMat); jt.add(m); jt.userData.vis = m; } jt.userData.vis.scale.setScalar(jt.jointRadius || 0.008); }
-      s.pinch = Grab.pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
+      handJoints[s.i].update();
+      s.pinch = pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
       s.tip.copy(ix.position); s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
       const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
       if (wr && mm && im && pm && wr.visible && mm.visible && im.visible && pm.visible) {
@@ -691,42 +693,46 @@ export function startApp(kit) {
     if (hit) { if (snapped !== hit && s) buzz(s, 0.6, 40); snapped = hit; v = hit.k; } else snapped = null;
     setK(v);
   }
-  const grab = new Grab.GrabController(THREE, {});
+  // prese: il palco (cubo-base) e la finestra (barra o intestazione); sorgenti persistenti, nessuna allocazione per fotogramma
+  const grab = new GrabController(THREE, {}), panelGrab = new GrabController(THREE, {});
+  const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
+  const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), pickStage = () => stage, pickPanel = () => panel;
   let near = {};
   function xrInput(now, dt) {
     if (!ui.placed) placeFromHead();
     SRC.forEach(readSource);
-    near = {}; pHover = null;
+    near = {};
+    win.hover = null;
+    let nearBar = false;
     for (const s of SRC) {
       rays[s.i].visible = s.active && s.kind === "controller";
-      if (!s.active) { s.eng = null; continue; }
-      let hit = null;
-      if (s.kind === "controller") { const h = rayPanel(s.rayO, s.rayD); if (h) { hit = h; rays[s.i].scale.z = h.d / 1.2; } else rays[s.i].scale.z = 1; }
-      else if (s.kind === "hand" && !s.pinch) { const h = tipPanel(s.tip); if (h && h.z > -0.02 && h.z < 0.08) hit = h; }
-      const it = hit ? itemAt(hit.u, hit.v) : null;
-      if (it) pHover = it.id;
-      const rising = s.down && !s.prevDown;
-      if (s.kind === "controller" && rising && it) { runItem(it, hit.u); buzz(s, 0.4, 30); s.eng = it.id === "disc" ? "disc" : "ui"; }
-      if (s.kind === "hand") {
-        const z = hit ? hit.z : 1;
-        if (it && s.tipZ > 0.025 && z <= 0.015) runItem(it, hit.u);
-        s.tipZ = hit ? z : 1;
-        if (it && it.id === "disc" && z < 0.02) { S.playing = false; setK(discK(hit.u)); }
-      }
-      if (s.kind === "controller" && s.eng === "disc" && s.down && hit) { S.playing = false; setK(discK(hit.u)); }
-      // afferrare la maniglia o la base
+      if (!s.active) { win.release(s); s.eng = null; continue; }
+      // finestra flottante (kit/xr/window.js): raggio, dito, trascinamento sulla discussione, suoni
+      const r = win.handle(s);
+      if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
+      if (r.busy) continue;
+      const hit = r.hit, it = r.it, rising = r.rising;
+      // afferrare la finestra (barra sotto o intestazione), la maniglia o la base
       if (rising && !s.eng) {
         const id = nearest(s.pos);
-        if (id) { s.eng = id; if (id === "handle") { S.playing = false; s.off = localOf(s.pos).y - sy(S.k); } buzz(s, 0.5, 40); }
-        else if (SRC.some((o) => o !== s && o.eng === "base")) s.eng = "base"; // la seconda mano scala la scena
+        if (win.nearBar(s.pos) || (hit && !it && win.inHead(hit))) { s.eng = "panel"; buzz(s, 0.45, 35); }
+        else if (id) { s.eng = id; if (id === "handle") { S.playing = false; s.off = localOf(s.pos).y - sy(S.k); } buzz(s, 0.5, 40); }
+        else { const o = SRC.find((o) => o !== s && (o.eng === "base" || o.eng === "panel")); if (o) s.eng = o.eng; } // la seconda mano scala la scena o la finestra
       }
-      if (!s.down) s.eng = null;
+      if (!s.down && s.eng !== "area") s.eng = null; // il dito che trascina sulla discussione non pizzica
       if (s.eng === "handle") setKSnap(kOfY(localOf(s.pos).y - s.off), s);
       if (s.stick && !s.eng) { S.playing = false; setK(S.k + s.stick * (S.k1 - S.k0) * 0.25 * dt); }
-      if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; }
-      if (s.eng) near[s.eng] = true;
+      if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; else if (win.nearBar(s.pos)) nearBar = true; }
+      if (s.eng === "panel") nearBar = true;
+      else if (s.eng) near[s.eng] = true;
     }
-    grab.update(SRC.map((s) => ({ id: "s" + s.i, active: s.active, pinching: s.eng === "base", pos: s.pos.clone(), quat: s.quat.clone() })), dt, () => stage);
+    for (let k = 0; k < SRC.length; k++) {
+      stageSrc[k].active = panelSrc[k].active = SRC[k].active;
+      stageSrc[k].pinching = SRC[k].eng === "base"; panelSrc[k].pinching = SRC[k].eng === "panel";
+    }
+    grab.update(stageSrc, dt, pickStage);
+    panelGrab.update(panelSrc, dt, pickPanel);
+    win.setBarHot(nearBar);
     handle.scale.setScalar(near.handle ? 1.3 : 1); baseBox.scale.setScalar(near.base ? 1.3 : 1);
   }
 
@@ -741,9 +747,9 @@ export function startApp(kit) {
     const th = Math.atan2(-d.x, -d.z), hy = Math.max(1.0, hp.y);
     stage.rotation.set(0, th, 0);
     stage.position.copy(hp).addScaledVector(d, 1.0); stage.position.y = hy - 0.5;
-    panel.rotation.set(-0.6, th, 0);
+    panel.rotation.set(-0.6, th, 0); panel.scale.setScalar(1);
     panel.position.copy(hp).addScaledVector(d, 0.55); panel.position.y = Math.max(0.55, hy - 0.52);
-    ui.placed = true; pSig = "";
+    ui.placed = true; win.invalidate();
   }
 
   // ---------- sessioni WebXR ----------
@@ -772,15 +778,14 @@ export function startApp(kit) {
       const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
       xrSession = sess; ui.xr = mode; ui.placed = false;
       sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); panel.visible = false; rays.forEach((r) => (r.visible = false));
+        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
         stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.3, 1.0, -0.9); camPlace(); resize(); rebuild(true); // di nuovo a piena risoluzione per la pagina (chiama syncDom)
       });
-      await renderer.xr.setSession(sess);
-      const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
+      await startSession(renderer, sess); // kit/xr: anche la foveazione fissa (Quest)
       document.body.classList.add("inxr");
       applyPalette("dark"); // scuro nel visore: le tinte chiare si vedono sia nel nero della VR sia nel passthrough
-      panel.visible = true; pSig = "";
+      win.visible = true;
       syncXrButtons();
     } catch (err) { xrSession = null; ui.xr = null; syncXrButtons(); note.textContent = t("xrfail", { msg: err.message }); }
   }
@@ -798,7 +803,8 @@ export function startApp(kit) {
     floorGrid.visible = vr;
     labels.forEach((l) => l.redraw()); paintSurfaces(); paintSlabs(); buildStrip();
     composite(plateData, slice && slice.mA, slice && slice.mB, MR, false, 1.6); plateTex.needsUpdate = true;
-    applyVisibility(); pSig = "";
+    applyVisibility();
+    winPal.C = C; winPal.name = name; win.paint();
   }
 
   // ---------- schermo: camera orbitale, trascinamento della maniglia, tastiera ----------
@@ -940,9 +946,9 @@ export function startApp(kit) {
   }
   let domQ = false;
   function drawDomSoon() { if (!ui.xr && !domQ) { domQ = true; requestAnimationFrame(() => { domQ = false; drawDom(); }); } }
-  onLang(() => { syncDom(); syncXrButtons(); pSig = ""; buildFrame(); });
+  onLang(() => { syncDom(); syncXrButtons(); win.invalidate(); buildFrame(); });
   onTheme((dark) => { if (!ui.xr) applyPalette(dark ? "dark" : "light"); drawDomSoon(); });
-  if (document.fonts && document.fonts.load) document.fonts.load(pfont(30)).then(() => { labels.forEach((l) => l.redraw()); pSig = ""; drawDomSoon(); }).catch(() => {});
+  if (document.fonts && document.fonts.load) document.fonts.load(pfont(30)).then(() => { labels.forEach((l) => l.redraw()); win.invalidate(); drawDomSoon(); }).catch(() => {});
 
   // ---------- ciclo ----------
   const failed = {};
@@ -953,7 +959,7 @@ export function startApp(kit) {
     const presenting = renderer.xr.isPresenting;
     if (presenting) { scene.updateMatrixWorld(true); safe("input", () => xrInput(now, dt)); }
     if (S.playing) { setK(S.k + ((S.k1 - S.k0) / 8) * dt, true); if (S.k >= S.k1) setPlaying(false); }
-    if (presenting) safe("panel", () => { const sg = panelSig(); if (sg !== pSig && (frameN % 3 === 0 || pSig === "")) { pSig = sg; drawPanel(); } });
+    if (presenting) safe("panel", () => win.frame(now, frameN));
     renderer.render(scene, camera);
   });
 
@@ -964,6 +970,6 @@ export function startApp(kit) {
   if (init) applyState(init); else loadPreset("linecircle");
   window.addEventListener("hashchange", () => { const st = readQuery(location.hash); if (st) applyState(st); }); // un link incollato nella stessa scheda
   camPlace(); resize(); drawDom();
-  window.__app = { THREE, scene, camera, renderer, stage, S, R, ui, SRC, ACT, panel, items, ctrls, grips, hands, xrInput, setK, placeFromHead, drawPanel, rayPanel, tipPanel, itemAt, Engine, get sc() { return sc; }, get dis() { return dis; }, get slice() { return slice; }, get chain() { return chain; }, loadPreset, applyState, rebuild };
+  window.__app = { THREE, scene, camera, renderer, stage, S, R, ui, SRC, ACT, panel, win, items, ctrls, grips, hands, xrInput, setK, placeFromHead, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v), Engine, get sc() { return sc; }, get dis() { return dis; }, get slice() { return slice; }, get chain() { return chain; }, loadPreset, applyState, rebuild };
   return { reset: () => loadPreset(Presets.byId(S.preset) ? S.preset : "linecircle"), share, url: shareUrl, discText };
 }

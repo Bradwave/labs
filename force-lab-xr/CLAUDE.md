@@ -14,7 +14,8 @@ Unlike the older XR labs, the 2D page uses the shared kit (`../kit/kit.css`, `..
 | `js/tracks.js` | **pure**: the 8 tracks + sandbox (data in stage coordinates, metres), `validate`, `Run` state machine (ready · held · flying · free · done · failed · lost), kicks (`blast`, budget `maxBlasts`), medals, `simulateSolution`, guide path. |
 | `js/input.js` | **pure**: `ThrowEstimator` (least squares over a window before release), `Button` (tap / hold with progress), `Stick`, `palmNormal`/`palmUp`, `fist`, `openHand`, `BlastGesture`, `DoubleTap`. |
 | `js/xrpanel.js` | **pure layout + canvas drawing**: options, HUD, gallery/palm card, zone menu; hit-test, ray, fingertip `Poke`. |
-| `js/grab.js`, `js/pointer.js` | copied unchanged from `surface-lab-xr` (two-hand grab of the stage; pointer tracker with pre-pinch latch). |
+| `js/pointer.js` | copied unchanged from `surface-lab-xr` (pointer tracker with pre-pinch latch). |
+| `../kit/xr/` | shared XR code (DESIGN.md §17): grab of the stage (no allocation per frame), hand joints as one `InstancedMesh` per hand, renderer flags and foveation. Its panels (HUD, options, gallery, zone editor in `js/xrpanel.js`) are not on the kit window yet: that is a redesign of its own. |
 | `js/app.js` | THREE scene, zones (`ZoneView`), ball/arrows/trail/band/prediction, XR input (`xrInput`), desktop input, sessions, loop. Test hook `window.__app`. |
 | `js/main.js`, `js/strings.js` | kit setup and strings. |
 | `sw.js`, `manifest.webmanifest`, icons | generated: `node tools/sync-kit.mjs force-lab-xr`, `node tools/logos.mjs force-lab-xr` (from `logo.svg`). |

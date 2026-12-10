@@ -9,8 +9,8 @@ Prototype AR app (2026-11-18) for a teacher: explore parametric equations and in
 | `js/expr.js` | **pure** (UMD, global `Expr`): parser of one relation (`y = x^2 + k`, `x^2 + y^2 <= k`) into `F(x, y, k, a)` plus op; no `eval` of user text (JS is generated from validated tokens); errors are `{code, params}` with `err.*` string keys. |
 | `js/engine.js` | **pure** (global `Engine`): `contour` (marching squares, pole-safe), `surface` (marching tetrahedra in (x, y, k)), `mask` (regions), `intersections` (segment hits + Newton), `scan` (all slices), `link` (3D intersection curve), `discuss` (runs of equal count, critical values by bisection, then Newton on tangency `FA = FB = det = 0`), `filterInside`. |
 | `js/presets.js` | **pure**: the eleven examples (data only; name `pr.<id>` and question `pq.<id>` live in `strings.js`). |
-| `js/app.js` | THREE scene, slice plot and discussion bar (one drawing function for the page and for the headset panel), floating panel, hand/controller input, desktop camera, state and links. Test hook `window.__app`. |
-| `js/grab.js` | copied unchanged from `force-lab-xr` (two-hand grab and scale of the stage; pinch hysteresis). |
+| `js/app.js` | THREE scene, slice plot and discussion bar (one drawing function for the page and for the headset window), the description of its floating window (`XRWindow` items, plots as areas, `runPanelItem`), hand/controller input, desktop camera, state and links. Test hook `window.__app`. |
+| `../kit/xr/` | shared XR code (DESIGN.md §17): grab (stage and window), hand joints, renderer flags and foveation, the floating window (`window.js`). |
 | `js/main.js`, `js/strings.js` | kit setup and strings. |
 | `sw.js`, `manifest.webmanifest`, icons | generated: `node ../tools/sync-kit.mjs parameter-lab-xr`, `node ../tools/logos.mjs parameter-lab-xr` (from `logo.svg`). |
 
@@ -18,7 +18,7 @@ Frames: `stage` (movable and scalable with the base cube; 0.3 m per unit: plane 
 
 Semantics: `A` blue, `B` orange, **violet (accent) is always the solution set**: intersection points (two equations), the part of the equation's curve inside the inequality, the overlap of two regions. The discussion counts intersections of the two *boundary curves*; with an inequality the label says "boundary intersections". Critical values found by Newton are marked tangent; the others (a point leaving through the window, a domain edge) are shown with "≈".
 
-Controls: **handle** (yellow box on the k axis) = pinch or trigger/grip near it, hand height is k, snaps to critical values; thumbstick up/down moves k slowly; **base cube** moves the scene (second hand scales); **panel** = fingertip poke or ray + trigger (k −/+, sweep, previous/next example, next critical value, slice only, layers, recentre, touch the discussion bar to jump). On screen: drag the handle, orbit, wheel/pinch, Space / ← → (Shift = ×5) / C (Shift+C previous) / R.
+Controls: **handle** (yellow box on the k axis) = pinch or trigger/grip near it, hand height is k, snaps to critical values; thumbstick up/down moves k slowly; **base cube** moves the scene (second hand scales); **window** (kit/xr/window.js) = fingertip poke or ray + trigger; grab the header or the ink bar beneath to move it, two hands scale it. Tabs Slice (the slice plot, Sweep in accent, k −/+, the intersections), Discussion (the bar of k values: touch or drag to set k; Critical ▸, show/hide, back to the example's k; Sweep, k −/+), Relations (◀ example ▶, the two relations, Slice only, Layers, Recentre). On screen: drag the handle, orbit, wheel/pinch, Space / ← → (Shift = ×5) / C (Shift+C previous) / R.
 
 State is the URL hash (`#a=…&b=…&k0=…&k1=…&w=…&k=…&p=…`), also stored in `parameter-lab-xr.state`; a `hashchange` applies a pasted link.
 

@@ -354,3 +354,51 @@ test("window: the grab bar zone and its hot colour", () => {
   win.visible = false;
   assert.ok(!win.nearBar(bp), "a hidden window has no bar");
 });
+
+test("window: four tabs fit across the window; three keep the 320 px pitch", () => {
+  const mk = (n) => new XRW.XRWindow(THREE, {
+    makeCanvas: fakeCanvas, palette: () => PALETTE, icon: () => "", t: (k) => k, sound() {}, buzz() {}, items: [], sig: () => "", onPress: () => "tap", sources: [],
+    tabs: Array.from({ length: n }, (_, i) => ({ id: "t" + i, icon: "x", label: "T" + i })),
+  });
+  const three = mk(3).tabItems, four = mk(4).tabItems;
+  assert.deepEqual(three.map((t) => [t.x, t.w]), [[28, 324], [348, 324], [668, 324]]);
+  const last = four[3];
+  assert.equal(last.x + last.w, XRW.W - 28, "the fourth tab ends at the right margin");
+  assert.equal(four[1].x, four[0].x + four[0].w - 4, "neighbours share their border");
+});
+
+test("window: an area is pressed and dragged by a fingertip or a ray; one without onTouch is not pressable", () => {
+  const touches = [];
+  const { win, srcs } = makeWindow();
+  const area = { id: "plot", kind: "area", tab: "b", box: XRW.at(0, 2, 4, 164), draw() {}, onTouch: (px, py) => touches.push(Math.round(px)) };
+  const still = { id: "still", kind: "area", tab: "b", box: XRW.at(1, 1, 3), draw() {} };
+  win.items.push(area, still);
+  Object.assign(area, area.box);
+  Object.assign(still, still.box);
+  win.tab = "b";
+  assert.equal(win.itemAt((still.x + 50) / XRW.W, 1 - (still.y + 30) / XRW.H), null);
+  // fingertip: crossing starts the drag at the touched point, then it follows until 4 cm off the window
+  const s = srcs[0], y = area.y + 80;
+  for (const z of [0.1, 0.04, 0.01]) { s.tip.copy(onWin(win, 200, y, z)); win.handle(s); }
+  assert.equal(s.eng, "area");
+  assert.deepEqual(touches, [200]);
+  s.tip.copy(onWin(win, 300, y, 0.02));
+  assert.equal(win.handle(s).busy, true);
+  assert.equal(win.hover, "plot");
+  s.tip.copy(onWin(win, 2000, y, 0.02)); // beyond the window: kept inside the area
+  win.handle(s);
+  assert.deepEqual(touches, [200, 300, area.x + area.w]);
+  s.tip.copy(onWin(win, 300, y, 0.06));
+  win.handle(s);
+  assert.equal(s.eng, null, "let go 4 cm off the window");
+  // controller: trigger on the area, drag along the ray, release
+  const c = srcs[1];
+  c.kind = "controller";
+  const aim = (x) => { const p = onWin(win, x, y, 0); c.rayO.copy(p).add(new THREE.Vector3(0, 0, 0.5)); c.rayD.set(0, 0, -1); };
+  aim(400); c.down = true; c.prevDown = false; win.handle(c);
+  assert.equal(c.eng, "area");
+  aim(500); c.prevDown = true; win.handle(c);
+  c.down = false; win.handle(c);
+  assert.equal(c.eng, null);
+  assert.deepEqual(touches.slice(-2), [400, 500]);
+});

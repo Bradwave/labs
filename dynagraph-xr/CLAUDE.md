@@ -8,8 +8,8 @@ AR version (prototype, 2026-11-18) of the *Dynagraph* web app (`Bradwave/dynagra
 |---|---|
 | `js/expr.js` | copy of Composition Lab XR's parser (`compileFn(src, "x")` / `tryFn`; every function here uses `x`; no `eval` of user text). |
 | `js/dyna.js` | **pure** (global `Dyna`): axis views (`valToX`, `zoom`, `pan`, `setRange`, `ticks`), `chain` (x → f(x) → h(f(x))), `lines` (2→3 / 1→3 / both), `sampleXs`, `curve` (cartesian plots), `Trace`, link `toQuery`/`fromQuery`, colour palette. |
-| `js/app.js` | THREE scene, panel on a canvas (3 pages: main, axes, more), hand/controller input, desktop camera and Shift+drag/wheel on axes, state and links. Test hook `window.__app`. |
-| `js/grab.js` | copied from `parameter-lab-xr` (two-hand grab and scale of the stage). |
+| `js/app.js` | THREE scene, the description of its floating window (kit/xr/window.js: Sweep, Clear, Recentre on every tab; tabs Functions, Traces, Axes, More), hand/controller input, desktop camera and Shift+drag/wheel on axes, state and links. Test hook `window.__app`. |
+| `../kit/xr/` | shared XR code (DESIGN.md §17): grab (stage and window), hand joints, renderer flags and foveation, the floating window (`window.js`). |
 | `js/main.js`, `js/strings.js`, `css/app.css`, `index.html` | kit setup, strings, page. |
 
 Features of the web app that are in: draggable inputs of f and g, link inputs, composition axis with the three connection modes, per-function visibility / colour / trace (length) / sampling (density, exact interval, start, end), cartesian mode, axis zoom, pan and range, axis spacing, full labels, travelling pulse (the web app's "animations"). **Left out**: the JavaScript input box (no `eval` of user text, no keyboard in the headset), dark-mode toggle (kit theme), per-axis opacity sliders, renaming functions, install and GitHub buttons (kit).

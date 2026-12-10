@@ -102,6 +102,7 @@ export default {
     "x.space": "Curva nello spazio",
     "x.ball": "Impulso",
     "x.recenter": "Ricentra",
+    "tab.levels": "Livelli",
   },
   en: {
     "info.about": "Three planes, three graphs: f on the xy plane, g on the yz plane and g∘f on the xz plane. Your hand makes a number travel: from x to f(x) on the y axis, then to g(f(x)) on the z axis.",
@@ -203,5 +204,6 @@ export default {
     "x.space": "Curve in space",
     "x.ball": "Pulse",
     "x.recenter": "Recentre",
+    "tab.levels": "Levels",
   },
 };

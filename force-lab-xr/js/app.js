@@ -3,7 +3,10 @@
 // La fisica (physics.js), le piste (tracks.js), gli ingressi puri (input.js) e i pannelli (xrpanel.js) sono testati in Node; qui c'è la presentazione.
 // Riferimento: `stage` (il "palco") contiene pista, palla e zone in coordinate di pista (metri). L'utente può spostarlo, ruotarlo e
 // scalarlo per comodità: la fisica resta nelle coordinate del palco, quindi la difficoltà non cambia.
-/* global THREE, Physics, Tracks, Input, XRPanel, Grab, Pointer */
+/* global THREE, Physics, Tracks, Input, XRPanel, Pointer */
+import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
+import { HandJoints } from "../../kit/xr/hands.js";
+import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, getLang, setLang, onLang, onTheme, isDark, store } = kit;
@@ -46,7 +49,7 @@ export function startApp(kit) {
 
   // ---------- THREE ----------
   const view = $("view");
-  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
+  const renderer = new THREE.WebGLRenderer(rendererOptions({ canvas: $("cv"), antialias: true, alpha: true }));
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
   const scene = new THREE.Scene();
@@ -524,16 +527,17 @@ export function startApp(kit) {
     c.addEventListener("connected", (e) => { const s = SRC[i]; s.kind = e.data && e.data.hand ? "hand" : "controller"; s.gp = (e.data && e.data.gamepad) || null; s.handed = (e.data && e.data.handedness) || null; });
     c.addEventListener("disconnected", () => { const s = SRC[i]; if (s.eng !== "band") endEngagement(s); s.kind = null; s.gp = null; });
   });
-  const jointGeo = new THREE.SphereBufferGeometry(1, 8, 6), handMats = [new THREE.MeshBasicMaterial({ color: 0xf8fafc }), new THREE.MeshBasicMaterial({ color: 0xf8fafc })];
+  const handMats = [new THREE.MeshBasicMaterial({ color: 0xf8fafc }), new THREE.MeshBasicMaterial({ color: 0xf8fafc })];
+  const handJoints = hands.map((h, i) => new HandJoints(THREE, h, handMats[i])); // kit/xr: un InstancedMesh per mano
   const NEED = ["wrist", "thumb-tip", "index-finger-tip", "middle-finger-tip", "ring-finger-tip", "index-finger-metacarpal", "middle-finger-metacarpal", "pinky-finger-metacarpal"];
   const arr = (v) => [v.x, v.y, v.z];
   const _f = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3(), _m = new THREE.Matrix4();
   function readHand(s) {
     const J = hands[s.i].joints || {};
     for (const n of NEED) if (!J[n] || !J[n].visible) return false;
-    for (const k in J) { const jt = J[k]; if (!jt.userData.vis) { const m = new THREE.Mesh(jointGeo, handMats[s.i]); jt.add(m); jt.userData.vis = m; } jt.userData.vis.scale.setScalar(jt.jointRadius || 0.008); }
+    handJoints[s.i].update();
     const th = J["thumb-tip"].position, ix = J["index-finger-tip"].position;
-    s.pinch = Grab.pinchUpdate(s.pinch, th.distanceTo(ix)); s.near = th.distanceTo(ix) < 0.04;
+    s.pinch = pinchUpdate(s.pinch, th.distanceTo(ix)); s.near = th.distanceTo(ix) < 0.04;
     const j = { wrist: arr(J["wrist"].position), indexMeta: arr(J["index-finger-metacarpal"].position), pinkyMeta: arr(J["pinky-finger-metacarpal"].position), middleMeta: arr(J["middle-finger-metacarpal"].position),
       indexTip: arr(ix), middleTip: arr(J["middle-finger-tip"].position), ringTip: arr(J["ring-finger-tip"].position) };
     s.fist = Input.fist(j); s.open = Input.openHand(j); s.palmN = Input.palmNormal(j, s.handed); s.palmUpNow = s.palmN[1] > 0.75;
@@ -771,9 +775,12 @@ export function startApp(kit) {
     for (const v of zoneViews.values()) v.update(hoverHandle);
     if (built && built.knob) built.knob.scale.setScalar(SRC.some((s) => s.active && (s.eng === "stage" || (!s.eng && nearKnob(s.pos)))) ? 1.3 : 1);
     // pista: presa con una o due mani (GrabController)
-    grab.update(SRC.filter((s) => s.active).map((s) => ({ id: "s" + s.i, active: true, pinching: s.eng === "stage", pos: s.pos.clone(), quat: s.quat.clone() })), dt, () => stage);
+    for (let k = 0; k < SRC.length; k++) { stageSrc[k].active = SRC[k].active; stageSrc[k].pinching = SRC[k].eng === "stage"; }
+    grab.update(stageSrc, dt, pickStage);
   }
-  const grab = new Grab.GrabController(THREE, {});
+  // kit/xr: sorgenti persistenti (pos e quat sono quelli delle sorgenti, copiati dalla presa), nessuna allocazione per fotogramma
+  const grab = new GrabController(THREE, {});
+  const stageSrc = SRC.map((s) => ({ id: "s" + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat })), pickStage = () => stage;
   // Scorrimento orizzontale dell'indice davanti alla scheda della galleria (entro 6 cm dal piano): ≥ 8 cm in 0,4 s = pista successiva/precedente
   function swipeCard(s, x, y, z, p, now) {
     const L = p.layout, hw = L.W * L.MPP / 2 + 0.03, hh = L.H * L.MPP / 2 + 0.03;
@@ -1048,8 +1055,7 @@ export function startApp(kit) {
         [optP, galP, zoneP].forEach((p) => (p.mesh.visible = false)); miniPivot.visible = false;
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons(); placeCamera(); resize();
       });
-      await renderer.xr.setSession(sess);
-      const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
+      await startSession(renderer, sess); // kit/xr: anche la foveazione fissa (Quest)
       document.body.classList.add("inxr");
       applyPalette(mode === "immersive-ar" ? "light" : "dark");
       syncXrButtons();

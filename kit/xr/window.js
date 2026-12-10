@@ -4,7 +4,8 @@
 //   header   the lab's tile wordmark on the left, a live value and a sub-line on the right (grab it to move the window)
 //   tabs     up to 4, drawn like the kit tabs (closed ones on the page colour, the open one joined to the body with a
 //            folded corner)
-//   body     a 4-column grid of buttons, segmented pairs, labels and kit sliders (one accent button at most)
+//   body     a 4-column grid of buttons, segmented pairs, labels, kit sliders (one accent button at most) and areas
+//            the lab draws itself (plots); an area with onTouch is pressed and dragged like a slider
 //   footer   a status line on the left and one on the right
 //   bar      an ink grab bar under the window (one hand moves and turns it, two hands scale it), tile2 when a hand is near
 // Sliders have a raised accent cap 1.2 cm in front of the window and a value sticker while held; they are taken by
@@ -68,9 +69,10 @@ export class XRWindow {
   //   icon: (name) => the kit icon's SVG body (kit.icon), t: kit strings, sound: kit sound, buzz(src, k, ms)
   //   word: [[letter, role]] the wordmark tiles (role "k" ink, "a" accent, "b" tile2, "" card), tags: ["lab", "xr"]
   //   tabs: [{ id, icon, label }] (label is a string key), tab: the first open tab
-  //   items: [{ id, kind ("button" default, "seg", "label", "slider"), tab, show(), box, label, icon, on, off, focal,
+  //   items: [{ id, kind ("button" default, "seg", "label", "slider", "area"), tab, show(), box, label, icon, on, off, focal, color,
   //            tri (−1 ◀, 1 ▶), silent (the press clicks a page control that plays its own sound), slider: { lbl,
-  //            min, max, step, def, get, set, fmt } }] — label, icon, on, off may be functions
+  //            min, max, step, def, get, set, fmt }, and for kind "area": draw(c, box, api), onTouch(px, py, src)
+  //            (canvas pixels; called on the press and on every frame of the drag) }] — label, icon, on, off may be functions
   //   extra: [{ tab, draw(c, api), hit(px, py) → item | null }] — custom pieces (Attractor's map tiles)
   //   head: () => ({ value, sub }), foot: () => ({ left, right, rightColor })
   //   sig: () => a string that changes when anything the lab draws changes
@@ -91,16 +93,17 @@ export class XRWindow {
     this.PMH = (this.PM * H) / W;
     this.MPP = this.PM / W; // metres per canvas pixel
     const mk = opts.makeCanvas || (() => document.createElement("canvas"));
-    // tab items come first, so a tab wins over anything under it
+    // tab items come first, so a tab wins over anything under it; up to 3 at a 320 px pitch, 4 across the window
+    const pitch = this.tabs.length > 3 ? (W - 2 * L.pad - 4) / 4 : 320;
     this.tabItems = this.tabs.map((tb, i) => ({
       id: "tab:" + tb.id,
       kind: "tab",
       tabId: tb.id,
       ic: tb.icon,
       lbl: tb.label,
-      x: L.pad + i * 320,
+      x: L.pad + i * pitch,
       y: L.tabY,
-      w: 324,
+      w: pitch + 4,
       h: L.tabH,
     }));
     for (const it of this.items) if (it.box) Object.assign(it, it.box);
@@ -235,12 +238,13 @@ export class XRWindow {
     }
   }
 
-  // a button: o = { label, ic (a kit icon), on (ink), focal (accent with a shadow), off (dimmed), tri (◀ −1, ▶ 1) }
+  // a button: o = { label, ic (a kit icon), on (ink), focal (accent with a shadow), off (dimmed), tri (◀ −1, ▶ 1),
+  // color (a swatch: filled with that colour, dark text) }
   drawBtn(c, it, o) {
     const { C } = this.o.palette(),
       hov = !o.off && this.hover === it.id,
-      fill = o.focal ? C.accent : o.on ? C.ink : C.card,
-      fg = o.focal ? C.onaccent : o.on ? C.card : C.ink;
+      fill = o.color || (o.focal ? C.accent : o.on ? C.ink : C.card),
+      fg = o.color ? "#111" : o.focal ? C.onaccent : o.on ? C.card : C.ink;
     c.save();
     if (o.off) c.globalAlpha = 0.4;
     if (o.focal) {
@@ -323,7 +327,7 @@ export class XRWindow {
       c.lineTo(x + w - 1, y + FOLD);
       c.stroke();
     } else {
-      c.fillStyle = C.bg;
+      c.fillStyle = C.bg || C.scene;
       c.fillRect(x, y + 6, w, h - 10);
       // the bottom border is the body's top border
       const lw = hov ? 8 : 4;
@@ -331,16 +335,16 @@ export class XRWindow {
       c.lineWidth = lw;
       c.strokeRect(x + lw / 2, y + 6 + lw / 2, w - lw, h - 6 - lw);
     }
-    const fg = on ? C.ink : Slider.mix(C.ink, C.bg, 0.55);
+    const fg = on ? C.ink : Slider.mix(C.ink, C.bg || C.scene, 0.55);
     c.font = pfont(26);
     c.textBaseline = "middle";
     c.textAlign = "left";
-    const tw = c.measureText(label).width,
+    const tw = Math.min(c.measureText(label).width, w - (on ? FOLD : 0) - 70),
       x0 = x + (w - (on ? FOLD / 2 : 0) - (30 + 12 + tw)) / 2,
       cy = y + (on ? h / 2 : h / 2 + 4);
     Slider.drawIcon(c, this.o.icon(it.ic), x0, cy - 15, 30, fg);
     c.fillStyle = fg;
-    c.fillText(label, x0 + 42, cy + 1);
+    c.fillText(label, x0 + 42, cy + 1, tw);
     c.restore();
   }
 
@@ -354,7 +358,7 @@ export class XRWindow {
     c.strokeStyle = C.ink;
     c.lineWidth = 8;
     // the page colour behind the tabs (as on the 2D page: the tabs sit on top of the open card)
-    c.fillStyle = C.bg;
+    c.fillStyle = C.bg || C.scene;
     c.fillRect(0, 0, W, L.tabY + L.tabH);
     c.fillStyle = C.ink;
     c.fillRect(0, L.tabY + L.tabH - 4, W, 4);
@@ -367,7 +371,7 @@ export class XRWindow {
     c.textAlign = "right";
     c.fillStyle = C.ink;
     c.font = pfont(40);
-    if (hd.value) c.fillText(hd.value, W - L.pad, 58);
+    if (hd.value) c.fillText(hd.value, W - L.pad, 58, 600); // never over the wordmark
     c.fillStyle = dark ? C.muted : C.ink;
     c.font = pfont(21);
     if (hd.sub) c.fillText(hd.sub, W - L.pad, 86, 420);
@@ -390,6 +394,10 @@ export class XRWindow {
         });
         continue;
       }
+      if (it.kind === "area") {
+        it.draw(c, it, { C, dark, hover: this.hover === it.id, font: pfont, mix: Slider.mix });
+        continue;
+      }
       if (it.kind === "label") {
         // text in a thin frame, not a button
         c.strokeStyle = C.ink;
@@ -402,7 +410,7 @@ export class XRWindow {
         c.fillText(val(it.label) || "", it.x + 22, it.y + it.h / 2 + 1, it.w - 44);
         continue;
       }
-      this.drawBtn(c, it, { label: val(it.label), ic: val(it.icon), on: !!val(it.on), off: !!val(it.off), focal: !!it.focal, tri: it.tri });
+      this.drawBtn(c, it, { label: val(it.label), ic: val(it.icon), on: !!val(it.on), off: !!val(it.off), focal: !!it.focal, tri: it.tri, color: val(it.color) });
     }
     const api = { C, dark, hover: this.hover, font: pfont, mix: Slider.mix };
     for (const ex of this.extra) if (!ex.tab || ex.tab === this.tab) ex.draw(c, api);
@@ -528,7 +536,7 @@ export class XRWindow {
       py = (1 - v) * H;
     const inBox = (it) => px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h;
     for (const it of this.tabItems) if (inBox(it)) return it;
-    for (const it of this.items) if (it.kind !== "label" && this.shown(it) && inBox(it)) return it;
+    for (const it of this.items) if (it.kind !== "label" && !(it.kind === "area" && !it.onTouch) && this.shown(it) && inBox(it)) return it;
     for (const ex of this.extra) {
       if (ex.tab && ex.tab !== this.tab) continue;
       const h = ex.hit(px, py);
@@ -655,13 +663,40 @@ export class XRWindow {
     if (pinch ? !s.pinch : l.z > 0.04) this.slEnd(s);
     else this.slMove(s, l.x / this.PM + 0.5);
   }
+  // ---------- areas: a press starts a drag that follows the ray or the fingertip ----------
+  areaStart(s, it, hit) {
+    s.area = it;
+    s.eng = "area";
+    this.o.buzz(s, 0.3, 20);
+    it.onTouch(hit.u * W, (1 - hit.v) * H, s);
+  }
+  areaEnd(s) {
+    s.area = null;
+    s.eng = null;
+  }
+  // one frame of a source dragging in an area: a controller while the trigger is down, a fingertip within 4 cm
+  areaFollow(s, ray) {
+    const it = s.area;
+    if (s.kind === "controller") {
+      if (!s.down) return this.areaEnd(s);
+      if (ray) it.onTouch(ray.u * W, (1 - ray.v) * H, s);
+      return;
+    }
+    const l = this.local(s.tip);
+    if (s.pinch || l.z > 0.04) return this.areaEnd(s);
+    const px = (l.x / this.PM + 0.5) * W,
+      py = (0.5 - l.y / this.PMH) * H;
+    it.onTouch(Math.min(it.x + it.w, Math.max(it.x, px)), Math.min(it.y + it.h, Math.max(it.y, py)), s);
+  }
+
   // every source that stops being tracked
   release(s) {
     if (s.eng === "sl") this.slEnd(s);
+    if (s.eng === "area") this.areaEnd(s);
   }
   // when the session ends
   reset() {
-    for (const s of this.o.sources) s.sl = null;
+    for (const s of this.o.sources) s.sl = s.area = null;
     this.held = null;
     this.hover = null;
     this.group.visible = false;
@@ -674,6 +709,14 @@ export class XRWindow {
   // Presses: controller ray + trigger or grip (rising edge), a fingertip crossing the window (from 2.5 cm in front
   // to 1.5 cm), a pinch within 3 cm of a slider.
   handle(s) {
+    if (s.eng === "area") {
+      const ray = s.kind === "controller" ? this.rayHit(s.rayO, s.rayD) : null;
+      this.areaFollow(s, ray);
+      if (s.eng === "area") {
+        this.hover = s.area.id;
+        return { busy: true, hit: ray, it: null, rising: false };
+      }
+    }
     if (s.eng === "sl") {
       const ray = s.kind === "controller" ? this.rayHit(s.rayO, s.rayD) : null; // for the ray's length
       this.slFollow(s);
@@ -693,6 +736,7 @@ export class XRWindow {
     const rising = s.down && !s.prevDown;
     if (s.kind === "controller" && rising && it) {
       if (it.kind === "slider") this.slStart(s, it, hit.u, "ray");
+      else if (it.kind === "area") this.areaStart(s, it, hit);
       else {
         const cue = this.press(it, s);
         // the controller pulse like the kit's haptics: firmer for on, short for tap and page, none when off
@@ -704,6 +748,7 @@ export class XRWindow {
       const z = hit ? hit.z : 1;
       if (it && s.tipZ > 0.025 && z <= 0.015) {
         if (it.kind === "slider") this.slStart(s, it, hit.u, "poke");
+        else if (it.kind === "area") this.areaStart(s, it, hit);
         else this.press(it, s);
       }
       s.tipZ = hit ? z : 1;

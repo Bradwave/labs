@@ -4,10 +4,15 @@
 // Riferimento: `stage` (il "palco") contiene asse f, piano di avvolgimento, segnale avvolto, centro di massa e traccia, in unità di prototipo
 // (1 unità = `stage.scale` metri). X = f, Y = Im, Z = Re. L'utente può spostarlo e scalarlo (cubo alla base); l'interazione lavora in coordinate del palco,
 // quindi spostare o scalare non cambia il significato di f.
-/* global THREE, Fourier, Grab, RadioAudio */
+/* global THREE, Fourier, RadioAudio */
+import * as XRW from "../../kit/xr/window.js";
+import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
+import { HandJoints } from "../../kit/xr/hands.js";
+import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, onLang, onTheme, isDark, toast, fmtNum, store } = kit;
+  const sound = kit.sound || (() => {});
   const F = Fourier;
   const { TAU, FMAX, DF, NF, NS } = F;
   const $ = (id) => document.getElementById(id);
@@ -45,7 +50,7 @@ export function startApp(kit) {
 
   // ---------- THREE ----------
   const view = $("view");
-  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
+  const renderer = new THREE.WebGLRenderer(rendererOptions({ canvas: $("cv"), antialias: true, alpha: true }));
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
   const scene = new THREE.Scene();
@@ -382,22 +387,7 @@ export function startApp(kit) {
   function cycleKappa() { wheel.setKappa(KAPPAS[(KAPPAS.indexOf(wheel.kappa) + 1) % KAPPAS.length], S.f); syncDom(); }
   const ACT = { wind: () => { S.wind = S.wind ? 0 : 1; syncDom(); }, sweep: () => (S.input === "wheel" ? wheel.brake() : setPlaying(!S.playing)), input: cycleInput, aux: () => (S.input === "wheel" ? cycleKappa() : cycleSound()), sound: cycleSound, more: () => { S.page = 1; pSig = ""; }, back: () => { S.page = 0; pSig = ""; }, walk: advToggle("walk"), phase: advToggle("phase"), shadows: advToggle("shadows"), epi: advToggle("epi"), plot: cyclePlot, kappa: cycleKappa, reset: () => resetAll(false), preset: cyclePreset, ghost: toggle("ghost"), plane: toggle("plane"), ring: toggle("ring"), recenter: () => placeFromHead() };
 
-  // ---------- pannello flottante (canvas → texture) ----------
-  const PW = 1024, PH = 640, PM = 0.7, PMH = PM * PH / PW; // px, px, larghezza e altezza in metri
-  const pcv = document.createElement("canvas"); pcv.width = PW; pcv.height = PH;
-  const ptex = new THREE.CanvasTexture(pcv); ptex.anisotropy = 4;
-  const panel = new THREE.Group(); panel.rotation.order = "YXZ"; panel.visible = false; scene.add(panel);
-  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex })); // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
-  const pshadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
-  pshadow.position.set(0.008, -0.008, -0.004);
-  panel.add(pshadow, pmesh);
-  // due pagine di pulsanti: la principale e le opzioni avanzate
-  const PAGES = [["sweep", "reset", "preset", "wind", "ghost", "input", "aux", "more"], ["walk", "phase", "shadows", "epi", "plot", "sound", "recenter", "back"]];
-  const BY = 552, BW = 118, BH = 72;
-  const plotBox = { x: 24, y: 262, w: 976, h: 210 };
-  const pageItems = PAGES.map((ids) => ids.map((id, i) => ({ id, x: 18 + i * 124, y: BY, w: BW, h: BH })).concat([{ id: "plot-spectrum", ...plotBox }]));
-  const itemsNow = () => pageItems[S.page];
-  let pSig = "", pHover = null;
+  // ---------- finestra flottante (kit/xr/window.js) ----------
   const pfont = (n) => FONT.replace("{n}", n);
   const NUMC = (x, d) => fmtNum(x, d);
 
@@ -467,84 +457,95 @@ export function startApp(kit) {
     c.globalAlpha = 1; c.setLineDash([]);
     c.strokeStyle = C.ink; c.lineWidth = 3 * k; c.beginPath(); c.moveTo(PX(S.f), b.y + 30 * k); c.lineTo(PX(S.f), b.y + b.h - 4 * k); c.stroke();
   }
-  function btnLabel(id) {
-    const w = S.input === "wheel";
-    switch (id) {
-      case "sweep": return t(w ? "x.brake" : S.playing ? "x.pause" : "x.sweep");
-      case "preset": return t("preset." + S.preset);
-      case "wind": return t(S.wind ? "x.unwind" : "x.wind");
-      case "input": return t("in." + S.input);
-      case "aux": return w ? "κ ×" + wheel.kappa : "♪ " + t("snd." + S.sound);
-      case "sound": return "♪ " + t("snd." + S.sound);
-      case "plot": return t("xp." + S.adv.plot);
-      default: return t("x." + id);
-    }
-  }
-  const btnOn = (id) => (id === "ghost" && S.ghost) || (id === "wind" && S.wind) || (id === "sweep" && S.playing) || (id === "input" && S.input !== "direct") || (id === "sound" && S.sound !== "off") || (id === "aux" && S.input !== "wheel" && S.sound !== "off") || (S.adv[id] === true);
-  function drawPanel() {
-    const c = pcv.getContext("2d");
-    c.clearRect(0, 0, PW, PH);
-    c.fillStyle = C.card; c.fillRect(0, 0, PW, PH);
-    c.strokeStyle = C.ink; c.lineWidth = 8; c.strokeRect(4, 4, PW - 8, PH - 8);
-    c.textBaseline = "alphabetic";
-    c.fillStyle = C.ink; c.textAlign = "left"; c.font = pfont(34); c.fillText(t("x.title") + " XR", 28, 62);
-    c.textAlign = "right"; c.font = pfont(46); c.fillStyle = C.accent;
-    c.fillText(`f = ${NUMC(S.f, 2)} Hz`, PW - 28, 64);
-    plotLeft(c, 24, 100, 470, 140, 1);
+  // Re c, Im c, |c| accanto al grafico del segnale
+  function drawCoef(c, b) {
     const cc = M.com(S.f), rows = [["Re c", cc[0], C.re], ["Im c", cc[1], C.im], ["|c|", Math.hypot(cc[0], cc[1]), C.com]];
+    c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3);
     rows.forEach((r, i) => {
-      const y = 132 + i * 44;
-      c.fillStyle = r[2]; c.fillRect(530, y - 24, 22, 22); c.strokeStyle = C.ink; c.lineWidth = 2; c.strokeRect(530, y - 24, 22, 22);
-      c.fillStyle = C.ink; c.textAlign = "left"; c.font = pfont(30); c.fillText(r[0], 566, y);
-      c.textAlign = "right"; c.font = pfont(34); c.fillText(NUMC(r[1], 3), 790, y);
+      const y = b.y + 46 + i * 46;
+      c.fillStyle = r[2]; c.fillRect(b.x + 16, y - 20, 20, 20); c.strokeStyle = C.ink; c.lineWidth = 2; c.strokeRect(b.x + 16, y - 20, 20, 20);
+      c.fillStyle = C.ink; c.textAlign = "left"; c.font = pfont(22); c.fillText(r[0], b.x + 46, y);
+      c.textAlign = "right"; c.font = pfont(24); c.fillText(NUMC(r[1], 3), b.x + b.w - 14, y);
     });
-    c.textAlign = "left"; c.font = pfont(22); c.fillStyle = C.muted; c.fillText(`${NUMC(S.f * F.T, 2)} ${t("x.turns")}`, 810, 132);
-    if (S.input === "wheel") c.fillText(`ω = ${NUMC(wheel.w, 2)} ${t("x.rps")}`, 810, 176);
-    else if (S.sound !== "off") c.fillText("♪ " + t("snd." + S.sound), 810, 176);
-    plotSpectrum(c, plotBox, 1);
-    for (const it of itemsNow()) {
-      if (it.id === "plot-spectrum") continue;
-      const on = btnOn(it.id);
-      const primary = it.id === "sweep" || it.id === "more" || it.id === "back", hov = pHover === it.id, dim = false;
-      c.fillStyle = primary || on ? C.accent : C.card; c.fillRect(it.x, it.y, it.w, it.h);
-      if (hov) { c.fillStyle = "rgba(255,255,255,0.22)"; c.fillRect(it.x, it.y, it.w, it.h); }
-      c.strokeStyle = C.ink; c.lineWidth = hov ? 7 : 4; c.strokeRect(it.x, it.y, it.w, it.h);
-      c.globalAlpha = dim ? 0.45 : 1;
-      c.fillStyle = primary || on ? C.onaccent : C.ink; c.textAlign = "center";
-      // etichetta su una riga se ci sta, altrimenti su due righe (font più piccolo)
-      const lab = btnLabel(it.id); c.font = pfont(20);
-      if (c.measureText(lab).width <= it.w - 10) c.fillText(lab, it.x + it.w / 2, it.y + it.h / 2 + 8);
-      else {
-        const words = lab.split(" "), h = Math.ceil(words.length / 2), l1 = words.slice(0, h).join(" "), l2 = words.slice(h).join(" ");
-        c.font = pfont(17); if (Math.max(c.measureText(l1).width, c.measureText(l2).width) > it.w - 8) c.font = pfont(14);
-        c.fillText(l1, it.x + it.w / 2, it.y + it.h / 2 - 4, it.w - 8); c.fillText(l2 || "", it.x + it.w / 2, it.y + it.h / 2 + 18, it.w - 8);
-      }
-      c.globalAlpha = 1;
-    }
-    if (MONITOR) { c.font = pfont(16); c.fillStyle = C.muted; c.textAlign = "left"; monLines().forEach((l, i) => c.fillText(l, 24 + i * 480, 540)); }
-    ptex.needsUpdate = true;
   }
-  function panelSig() { return [S.f.toFixed(3), S.playing, S.ghost, S.plane, S.preset, S.input, S.sound, S.page, JSON.stringify(S.adv), S.wind, S.u.toFixed(2), wheel.kappa, wheel.w.toFixed(2), Math.round(M.coverage() * 200), palName, t("x.sweep"), pHover, MONITOR ? Math.floor(performance.now() / 300) : 0].join("|"); }
-  function itemAt(u, v) { // u, v ∈ [0,1] sul pannello (v verso l'alto)
-    const px = u * PW, py = (1 - v) * PH;
-    return itemsNow().find((it) => px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h) || null;
+  // i grafici scrivono con la linea di base alfabetica (il kit disegna i pulsanti con "middle")
+  const onCanvas = (fn) => (c, b) => { c.save(); c.textBaseline = "alphabetic"; fn(c, b); c.restore(); };
+  // f dal punto toccato sullo spettro (stessi margini di plotSpectrum)
+  const plotFx = (b, px) => clamp((px - (b.x + 40)) / (b.w - 56) * FMAX, 0, FMAX);
+  const winPal = { C, name: palName };
+  const XL = XRW.L, isInput = (m) => () => S.input === m;
+  const items = [
+    // su ogni scheda: Spazza (l'unico pulsante in accento), Avvolgi, Azzera
+    { id: "sweep", focal: true, box: XRW.at(0, 0, 2), label: () => t(S.input === "wheel" ? "x.brake" : S.playing ? "x.pause" : "x.sweep"), icon: () => (S.input === "wheel" ? "still" : S.playing ? "pause" : "play") },
+    { id: "wind", box: XRW.at(2, 0), label: () => t(S.wind ? "x.unwind" : "x.wind"), icon: "waves", on: () => !!S.wind },
+    { id: "reset", box: XRW.at(3, 0), label: () => t("x.reset"), icon: "reset" },
+    // Spettro: c(f) esplorato; toccarlo o trascinarci il dito sceglie f
+    { id: "spectrum", kind: "area", tab: "spectrum", box: XRW.at(0, 1, 4, 2 * XL.rowH + XL.bh), draw: onCanvas((c, b) => plotSpectrum(c, b, 1)),
+      onTouch: (px) => { S.playing = false; setF(plotFx(items[3], px)); } },
+    // Segnale: il grafico scelto, i coefficienti, esempio e tipo di grafico
+    { id: "plotL", kind: "area", tab: "signal", box: XRW.at(0, 1, 3, XL.rowH + XL.bh), draw: onCanvas((c, b) => plotLeft(c, b.x, b.y, b.w, b.h, 1)) },
+    { id: "coef", kind: "area", tab: "signal", box: XRW.at(3, 1, 1, XL.rowH + XL.bh), draw: onCanvas(drawCoef) },
+    { id: "preset", tab: "signal", box: XRW.at(0, 3, 2), label: () => t("preset." + S.preset), icon: "waves" },
+    { id: "plot", tab: "signal", box: XRW.at(2, 3, 2), label: () => t("xp." + S.adv.plot), icon: "chart" },
+    // Ingresso: diretto, ruota, radio (κ per la ruota, manopola per il diretto); il suono
+    { id: "in:direct", tab: "input", box: XRW.at(0, 1), label: () => t("in.direct"), on: isInput("direct") },
+    { id: "in:wheel", tab: "input", box: XRW.at(1, 1), label: () => t("in.wheel"), on: isInput("wheel") },
+    { id: "in:radio", tab: "input", box: XRW.at(2, 1), label: () => t("in.radio"), on: isInput("radio") },
+    { id: "kappa", tab: "input", show: isInput("wheel"), box: XRW.at(3, 1), label: () => "κ ×" + wheel.kappa },
+    { id: "ring", tab: "input", show: isInput("direct"), box: XRW.at(3, 1), label: () => t("x.ring"), on: () => S.ring },
+    ...SOUNDS.map((m, i) => ({ id: "snd:" + m, tab: "input", box: XRW.at(i, 2), label: () => t("snd." + m), icon: m === "off" ? "mute" : "sound", on: () => S.sound === m })),
+    // Vista: curva intera, piano, le viste avanzate, ricentra
+    { id: "ghost", tab: "view", box: XRW.at(0, 1), label: () => t("x.ghost"), on: () => S.ghost },
+    { id: "plane", tab: "view", box: XRW.at(1, 1), label: () => t("x.plane"), on: () => S.plane },
+    { id: "walk", tab: "view", box: XRW.at(2, 1), label: () => t("x.walk"), on: () => S.adv.walk },
+    { id: "phase", tab: "view", box: XRW.at(3, 1), label: () => t("x.phase"), on: () => S.adv.phase },
+    { id: "shadows", tab: "view", box: XRW.at(0, 2), label: () => t("x.shadows"), on: () => S.adv.shadows },
+    { id: "epi", tab: "view", box: XRW.at(1, 2), label: () => t("x.epi"), on: () => S.adv.epi },
+    { id: "recenter", tab: "view", box: XRW.at(3, 2), label: () => t("x.recenter") },
+  ];
+  // un pulsante premuto: il suono del kit che la pagina farebbe (on/off per gli interruttori)
+  function runPanelItem(it) {
+    const id = it.id;
+    if (id.startsWith("in:")) { setInput(id.slice(3)); return "on"; }
+    if (id.startsWith("snd:")) { setSound(id.slice(4)); return S.sound === "off" ? "off" : "on"; }
+    ACT[id]();
+    if (id === "wind") return S.wind ? "on" : "off";
+    if (id === "ghost" || id === "plane" || id === "ring") return S[id] ? "on" : "off";
+    if (id in S.adv && typeof S.adv[id] === "boolean") return S.adv[id] ? "on" : "off";
+    return "tap";
   }
-  function plotF(u) { const b = plotBox, px = u * PW; return clamp((px - (b.x + 40)) / (b.w - 56) * FMAX, 0, FMAX); }
-  function runItem(it, u) { if (it.id === "plot-spectrum") { S.playing = false; setF(plotF(u)); } else ACT[it.id](); }
-  // raggio (controller) contro il pannello; restituisce {u, v, d} o null
-  const _rc = new THREE.Raycaster(), _pl = new THREE.Vector3();
-  function rayPanel(o, d) {
-    if (!panel.visible) return null;
-    _rc.set(o, d); _rc.far = 3;
-    const h = _rc.intersectObject(pmesh)[0];
-    return h && h.uv ? { u: h.uv.x, v: h.uv.y, d: h.distance } : null;
-  }
-  function tipPanel(p) { // punta del dito: in coordinate del pannello
-    if (!panel.visible) return null;
-    _pl.copy(p); pmesh.worldToLocal(_pl);
-    if (Math.abs(_pl.x) > PM / 2 || Math.abs(_pl.y) > PMH / 2) return null;
-    return { u: _pl.x / PM + 0.5, v: _pl.y / PMH + 0.5, z: _pl.z };
-  }
+  // marchio a tessere (come h1.word in index.html: f o u r i e r + lab + xr)
+  const WORD = [["f", "k"], ["o", ""], ["u", "a"], ["r", ""], ["i", "b"], ["e", ""], ["r", "a"]];
+  const win = new XRW.XRWindow(THREE, {
+    palette: () => winPal,
+    icon: kit.icon,
+    t,
+    sound,
+    buzz: (s, k, ms) => buzz(s, k, ms),
+    reduceMotion: () => reduceMotion,
+    word: WORD,
+    tabs: [
+      { id: "spectrum", icon: "chart", label: "tab.spectrum" },
+      { id: "signal", icon: "waves", label: "tab.signal" },
+      { id: "input", icon: "haptic", label: "tab.input" },
+      { id: "view", icon: "layers", label: "tab.view" },
+    ],
+    items,
+    head: () => {
+      const cc = M.com(S.f);
+      return { value: `f = ${NUMC(S.f, 2)} Hz`, sub: `|c| = ${NUMC(Math.hypot(cc[0], cc[1]), 3)} · ${NUMC(S.f * F.T, 2)} ${t("x.turns")}` };
+    },
+    foot: () => ({
+      left: MONITOR ? monLines().join("  ") : t("preset." + S.preset),
+      right: S.input === "wheel" ? `ω = ${NUMC(wheel.w, 2)} ${t("x.rps")}` : S.sound !== "off" ? "♪ " + t("snd." + S.sound) : t("in." + S.input),
+    }),
+    sig: () => [S.f.toFixed(3), S.playing, S.ghost, S.plane, S.ring, S.preset, S.input, S.sound, JSON.stringify(S.adv), S.wind, S.u.toFixed(2), wheel.kappa, wheel.w.toFixed(2),
+      Math.round(M.coverage() * 200), t("x.sweep"), MONITOR ? Math.floor(performance.now() / 300) : 0].join("|"),
+    onPress: (it) => runPanelItem(it),
+    get sources() { return SRC; },
+  });
+  const panel = win.group;
+  scene.add(panel);
 
   // ---------- sorgenti XR: controller e mani ----------
   const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
@@ -560,7 +561,8 @@ export function startApp(kit) {
     ctrls[i].addEventListener("connected", (e) => { const s = SRC[i]; s.kind = e.data && e.data.hand ? "hand" : "controller"; s.gp = (e.data && e.data.gamepad) || null; s.handed = (e.data && e.data.handedness) || null; });
     ctrls[i].addEventListener("disconnected", () => { const s = SRC[i]; if (s.eng === "wheel") wheel.release(); s.kind = null; s.gp = null; s.eng = null; s.active = false; });
   });
-  const jointGeo = new THREE.SphereBufferGeometry(1, 8, 6), jointMat = new THREE.MeshBasicMaterial({ color: 0xfbebd3 });
+  const jointMat = new THREE.MeshBasicMaterial({ color: 0xfbebd3 });
+  const handJoints = hands.map((h) => new HandJoints(THREE, h, jointMat)); // kit/xr: un InstancedMesh per mano
   const _hf = new THREE.Vector3(), _hs = new THREE.Vector3(), _hu = new THREE.Vector3(), _hm = new THREE.Matrix4();
   function readSource(s) {
     s.active = false; s.prevDown = s.down; s.down = false;
@@ -568,8 +570,8 @@ export function startApp(kit) {
       const J = hands[s.i].joints || {};
       const th = J["thumb-tip"], ix = J["index-finger-tip"];
       if (!th || !ix || !th.visible || !ix.visible) return;
-      for (const k in J) { const jt = J[k]; if (!jt.userData.vis) { const m = new THREE.Mesh(jointGeo, jointMat); jt.add(m); jt.userData.vis = m; } jt.userData.vis.scale.setScalar(jt.jointRadius || 0.008); }
-      s.pinch = Grab.pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
+      handJoints[s.i].update();
+      s.pinch = pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
       s.tip.copy(ix.position); s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
       const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
       if (wr && mm && im && pm && wr.visible && mm.visible && im.visible && pm.visible) {
@@ -611,44 +613,38 @@ export function startApp(kit) {
     return best;
   }
   const localOf = (w) => stage.worldToLocal(_l.copy(w));
-  const grab = new Grab.GrabController(THREE, {});
+  // prese: il palco (cubo-base) e la finestra (barra o intestazione); sorgenti persistenti, nessuna allocazione per fotogramma
+  const grab = new GrabController(THREE, {}), panelGrab = new GrabController(THREE, {});
+  const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
+  const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), pickStage = () => stage, pickPanel = () => panel;
   let near = {};
   function xrInput(now, dt) {
     if (!ui.placed) placeFromHead();
     SRC.forEach(readSource);
     near = {};
-    pHover = null;
+    win.hover = null;
+    let nearBar = false;
     for (const s of SRC) {
       rays[s.i].visible = s.active && s.kind === "controller";
-      if (!s.active) { s.eng = null; continue; }
-      // pannello: raggio (controller) o punta del dito (mani)
-      let hit = null;
-      if (s.kind === "controller") { const h = rayPanel(s.rayO, s.rayD); if (h) { hit = h; rays[s.i].scale.z = h.d / 1.2; } else rays[s.i].scale.z = 1; }
-      else if (s.kind === "hand" && !s.pinch) { const h = tipPanel(s.tip); if (h && h.z > -0.02 && h.z < 0.08) hit = h; }
-      const it = hit ? itemAt(hit.u, hit.v) : null;
-      if (it) pHover = it.id;
-      const rising = s.down && !s.prevDown;
-      // clic sul pannello: grilletto del controller con il raggio sul pannello; dito che attraversa il piano
-      if (s.kind === "controller" && rising && it) { runItem(it, hit.u); buzz(s, 0.4, 30); if (it.id === "plot-spectrum") s.eng = "plot"; else s.eng = "ui"; }
-      if (s.kind === "hand") {
-        const z = hit ? hit.z : 1;
-        if (it && s.tipZ > 0.025 && z <= 0.015) { runItem(it, hit.u); }
-        s.tipZ = hit ? z : 1;
-        if (it && it.id === "plot-spectrum" && z < 0.02) { S.playing = false; setF(plotF(hit.u)); }
-      }
-      if (s.kind === "controller" && s.eng === "plot" && s.down && hit) { S.playing = false; setF(plotF(hit.u)); }
-      // afferrare maniglia, perlina o base
+      if (!s.active) { win.release(s); s.eng = null; continue; }
+      // finestra flottante (kit/xr/window.js): raggio, dito, trascinamento sullo spettro, suoni
+      const r = win.handle(s);
+      if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
+      if (r.busy) continue;
+      const hit = r.hit, it = r.it, rising = r.rising;
+      // afferrare la finestra (barra sotto o intestazione), maniglia, perlina o base
       if (rising && !s.eng) {
         const id = nearest(s.pos);
-        if (id) {
+        if (win.nearBar(s.pos) || (hit && !it && win.inHead(hit))) { s.eng = "panel"; buzz(s, 0.45, 35); }
+        else if (id) {
           s.eng = id; if (id === "handle") { S.playing = false; s.off = localOf(s.pos).x - S.f * KX; }
           if (id === "bead") { S.playing = false; const l = localOf(s.pos); s.prevAng = F.knobAngle(l.z, l.y); }
           if (id === "wheel") { S.playing = false; const l = localOf(s.pos); s.prevAng = F.knobAngle(l.z, l.y); }
           if (id === "radio") { S.playing = false; const l = localOf(s.pos); s.prevAng = F.dialAngle(l.x - RD.x, l.y - RD.y); s.detent = Math.floor(S.f * 4); s.tBuzz = 0; }
           buzz(s, 0.5, 40);
-        } else if (SRC.some((o) => o !== s && o.eng === "base")) s.eng = "base"; // la seconda mano scala la scena
+        } else { const o = SRC.find((o) => o !== s && (o.eng === "base" || o.eng === "panel")); if (o) s.eng = o.eng; } // la seconda mano scala la scena o la finestra
       }
-      if (!s.down) { if (s.eng === "wheel") wheel.release(); s.eng = null; }
+      if (!s.down && s.eng !== "area") { if (s.eng === "wheel") wheel.release(); s.eng = null; } // il dito che trascina sullo spettro non pizzica
       if (s.eng === "wheel") { const l = localOf(s.pos), a = F.knobAngle(l.z, l.y); if (Math.hypot(l.z, l.y) > 0.05) { wheel.drive(F.crankDelta(s.prevAng, a), dt); s.prevAng = a; } }
       if (s.eng === "radio") { // manopola di sintonia: 8 Hz per giro; scatti ogni 0,25 Hz, e un ronzio proporzionale a |c| (si sente la risonanza)
         const l = localOf(s.pos), dx = l.x - RD.x, dy = l.y - RD.y;
@@ -664,10 +660,17 @@ export function startApp(kit) {
         const l = localOf(s.pos), a = F.knobAngle(l.z, l.y);
         if (Math.hypot(l.z, l.y) > 0.05) { setF(S.f + F.crankDelta(s.prevAng, a)); s.prevAng = a; }
       }
-      if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; }
-      if (s.eng) near[s.eng] = true;
+      if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; else if (win.nearBar(s.pos)) nearBar = true; }
+      if (s.eng === "panel") nearBar = true;
+      else if (s.eng) near[s.eng] = true;
     }
-    grab.update(SRC.map((s) => ({ id: "s" + s.i, active: s.active, pinching: s.eng === "base", pos: s.pos.clone(), quat: s.quat.clone() })), dt, () => stage);
+    for (let k = 0; k < SRC.length; k++) {
+      stageSrc[k].active = panelSrc[k].active = SRC[k].active;
+      stageSrc[k].pinching = SRC[k].eng === "base"; panelSrc[k].pinching = SRC[k].eng === "panel";
+    }
+    grab.update(stageSrc, dt, pickStage);
+    panelGrab.update(panelSrc, dt, pickPanel);
+    win.setBarHot(nearBar);
     wRim.scale.setScalar(near.wheel ? 1.25 : 1); knob.scale.setScalar(near.radio ? 1.2 : 1); handle.scale.setScalar(near.handle ? 1.3 : 1); bead.scale.setScalar(near.bead ? 0.11 : 0.085); baseBox.scale.setScalar(near.base ? 1.3 : 1);
   }
 
@@ -683,9 +686,9 @@ export function startApp(kit) {
     const s = stage.scale.x, hy = Math.max(1.0, hp.y);
     stage.rotation.set(0, th, 0);
     stage.position.copy(hp).addScaledVector(d, 0.95).addScaledVector(right, -FMAX * KX * s / 2); stage.position.y = hy - 0.12;
-    panel.rotation.set(-0.6, th, 0);
+    panel.rotation.set(-0.6, th, 0); panel.scale.setScalar(1);
     panel.position.copy(hp).addScaledVector(d, 0.55); panel.position.y = Math.max(0.55, hy - 0.5);
-    ui.placed = true; pSig = "";
+    ui.placed = true; win.invalidate();
   }
 
   // ---------- sessioni WebXR ----------
@@ -715,15 +718,14 @@ export function startApp(kit) {
       const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
       xrSession = sess; ui.xr = mode; ui.placed = false;
       sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); panel.visible = false; rays.forEach((r) => (r.visible = false));
+        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
         stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.5, 1.2, -0.9); camPlace(); resize(); syncDom();
       });
-      await renderer.xr.setSession(sess);
-      const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
+      await startSession(renderer, sess); // kit/xr: anche la foveazione fissa (Quest)
       document.body.classList.add("inxr");
       applyPalette("dark"); // scuro nel visore: le tinte chiare si vedono sia nel nero della VR sia nel passthrough
-      panel.visible = true; pSig = "";
+      win.visible = true;
       syncXrButtons();
     } catch (err) { xrSession = null; ui.xr = null; syncXrButtons(); note.textContent = t("xrfail", { msg: err.message }); }
   }
@@ -739,7 +741,8 @@ export function startApp(kit) {
     const vr = ui.xr === "immersive-vr", ar = ui.xr === "immersive-ar";
     scene.background = ar ? null : new THREE.Color(C.scene);
     floor.visible = vr;
-    labels.forEach((l) => l.redraw()); paintWound(); traceDirty = true; pSig = ""; dSig = "";
+    labels.forEach((l) => l.redraw()); paintWound(); traceDirty = true; dSig = "";
+    winPal.C = C; winPal.name = name; win.paint();
   }
 
   // ---------- schermo: camera orbitale, trascinamento della maniglia, tastiera ----------
@@ -854,8 +857,7 @@ export function startApp(kit) {
   for (const [id, k] of [["tgGhost", "ghost"], ["tgPlane", "plane"], ["tgRing", "ring"]]) $(id).addEventListener("click", ACT[k]);
   function syncDom() {
     sndLabel.set(S.sound === "off" ? "" : "♪ " + t("snd." + S.sound)); // etichetta 3D: serve anche nel visore
-    if (ui.xr) return; // nel visore: niente scritture nel DOM (si risincronizza all'uscita); il pannello si accorge da solo dei cambi (panelSig), senza azzerare pSig che salterebbe il ritmo di 1 disegno ogni 3 fotogrammi
-    pSig = "";
+    if (ui.xr) return; // nel visore: niente scritture nel DOM (si risincronizza all'uscita); la finestra si accorge da solo dei cambi (sig), senza ridisegni forzati che salterebbero il ritmo di 1 disegno ogni 3 fotogrammi
     if (+fR.value !== S.f) fR.value = S.f;
     $("fL").textContent = `${fmtNum(S.f, 2, "Hz")} · ${fmtNum(S.f * F.T, 2)} ${t("x.turns")}`;
     const cc = M.com(S.f);
@@ -876,9 +878,9 @@ export function startApp(kit) {
     dSig = "";
     const e = Math.round(M.coverage() * 100); $("expBar").style.width = e + "%"; $("expTxt").textContent = e + "%";
   }
-  onLang(() => { syncDom(); syncXrButtons(); pSig = ""; dSig = ""; });
+  onLang(() => { syncDom(); syncXrButtons(); win.invalidate(); dSig = ""; });
   onTheme((dark) => { if (!ui.xr) applyPalette(dark ? "dark" : "light"); });
-  if (document.fonts && document.fonts.load) document.fonts.load(pfont(30)).then(() => { labels.forEach((l) => l.redraw()); pSig = ""; }).catch(() => {});
+  if (document.fonts && document.fonts.load) document.fonts.load(pfont(30)).then(() => { labels.forEach((l) => l.redraw()); win.invalidate(); }).catch(() => {});
 
   // ---------- grafici nella pagina (gli stessi del pannello) ----------
   const sigcv = $("sigcv"), gcv = $("gcv");
@@ -923,7 +925,7 @@ export function startApp(kit) {
     safe("epi", () => updateEpi(dt));
     if (audio && audio.ready) audio.update(S.sound, S.f, clamp(magNow / Math.max(0.05, M.cMaxAll), 0, 1));
     if (presenting) {
-      safe("panel", () => { const sg = panelSig(); if (sg !== pSig && (frameN % 3 === 0 || pSig === "")) { pSig = sg; drawPanel(); } });
+      safe("panel", () => win.frame(now, frameN));
     }
     if (!presenting) safe("desk", drawDesk);
     renderer.render(scene, camera);
@@ -933,6 +935,6 @@ export function startApp(kit) {
   M.setPreset("one"); buildGhost(); phs = M.phasors(4); paintWound();
   applyPalette(palName);
   Rcur = M.R; camPlace(); resize(); syncDom(); updateStage();
-  window.__app = { wheel, setInput, setSound, audio: () => audio, phs: () => phs, THREE, scene, camera, renderer, stage, M, S, ui, SRC, ACT, panel, items: itemsNow, ctrls, grips, hands, xrInput, setF, placeFromHead, drawPanel, rayPanel, tipPanel, itemAt };
+  window.__app = { wheel, setInput, setSound, audio: () => audio, phs: () => phs, THREE, scene, camera, renderer, stage, M, S, ui, SRC, ACT, panel, win, items, ctrls, grips, hands, xrInput, setF, placeFromHead, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v) };
   return { reset: () => resetAll(true), csv };
 }

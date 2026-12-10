@@ -5,10 +5,15 @@
 //   x a destra, y in alto, z verso chi guarda. Gli assi sono orizzontali e paralleli: IN (in alto), OUT, COMP (in basso).
 //   Un valore v di un asse sta a X = (v − centro)/mezza ampiezza · R (Dyna.valToX).
 // L'interazione lavora in coordinate del palco (stage.worldToLocal): spostare o scalare il palco non cambia il significato di x.
-/* global THREE, Expr, Dyna, Grab */
+/* global THREE, Expr, Dyna */
+import * as XRW from "../../kit/xr/window.js";
+import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
+import { HandJoints } from "../../kit/xr/hands.js";
+import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, onLang, onTheme, isDark, toast, fmtNum, parseNum, store } = kit;
+  const sound = kit.sound || (() => {});
   const $ = (id) => document.getElementById(id);
   const MONITOR = /[?&]monitor=1/.test(location.search);
   const R = Dyna.R, clamp = Dyna.clamp;
@@ -44,7 +49,7 @@ export function startApp(kit) {
 
   // ---------- THREE ----------
   const view = $("view");
-  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
+  const renderer = new THREE.WebGLRenderer(rendererOptions({ canvas: $("cv"), antialias: true, alpha: true }));
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
   const scene = new THREE.Scene();
@@ -286,7 +291,8 @@ export function startApp(kit) {
     return c;
   }
   function update() { dirty = true; }
-  function flush() { if (curvesDirty) { curvesDirty = false; buildCart(); } if (dirty) { const c = draw(); syncReadout(c); } }
+  let chainNow = {}; // gli ultimi valori x → f(x), g(x) (e h), per l'intestazione della finestra
+  function flush() { if (curvesDirty) { curvesDirty = false; buildCart(); } if (dirty) { const c = draw(); chainNow = c || {}; syncReadout(c); } }
 
   // ---------- impulso che viaggia: un numero corre lungo le linee, dall'ingresso all'uscita (facoltativo) ----------
   const beads = {};
@@ -331,24 +337,23 @@ export function startApp(kit) {
   function zoomAxis(k, f) { setView(AXN[k], Dyna.zoom(S.view[AXN[k]], f)); }
   function panAxis(k, dX) { setView(AXN[k], Dyna.pan(S.view[AXN[k]], dX)); }
   function clearTraces() { tr.f.clear(); tr.g.clear(); markTraces(); update(); }
-  function setPlaying(p) { S.playing = p; sync(); pSig = ""; }
+  function setPlaying(p) { S.playing = p; sync(); }
   const gap = (key, d) => { S[key] = clamp(S[key] + d, 1.5, 6.5); layoutChanged(); };
   const cycleCol = (key) => { S.col[key] = (S.col[key] + 1) % Dyna.COLORS.length; recolor(); };
-  const toggle = (key, sub) => { if (sub) S[key][sub] = !S[key][sub]; else S[key] = !S[key]; if (key === "vis") curvesDirty = true; sync(); pSig = ""; update(); saveSoon(); };
+  const toggle = (key, sub) => { if (sub) S[key][sub] = !S[key][sub]; else S[key] = !S[key]; if (key === "vis") curvesDirty = true; sync(); update(); saveSoon(); };
   const ACT = {
     sweep: () => setPlaying(!S.playing),
-    visF: () => toggle("vis", "f"), visG: () => { toggle("vis", "g"); curvesDirty = true; }, hOn: () => { S.hOn = !S.hOn; layoutChanged(); sync(); pSig = ""; },
-    link: () => { S.link = !S.link; if (S.link) { S.x.g = S.x.f; markTraces(); } sync(); pSig = ""; update(); saveSoon(); },
-    cart: () => { S.cart = !S.cart; curvesDirty = true; update(); resize(); camPlace(); sync(); pSig = ""; saveSoon(); },
-    conn: () => { S.conn = Dyna.nextConn(S.conn); sync(); pSig = ""; update(); saveSoon(); },
+    visF: () => toggle("vis", "f"), visG: () => { toggle("vis", "g"); curvesDirty = true; }, hOn: () => { S.hOn = !S.hOn; layoutChanged(); sync(); },
+    link: () => { S.link = !S.link; if (S.link) { S.x.g = S.x.f; markTraces(); } sync(); update(); saveSoon(); },
+    cart: () => { S.cart = !S.cart; curvesDirty = true; update(); resize(); camPlace(); sync(); saveSoon(); },
+    conn: () => { S.conn = Dyna.nextConn(S.conn); sync(); update(); saveSoon(); },
     traceF: () => toggle("trace", "f"), traceG: () => toggle("trace", "g"), sampF: () => toggle("samp", "f"), sampG: () => toggle("samp", "g"),
     clear: clearTraces, clearAll: clearTraces,
     full: () => toggle("full"), pulse: () => toggle("pulse"),
-    densM: () => { S.density = clamp(+(S.density / 1.5).toFixed(2), 0.1, 30); S.sInt = null; sync(); pSig = ""; update(); }, densP: () => { S.density = clamp(+(S.density * 1.5).toFixed(2), 0.1, 30); S.sInt = null; sync(); pSig = ""; update(); },
+    densM: () => { S.density = clamp(+(S.density / 1.5).toFixed(2), 0.1, 30); S.sInt = null; sync(); update(); }, densP: () => { S.density = clamp(+(S.density * 1.5).toFixed(2), 0.1, 30); S.sInt = null; sync(); update(); },
     colF: () => cycleCol("f"), colG: () => cycleCol("g"), colH: () => cycleCol("h"),
     gap12m: () => gap("d12", -0.5), gap12p: () => gap("d12", 0.5), gap23m: () => gap("d23", -0.5), gap23p: () => gap("d23", 0.5),
     axReset: () => { for (const n of AXN) S.view[n] = Dyna.newView(); S.d12 = 4; S.d23 = 4; layoutChanged(); },
-    axes: () => { S.page = 1; pSig = ""; }, more: () => { S.page = 2; pSig = ""; }, back: () => { S.page = 0; pSig = ""; },
     recenter: () => placeFromHead(), reset: () => { S.playing = false; applyState(Object.assign({}, Dyna.DEFAULTS, { col: Dyna.DEFAULT_COLORS, view: { in: Dyna.newView(), out: Dyna.newView(), comp: Dyna.newView() } })); },
   };
   for (const k of [0, 1, 2]) { ACT["zi" + k] = () => zoomAxis(k, 1.5); ACT["zo" + k] = () => zoomAxis(k, 1 / 1.5); ACT["pl" + k] = () => panAxis(k, R / 3); ACT["pr" + k] = () => panAxis(k, -R / 3); }
@@ -382,92 +387,106 @@ export function startApp(kit) {
   function saveSoon() { clearTimeout(saveT); saveT = setTimeout(() => { const s = stateQuery(); store.set("state", s); try { history.replaceState(null, "", "#" + s); } catch (e) { /* ignore */ } }, 400); }
   function share() { try { navigator.clipboard.writeText(shareUrl()).then(() => toast(t("copied")), () => toast(t("copied"))); } catch (e) { toast(shareUrl()); } }
 
-  // ---------- pannello flottante (canvas → texture): pagine con pochi pulsanti grandi ----------
-  const PW = 640, PH = 512, PM = 0.42, PMH = (PM * PH) / PW;
-  const pcv = document.createElement("canvas"); pcv.width = PW; pcv.height = PH;
-  const ptex = new THREE.CanvasTexture(pcv); ptex.anisotropy = 4;
-  const panel = new THREE.Group(); panel.rotation.order = "YXZ"; panel.visible = false; scene.add(panel);
-  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex })); // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
-  const pshadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
-  pshadow.position.set(0.006, -0.006, -0.004);
-  panel.add(pshadow, pmesh);
-  const X0 = 24, GAP = 8;
-  function rowItems(y, h, defs) { let x = X0; return defs.map(([id, w]) => { const it = { id, x, y, w, h }; x += w + GAP; return it; }); }
-  function pageItems() {
-    if (S.page === 1) {
-      const out = [], bh = 60, ax = [108, 176, 244].slice(0, S.hOn ? 3 : 2);
-      ax.forEach((y, k) => out.push(...[["zo" + k, 104], ["zi" + k, 104], ["pl" + k, 104], ["pr" + k, 104]].map(([id, w], i) => ({ id, x: 184 + i * 112, y, w, h: bh }))));
-      const gy = 108 + 68 * ax.length;
-      out.push(...[["gap12m", 104], ["gap12p", 104]].map(([id, w], i) => ({ id, x: 184 + i * 112, y: gy, w, h: bh })));
-      if (S.hOn) out.push(...[["gap23m", 104], ["gap23p", 104]].map(([id, w], i) => ({ id, x: 184 + i * 112, y: gy + 68, w, h: bh })));
-      out.push(...rowItems(448, 60, [["back", 204], ["axReset", 380]]));
-      return out;
-    }
-    if (S.page === 2) return [...rowItems(108, 60, [["densM", 120]]), { id: "densP", x: PW - 24 - 120, y: 108, w: 120, h: 60 }, ...rowItems(176, 60, [["full", 292], ["pulse", 292]]),
-      ...rowItems(264, 60, [["colF", 192], ["colG", 192], ["colH", 192]]), ...rowItems(332, 60, [["clearAll", 592]]), ...rowItems(448, 60, [["back", 592]])];
-    return [...rowItems(150, 64, [["visF", 192], ["visG", 192], ["hOn", 192]]), ...rowItems(222, 64, [["link", 192], ["cart", 192], ["conn", 192]]),
-      ...rowItems(294, 64, [["traceF", 140], ["traceG", 140], ["sampF", 140], ["sampG", 140]]), ...rowItems(366, 64, [["sweep", 192], ["clear", 192], ["recenter", 192]]),
-      ...rowItems(438, 64, [["axes", 292], ["more", 292]])];
-  }
-  let items = pageItems();
-  let pSig = "", pHover = null;
+  // ---------- finestra flottante (kit/xr/window.js) ----------
   const pfont = (n) => FONT.replace("{n}", n);
-  function drawPanel() {
-    items = pageItems();
-    const c = pcv.getContext("2d");
-    c.clearRect(0, 0, PW, PH);
-    c.fillStyle = C.card; c.fillRect(0, 0, PW, PH);
-    c.strokeStyle = C.ink; c.lineWidth = 8; c.strokeRect(4, 4, PW - 8, PH - 8);
-    c.textBaseline = "alphabetic"; c.textAlign = "left";
-    const ln = (txt, role, y) => { c.fillStyle = C[role]; c.font = pfont(26); c.fillText(txt, 28, y, PW - 56); };
-    if (S.page === 0) { ln("f(x) = " + S.src.f, "f", 46); ln("g(x) = " + S.src.g, "g", 92); c.globalAlpha = S.hOn ? 1 : 0.4; ln("h(x) = " + S.src.h, "h", 138); c.globalAlpha = 1; }
-    else {
-      c.fillStyle = C.ink; c.fillRect(0, 0, PW, 80); c.fillStyle = C.card; c.font = pfont(30); c.fillText(t(S.page === 1 ? "x.axesTitle" : "x.moreTitle"), 28, 52);
-      c.fillStyle = C.ink; c.font = pfont(22);
-      if (S.page === 1) {
-        ["x.in", "x.out", "x.comp"].slice(0, S.hOn ? 3 : 2).forEach((key, k) => c.fillText(t(key), 28, 108 + 68 * k + 38, 150));
-        const gy = 108 + 68 * (S.hOn ? 3 : 2); c.fillText(t("x.gap12"), 28, gy + 38, 150); if (S.hOn) c.fillText(t("x.gap23"), 28, gy + 68 + 38, 150);
-      } else { c.fillStyle = C.muted; c.textAlign = "left"; c.fillText(t("x.colors"), 28, 258, 300); }
-    }
-    for (const it of items) {
-      const on = isOn(it.id), hov = pHover === it.id, colRole = { colF: "f", colG: "g", colH: "h" }[it.id], hot = on || it.id === "sweep";
-      c.fillStyle = colRole ? C[colRole] : hot ? C.accent : C.card; c.fillRect(it.x, it.y, it.w, it.h);
-      if (hov) { c.fillStyle = "rgba(255,255,255,0.22)"; c.fillRect(it.x, it.y, it.w, it.h); }
-      c.strokeStyle = C.ink; c.lineWidth = hov ? 7 : 4; c.strokeRect(it.x, it.y, it.w, it.h);
-      c.fillStyle = colRole ? C.card === "#FFFFFF" ? "#15161A" : "#13151A" : hot ? C.onaccent : C.ink; c.textAlign = "center";
-      const lab = itemLabel(it.id);
-      c.font = pfont(lab.length > 11 ? 18 : lab.length > 8 ? 22 : 26);
-      c.fillText(lab, it.x + it.w / 2, it.y + it.h / 2 + 8, it.w - 10);
-    }
-    if (S.page === 2) { c.fillStyle = C.ink; c.font = pfont(22); c.textAlign = "center"; /* etichetta della densità tra i due pulsanti */ c.fillText(t("x.dens", { v: fmtNum(S.density, S.density < 1 ? 1 : 0) }), PW / 2, 108 + 38, 300); }
-    if (MONITOR) { c.font = pfont(14); c.fillStyle = C.muted; c.textAlign = "left"; monLines().forEach((l, i) => c.fillText(l, 24 + i * 300, 16)); }
-    ptex.needsUpdate = true;
+  // f, g, h nei loro colori (h attenuata quando è spenta)
+  function drawFns(c, b) {
+    c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left"; c.font = pfont(26);
+    c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3);
+    [["f", 44], ["g", 92], ["h", 140]].forEach(([k, y]) => { c.globalAlpha = k !== "h" || S.hOn ? 1 : 0.4; c.fillStyle = C[k]; c.fillText(`${k}(x) = ${S.src[k]}`, b.x + 20, b.y + y, b.w - 40); });
+    c.restore();
   }
-  function isOn(id) {
-    return { visF: S.vis.f, visG: S.vis.g, hOn: S.hOn, link: S.link, cart: S.cart, traceF: S.trace.f, traceG: S.trace.g, sampF: S.samp.f, sampG: S.samp.g, sweep: S.playing, full: S.full, pulse: S.pulse, conn: S.hOn && S.conn !== "2_to_3" }[id] || false;
+  const connLabel = () => t("x.conn", { c: t("conn." + { "2_to_3": "23", "1_to_3": "13", both: "both" }[S.conn]) });
+  const winPal = { C, name: palName };
+  const XL = XRW.L, at = XRW.at;
+  // una riga per asse: nome, zoom −/+, sposta ◀ ▶ (la riga della composizione solo con h)
+  const axisRow = (k) => {
+    const y = at(0, k + 1).y, show = k === 2 ? () => S.hOn : undefined, bw = 186, bx = (i) => 210 + i * (bw + 12);
+    return [
+      { id: "axl" + k, tab: "axes", kind: "label", show, box: { x: 28, y, w: 170, h: XL.bh }, label: () => t(["x.in", "x.out", "x.comp"][k]) },
+      { id: "zo" + k, tab: "axes", show, box: { x: bx(0), y, w: bw, h: XL.bh }, label: "−" },
+      { id: "zi" + k, tab: "axes", show, box: { x: bx(1), y, w: bw, h: XL.bh }, label: "+" },
+      { id: "pl" + k, tab: "axes", show, box: { x: bx(2), y, w: bw, h: XL.bh }, tri: -1 },
+      { id: "pr" + k, tab: "axes", show, box: { x: bx(3), y, w: bw, h: XL.bh }, tri: 1 },
+    ];
+  };
+  const hOn = () => S.hOn;
+  const items = [
+    // su ogni scheda: Scorri (l'unico pulsante in accento), Cancella le tracce, Ricentra
+    { id: "sweep", focal: true, box: at(0, 0, 2), label: () => t(S.playing ? "pause" : "sweep"), icon: () => (S.playing ? "pause" : "play") },
+    { id: "clear", box: at(2, 0), label: () => t("x.clear"), icon: "reset" },
+    { id: "recenter", box: at(3, 0), label: () => t("x.recenter") },
+    // Funzioni: f, g, h; quali si vedono; collegamenti, piano cartesiano, etichette, impulso
+    { id: "fns", kind: "area", tab: "fn", box: at(0, 1, 2, XL.rowH + XL.bh), draw: drawFns },
+    { id: "visF", tab: "fn", box: at(2, 1), label: "f", on: () => S.vis.f },
+    { id: "visG", tab: "fn", box: at(3, 1), label: "g", on: () => S.vis.g },
+    { id: "hOn", tab: "fn", box: at(2, 2), label: "h", on: hOn },
+    { id: "conn", tab: "fn", box: at(3, 2), label: connLabel, on: () => S.hOn && S.conn !== "2_to_3", off: () => !S.hOn },
+    { id: "link", tab: "fn", box: at(0, 3), label: () => t("x.link"), on: () => S.link },
+    { id: "cart", tab: "fn", box: at(1, 3), label: () => t("x.cart"), on: () => S.cart },
+    { id: "full", tab: "fn", box: at(2, 3), label: () => t("x.full"), on: () => S.full },
+    { id: "pulse", tab: "fn", box: at(3, 3), label: () => t("x.pulse"), on: () => S.pulse },
+    // Tracce: tracce e campioni di f e g, densità dei campioni
+    { id: "traceF", tab: "trace", box: at(0, 1), label: () => t("x.traceF"), on: () => S.trace.f },
+    { id: "traceG", tab: "trace", box: at(1, 1), label: () => t("x.traceG"), on: () => S.trace.g },
+    { id: "sampF", tab: "trace", box: at(2, 1), label: () => t("x.sampF"), on: () => S.samp.f },
+    { id: "sampG", tab: "trace", box: at(3, 1), label: () => t("x.sampG"), on: () => S.samp.g },
+    { id: "densM", tab: "trace", box: at(0, 2), label: "−" },
+    { id: "dens", tab: "trace", kind: "label", box: at(1, 2, 2), label: () => t("x.dens", { v: fmtNum(S.density, S.density < 1 ? 1 : 0) }) },
+    { id: "densP", tab: "trace", box: at(3, 2), label: "+" },
+    // Assi: zoom e spostamento di ingresso, uscita, composizione
+    ...axisRow(0), ...axisRow(1), ...axisRow(2),
+    // Altro: distanze tra gli assi, ripristino, colori
+    { id: "g12", tab: "more", kind: "label", box: at(0, 1), label: () => t("x.gap12") },
+    { id: "gap12m", tab: "more", box: at(1, 1), label: "−" },
+    { id: "gap12p", tab: "more", box: at(2, 1), label: "+" },
+    { id: "axReset", tab: "more", box: at(3, 1), label: () => t("x.axReset"), icon: "reset" },
+    { id: "g23", tab: "more", kind: "label", show: hOn, box: at(0, 2), label: () => t("x.gap23") },
+    { id: "gap23m", tab: "more", show: hOn, box: at(1, 2), label: "−" },
+    { id: "gap23p", tab: "more", show: hOn, box: at(2, 2), label: "+" },
+    { id: "cols", tab: "more", kind: "label", box: at(0, 3), label: () => t("x.colors") },
+    { id: "colF", tab: "more", box: at(1, 3), label: "f", color: () => C.f },
+    { id: "colG", tab: "more", box: at(2, 3), label: "g", color: () => C.g },
+    { id: "colH", tab: "more", box: at(3, 3), label: "h", color: () => C.h },
+  ];
+  // un pulsante premuto: il suono del kit che la pagina farebbe (on/off per gli interruttori)
+  const TG = { visF: () => S.vis.f, visG: () => S.vis.g, hOn, link: () => S.link, cart: () => S.cart, full: () => S.full, pulse: () => S.pulse,
+    traceF: () => S.trace.f, traceG: () => S.trace.g, sampF: () => S.samp.f, sampG: () => S.samp.g, sweep: () => S.playing };
+  function runPanelItem(it) {
+    ACT[it.id]();
+    return TG[it.id] ? (TG[it.id]() ? "on" : "off") : it.id.startsWith("col") ? "pick" : "tap";
   }
-  function itemLabel(id) {
-    const fixed = { visF: "f", visG: "g", hOn: "h", conn: t("x.conn", { c: t("conn." + ({ "2_to_3": "23", "1_to_3": "13", both: "both" })[S.conn]) }), sweep: t(S.playing ? "pause" : "sweep"), densM: "−", densP: "+", back: t("x.back"), axes: t("x.axes"), more: t("x.more"),
-      colF: "f", colG: "g", colH: "h", gap12m: "−", gap12p: "+", gap23m: "−", gap23p: "+", axReset: t("x.axReset") };
-    if (fixed[id]) return fixed[id];
-    const m = /^(zi|zo|pl|pr)\d$/.exec(id); if (m) return { zi: "+", zo: "−", pl: "◀", pr: "▶" }[m[1]];
-    return t("x." + id);
-  }
-  const panelSig = () => [JSON.stringify([S.src, S.vis, S.hOn, S.link, S.cart, S.conn, S.trace, S.samp, S.col, S.page, S.playing, S.full, S.pulse, S.density]), palName, pHover, t("sweep"), MONITOR ? Math.floor(performance.now() / 300) : 0].join("|");
-  function itemAt(u, v) { const px = u * PW, py = (1 - v) * PH; return items.find((it) => px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h) || null; }
-  const _rc = new THREE.Raycaster(), _pl = new THREE.Vector3();
-  function rayPanel(o, d) {
-    if (!panel.visible) return null;
-    _rc.set(o, d); _rc.far = 3;
-    const h = _rc.intersectObject(pmesh)[0];
-    return h && h.uv ? { u: h.uv.x, v: h.uv.y, d: h.distance } : null;
-  }
-  function tipPanel(p) {
-    if (!panel.visible) return null;
-    _pl.copy(p); pmesh.worldToLocal(_pl);
-    if (Math.abs(_pl.x) > PM / 2 || Math.abs(_pl.y) > PMH / 2) return null;
-    return { u: _pl.x / PM + 0.5, v: _pl.y / PMH + 0.5, z: _pl.z };
-  }
+  // marchio a tessere (come h1.word in index.html: d y n a + graph + xr)
+  const WORD = [["d", "a"], ["y", ""], ["n", "b"], ["a", ""]];
+  const win = new XRW.XRWindow(THREE, {
+    palette: () => winPal,
+    icon: kit.icon,
+    t,
+    sound,
+    buzz: (s, k, ms) => buzz(s, k, ms),
+    reduceMotion: () => reduceMotion,
+    word: WORD,
+    tags: ["graph", "xr"],
+    tabs: [
+      { id: "fn", icon: "chart", label: "tab.fn" },
+      { id: "trace", icon: "pencil", label: "tab.trace" },
+      { id: "axes", icon: "axes", label: "x.axesTitle" },
+      { id: "more", icon: "sliders", label: "x.moreTitle" },
+    ],
+    items,
+    head: () => {
+      // come la lettura della pagina: k x → k(x) (e h) per le funzioni visibili; la prima in grande
+      const ks = KEYS.filter((k) => S.vis[k] && chainNow[k]), line = (k) => `${k}: ${n2(chainNow[k].x)} → ${n2(chainNow[k].y)}` + (S.hOn ? ` · h ${n2(chainNow[k].hv)}` : "");
+      return { value: ks[0] ? line(ks[0]) : "", sub: ks[1] ? line(ks[1]) : "" };
+    },
+    foot: () => ({ left: MONITOR ? monLines().join("  ") : t("x.dens", { v: fmtNum(S.density, S.density < 1 ? 1 : 0) }), right: S.hOn ? connLabel() : "" }),
+    sig: () => [JSON.stringify([S.src, S.vis, S.hOn, S.link, S.cart, S.conn, S.trace, S.samp, S.col, S.playing, S.full, S.pulse, S.density, S.x]), ...KEYS.map((k) => (chainNow[k] ? chainNow[k].y : "")), t("sweep"),
+      MONITOR ? Math.floor(performance.now() / 300) : 0].join("|"),
+    onPress: (it) => runPanelItem(it),
+    get sources() { return SRC; },
+  });
+  const panel = win.group;
+  scene.add(panel);
 
   // ---------- sorgenti XR: controller e mani ----------
   const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
@@ -483,7 +502,8 @@ export function startApp(kit) {
     ctrls[i].addEventListener("connected", (e) => { const s = SRC[i]; s.kind = e.data && e.data.hand ? "hand" : "controller"; s.gp = (e.data && e.data.gamepad) || null; s.handed = (e.data && e.data.handedness) || null; });
     ctrls[i].addEventListener("disconnected", () => { const s = SRC[i]; s.kind = null; s.gp = null; s.eng = null; s.active = false; });
   });
-  const jointGeo = new THREE.SphereBufferGeometry(1, 8, 6), jointMat = new THREE.MeshBasicMaterial({ color: 0xeef0f4 });
+  const jointMat = new THREE.MeshBasicMaterial({ color: 0xeef0f4 });
+  const handJoints = hands.map((h) => new HandJoints(THREE, h, jointMat)); // kit/xr: un InstancedMesh per mano
   const _hf = new THREE.Vector3(), _hs = new THREE.Vector3(), _hu = new THREE.Vector3(), _hm = new THREE.Matrix4();
   function readSource(s) {
     s.active = false; s.prevDown = s.down; s.down = false; s.stick = 0;
@@ -491,8 +511,8 @@ export function startApp(kit) {
       const J = hands[s.i].joints || {};
       const th = J["thumb-tip"], ix = J["index-finger-tip"];
       if (!th || !ix || !th.visible || !ix.visible) return;
-      for (const k in J) { const jt = J[k]; if (!jt.userData.vis) { const m = new THREE.Mesh(jointGeo, jointMat); jt.add(m); jt.userData.vis = m; } jt.userData.vis.scale.setScalar(jt.jointRadius || 0.008); }
-      s.pinch = Grab.pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
+      handJoints[s.i].update();
+      s.pinch = pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
       s.tip.copy(ix.position); s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
       const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
       if (wr && mm && im && pm && wr.visible && mm.visible && im.visible && pm.visible) {
@@ -531,41 +551,47 @@ export function startApp(kit) {
   }
   const localOf = (w) => stage.worldToLocal(_l.copy(w));
   const valAtX = (X) => Dyna.xToVal(clamp(X, -R, R), S.view.in);
-  const grab = new Grab.GrabController(THREE, {});
+  // prese: il palco (cubo-base) e la finestra (barra o intestazione); sorgenti persistenti, nessuna allocazione per fotogramma
+  const grab = new GrabController(THREE, {}), panelGrab = new GrabController(THREE, {});
+  const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
+  const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), pickStage = () => stage, pickPanel = () => panel;
   let near = {};
   function xrInput(now, dt) {
     if (!ui.placed) placeFromHead();
     SRC.forEach(readSource);
-    near = {}; pHover = null;
+    near = {};
+    win.hover = null;
+    let nearBar = false;
     for (const s of SRC) {
       rays[s.i].visible = s.active && s.kind === "controller";
-      if (!s.active) { s.eng = null; continue; }
-      let hit = null;
-      if (s.kind === "controller") { const h = rayPanel(s.rayO, s.rayD); if (h) { hit = h; rays[s.i].scale.z = h.d / 1.2; } else rays[s.i].scale.z = 1; }
-      else if (s.kind === "hand" && !s.pinch) { const h = tipPanel(s.tip); if (h && h.z > -0.02 && h.z < 0.08) hit = h; }
-      const it = hit ? itemAt(hit.u, hit.v) : null;
-      if (it) pHover = it.id;
-      const rising = s.down && !s.prevDown;
-      if (s.kind === "controller" && rising && it) { ACT[it.id](); buzz(s, 0.4, 30); s.eng = "ui"; }
-      if (s.kind === "hand") {
-        const z = hit ? hit.z : 1;
-        if (it && s.tipZ > 0.025 && z <= 0.015) ACT[it.id]();
-        s.tipZ = hit ? z : 1;
-      }
+      if (!s.active) { win.release(s); s.eng = null; continue; }
+      // finestra flottante (kit/xr/window.js): raggio, dito, suoni
+      const r = win.handle(s);
+      if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
+      if (r.busy) continue;
+      const hit = r.hit, it = r.it, rising = r.rising;
       // afferrare una maniglia d'ingresso o la base; la seconda mano sulla base scala la scena
       if (rising && !s.eng) {
         const id = nearest(s.pos);
-        if (id === "f" || id === "g") { s.eng = id; s.off = localOf(s.pos).x - ptIn(id, S.x[id]).x; S.playing = false; buzz(s, 0.5, 40); }
+        if (win.nearBar(s.pos) || (hit && !it && win.inHead(hit))) { s.eng = "panel"; buzz(s, 0.45, 35); } // la finestra: barra sotto o intestazione
+        else if (id === "f" || id === "g") { s.eng = id; s.off = localOf(s.pos).x - ptIn(id, S.x[id]).x; S.playing = false; buzz(s, 0.5, 40); }
         else if (id === "base") { s.eng = "base"; buzz(s, 0.5, 40); }
-        else if (SRC.some((o) => o !== s && o.eng === "base")) s.eng = "base";
+        else { const o = SRC.find((o) => o !== s && (o.eng === "base" || o.eng === "panel")); if (o) s.eng = o.eng; } // la seconda mano scala la scena o la finestra
       }
       if (!s.down) s.eng = null;
       if (s.eng === "f" || s.eng === "g") setX(s.eng, valAtX(localOf(s.pos).x - s.off), s);
       if (s.stick && !s.eng) { S.playing = false; for (const k of inputKeys()) setX(k, S.x[k] + s.stick * S.view.in.hr * 0.6 * dt); }
-      if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; }
-      if (s.eng) near[s.eng] = true;
+      if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; else if (win.nearBar(s.pos)) nearBar = true; }
+      if (s.eng === "panel") nearBar = true;
+      else if (s.eng) near[s.eng] = true;
     }
-    grab.update(SRC.map((s) => ({ id: "s" + s.i, active: s.active, pinching: s.eng === "base", pos: s.pos.clone(), quat: s.quat.clone() })), dt, () => stage);
+    for (let k = 0; k < SRC.length; k++) {
+      stageSrc[k].active = panelSrc[k].active = SRC[k].active;
+      stageSrc[k].pinching = SRC[k].eng === "base"; panelSrc[k].pinching = SRC[k].eng === "panel";
+    }
+    grab.update(stageSrc, dt, pickStage);
+    panelGrab.update(panelSrc, dt, pickPanel);
+    win.setBarHot(nearBar);
     for (const k of KEYS) K[k].handle.scale.setScalar(near[k] ? 0.4 : 0.3);
     baseBox.scale.setScalar(near.base ? 1.15 : 0.9);
   }
@@ -581,9 +607,10 @@ export function startApp(kit) {
     const th = Math.atan2(-d.x, -d.z), hy = Math.max(1.0, hp.y), left = new THREE.Vector3(d.z, 0, -d.x); // sinistra di chi guarda
     stage.rotation.set(0, th, 0); stage.scale.setScalar(S0);
     stage.position.copy(hp).addScaledVector(d, 0.6); stage.position.y = hy - 0.15;
-    panel.rotation.set(-0.35, th + 0.45, 0);
-    panel.position.copy(hp).addScaledVector(d, 0.5).addScaledVector(left, 0.62); panel.position.y = Math.max(0.6, hy - 0.45);
-    ui.placed = true; pSig = "";
+    panel.rotation.set(-0.35, th + 0.5, 0); panel.scale.setScalar(1);
+    panel.position.copy(hp).addScaledVector(d, 0.45).addScaledVector(left, 0.72); // finestra del kit (0,72 m): a sinistra, girata verso chi guarda
+    panel.position.y = Math.max(0.6, hy - 0.45);
+    ui.placed = true; win.invalidate();
   }
 
   // ---------- sessioni WebXR ----------
@@ -612,15 +639,14 @@ export function startApp(kit) {
       const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
       xrSession = sess; ui.xr = mode; ui.placed = false;
       sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); panel.visible = false; rays.forEach((r) => (r.visible = false)); S.page = 0;
+        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
         stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.2, -0.6); camPlace(); resize(); sync(); update();
       });
-      await renderer.xr.setSession(sess);
-      const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
+      await startSession(renderer, sess); // kit/xr: anche la foveazione fissa (Quest)
       document.body.classList.add("inxr");
       applyPalette("dark"); // scuro nel visore: le tinte chiare si vedono sia nel nero della VR sia nel passthrough
-      panel.visible = true; pSig = "";
+      win.visible = true;
       syncXrButtons();
     } catch (err) { xrSession = null; ui.xr = null; syncXrButtons(); note.textContent = t("xrfail", { msg: err.message }); }
   }
@@ -635,7 +661,8 @@ export function startApp(kit) {
     const vr = ui.xr === "immersive-vr", ar = ui.xr === "immersive-ar";
     scene.background = ar ? null : new THREE.Color(C.scene);
     floorGrid.visible = vr;
-    labels.forEach((l) => l.redraw()); pSig = ""; update();
+    labels.forEach((l) => l.redraw()); update();
+    winPal.C = C; winPal.name = name; win.paint();
   }
 
   // ---------- schermo: camera orbitale, trascinamento delle maniglie e degli assi, tastiera ----------
@@ -720,7 +747,7 @@ export function startApp(kit) {
   for (const [id, a] of [["tgVisF", "visF"], ["tgVisG", "visG"], ["tgHOn", "hOn"], ["tgLink", "link"], ["tgCart", "cart"], ["tgFull", "full"], ["tgPulse", "pulse"], ["tgTraceF", "traceF"], ["tgTraceG", "traceG"], ["tgSampF", "sampF"], ["tgSampG", "sampG"],
     ["g12m", "gap12m"], ["g12p", "gap12p"], ["g23m", "gap23m"], ["g23p", "gap23p"], ["axReset", "axReset"]]) $(id).addEventListener("click", ACT[a]);
   for (const k of Dyna.KEYS) $(FLD[k]).addEventListener("input", () => onFn(k));
-  $("conn").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.conn = b.dataset.c; sync(); pSig = ""; update(); saveSoon(); } });
+  $("conn").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.conn = b.dataset.c; sync(); update(); saveSoon(); } });
   // campi numerici (testo, con virgola decimale): si applicano quando l'ingresso è valido
   const numField = (id, apply, allowEmpty) => $(id).addEventListener("input", () => { const s = $(id).value.trim(); if (!s) { if (allowEmpty) apply(null); return; } const v = parseNum(s); if (Number.isFinite(v)) apply(v); });
   numField("traceLen", (v) => { S.traceLen = clamp(Math.round(v), 2, 300); tr.f.setMax(S.traceLen); tr.g.setMax(S.traceLen); update(); });
@@ -762,9 +789,9 @@ export function startApp(kit) {
     if (act !== $("density")) $("density").value = fmtNum(S.density, S.density < 1 ? 1 : 0).replace(/([.,]\d*?)0+$/, "$1");
     syncAxisFields();
   }
-  onLang(() => { sync(); syncSwatches(); syncXrButtons(); pSig = ""; for (const k of Dyna.KEYS) showErr(k, null); layout(); update(); });
+  onLang(() => { sync(); syncSwatches(); syncXrButtons(); win.invalidate(); for (const k of Dyna.KEYS) showErr(k, null); layout(); update(); });
   onTheme((dark) => { syncSwatches(); if (!ui.xr) applyPalette(dark ? "dark" : "light"); });
-  if (document.fonts && document.fonts.load) document.fonts.load(pfont(30)).then(() => { labels.forEach((l) => l.redraw()); pSig = ""; }).catch(() => {});
+  if (document.fonts && document.fonts.load) document.fonts.load(pfont(30)).then(() => { labels.forEach((l) => l.redraw()); win.invalidate(); }).catch(() => {});
 
   // ---------- ciclo ----------
   const failed = {};
@@ -781,7 +808,7 @@ export function startApp(kit) {
       S.x.f = x; S.x.g = S.link ? x : clamp(S.x.g + v, lo, hi); markTraces(); update();
     }
     safe("draw", flush);
-    if (presenting) safe("panel", () => { const sg = panelSig(); if (sg !== pSig && (frameN % 3 === 0 || pSig === "")) { pSig = sg; drawPanel(); } });
+    if (presenting) safe("panel", () => win.frame(now, frameN));
     animateBeads(now);
     renderer.render(scene, camera);
   });
@@ -794,6 +821,6 @@ export function startApp(kit) {
   applyState(init || Object.assign({}, Dyna.DEFAULTS, { col: Dyna.DEFAULT_COLORS, view: { in: Dyna.newView(), out: Dyna.newView(), comp: Dyna.newView() } }));
   window.addEventListener("hashchange", () => { const st = readQuery(location.hash); if (st) applyState(st); }); // un link incollato nella stessa scheda
   camPlace(); resize();
-  window.__app = { THREE, scene, camera, renderer, stage, S, ui, SRC, ACT, panel, ctrls, grips, hands, xrInput, setX, placeFromHead, drawPanel, rayPanel, tipPanel, itemAt, pageItems, Dyna, tr, K, fn, flush, draw, cart, axes, applyState, stateQuery, setView, layoutChanged, zoomAxis, panAxis };
+  window.__app = { win, THREE, scene, camera, renderer, stage, S, ui, SRC, ACT, panel, ctrls, grips, hands, xrInput, setX, placeFromHead, items: win.items, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v), Dyna, tr, K, fn, flush, draw, cart, axes, applyState, stateQuery, setView, layoutChanged, zoomAxis, panAxis };
   return { reset: ACT.reset, share, url: shareUrl };
 }
