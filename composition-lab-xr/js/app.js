@@ -151,16 +151,16 @@ export function startApp(kit) {
   let curves = new THREE.Group(); stage.add(curves);
   function tube(pts, role, radius, opacity) {
     if (pts.length < 2) return;
-    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0), Math.max(2, pts.length * 2), radius, 8, false);
+    const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, "catmullrom", 0), Math.max(2, pts.length - 1), radius, 6, false); // un segmento per campione e 6 lati: ~5 volte meno triangoli, a vista uguale
     const m = new THREE.Mesh(geo, mat(role, opacity < 1 ? { transparent: true, opacity } : {})); curves.add(m);
   }
   function buildCurves() {
     curves.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { const i = roleMats.indexOf(o.material); if (i >= 0) roleMats.splice(i, 1); o.material.dispose(); } });
     stage.remove(curves); curves = new THREE.Group(); stage.add(curves);
-    const N = 600, P = (a) => a.map((p) => V(...p));
+    const N = 300, P = (a) => a.map((p) => V(...p));   // 300 campioni sul lato del cubo: più fitti dello spessore del tubo
     if (!S.traceFG) for (const s of Compose.sample(-R, R, N, (x) => [x, f(x), 0])) tube(P(s), "f", 0.035, 1);
     if (S.level >= 2 && !S.traceFG) {
-      const r = Compose.range(f, N);
+      const r = Compose.range(f, 600);
       for (const s of Compose.sample(-R, R, N, (y) => [0, y, g(y)])) tube(P(s), "g", 0.018, 0.22);   // g fuori dall'immagine di f: sbiadita
       if (r) for (const s of Compose.sample(r.lo, r.hi, N, (y) => [0, y, g(y)])) tube(P(s), "g", 0.035, 1);
     }

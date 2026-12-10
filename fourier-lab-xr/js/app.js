@@ -244,7 +244,7 @@ export function startApp(kit) {
       setSeg(traceM, n, a[0], a[1], a[2], b[0], b[1], b[2], 0.02);
       if (S.adv.phase) _col.setHSL(((Math.atan2(M.cIm[j], M.cRe[j]) / TAU) + 1) % 1, 1, palName === "dark" ? 0.58 : 0.42); else _col.set(C.com);
       traceM.setColorAt(n, _col); n++;
-      setSeg(shFloor, m, a[0], -SHY, a[2], b[0], -SHY, b[2], 0.012); setSeg(shWall, m, a[0], a[1], -SHZ, b[0], b[1], -SHZ, 0.012); m++;
+      if (S.adv.shadows) { setSeg(shFloor, m, a[0], -SHY, a[2], b[0], -SHY, b[2], 0.012); setSeg(shWall, m, a[0], a[1], -SHZ, b[0], b[1], -SHZ, 0.012); m++; } // ombre solo se si vedono
     }
     traceM.count = n; traceM.instanceMatrix.needsUpdate = true; if (traceM.instanceColor) traceM.instanceColor.needsUpdate = true;
     shFloor.count = shWall.count = m; shFloor.instanceMatrix.needsUpdate = shWall.instanceMatrix.needsUpdate = true;
@@ -376,7 +376,7 @@ export function startApp(kit) {
   }
   const cycleSound = () => setSound(SOUNDS[(SOUNDS.indexOf(S.sound) + 1) % SOUNDS.length]);
   const cycleInput = () => setInput(S.input === "direct" ? "wheel" : S.input === "wheel" ? "radio" : "direct");
-  const advToggle = (k) => () => { S.adv[k] = !S.adv[k]; saveAdv(); dirty = true; if (k === "phase") traceDirty = true; syncDom(); };
+  const advToggle = (k) => () => { S.adv[k] = !S.adv[k]; saveAdv(); dirty = true; if (k === "phase" || k === "shadows") traceDirty = true; syncDom(); };
   const cyclePlot = () => { S.adv.plot = PLOTS[(PLOTS.indexOf(S.adv.plot) + 1) % PLOTS.length]; saveAdv(); syncDom(); };
   const KAPPAS = [1, 2, 4, 8];
   function cycleKappa() { wheel.setKappa(KAPPAS[(KAPPAS.indexOf(wheel.kappa) + 1) % KAPPAS.length], S.f); syncDom(); }

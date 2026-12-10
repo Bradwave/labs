@@ -252,7 +252,7 @@ export function startApp(kit) {
   baseBox.position.set(...BASE); stage.add(baseBox);
 
   function computeSlice() {
-    const A = R.A, B = R.B, k = S.k, N = 128;
+    const A = R.A, B = R.B, k = S.k, N = ui.xr ? 64 : 128;   // nel visore griglia più rada: la fetta si ricalcola a ogni fotogramma dello scorrimento (i punti d'intersezione li rifinisce Newton)
     const cA = A ? Engine.contour(A.F, k, S.p, S.W, N) : null, cB = B ? Engine.contour(B.F, k, S.p, S.W, N) : null;
     const o = { k, cA: cA && cA.seg, cB: cB && cB.seg, pts: [], solA: null, solB: null, mA: null, mB: null };
     if (A && B) o.pts = Engine.intersections(A.F, B.F, k, S.p, S.W, N, cA, cB).sort((u, v) => u[0] - v[0] || u[1] - v[1]);
@@ -273,11 +273,13 @@ export function startApp(kit) {
     fillSlice(sliceM.A, slice.cA, 0.014); fillSlice(sliceM.B, slice.cB, 0.014);
     fillSlice(sliceM.SA, slice.solA, 0.026); fillSlice(sliceM.SB, slice.solB, 0.026);
     pts.forEach((g, i) => { const p = slice.pts[i]; g.visible = !!p; if (p) g.position.set(sx(p[0]), 0.01, sz(p[1])); });
-    composite(plateData, slice.mA, slice.mB, MR, false, 1.6); plateTex.needsUpdate = true;
+    const hasMask = !!(slice.mA || slice.mB);   // la lastra ha qualcosa solo con le disequazioni: senza, niente ricomposizione né caricamento
+    if (hasMask || plateHad) { composite(plateData, slice.mA, slice.mB, MR, false, 1.6); plateTex.needsUpdate = true; }
+    plateHad = hasMask;
     kLabel.set(`k = ${fmtNum(S.k, 2)}`); kLabel.sprite.position.set(1.0, yk + 0.12, 1.3);
     labelHandleSig = "";
   }
-  let labelHandleSig = "";
+  let labelHandleSig = "", plateHad = true;
 
   // ---------- discussione sull'asse k: barra colorata, numeri e valori critici ----------
   const stripPool = [], stripLabels = [], critPool = [];
@@ -315,11 +317,12 @@ export function startApp(kit) {
   function rebuild(final) {
     if (!R.A) return;
     const FA = R.A.F, FB = R.B ? R.B.F : null;
-    sc = Engine.scan(FA, FB, S.k0, S.k1, S.p, S.W, final ? { nk: 160, N: 80, stride: 8 } : { nk: 48, N: 56, stride: 3 });
+    // nel visore la versione finale è più leggera (stessi 20 strati; stesse discussioni su tutti gli esempi, verificato): il cambio di esempio non blocca la scena
+    sc = Engine.scan(FA, FB, S.k0, S.k1, S.p, S.W, final ? (ui.xr ? { nk: 120, N: 64, stride: 6 } : { nk: 160, N: 80, stride: 8 }) : { nk: 48, N: 56, stride: 3 });
     if (final || !FB) dis = FB ? Engine.discuss(FA, FB, sc) : null;
     chain = FB ? Engine.link(sc) : new Float32Array(0);
     buildFrame(); buildLayerLines(); buildChain(); buildSlabs(final);
-    const n = final ? 44 : 24, nz = final ? 40 : 20;
+    const n = final ? (ui.xr ? 32 : 44) : 24, nz = final ? (ui.xr ? 30 : 40) : 20;
     buildSurface("A", n, nz); buildSurface("B", n, nz); paintSurfaces();
     computeSlice(); updateSliceMeshes(); buildStrip(); applyVisibility();
     syncDom();
@@ -767,7 +770,7 @@ export function startApp(kit) {
       sess.addEventListener("end", () => {
         xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); panel.visible = false; rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
-        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.3, 1.0, -0.9); camPlace(); resize(); syncDom();
+        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.3, 1.0, -0.9); camPlace(); resize(); rebuild(true); // di nuovo a piena risoluzione per la pagina (chiama syncDom)
       });
       await renderer.xr.setSession(sess);
       const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi

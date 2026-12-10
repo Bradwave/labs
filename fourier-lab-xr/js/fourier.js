@@ -55,6 +55,7 @@
   };
   Model.prototype.computeSignal = function () {
     const P = this.P;
+    this._cf = NaN; // il segnale cambia: la cache di com non vale più
     this.gmax = 0.2;
     for (let k = 0; k < NS; k++) {
       const x = this.tk[k];
@@ -64,10 +65,13 @@
     this.R = Math.max(0.6, 1.12 * this.gmax); // raggio del piano di avvolgimento
   };
   // centro di massa del segnale avvolto alla frequenza f: c(f) = media di g(t) e^{-2 pi i f t}
+  // l'ultimo valore resta in cache: a frequenza ferma (o in un fotogramma) si chiede più volte lo stesso f
   Model.prototype.com = function (f) {
+    if (f === this._cf) return [this._cre, this._cim];
     let re = 0, im = 0;
     for (let k = 0; k < NS; k++) { const a = TAU * f * this.tk[k]; re += this.g[k] * Math.cos(a); im -= this.g[k] * Math.sin(a); }
-    return [re / NS, im / NS];
+    this._cf = f; this._cre = re / NS; this._cim = im / NS;
+    return [this._cre, this._cim];
   };
   Model.prototype.computeSpectrum = function () {
     this.cMaxAll = 0.05;

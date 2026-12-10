@@ -167,6 +167,27 @@ export function startApp(kit) {
     line.computeLineDistances();
     line.visible = pts.length > 1;
   }
+  // come setLine, ma riusa i buffer (posizioni e distanze per il tratteggio): per le linee riscritte a ogni fotogramma,
+  // senza creare e buttare una geometria ogni volta (meno lavoro per il garbage collector, niente scatti)
+  function setLineFast(line, pts) {
+    let g = line.geometry, pos = g.attributes.position, ld = g.attributes.lineDistance;
+    if (!pos || !ld || pos.count < pts.length || !g.userData.fast) {
+      const cap = Math.max(128, pts.length);
+      g.dispose(); g = line.geometry = new THREE.BufferGeometry(); g.userData.fast = true;
+      pos = new THREE.BufferAttribute(new Float32Array(cap * 3), 3); ld = new THREE.BufferAttribute(new Float32Array(cap), 1);
+      pos.setUsage(THREE.DynamicDrawUsage); ld.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute("position", pos); g.setAttribute("lineDistance", ld);
+    }
+    const P = pos.array, D = ld.array; let d = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]; P[i * 3] = p[0]; P[i * 3 + 1] = p[1]; P[i * 3 + 2] = p[2];
+      if (i) { const q = pts[i - 1]; d += Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); }
+      D[i] = d;
+    }
+    pos.updateRange.count = pts.length * 3; ld.updateRange.count = pts.length;
+    pos.needsUpdate = ld.needsUpdate = true; g.setDrawRange(0, pts.length);
+    line.visible = pts.length > 1;
+  }
 
   // ---------- pista ----------
   // Costruisce pista e zone bloccate in coordinate di pista; mini = anteprima della galleria (niente etichette)
@@ -857,7 +878,7 @@ export function startApp(kit) {
     // previsione: palla in mano (velocità stimata) o in volo, senza elastico
     if (predictOn() && (run.state === "held" || run.state === "flying" || run.state === "free")) {
       const pts = P.predict(b.p, v, b.m, { zones: allZones(), g: gNow() }, 3, 0.04, (p) => !TR.inVolume(p));
-      setLine(predLine, pts);
+      setLineFast(predLine, pts);
     } else predLine.visible = false;
   }
   function sampleStrobe(dtSim) {
@@ -1063,9 +1084,12 @@ export function startApp(kit) {
     animShock(now);
     safe("hud", () => {
       hudP.mesh.visible = presenting;
+      // nel visore il quadro si aggiorna 1 fotogramma su 4 (~20 Hz): durante un lancio tempo e velocità cambiano sempre, e ogni ridisegno ricarica la texture
+      if (!presenting || frameN % 4 === 0) {
       const hs = hudState(), sig0 = hudP.sig;
       hudP.render(X.buildHud(hs), JSON.stringify([hs.msg, X.num(hs.run.time, 2, "en"), hs.run.next, hs.v.toFixed(2), hs.a.toFixed(2), hs.F.toFixed(2), hs.best, hs.mass, hs.g, lang(), hs.blasts && hs.blasts.left, track.id, opt.vec]));
       if (!presenting && hudP.sig !== sig0) { const hc = $("hudcv"); if (hc.width !== hudP.cv.width || hc.height !== hudP.cv.height) { hc.width = hudP.cv.width; hc.height = hudP.cv.height; } const c2 = hc.getContext("2d"); c2.clearRect(0, 0, hc.width, hc.height); c2.drawImage(hudP.cv, 0, 0); }
+      }
       if (optP.mesh.visible || ui.options) { const L = X.buildOptions({ t, lang: lang(), opt, sandbox: !!track.sandbox, xr: ui.xr, scale: stage.scale.x, more: ui.more, zones: userZones.length }); optP.render(L, JSON.stringify(opt) + lang() + track.id + stage.scale.x.toFixed(2) + ui.more + userZones.length); }
       if (ui.gallery) {
         const tr = TR.TRACKS[ui.galleryIdx];
