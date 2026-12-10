@@ -11,6 +11,7 @@
 import { NO_PIXEL_EDGE_LAYER } from "./cel.js";
 
 const MIN_PIXEL_SIZE = 1.35;
+const DEFAULT_ALLOC_PIXEL_SIZE = 1.65;
 
 function createBayerTexture() {
   // 4x4 ordered Bayer threshold matrix encoded in [0..255]
@@ -276,13 +277,41 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     allocH = 0;
   }
 
+  function allocateTargets(w, h) {
+    disposeTargets();
+    allocW = w;
+    allocH = h;
+
+    colorTarget = new THREE.WebGLRenderTarget(allocW, allocH, rtOpts);
+    colorTarget.texture.encoding = THREE.sRGBEncoding;
+    colorTarget.depthTexture = new THREE.DepthTexture(allocW, allocH);
+    colorTarget.depthTexture.type = THREE.UnsignedShortType;
+    colorTarget.depthTexture.minFilter = THREE.NearestFilter;
+    colorTarget.depthTexture.magFilter = THREE.NearestFilter;
+
+    normalTarget = new THREE.WebGLRenderTarget(allocW, allocH, rtOpts);
+    outTarget = new THREE.WebGLRenderTarget(allocW, allocH, outRtOpts);
+
+    edgeUniforms.tColor.value = colorTarget.texture;
+    edgeUniforms.tDepth.value = colorTarget.depthTexture;
+    edgeUniforms.tNormal.value = normalTarget.texture;
+    edgeUniforms.uTexRes.value.set(allocW, allocH);
+    blitUniforms.tOut.value = outTarget.texture;
+  }
+
   function updateActiveViewport() {
     if (!colorTarget || !normalTarget || !outTarget) return;
     const clampedPx = Math.max(MIN_PIXEL_SIZE, pixelSize);
-    const rawW = Math.max(120, Math.min(maxW, Math.round(viewW / clampedPx)));
-    const rawH = Math.max(90, Math.min(maxH, Math.round(viewH / clampedPx)));
-    curW = Math.max(120, Math.min(allocW, rawW & ~1));
-    curH = Math.max(90, Math.min(allocH, rawH & ~1));
+    const rawW = Math.max(120, Math.min(maxW, Math.round(viewW / clampedPx) & ~1));
+    const rawH = Math.max(90, Math.min(maxH, Math.round(viewH / clampedPx) & ~1));
+
+    // Grow once to full MIN_PIXEL_SIZE headroom only if user switches to PX- or zooms out past overview
+    if (rawW > allocW || rawH > allocH) {
+      allocateTargets(Math.max(allocW, maxW), Math.max(allocH, maxH));
+    }
+
+    curW = Math.max(120, Math.min(allocW, rawW));
+    curH = Math.max(90, Math.min(allocH, rawH));
 
     colorTarget.viewport.set(0, 0, curW, curH);
     colorTarget.scissor.set(0, 0, curW, curH);
@@ -312,35 +341,20 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     maxW = Math.max(240, Math.round(viewW / MIN_PIXEL_SIZE) & ~1);
     maxH = Math.max(180, Math.round(viewH / MIN_PIXEL_SIZE) & ~1);
 
+    // Allocate for the default pixel scale (~33% less RT VRAM than 1.35) unless finer scale is active
+    const targetPx = Math.max(MIN_PIXEL_SIZE, Math.min(DEFAULT_ALLOC_PIXEL_SIZE, pixelSize));
+    const wantW = Math.max(240, Math.min(maxW, Math.round(viewW / targetPx) & ~1));
+    const wantH = Math.max(180, Math.min(maxH, Math.round(viewH / targetPx) & ~1));
+
     // Only reallocate GPU RenderTargets when growing, or shrinking dramatically (>65% area drop);
     // prevents mobile virtual-keyboard open/close from thrashing VRAM!
     const needAlloc =
       !colorTarget ||
-      maxW > allocW ||
-      maxH > allocH ||
-      maxW * maxH < allocW * allocH * 0.35;
+      wantW > allocW ||
+      wantH > allocH ||
+      wantW * wantH < allocW * allocH * 0.35;
 
-    if (needAlloc) {
-      disposeTargets();
-      allocW = maxW;
-      allocH = maxH;
-
-      colorTarget = new THREE.WebGLRenderTarget(allocW, allocH, rtOpts);
-      colorTarget.texture.encoding = THREE.sRGBEncoding;
-      colorTarget.depthTexture = new THREE.DepthTexture(allocW, allocH);
-      colorTarget.depthTexture.type = THREE.UnsignedShortType;
-      colorTarget.depthTexture.minFilter = THREE.NearestFilter;
-      colorTarget.depthTexture.magFilter = THREE.NearestFilter;
-
-      normalTarget = new THREE.WebGLRenderTarget(allocW, allocH, rtOpts);
-      outTarget = new THREE.WebGLRenderTarget(allocW, allocH, outRtOpts);
-
-      edgeUniforms.tColor.value = colorTarget.texture;
-      edgeUniforms.tDepth.value = colorTarget.depthTexture;
-      edgeUniforms.tNormal.value = normalTarget.texture;
-      edgeUniforms.uTexRes.value.set(allocW, allocH);
-      blitUniforms.tOut.value = outTarget.texture;
-    }
+    if (needAlloc) allocateTargets(wantW, wantH);
 
     updateActiveViewport();
   }
@@ -405,6 +419,17 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     renderer.render(blitScene, postCamera);
   }
 
+  function precompile(scene, camera) {
+    camera.layers.enable(NO_PIXEL_EDGE_LAYER);
+    renderer.compile(scene, camera);
+    if (hasDepthTex) {
+      const prevOverride = scene.overrideMaterial;
+      scene.overrideMaterial = normalOverrideMat;
+      renderer.compile(scene, camera);
+      scene.overrideMaterial = prevOverride;
+    }
+  }
+
   function dispose() {
     disposeTargets();
     quadGeo.dispose();
@@ -420,6 +445,7 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     getPixelSize: () => pixelSize,
     getResolution: () => (hasDepthTex ? { width: curW, height: curH } : { width: viewW, height: viewH }),
     setTheme,
+    precompile,
     render,
     dispose,
   };

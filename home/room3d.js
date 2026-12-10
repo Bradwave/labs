@@ -14,6 +14,7 @@ import {
   setCelTheme,
   markNoPixelEdge,
   registerShared,
+  releaseStaticGeo,
   disposeObjectTree,
   NO_PIXEL_EDGE_LAYER,
 } from "./cel.js";
@@ -582,7 +583,7 @@ function mergeSimpleGeos(geos) {
   merged.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   if (uv) merged.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   merged.setIndex(new THREE.BufferAttribute(idx, 1));
-  return merged;
+  return releaseStaticGeo(merged);
 }
 
 /**
@@ -629,6 +630,7 @@ function createAOBatch(tex) {
       geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       geo.setAttribute("aOpacity", new THREE.BufferAttribute(opa, 1));
       geo.setIndex(new THREE.BufferAttribute(idx, 1));
+      releaseStaticGeo(geo);
 
       const shaderMat = new THREE.ShaderMaterial({
         uniforms: {
@@ -1400,33 +1402,17 @@ export function buildLabRoom3D(scene, layout, lang) {
   const aoLinearMat = aoLinearBatch.build(root);
   const aoBlobMat = aoBlobBatch.build(root);
 
-  // Configure persistent scene lights for this room's dimensions & benches
   const sc = Math.max(roomWidth, roomDepth) * 0.72;
   const { hemiLight, keyLight, fillLight, pointLights } = lights;
-  keyLight.shadow.camera.left = -sc;
-  keyLight.shadow.camera.right = sc;
-  keyLight.shadow.camera.top = sc;
-  keyLight.shadow.camera.bottom = -sc;
-  keyLight.shadow.camera.updateProjectionMatrix();
+  let appliedDark = null;
 
-  for (let i = 0; i < pointLights.length; i++) {
-    const pt = pointLights[i];
-    if (i < benches.length) {
-      pt.position.set(benches[i].x, 4.4, benches[i].z);
-      pt.color.setHex(TH.lamp.color);
-    } else {
-      pt.intensity = 0;
-    }
-  }
-
-  function applyTheme(dark) {
+  /** Update ONLY this room's own materials, textures, and palette (safe to run off-stage while idle). */
+  function applyRoomTheme(dark) {
+    appliedDark = dark;
     const winLayers = makeWindowLayers(dark);
     floorMat.map = getFloorTexture(dark, TH.floor);
     floorMat.needsUpdate = true;
     for (const vm of windowViewMats) setWindowViewLayers(vm, winLayers, dark);
-
-    scene.background = new THREE.Color(tv(TH.bg, dark));
-    scene.fog = null;
 
     wallMat.color.setHex(tv(TH.wall, dark));
     wainscotMat.color.setHex(tv(TH.wainscot, dark));
@@ -1458,7 +1444,30 @@ export function buildLabRoom3D(scene, layout, lang) {
     decor.applyTheme(dark);
     // Sync every flat-colored static room + decor material into the 1D palette texture in one 512-byte upload!
     palette.sync();
+
+    lampConeMat.opacity = dark ? 0.11 : 0.045;
+    lampBulbMat.emissiveIntensity = dark ? 1.5 : 0.75;
+    moteMat.uniforms.uOpacity.value = dark ? 0.55 : 0.38;
+    if (shaftMat) {
+      shaftMat.color.setHex(tv(TH.shaft.color, dark));
+      shaftMat.opacity = tv(TH.shaft.opacity, dark);
+    }
+    const aoScale = dark ? 1.35 : 1.0;
+    if (aoLinearMat) aoLinearMat.uniforms.uDarkScale.value = aoScale;
+    if (aoBlobMat) aoBlobMat.uniforms.uDarkScale.value = aoScale;
+  }
+
+  /** Apply this room's background and persistent scene light rig (only when active on stage). */
+  function applySceneLighting(dark) {
+    scene.background = new THREE.Color(tv(TH.bg, dark));
+    scene.fog = null;
     setCelTheme(dark);
+
+    keyLight.shadow.camera.left = -sc;
+    keyLight.shadow.camera.right = sc;
+    keyLight.shadow.camera.top = sc;
+    keyLight.shadow.camera.bottom = -sc;
+    keyLight.shadow.camera.updateProjectionMatrix();
 
     hemiLight.color.setHex(tv(TH.hemi.sky, dark));
     hemiLight.groundColor.setHex(tv(TH.hemi.ground, dark));
@@ -1470,18 +1479,25 @@ export function buildLabRoom3D(scene, layout, lang) {
 
     const lampPower = tv(TH.lamp.power, dark);
     for (let i = 0; i < pointLights.length; i++) {
-      pointLights[i].intensity = i < benches.length ? lampPower : 0;
+      const pt = pointLights[i];
+      if (i < benches.length) {
+        pt.position.set(benches[i].x, 4.4, benches[i].z);
+        pt.color.setHex(TH.lamp.color);
+        pt.intensity = lampPower;
+      } else {
+        pt.intensity = 0;
+      }
     }
-    lampConeMat.opacity = dark ? 0.11 : 0.045;
-    lampBulbMat.emissiveIntensity = dark ? 1.5 : 0.75;
-    moteMat.uniforms.uOpacity.value = dark ? 0.55 : 0.38;
-    if (shaftMat) {
-      shaftMat.color.setHex(tv(TH.shaft.color, dark));
-      shaftMat.opacity = tv(TH.shaft.opacity, dark);
-    }
-    const aoScale = dark ? 1.35 : 1.0;
-    if (aoLinearMat) aoLinearMat.uniforms.uDarkScale.value = aoScale;
-    if (aoBlobMat) aoBlobMat.uniforms.uDarkScale.value = aoScale;
+  }
+
+  function applyTheme(dark) {
+    applyRoomTheme(dark);
+    applySceneLighting(dark);
+  }
+
+  function activate(dark) {
+    if (appliedDark !== dark) applyRoomTheme(dark);
+    applySceneLighting(dark);
   }
 
   function dispose() {
@@ -1506,7 +1522,9 @@ export function buildLabRoom3D(scene, layout, lang) {
     root,
     doorHit,
     doorAnchor: door ? new THREE.Vector3(doorX, doorH + 0.95, -halfD + 0.1) : null,
+    applyRoomTheme,
     applyTheme,
+    activate,
     updateLanguage() {},
     setView(yaw, pitch) {
       if (!glimpse) return;

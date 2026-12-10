@@ -66,8 +66,8 @@ export const ROOMS = [
       {
         id: "fractals-series",
         code: "02",
-        title: { it: "Frattali e serie", en: "Fractals & series" },
-        slugs: ["attractor-lab", "series-lab"],
+        title: { it: "Frattali e analisi complessa", en: "Fractals & complex analysis" },
+        slugs: ["attractor-lab", "sequence-lab", "series-lab", "zeta-lab"],
       },
     ],
   },

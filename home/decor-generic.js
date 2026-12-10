@@ -7,6 +7,7 @@
 
 import { toonMat } from "./cel.js";
 import {
+  cachedTex,
   canvas,
   pixelTex,
   drawThemePoster,
@@ -23,6 +24,7 @@ import {
 } from "./decor-common.js";
 
 function drawHazard() {
+  return cachedTex("generic:hazard", () => {
   const { c, ctx } = canvas(32, 16);
   ctx.fillStyle = "#ffd23f";
   ctx.fillRect(0, 0, 32, 16);
@@ -31,6 +33,7 @@ function drawHazard() {
     for (let y = 0; y < 16; y++) ctx.fillRect(x + y, y, 4, 1);
   }
   return pixelTex(c);
+  });
 }
 
 export default function buildGeneric(k) {

@@ -122,9 +122,18 @@ let room3d = null;
 let roomStage = null;
 let pixelPass = null;
 let sceneRef = null;
+let cameraRef = null;
 let canvasRef = null;
 let pinLayerRef = null;
 let wrapRef = null;
+
+// LRU cache of built rooms (detaching instead of disposing keeps WebGL shader programs,
+// geometries, and procedural textures warm so room switches stay 60fps with zero recompile).
+// On low-memory devices (<= 2 GB RAM), cap at 2 cached rooms to keep VRAM/RAM minimal.
+const MAX_CACHED_ROOMS =
+  typeof navigator !== "undefined" && navigator.deviceMemory && navigator.deviceMemory <= 2 ? 2 : 6;
+const roomCache = new Map();
+let activeRoomEntry = null;
 
 // Cached DOM refs & viewport metrics (avoid per-frame layout reads & DOM queries)
 const dom = {
@@ -387,47 +396,64 @@ function renderSearchTray(globalMatches) {
     .join("");
 }
 
+function disposeRoomEntry(entry) {
+  if (!entry) return;
+  entry.room3d?.dispose();
+  for (const st of entry.stations) st.dispose?.();
+  entry.group?.parent?.remove(entry.group);
+  entry.pinWrap?.remove();
+}
+
+function syncEntryLang(entry, lang) {
+  if (!entry || entry.lang === lang) return;
+  entry.lang = lang;
+  for (const bp of entry.benchPins) {
+    const bTitle = bp.bench.title?.[lang] || bp.bench.title?.en || bp.bench.id;
+    bp.el.innerHTML = `<b>${esc(bp.bench.displayCode)}</b><span>${esc(bTitle)}</span>`;
+  }
+  for (const st of entry.stations) {
+    const desc = st.app.description?.[lang] || st.app.description?.en || "";
+    st.pinEl.setAttribute("aria-label", `${st.app.name} — ${desc}`);
+  }
+}
+
 /**
- * Mount a laboratory Wing into roomStage (disposing the previous wing cleanly).
+ * Build (or retrieve from LRU cache) a complete room bundle without mutating the active stage
+ * or shared scene lights — safe to call both on demand and during idle pre-warming.
  */
-function loadRoom(roomId, snapCamera = false) {
-  if (!sceneRef || !roomStage || !pinLayerRef) return;
-  activeRoomId = roomId;
-  hoveredSlug = null;
-  focusedSlug = null;
-
-  if (room3d) {
-    room3d.dispose();
-    room3d = null;
+function getOrBuildRoomEntry(roomId) {
+  let entry = roomCache.get(roomId);
+  if (entry) {
+    // Refresh LRU position
+    roomCache.delete(roomId);
+    roomCache.set(roomId, entry);
+    return entry;
   }
-  for (const st of stations) {
-    roomStage.remove(st.group);
-    st.dispose?.();
-  }
-  stations = [];
-  benchPins = [];
-  hitTargets = [];
-  pinLayerRef.innerHTML = "";
 
-  layout = plan.layout(roomId);
-  recomputeOverviewZoom();
-  room3d = buildLabRoom3D(sceneRef, layout, getLang());
-  roomStage.add(room3d.root);
-  if (room3d.doorHit) hitTargets.push(room3d.doorHit);
-  const darkNow = isDark();
-  room3d.applyTheme(darkNow);
-  if (pixelPass) pixelPass.setTheme(darkNow);
-
+  const roomLayout = plan.layout(roomId);
   const lang = getLang();
-  for (const bench of layout.benches) {
+  const group = new THREE.Group();
+  const builtRoom = buildLabRoom3D(sceneRef, roomLayout, lang);
+  builtRoom.applyRoomTheme(isDark());
+  group.add(builtRoom.root);
+
+  const entryStations = [];
+  const entryBenchPins = [];
+  const entryHitTargets = [];
+  if (builtRoom.doorHit) entryHitTargets.push(builtRoom.doorHit);
+
+  const pinWrap = document.createElement("div");
+  pinWrap.style.cssText = "position:absolute;inset:0;pointer-events:none;";
+
+  for (const bench of roomLayout.benches) {
     const bPin = document.createElement("button");
     bPin.type = "button";
     bPin.className = "bench-pin hidden-lod";
     const bTitle = bench.title?.[lang] || bench.title?.en || bench.id;
     bPin.innerHTML = `<b>${esc(bench.displayCode)}</b><span>${esc(bTitle)}</span>`;
     bPin.addEventListener("click", () => flyToBench(bench));
-    pinLayerRef.append(bPin);
-    benchPins.push({
+    pinWrap.append(bPin);
+    entryBenchPins.push({
       bench,
       el: bPin,
       anchor: new THREE.Vector3(bench.x, 0.56, bench.z + bench.depth / 2 + 0.04),
@@ -437,8 +463,8 @@ function loadRoom(roomId, snapCamera = false) {
     for (const slot of bench.slots) {
       const st = createApparatus3D(slot.app, apps);
       st.group.position.set(slot.worldX, slot.worldY, slot.worldZ);
-      roomStage.add(st.group);
-      hitTargets.push(st.hitBox);
+      group.add(st.group);
+      entryHitTargets.push(st.hitBox);
 
       const pin = document.createElement("a");
       pin.className = "lab-pin hidden-lod";
@@ -462,36 +488,118 @@ function loadRoom(roomId, snapCamera = false) {
         setHovered(null);
       });
 
-      pinLayerRef.append(pin);
+      pinWrap.append(pin);
       st.pinEl = pin;
       st.isMatch = false;
       st.anchor = new THREE.Vector3(slot.worldX, slot.worldY + 0.04, slot.worldZ + 0.72);
       st.ui = { visible: false, sx: NaN, sy: NaN, z: "" };
-      stations.push(st);
+      entryStations.push(st);
     }
   }
 
   // Name of the next room over the door in the back wall; a click walks there, as the door does
-  if (layout.door && room3d.doorAnchor) {
-    const doorBench = { id: "door", tableId: "door", displayCode: `→ ${layout.door.code}`, title: layout.door.title };
+  if (roomLayout.door && builtRoom.doorAnchor) {
+    const doorBench = { id: "door", tableId: "door", displayCode: `→ ${roomLayout.door.code}`, title: roomLayout.door.title };
     const dPin = document.createElement("button");
     dPin.type = "button";
     dPin.className = "bench-pin door-pin hidden-lod";
-    dPin.innerHTML = `<b>${esc(doorBench.displayCode)}</b><span>${esc(doorBench.title?.[lang] || doorBench.title?.en || layout.door.id)}</span>`;
-    const target = layout.door.id;
+    dPin.innerHTML = `<b>${esc(doorBench.displayCode)}</b><span>${esc(doorBench.title?.[lang] || doorBench.title?.en || roomLayout.door.id)}</span>`;
+    const target = roomLayout.door.id;
     dPin.addEventListener("click", () => switchRoom(target));
-    pinLayerRef.append(dPin);
-    benchPins.push({
+    pinWrap.append(dPin);
+    entryBenchPins.push({
       bench: doorBench,
       el: dPin,
-      anchor: room3d.doorAnchor,
+      anchor: builtRoom.doorAnchor,
       ui: { visible: false, sx: NaN, sy: NaN, z: "", active: false },
     });
+  }
+
+  entry = {
+    roomId,
+    layout: roomLayout,
+    room3d: builtRoom,
+    group,
+    stations: entryStations,
+    benchPins: entryBenchPins,
+    hitTargets: entryHitTargets,
+    pinWrap,
+    lang,
+    compiled: false,
+  };
+  roomCache.set(roomId, entry);
+
+  // Evict least-recently-used inactive room if cache grows past limit (e.g. many annexes)
+  if (roomCache.size > MAX_CACHED_ROOMS) {
+    for (const [k, old] of roomCache) {
+      if (k !== activeRoomId && k !== roomId) {
+        roomCache.delete(k);
+        disposeRoomEntry(old);
+        break;
+      }
+    }
+  }
+  return entry;
+}
+
+/**
+ * Mount a laboratory Wing into roomStage (reusing cached room GPU resources for zero-freeze swaps).
+ */
+function loadRoom(roomId, snapCamera = false) {
+  if (!sceneRef || !roomStage || !pinLayerRef) return;
+  activeRoomId = roomId;
+  hoveredSlug = null;
+  focusedSlug = null;
+
+  // Build/fetch target room BEFORE detaching old room so shared WebGL programs stay alive
+  const entry = getOrBuildRoomEntry(roomId);
+  if (activeRoomEntry && activeRoomEntry !== entry) {
+    roomStage.remove(activeRoomEntry.group);
+    activeRoomEntry.pinWrap.remove();
+  }
+
+  activeRoomEntry = entry;
+  layout = entry.layout;
+  room3d = entry.room3d;
+  stations = entry.stations;
+  benchPins = entry.benchPins;
+  hitTargets = entry.hitTargets;
+
+  recomputeOverviewZoom();
+  if (entry.group.parent !== roomStage) roomStage.add(entry.group);
+  if (entry.pinWrap.parentNode !== pinLayerRef) pinLayerRef.append(entry.pinWrap);
+
+  const darkNow = isDark();
+  room3d.activate(darkNow);
+  if (pixelPass) pixelPass.setTheme(darkNow);
+  syncEntryLang(entry, getLang());
+
+  for (const bp of benchPins) {
+    bp.el.classList.add("hidden-lod");
+    bp.el.classList.remove("active");
+    bp.ui.visible = false;
+    bp.ui.sx = NaN;
+    bp.ui.sy = NaN;
+    bp.ui.z = "";
+    bp.ui.active = false;
+  }
+  for (const st of stations) {
+    st.setHovered(false);
+    st.setSearchState("normal");
+    st.isMatch = false;
+    st.group.scale.setScalar(1);
+    st.pinEl.classList.remove("hot", "match", "dim");
+    st.pinEl.classList.add("hidden-lod");
+    st.ui.visible = false;
+    st.ui.sx = NaN;
+    st.ui.sy = NaN;
+    st.ui.z = "";
   }
 
   renderRoomTabs();
   renderZoneBar();
   flyToOverview(snapCamera);
+  room3d?.setView(camState.yaw, camState.pitch);
   markDirty();
 }
 
@@ -610,6 +718,8 @@ function bootScene(allApps) {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.BasicShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
+  // Skip synchronous gl.getProgramInfoLog / gl.getShaderInfoLog pipeline stalls on first shader link
+  renderer.debug.checkShaderErrors = false;
 
   let contextLost = false;
   canvasRef.addEventListener("webglcontextlost", (e) => {
@@ -618,6 +728,10 @@ function bootScene(allApps) {
   });
   canvasRef.addEventListener("webglcontextrestored", () => {
     contextLost = false;
+    roomCache.clear();
+    activeRoomEntry = null;
+    roomStage.clear();
+    pinLayerRef.innerHTML = "";
     pixelPass.resize(viewW, viewH);
     loadRoom(activeRoomId, true);
     markDirty();
@@ -627,6 +741,7 @@ function bootScene(allApps) {
   roomStage = new THREE.Group();
   sceneRef.add(roomStage);
   const camera = new THREE.OrthographicCamera(-12, 12, 10, -10, 4, 88);
+  cameraRef = camera;
 
   pixelPass = createPixelPipeline(renderer, 1.65);
 
@@ -661,10 +776,47 @@ function bootScene(allApps) {
     });
   }
 
-  // Silently prefetch non-initial theme decoration kits during idle time after first paint
-  const warmKits = () => preloadAllDecorThemes();
-  if (typeof requestIdleCallback === "function") requestIdleCallback(warmKits, { timeout: 2500 });
-  else setTimeout(warmKits, 900);
+  // Silently prefetch non-initial theme kits, then build & pre-compile remaining rooms one by one
+  // during idle time so every room switch — including the very first visit — is instant and hitch-free.
+  const scheduleIdle = (fn, timeout = 2500) => {
+    if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout });
+    else setTimeout(fn, 250);
+  };
+  const warmQueue = plan.rooms.map((r) => r.id).filter((id) => id !== activeRoomId);
+  function warmNextRoom() {
+    if (!warmQueue.length) return;
+    if (document.hidden || contextLost || roomAnim.phase !== "idle" || pointerMode !== null) {
+      setTimeout(() => scheduleIdle(warmNextRoom, 2000), 350);
+      return;
+    }
+    const nextId = warmQueue.shift();
+    if (roomCache.has(nextId)) {
+      scheduleIdle(warmNextRoom, 1500);
+      return;
+    }
+    const targetRoom = plan.rooms.find((r) => r.id === nextId);
+    preloadDecorTheme(targetRoom?.theme || "generic")
+      .then(() => {
+        if (document.hidden || contextLost) return;
+        const entry = getOrBuildRoomEntry(nextId);
+        if (!entry.compiled && cameraRef) {
+          // Temporarily attach to sceneRef solely for renderer.compile() (no draw calls, zero flicker)
+          const wasAttached = entry.group.parent !== null;
+          if (!wasAttached) sceneRef.add(entry.group);
+          pixelPass.precompile(sceneRef, cameraRef);
+          if (!wasAttached) sceneRef.remove(entry.group);
+          entry.compiled = true;
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (warmQueue.length) setTimeout(() => scheduleIdle(warmNextRoom, 2000), 120);
+      });
+  }
+  scheduleIdle(() => {
+    preloadAllDecorThemes();
+    if (warmQueue.length) setTimeout(() => scheduleIdle(warmNextRoom, 2000), 180);
+  }, 1500);
 
   // Scalable Room Switcher: ◀ [ Kit Drop-Up Room Menu ] ▶ (triggers tactile 3D diorama swap)
   const roomTrigger = document.getElementById("roomTrigger");
@@ -982,14 +1134,7 @@ function bootScene(allApps) {
     renderZoneBar();
     updateHudCount();
     if (query.trim()) renderSearchTray(apps.filter((a) => matchesQuery(a, query.trim().toLowerCase())));
-    for (const bp of benchPins) {
-      const bTitle = bp.bench.title?.[newLang] || bp.bench.title?.en || bp.bench.id;
-      bp.el.innerHTML = `<b>${esc(bp.bench.displayCode)}</b><span>${esc(bTitle)}</span>`;
-    }
-    for (const st of stations) {
-      const desc = st.app.description?.[newLang] || st.app.description?.en || "";
-      st.pinEl.setAttribute("aria-label", `${st.app.name} — ${desc}`);
-    }
+    syncEntryLang(activeRoomEntry, newLang);
     markDirty();
   });
 
@@ -1110,6 +1255,18 @@ function bootScene(allApps) {
     room3d?.update(elapsed, reduced);
     for (const st of stations) st.update(elapsed, dt, reduced);
 
+    const completeRoomSwap = (nextId, cb) => {
+      loadRoom(nextId, true);
+      cb?.();
+      roomAnim.phase = "in";
+      roomAnim.t = 0;
+      const enterDist = roomAnim.dir * 14.5;
+      roomStage.position.set(camRight.x * enterDist, -1.15, camRight.z * enterDist);
+      roomStage.rotation.y = roomAnim.dir * 0.1;
+      roomStage.scale.setScalar(0.92);
+      markDirty();
+    };
+
     // ── 3D DIORAMA ROOM SWAP ANIMATION ──
     if (roomAnim.phase === "out") {
       roomAnim.t += dt;
@@ -1120,22 +1277,19 @@ function bootScene(allApps) {
       roomStage.rotation.y = -roomAnim.dir * easeIn * 0.11;
       roomStage.scale.setScalar(1 - easeIn * 0.08);
       if (u >= 1 && !swappingAwait) {
-        swappingAwait = true;
         const nextId = roomAnim.nextRoomId;
         const cb = roomAnim.afterSwap;
         roomAnim.afterSwap = null;
-        kitReadyPromise.then(() => {
-          swappingAwait = false;
-          loadRoom(nextId, true);
-          cb?.();
-          roomAnim.phase = "in";
-          roomAnim.t = 0;
-          const enterDist = roomAnim.dir * 14.5;
-          roomStage.position.set(camRight.x * enterDist, -1.15, camRight.z * enterDist);
-          roomStage.rotation.y = roomAnim.dir * 0.1;
-          roomStage.scale.setScalar(0.92);
-          markDirty();
-        });
+        if (roomCache.has(nextId)) {
+          // Cached room swaps synchronously in <0.5ms with zero dropped frame!
+          completeRoomSwap(nextId, cb);
+        } else {
+          swappingAwait = true;
+          kitReadyPromise.then(() => {
+            swappingAwait = false;
+            completeRoomSwap(nextId, cb);
+          });
+        }
       }
     } else if (roomAnim.phase === "in") {
       roomAnim.t += dt;

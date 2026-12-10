@@ -9,6 +9,7 @@
 
 import { toonMat } from "./cel.js";
 import {
+  cachedTex,
   canvas,
   pixelTex,
   rng,
@@ -33,6 +34,7 @@ const LEATHER = [0x7a3b2e, 0x3f5a45, 0x2f4566, 0x8a6a3a, 0x5a2f3c, 0x9b7b4f, 0x4
 // ─────────────────────────────────────────────────────────── textures
 
 function drawCork() {
+  return cachedTex("math:cork", () => {
   const { c, ctx } = canvas(96, 64);
   const r = rng(77);
   ctx.fillStyle = "#c49a6c";
@@ -90,9 +92,11 @@ function drawCork() {
   ctx.fillRect(68, 51, 18, 1);
   ctx.fillRect(68, 54, 10, 1);
   return pixelTex(c);
+  });
 }
 
 function drawPascal() {
+  return cachedTex("math:pascal", () => {
   // Pascal's triangle with the odd entries filled: Sierpinski's triangle appears
   const n = 16;
   const { c, ctx } = canvas(56, 60);
@@ -115,9 +119,11 @@ function drawPascal() {
     row = next;
   }
   return pixelTex(c);
+  });
 }
 
 function drawSlideRule() {
+  return cachedTex("math:sliderule", () => {
   const { c, ctx } = canvas(256, 24);
   ctx.fillStyle = "#f4efdf";
   ctx.fillRect(0, 0, 256, 24);
@@ -137,9 +143,11 @@ function drawSlideRule() {
     ctx.fillRect(10 + W, dir < 0 ? y - 4 : y, 1, 4);
   }
   return pixelTex(c);
+  });
 }
 
 function drawDraftSheet() {
+  return cachedTex("math:draftsheet", () => {
   const { c, ctx } = canvas(64, 44);
   ctx.fillStyle = "#f4f7f9";
   ctx.fillRect(0, 0, 64, 44);
@@ -164,9 +172,11 @@ function drawDraftSheet() {
   ctx.fillStyle = "#2c3e50";
   ctx.fillRect(44, 36, 16, 4);
   return pixelTex(c);
+  });
 }
 
 function drawRug() {
+  return cachedTex("math:rug", () => {
   const { c, ctx } = canvas(40, 32);
   ctx.fillStyle = "#7d2f2a";
   ctx.fillRect(0, 0, 40, 32);
@@ -188,9 +198,11 @@ function drawRug() {
     ctx.fillRect(x, 25, 2, 1);
   }
   return pixelTex(c);
+  });
 }
 
 function drawLooseSheet(kind, seed) {
+  return cachedTex(`math:sheet:${kind}:${seed}`, () => {
   // A loose A4 sheet of working: lines of notes, squared paper with a curve, or a figure
   const { c, ctx } = canvas(24, 32);
   const r = rng(seed);
@@ -232,9 +244,11 @@ function drawLooseSheet(kind, seed) {
     ctx.strokeRect(3.5, 22.5, 12, 5);
   }
   return pixelTex(c);
+  });
 }
 
 function drawFourierPoster() {
+  return cachedTex("math:fourier", () => {
   // Partial sums of the square wave's Fourier series: 1, 3 and 9 terms, and the Gibbs overshoot
   const { c, ctx } = canvas(72, 96);
   ctx.fillStyle = "#f3eee1";
@@ -278,6 +292,7 @@ function drawFourierPoster() {
   ctx.fillRect(4, 91, 40, 1);
   ctx.fillRect(4, 93, 28, 1);
   return pixelTex(c);
+  });
 }
 
 // ─────────────────────────────────────────────────────────── builder

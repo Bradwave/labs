@@ -8,6 +8,7 @@
 
 import { toonMat, markNoPixelEdge } from "./cel.js";
 import {
+  cachedTex,
   canvas,
   pixelTex,
   rng,
@@ -30,6 +31,7 @@ import {
 // ─────────────────────────────────────────────────────────── textures
 
 function drawRackLeds() {
+  return cachedTex("xr:rackleds", () => {
   // Tall strip of status LEDs; the texture scrolls in steps so the lights seem to blink
   const { c, ctx } = canvas(16, 64);
   const r = rng(9);
@@ -45,9 +47,11 @@ function drawRackLeds() {
   }
   const t = pixelTex(c, true);
   return t;
+  });
 }
 
 function drawMonitor(kind) {
+  return cachedTex(`xr:monitor:${kind}`, () => {
   const { c, ctx } = canvas(64, 40);
   ctx.fillStyle = "#0e1822";
   ctx.fillRect(0, 0, 64, 40);
@@ -93,9 +97,11 @@ function drawMonitor(kind) {
     ctx.fillRect(54, 4, 1, 6);
   }
   return pixelTex(c);
+  });
 }
 
 function drawPlayMat() {
+  return cachedTex("xr:playmat", () => {
   // Interlocking foam tiles in two colours, a yellow boundary and a centre cross
   const { c, ctx } = canvas(32, 32);
   for (let y = 0; y < 32; y += 8) {
@@ -116,9 +122,11 @@ function drawPlayMat() {
   ctx.fillRect(15, 12, 2, 8);
   ctx.fillRect(12, 15, 8, 2);
   return pixelTex(c);
+  });
 }
 
 function drawNeon() {
+  return cachedTex("xr:neon", () => {
   // "XR LAB" in pink neon tube with a cyan underline, on a transparent ground
   const { c, ctx } = canvas(96, 32);
   ctx.font = "bold 18px 'Space Mono', monospace";
@@ -135,9 +143,11 @@ function drawNeon() {
   ctx.fillStyle = "#5ff0ff";
   ctx.fillRect(12, 27, 72, 2);
   return pixelTex(c);
+  });
 }
 
 function drawZoneSign() {
+  return cachedTex("xr:zonesign", () => {
   // Floor sign: a headset pictogram and "VR"
   const { c, ctx } = canvas(24, 32);
   ctx.fillStyle = "#ffd23f";
@@ -156,9 +166,11 @@ function drawZoneSign() {
   ctx.textBaseline = "middle";
   ctx.fillText("VR", 12, 23);
   return pixelTex(c);
+  });
 }
 
 function drawGlowWash() {
+  return cachedTex("xr:glowwash", () => {
   // Vertical fade used under the LED strips: bright at the top, gone at the bottom
   const { c, ctx } = canvas(4, 64);
   const g = ctx.createLinearGradient(0, 0, 0, 64);
@@ -169,6 +181,7 @@ function drawGlowWash() {
   ctx.fillRect(0, 0, 4, 64);
   const t = new THREE.CanvasTexture(c);
   return t;
+  });
 }
 
 // ─────────────────────────────────────────────────────────── builder

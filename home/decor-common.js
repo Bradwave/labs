@@ -3,10 +3,10 @@
 // builders used by more than one theme (bookcases, shelving, framed pictures, the cat, the waste
 // bin, floor cables, bench-top notebooks). The themes themselves live in decor-<theme>.js.
 
-import { toonMat, markNoPixelEdge, registerShared } from "./cel.js";
+import { toonMat, markNoPixelEdge, registerShared, releaseStaticGeo } from "./cel.js";
 
 const texCache = new Map();
-function cachedTex(key, buildFn) {
+export function cachedTex(key, buildFn) {
   let t = texCache.get(key);
   if (!t) {
     t = registerShared(buildFn());
@@ -248,6 +248,7 @@ export class DecorBatch {
       merged.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       if (col) merged.setAttribute("color", new THREE.BufferAttribute(col, 3));
       merged.setIndex(new THREE.BufferAttribute(idxArr, 1));
+      releaseStaticGeo(merged);
 
       const mesh = new THREE.Mesh(merged, mat);
       mesh.castShadow = castShadow;

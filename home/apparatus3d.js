@@ -1,5 +1,5 @@
 // Labs · home/apparatus3d.js
-// 21 bespoke, physically accurate 3D animated lab apparatuses + modular fallback console.
+// 24 bespoke, physically accurate 3D animated lab apparatuses + modular fallback console.
 // Built for Three.js r128 with stepped cel/toon shading, watertight inverted-hull shell ink
 // silhouettes, sharp box creases, tabletop mats, 3D selection rings and bouncing beacons.
 
@@ -152,7 +152,7 @@ function paletteMats(app, allApps) {
 }
 
 // ============================================================================
-// 21 BESPOKE 3D ANIMATED APPARATUSES
+// 24 BESPOKE 3D ANIMATED APPARATUSES
 // ============================================================================
 
 const BUILDERS = {
@@ -369,6 +369,7 @@ const BUILDERS = {
     // Rotary knobs
     addCyl(root, 0.045, 0.045, 0.05, m.surface, 0.26, 0.18, 0.2, 12).rotation.x = Math.PI / 2;
     addCyl(root, 0.045, 0.045, 0.05, m.tile2, 0.42, 0.18, 0.2, 12).rotation.x = Math.PI / 2;
+    mergeDirectMeshes(root, new Set([springMesh, ball]));
 
     return (t) => {
       const p = (t % 3.0) / 3.0;
@@ -651,6 +652,7 @@ const BUILDERS = {
     ship.castShadow = true;
     addOutline(ship, 20);
     pivot.add(ship);
+    mergeDirectMeshes(root);
 
     return (t) => {
       pivot.rotation.z = t * 1.5;
@@ -783,6 +785,7 @@ const BUILDERS = {
     root.add(hoop);
 
     const ball = addSphere(root, 0.075, m.tile2, -0.4, 0.24, 0);
+    mergeDirectMeshes(root, new Set([ball]));
 
     return (t) => {
       const p = (t % 3.2) / 3.2;
@@ -1036,6 +1039,7 @@ const BUILDERS = {
     const conicRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.026, 10, 28), m.accent);
     conicRing.rotation.x = Math.PI / 2;
     slice.add(conicRing);
+    mergeDirectMeshes(root);
 
     return (t) => {
       const s = Math.sin(t * 2.0); // -1 .. +1
@@ -1109,6 +1113,7 @@ const BUILDERS = {
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.024, 8, 28), m.accent);
     rim.rotation.x = Math.PI / 2;
     slice.add(rim);
+    mergeDirectMeshes(root, new Set([knob]));
 
     return (t) => {
       const u = 0.5 + 0.5 * Math.sin(t * 1.7);
@@ -1168,6 +1173,7 @@ const BUILDERS = {
     // Dynamic connecting arrow cylinder stretching between input & output beads
     const link = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1, 8), m.pos);
     root.add(link);
+    mergeDirectMeshes(root, new Set([inBead, outBead, link]));
 
     const vA = new THREE.Vector3();
     const vB = new THREE.Vector3();
@@ -1198,6 +1204,7 @@ const BUILDERS = {
     addCyl(root, 0.36, 0.42, 0.06, sharedDarkMetal, 0, 0.15, 0, 12);
     const emitterMat = makeMat(hexNum(m.accentHex), { emissive: hexNum(m.accentHex), emissiveIntensity: 0.95 });
     addCyl(root, 0.24, 0.24, 0.03, emitterMat, 0, 0.19, 0, 12, false);
+    mergeDirectMeshes(root);
 
     // Floating rotating 3D IFS cage + 4 sub-tetrahedra (Sierpinski tetrahedron)
     const holo = new THREE.Group();
@@ -1232,6 +1239,279 @@ const BUILDERS = {
       const pulse = 0.88 + 0.12 * Math.sin(t * 3.4);
       tets[0].scale.setScalar(pulse);
       emitterMat.emissiveIntensity = 0.75 + 0.35 * Math.sin(t * 3.4);
+    };
+  },
+
+  // 23 · Zeta Lab: crimson complex-plane domain map with translucent Re s = 1/2 critical-strip
+  //      glass curtain, 3D weaving ζ(1/2 + it) curve, 3 pulsing golden zeros & sliding t-scanner
+  "zeta-lab": (root, m) => {
+    // Stepped crimson spectrometer plinth
+    addBox(root, 1.28, 0.12, 0.86, m.brand, 0, 0.06, 0);
+    addBox(root, 1.14, 0.04, 0.72, m.surface, 0, 0.14, 0);
+
+    // Chrome critical-strip gantry frame (left/right posts + top bridge)
+    addCyl(root, 0.028, 0.032, 0.88, sharedChrome, -0.5, 0.56, -0.06, 10);
+    addCyl(root, 0.028, 0.032, 0.88, sharedChrome, 0.5, 0.56, -0.06, 10);
+    addBox(root, 1.08, 0.065, 0.08, m.brand, 0, 1.0, -0.06);
+    // Small front-right tuning dial housing
+    addBox(root, 0.24, 0.09, 0.2, m.ink, 0.44, 0.18, 0.25);
+
+    // Miniature domain-coloured ζ(s) complex-plane map on deck
+    const mapTex = makeScreenTexture((ctx, w, h) => {
+      // Domain-coloured phase/modulus approximation with pole at right & 3 zeros along critical line
+      const zeros = [
+        [w * 0.26, h * 0.5],
+        [w * 0.5, h * 0.5],
+        [w * 0.74, h * 0.5],
+      ];
+      const pole = [w * 0.88, h * 0.78];
+      for (let y = 0; y < h; y += 2) {
+        for (let x = 0; x < w; x += 2) {
+          let re = 1, im = 0;
+          for (const [zx, zy] of zeros) {
+            const dx = (x - zx) / 14;
+            const dy = (y - zy) / 14;
+            const nr = re * dx - im * dy;
+            const ni = re * dy + im * dx;
+            re = nr;
+            im = ni;
+          }
+          const pdx = (x - pole[0]) / 12;
+          const pdy = (y - pole[1]) / 12;
+          const pd2 = pdx * pdx + pdy * pdy + 0.06;
+          const zr = (re * pdx + im * pdy) / pd2;
+          const zi = (im * pdx - re * pdy) / pd2;
+          const mag = Math.hypot(zr, zi);
+          const hue = ((Math.atan2(zi, zr) / (Math.PI * 2) + 1) % 1) * 360;
+          const band = 0.88 + 0.12 * (Math.log2(mag + 0.05) - Math.floor(Math.log2(mag + 0.05)));
+          const lit = Math.round((16 + 70 * (mag / (mag + 0.9))) * band);
+          ctx.fillStyle = `hsl(${Math.round(hue)}, 78%, ${Math.min(92, lit)}%)`;
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+      // Highlighted critical strip band + dashed Re s = 1/2 line
+      ctx.fillStyle = "rgba(15, 110, 140, 0.22)";
+      ctx.fillRect(0, Math.round(h * 0.34), w, Math.round(h * 0.32));
+      ctx.fillStyle = "#fff5f7";
+      for (let x = 3; x < w - 3; x += 6) ctx.fillRect(x, Math.round(h * 0.5) - 1, 3, 2);
+    }, 64, 42);
+    const mapPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.04, 0.64),
+      toonMat(0xffffff, { map: mapTex, emissive: 0xffffff, emissiveMap: mapTex, emissiveIntensity: 0.16 }),
+    );
+    mapPlane.rotation.x = -Math.PI / 2;
+    mapPlane.position.set(0, 0.165, 0);
+    root.add(mapPlane);
+
+    // Translucent blue-teal critical-strip curtain along Re s = 1/2
+    const stripMat = makeMat(hexNum(m.accentHex), {
+      transparent: true,
+      opacity: 0.26,
+      emissive: hexNum(m.accentHex),
+      emissiveIntensity: 0.22,
+      side: THREE.DoubleSide,
+    });
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.72, 0.022), stripMat);
+    strip.position.set(0, 0.56, -0.06);
+    root.add(strip);
+
+    // Critical line axis rod across the curtain
+    const critAxis = addCyl(root, 0.012, 0.012, 0.96, m.ink, 0, 0.56, -0.04, 8);
+    critAxis.rotation.z = Math.PI / 2;
+
+    // 3D weaving ζ(1/2 + it) curve crossing the critical line at 3 non-trivial zeros
+    const zeroXs = [-0.28, 0.0, 0.28];
+    const curvePts = [];
+    for (let i = 0; i <= 36; i++) {
+      const u = i / 36;
+      const x = -0.44 + u * 0.88;
+      // Smooth wave with zeros at x = -0.28, 0.0, +0.28
+      const phase = ((x + 0.28) / 0.28) * Math.PI;
+      const y = 0.56 + Math.sin(phase) * (0.17 + 0.05 * u);
+      const z = -0.04 + Math.cos(phase * 0.5) * 0.08;
+      curvePts.push(new THREE.Vector3(x, y, z));
+    }
+    const zetaCurve = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(curvePts), 42, 0.022, 7, false),
+      m.accent,
+    );
+    zetaCurve.castShadow = true;
+    root.add(zetaCurve);
+
+    mergeDirectMeshes(root);
+
+    // 3 glowing golden non-trivial zeros pinned on Re s = 1/2
+    const zeroNodes = zeroXs.map((zx) => {
+      const zm = makeMat(hexNum(m.tile2Hex), { emissive: hexNum(m.tile2Hex), emissiveIntensity: 0.35 });
+      const orb = addSphere(root, 0.062, zm, zx, 0.56, -0.035, 14);
+      return { orb, mat: zm, x: zx };
+    });
+
+    // Sliding t-scanner cursor gliding along the critical line
+    const scanner = new THREE.Group();
+    scanner.position.set(0, 0.56, -0.04);
+    root.add(scanner);
+    const scanRing = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.014, 6, 18), m.tile2);
+    scanRing.rotation.y = Math.PI / 2;
+    scanner.add(scanRing);
+    addBox(scanner, 0.018, 0.72, 0.03, m.tile2, 0, 0, 0);
+
+    // Rotating phase dial knob on front-right housing
+    const dial = addCyl(root, 0.055, 0.055, 0.04, m.tile2, 0.44, 0.24, 0.25, 12);
+    addBox(dial, 0.018, 0.022, 0.045, m.ink, 0, 0.022, 0.018);
+
+    return (t) => {
+      const p = (t % 4.4) / 4.4;
+      const sx = Math.sin(p * Math.PI * 2) * 0.4;
+      scanner.position.x = sx;
+      dial.rotation.y = -t * 1.4;
+      for (const z of zeroNodes) {
+        const dist = Math.abs(sx - z.x);
+        const hit = Math.max(0, 1 - dist / 0.14);
+        z.orb.scale.setScalar(1 + hit * 0.42);
+        z.mat.emissiveIntensity = 0.25 + hit * 1.1;
+      }
+    };
+  },
+
+  // 24 · Sequence Lab: berry-magenta complex iteration turntable with pixel-art Mandelbrot map,
+  //      chrome escape circle |z| = R, 3D polygonal orbit trail & hopping golden iterate marble
+  "sequence-lab": (root, m) => {
+    // Octagonal berry-magenta instrument deck + front-right parameter console
+    addCyl(root, 0.52, 0.58, 0.13, m.brand, -0.06, 0.065, 0, 8);
+    addBox(root, 0.34, 0.16, 0.44, m.brand, 0.48, 0.08, 0.14);
+    addBox(root, 0.24, 0.04, 0.34, m.surface, 0.48, 0.17, 0.14);
+
+    // Raised chrome escape-circle ring |z| = R on 4 dark-metal standoffs
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      addCyl(root, 0.018, 0.022, 0.14, sharedDarkMetal, -0.06 + Math.cos(a) * 0.46, 0.19, Math.sin(a) * 0.46, 8);
+    }
+    const escapeRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.022, 8, 28), sharedChrome);
+    escapeRing.rotation.x = Math.PI / 2;
+    escapeRing.position.set(-0.06, 0.25, 0);
+    escapeRing.castShadow = true;
+    root.add(escapeRing);
+
+    // Pixel-art Mandelbrot / complex-plane fractal disc on the deck
+    const fracTex = makeScreenTexture((ctx, w, h) => {
+      ctx.fillStyle = m.surfHex;
+      ctx.fillRect(0, 0, w, h);
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const rad = w * 0.47;
+      for (let py = 0; py < h; py++) {
+        for (let px = 0; px < w; px++) {
+          const dx = (px - cx) / rad;
+          const dy = (py - cy) / rad;
+          if (dx * dx + dy * dy > 1) continue;
+          const cr = dx * 1.45 - 0.5;
+          const ci = dy * 1.45;
+          let zr = 0, zi = 0, it = 0;
+          const maxIt = 22;
+          while (zr * zr + zi * zi <= 4 && it < maxIt) {
+            const nr = zr * zr - zi * zi + cr;
+            zi = 2 * zr * zi + ci;
+            zr = nr;
+            it++;
+          }
+          if (it === maxIt) ctx.fillStyle = m.inkHex;
+          else if (it > 10) ctx.fillStyle = m.accentHex;
+          else if (it > 5) ctx.fillStyle = m.brandHex;
+          else if (it > 3) ctx.fillStyle = m.tile2Hex;
+          else ctx.fillStyle = m.surfHex;
+          ctx.fillRect(px, py, 1, 1);
+        }
+      }
+      // Subtle axes cross
+      ctx.fillStyle = "rgba(38, 7, 30, 0.35)";
+      ctx.fillRect(Math.round(cx), 4, 1, h - 8);
+      ctx.fillRect(4, Math.round(cy), w - 8, 1);
+    }, 64, 64);
+    const disc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.45, 24),
+      toonMat(0xffffff, { map: fracTex, emissive: 0xffffff, emissiveMap: fracTex, emissiveIntensity: 0.14 }),
+    );
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.set(-0.06, 0.136, 0);
+    root.add(disc);
+
+    // 3D converging complex orbit vertices z0 -> z1 -> ... -> z6 (rising gently into a spiral)
+    const orbitPts = [
+      new THREE.Vector3(-0.34, 0.24, 0.24),
+      new THREE.Vector3(-0.24, 0.36, -0.26),
+      new THREE.Vector3(0.24, 0.48, -0.18),
+      new THREE.Vector3(0.14, 0.6, 0.2),
+      new THREE.Vector3(-0.16, 0.72, 0.12),
+      new THREE.Vector3(0.06, 0.82, -0.06),
+      new THREE.Vector3(-0.06, 0.9, 0.02),
+    ];
+
+    // Starting seed cube z0 (gold) & intermediate pins
+    addBox(root, 0.09, 0.09, 0.09, m.tile2, orbitPts[0].x, orbitPts[0].y, orbitPts[0].z);
+    for (let i = 1; i < orbitPts.length - 1; i++) {
+      const p = orbitPts[i];
+      addBox(root, 0.068, 0.068, 0.068, i % 2 ? m.brand : m.surface, p.x, p.y, p.z);
+    }
+
+    // Small decorative key on front-right console
+    addBox(root, 0.09, 0.04, 0.07, m.accent, 0.48, 0.2, 0.26);
+    mergeDirectMeshes(root);
+
+    // Animated orbit step connectors between successive iterates
+    const stepBars = [];
+    for (let i = 0; i < orbitPts.length - 1; i++) {
+      const a = orbitPts[i];
+      const b = orbitPts[i + 1];
+      const d = b.clone().sub(a);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, d.length(), 7), m.ink);
+      bar.position.copy(a).add(b).multiplyScalar(0.5);
+      bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      bar.castShadow = true;
+      root.add(bar);
+      stepBars.push(bar);
+    }
+
+    // Glowing teal limit / fixed-point beacon at the orbit's convergence point
+    const limMat = makeMat(hexNum(m.accentHex), { emissive: hexNum(m.accentHex), emissiveIntensity: 0.45 });
+    const lim = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), limMat);
+    lim.position.copy(orbitPts[orbitPts.length - 1]);
+    lim.castShadow = true;
+    root.add(lim);
+
+    // Hopping golden iterate marble tracing z0 -> z1 -> ... -> limit
+    const hopper = addSphere(root, 0.062, m.tile2, orbitPts[0].x, orbitPts[0].y, orbitPts[0].z, 12);
+
+    // Rotating parameter knob `c` on front-right console
+    const knob = addCyl(root, 0.06, 0.065, 0.055, m.tile2, 0.48, 0.22, 0.05, 12);
+    addBox(knob, 0.018, 0.02, 0.048, m.ink, 0, 0.03, 0.02);
+
+    const nSteps = stepBars.length;
+    return (t) => {
+      const p = (t % 4.2) / 4.2;
+      const activeSpan = 0.74;
+      const prog = Math.min(1, p / activeSpan) * nSteps;
+      const segIdx = Math.min(nSteps - 1, Math.floor(prog));
+      const frac = prog >= nSteps ? 1 : prog - segIdx;
+
+      // Reveal orbit segments as the marble lands on each iterate
+      for (let i = 0; i < nSteps; i++) {
+        stepBars[i].visible = p < 0.94 && i < Math.ceil(prog);
+      }
+
+      // Parabolic hop between orbitPts[segIdx] and orbitPts[segIdx + 1]
+      const a = orbitPts[segIdx];
+      const b = orbitPts[segIdx + 1];
+      hopper.position.lerpVectors(a, b, frac);
+      hopper.position.y += Math.sin(frac * Math.PI) * 0.14;
+      hopper.visible = p < 0.94;
+
+      // Pulse the teal convergence beacon once the orbit settles
+      const settled = p >= activeSpan && p < 0.94;
+      lim.rotation.y = t * 1.8;
+      lim.scale.setScalar(settled ? 1.28 + Math.sin(t * 10) * 0.08 : 0.92);
+      limMat.emissiveIntensity = settled ? 1.05 : 0.35;
+      knob.rotation.y = Math.sin(t * 0.9) * 1.1;
     };
   },
 };

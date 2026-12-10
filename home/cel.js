@@ -14,6 +14,24 @@ export function registerShared(resource) {
   return resource;
 }
 
+function dropAttributeArray() {
+  this.array = null;
+}
+
+/**
+ * Pre-compute boundingSphere and release CPU-side typed arrays as soon as WebGL uploads them.
+ * Safe for static, non-raycasted, non-shared BufferGeometries (rebuilt on WebGL context restore).
+ */
+export function releaseStaticGeo(geo) {
+  if (!geo) return geo;
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  if (geo.index && typeof geo.index.onUpload === "function") geo.index.onUpload(dropAttributeArray);
+  for (const attr of Object.values(geo.attributes)) {
+    if (attr && typeof attr.onUpload === "function") attr.onUpload(dropAttributeArray);
+  }
+  return geo;
+}
+
 function createToonGradient() {
   // 3 crisp graphic bands (clean shadow, midtone, bright lit face) harmonized with DESIGN.md
   const bands = [118, 192, 255];
