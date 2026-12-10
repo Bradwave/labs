@@ -3,7 +3,8 @@
 ## 0.4.0 · 2026-12-10
 
 - `kit/xr/`, the shared XR code (DESIGN.md §17), opt-in for XR labs: `grab.js` (the grab controller every XR lab copied, now without allocations per frame; same behaviour, checked frame by frame against the old copy), `hands.js` (hand joints as one `InstancedMesh` per hand: 1 draw call instead of 25), `renderer.js` (renderer flags and fixed foveation). `sync-kit` precaches `kit/xr/` for labs with `"kind": "xr"`. Tests in `tests/kit-xr.test.mjs`.
-- Attractor Lab XR is the first lab on `kit/xr/` (its own `grab.js` copy is gone; grab sources no longer allocated every frame).
+- `kit/xr/window.js`: the floating window of Attractor Lab XR, made shared (`XRWindow`; grid helpers `at`, `half`, `seg`): header, kit tabs, 4-column body, footer, grab bar, raised slider caps and value sticker, presses by ray, fingertip and pinch with the kit sounds. `kit/xr/slider.js` is Attractor's `xrslider.js` moved into the kit. A hand pinch on the header now grabs the window (before, only a controller could). Tested in Node (layout, hit-testing, presses, slider guard, grab bar).
+- Attractor Lab XR is the first lab on `kit/xr/`: grab, hands, renderer and its window (pixel-identical to before in every tab, both methods and both palettes; the same simulated presses give the same state). Its own `grab.js` and `xrslider.js` are gone.
 
 ## 0.3.1 · 2026-12-09
 

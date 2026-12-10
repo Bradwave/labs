@@ -1,5 +1,6 @@
-// Labs · tests/kit-xr.test.mjs — kit/xr (le matrici delle istanze sono Float32: tolleranze 1e-6): grab (stesso comportamento della copia che le app usavano, senza
-// allocazioni), giunti della mano instanziati, impostazioni del renderer. Three r128 dal pacchetto di un'app XR.
+// Labs · tests/kit-xr.test.mjs — kit/xr: grab (the same behaviour as the copy the labs used, without allocations),
+// instanced hand joints, renderer settings, the floating window. Three r128 from an XR lab's bundle; instance matrices
+// are Float32 (tolerances 1e-6).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -9,15 +10,15 @@ import { rendererOptions, startSession, setFoveation } from "../kit/xr/renderer.
 
 const require = createRequire(import.meta.url);
 const THREE = require("../attractor-lab-xr/js/three.min.js");
-const Old = require("../surface-lab-xr/grab.js"); // la copia che le app XR usavano (identica in tutte e otto)
+const Old = require("../surface-lab-xr/grab.js"); // the copy the XR labs used (identical in all eight)
 
-// generatore ripetibile
+// a repeatable generator
 function rng(seed) {
   let s = seed >>> 0;
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
-// una scena: genitore ruotato e scalato, due oggetti afferrabili (uno scalabile con limiti, uno no)
+// a scene: a turned and scaled parent, two grabbable objects (one scalable within limits, one not)
 function world() {
   const scene = new THREE.Scene(), parent = new THREE.Group();
   parent.position.set(0.1, 1.2, -0.4);
@@ -39,7 +40,7 @@ function world() {
   return { scene, a, b, pick };
 }
 
-test("pinchUpdate: isteresi", () => {
+test("pinchUpdate: hysteresis", () => {
   assert.equal(pinchUpdate(false, 0.02), true);
   assert.equal(pinchUpdate(false, 0.03), false);
   assert.equal(pinchUpdate(true, 0.03), true);
@@ -47,11 +48,11 @@ test("pinchUpdate: isteresi", () => {
   assert.equal(pinchUpdate(false, 0.05, 0.06, 0.08), true);
 });
 
-test("grab: stesso risultato della copia precedente, fotogramma per fotogramma", () => {
+test("grab: the same result as the old copy, frame by frame", () => {
   for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const r = rng(seed), W0 = world(), W1 = world();
     const g0 = new Old.GrabController(THREE, {}), g1 = new GrabController(THREE, {});
-    // due sorgenti che girano intorno agli oggetti, pizzicano e lasciano
+    // two sources moving around the objects, pinching and letting go
     const src = ["s0", "s1"].map((id) => ({ id, active: true, pinching: false, pos: new THREE.Vector3(), quat: new THREE.Quaternion() }));
     const e = new THREE.Euler();
     let grabs = 0, twos = 0;
@@ -59,17 +60,17 @@ test("grab: stesso risultato della copia precedente, fotogramma per fotogramma",
       for (const s of src) {
         if (r() < 0.04) s.pinching = !s.pinching;
         if (r() < 0.01) s.active = !s.active;
-        // vicino a un oggetto o lontano
+        // near an object or away from it
         const near = (r() < 0.5 ? W0.a : W0.b);
         const wp = near.getWorldPosition(new THREE.Vector3());
         s.pos.set(wp.x + (r() - 0.5) * 0.3, wp.y + (r() - 0.5) * 0.3, wp.z + (r() - 0.5) * 0.3);
         s.quat.setFromEuler(e.set(r() * 6, r() * 6, r() * 6));
       }
-      // la sorgente s1 a volte sparisce (mano non tracciata)
+      // source s1 sometimes disappears (hand not tracked)
       const list = r() < 0.05 ? [src[0]] : src;
       const dt = 1 / 72 + r() * 0.01;
       g0.update(list.map((s) => ({ ...s, pos: s.pos.clone(), quat: s.quat.clone() })), dt, W0.pick);
-      g1.update(list, dt, W1.pick); // il nuovo può ricevere sempre gli stessi oggetti
+      g1.update(list, dt, W1.pick); // the new one can be given the same objects every frame
       if (g1.target) grabs++;
       if (g1.holding.length === 2) twos++;
       assert.deepEqual([...g1.holding], [...g0.holding], `holding, seed ${seed} fotogramma ${f}`);
@@ -82,11 +83,11 @@ test("grab: stesso risultato della copia precedente, fotogramma per fotogramma",
       }
       for (const id in g0.s) for (const key of ["pinch", "just", "grab"]) assert.equal(g1.s[id][key], g0.s[id][key]);
     }
-    assert.ok(grabs > 50 && twos > 5, `il caso deve afferrare e usare due mani (seed ${seed}: ${grabs}, ${twos})`);
+    assert.ok(grabs > 50 && twos > 5, `the run must grab and use two hands (seed ${seed}: ${grabs}, ${twos})`);
   }
 });
 
-test("grab: nessuna allocazione dopo la prima presa", () => {
+test("grab: no allocation after the first grab", () => {
   let made = 0;
   class V extends THREE.Vector3 { constructor(...a) { super(...a); made++; } }
   class Q extends THREE.Quaternion { constructor(...a) { super(...a); made++; } }
@@ -105,21 +106,21 @@ test("grab: nessuna allocazione dopo la prima presa", () => {
   const after = made;
   for (let f = 0; f < 200; f++) {
     src[0].pos.x += 0.001; src[1].pos.x -= 0.0007;
-    if (f === 100) src[1].pinching = false; // passa a una mano: nuova àncora
+    if (f === 100) src[1].pinching = false; // down to one hand: a new anchor
     if (f === 150) src[1].pinching = true;
     g.update(src, 1 / 72, W.pick);
   }
-  assert.equal(made, after, "vettori, quaternioni o matrici creati durante la presa");
+  assert.equal(made, after, "vectors, quaternions or matrices made while holding");
 });
 
-test("giunti della mano: un InstancedMesh, istanze sui giunti, nascosti quelli senza posa", () => {
+test("hand joints: one InstancedMesh, instances on the joints, hidden where there is no pose", () => {
   const hand = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial();
   const hj = new HandJoints(THREE, hand, mat);
   assert.equal(hj.mesh.parent, hand);
   assert.equal(hj.mesh.count, 25);
   assert.equal(JOINTS.length, 25);
-  assert.equal(hj.update(), 0, "senza giunti");
+  assert.equal(hj.update(), 0, "no joints");
   assert.equal(hj.mesh.visible, false);
   hand.joints = {};
   JOINTS.forEach((n, i) => {
@@ -134,12 +135,12 @@ test("giunti della mano: un InstancedMesh, istanze sui giunti, nascosti quelli s
   const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
   hj.mesh.getMatrixAt(9, m); m.decompose(p, q, s);
   assert.ok(p.distanceTo(new THREE.Vector3(0.09, 1, -0.3)) < 1e-6);
-  assert.ok(Math.abs(s.x - 0.008) < 1e-7, "raggio predefinito");
+  assert.ok(Math.abs(s.x - 0.008) < 1e-7, "default radius");
   hj.mesh.getMatrixAt(4, m); m.decompose(p, q, s);
-  assert.ok(Math.abs(s.x - 0.005) < 1e-7, "jointRadius del visore");
+  assert.ok(Math.abs(s.x - 0.005) < 1e-7, "the headset's jointRadius");
   hj.mesh.getMatrixAt(3, m); m.decompose(p, q, s);
-  assert.equal(s.x, 0, "giunto senza posa");
-  // la rotazione del giunto arriva all'istanza
+  assert.equal(s.x, 0, "a joint without a pose");
+  // the joint's rotation reaches the instance
   hand.joints.wrist.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7);
   hj.update(); hj.mesh.getMatrixAt(0, m); m.decompose(p, q, s);
   assert.ok(Math.abs(Math.abs(q.dot(hand.joints.wrist.quaternion)) - 1) < 1e-6);
@@ -147,9 +148,9 @@ test("giunti della mano: un InstancedMesh, istanze sui giunti, nascosti quelli s
   assert.equal(hand.children.includes(hj.mesh), false);
 });
 
-test("renderer: opzioni e foveazione", async () => {
+test("renderer: options and foveation", async () => {
   assert.deepEqual(rendererOptions({ antialias: true }), { powerPreference: "high-performance", stencil: false, antialias: true });
-  assert.equal(rendererOptions({ stencil: true }).stencil, true, "l'app ha la precedenza");
+  assert.equal(rendererOptions({ stencil: true }).stencil, true, "the lab's options win");
   const bl = { fixedFoveation: 0 };
   const session = { renderState: { baseLayer: bl } };
   let set = null;
@@ -158,5 +159,198 @@ test("renderer: opzioni e foveazione", async () => {
   assert.equal(bl.fixedFoveation, 1);
   assert.equal(setFoveation(session, 0.5), true);
   assert.equal(bl.fixedFoveation, 0.5);
-  assert.equal(setFoveation({ renderState: { baseLayer: {} } }, 1), false, "browser senza foveazione");
+  assert.equal(setFoveation({ renderState: { baseLayer: {} } }, 1), false, "a browser without foveation");
+});
+
+// ---------- kit/xr/window.js ----------
+import * as XRW from "../kit/xr/window.js";
+
+// a canvas stand-in: the window only sizes canvases here (drawing needs a browser)
+const fakeCanvas = () => ({ width: 0, height: 0, getContext: () => null });
+const PALETTE = { C: { card: "#ffffff", ink: "#111111", bg: "#eeeeee", muted: "#777777", accent: "#00aa88", onaccent: "#ffffff", tile2: "#ffcc00" }, name: "light" };
+
+function makeWindow(extra) {
+  const log = { sounds: [], buzz: [], pressed: [] };
+  const state = { on: false, v: 5, off: false };
+  const srcs = [0, 1].map((i) => ({
+    i, kind: "hand", active: true, down: false, prevDown: false, pinch: false,
+    pos: new THREE.Vector3(), tip: new THREE.Vector3(), rayO: new THREE.Vector3(), rayD: new THREE.Vector3(0, 0, -1),
+    eng: null, sl: null, tipZ: 1,
+  }));
+  const items = [
+    { id: "go", focal: true, box: XRW.at(0, 0, 2), label: "Go" },
+    { id: "tog", box: XRW.at(2, 0), label: "T", on: () => state.on },
+    { id: "dim", box: XRW.at(3, 0), label: "D", off: () => state.off },
+    { id: "quiet", tab: "b", box: XRW.at(0, 1), label: "Q", silent: true },
+    { id: "lbl", tab: "a", kind: "label", box: XRW.at(1, 1, 3), label: "name" },
+    { id: "sl", kind: "slider", tab: "a", box: XRW.half(1, 2), slider: { lbl: "s", min: 0, max: 10, step: 1, def: 5, get: () => state.v, set: (v) => (state.v = v), fmt: String } },
+  ];
+  const win = new XRW.XRWindow(THREE, {
+    makeCanvas: fakeCanvas,
+    palette: () => PALETTE,
+    icon: () => "",
+    t: (k) => k,
+    sound: (n) => log.sounds.push(n),
+    buzz: (s, k, ms) => log.buzz.push([k, ms]),
+    tabs: [{ id: "a", icon: "x", label: "A" }, { id: "b", icon: "y", label: "B" }],
+    items,
+    extra: extra || [],
+    sig: () => "",
+    onPress: (it) => { log.pressed.push(it.id); return it.id === "tog" ? ((state.on = !state.on) ? "on" : "off") : "tap"; },
+    sources: srcs,
+  });
+  win.visible = true;
+  win.group.updateMatrixWorld(true);
+  return { win, log, state, srcs };
+}
+// a canvas pixel (x, y) on the window, z metres in front of it, in world coordinates
+const onWin = (win, x, y, z) => win.mesh.localToWorld(new THREE.Vector3((x / XRW.W - 0.5) * win.PM, (0.5 - y / XRW.H) * win.PMH, z));
+const mid = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+
+test("window: the grid of the 4-column body", () => {
+  assert.deepEqual(XRW.at(0, 0), { x: 28, y: 188, w: 230, h: 74 });
+  assert.deepEqual(XRW.at(0, 0, 2), { x: 28, y: 188, w: 476, h: 74 });
+  assert.deepEqual(XRW.at(3, 3), { x: 766, y: 458, w: 230, h: 74 });
+  assert.equal(XRW.at(0, 1, 4).x + XRW.at(0, 1, 4).w, XRW.W - 28, "4 columns fill the body");
+  assert.deepEqual([XRW.half(0, 2).x, XRW.half(1, 2).x, XRW.half(1, 2).w], [28, 536, 460]);
+  assert.deepEqual([XRW.seg(0, 0, 1).x, XRW.seg(1, 0, 1).x, XRW.seg(1, 0, 1).w], [28, 262, 238]);
+  // hit targets at least 4 cm at the default size (DESIGN.md §17)
+  assert.ok(XRW.L.bh * (0.72 / XRW.W) >= 0.04 * 1.2);
+  assert.ok(XRW.at(0, 3).y + XRW.L.bh <= XRW.L.footY, "the last row ends above the footer");
+});
+
+test("window: hit-testing (tabs, items of the open tab, labels never, extras)", () => {
+  const extra = [{ tab: "b", draw() {}, hit: (px, py) => (px > 500 && py > 460 && py < 530 ? { id: "tile", px } : null) }];
+  const { win } = makeWindow(extra);
+  const at = (x, y) => win.itemAt(x / XRW.W, 1 - y / XRW.H);
+  assert.equal(at(...mid(XRW.at(0, 0, 2))).id, "go");
+  assert.equal(at(28 + 160, 104 + 32).id, "tab:a");
+  assert.equal(at(28 + 320 + 160, 104 + 32).id, "tab:b");
+  assert.equal(at(...mid(XRW.at(1, 1, 3))), null, "a label is not pressable");
+  assert.equal(at(...mid(XRW.at(0, 1))), null, "an item of a closed tab");
+  assert.equal(at(600, 500), null, "an extra of a closed tab");
+  win.tab = "b";
+  assert.equal(at(...mid(XRW.at(0, 1))).id, "quiet");
+  assert.equal(at(600, 500).id, "tile");
+  assert.equal(at(600, 40), null, "the header has no items");
+  assert.ok(win.inHead({ u: 0.5, v: 1 - 40 / XRW.H }));
+  assert.ok(!win.inHead({ u: 0.5, v: 1 - 300 / XRW.H }));
+});
+
+test("window: presses play the kit sound; tabs switch; off items do nothing; silent items leave the sound to the page", () => {
+  const { win, log, state } = makeWindow();
+  assert.equal(win.press(win.byId("go")), "tap");
+  assert.equal(win.press(win.byId("tog")), "on");
+  assert.equal(win.press(win.byId("tog")), "off");
+  state.off = true;
+  assert.equal(win.press(win.byId("dim")), null);
+  assert.equal(win.press(win.tabItems[0]), null, "the open tab");
+  assert.equal(win.press(win.tabItems[1]), "page");
+  assert.equal(win.tab, "b");
+  assert.equal(win.press(win.byId("quiet")), "tap");
+  assert.deepEqual(log.pressed, ["go", "tog", "tog", "quiet"]);
+  assert.deepEqual(log.sounds, ["tap", "on", "off", "page"]);
+});
+
+test("window: a fingertip presses by crossing the window, not by resting on it", () => {
+  const { win, log, srcs } = makeWindow();
+  const s = srcs[0], [x, y] = mid(XRW.at(0, 0, 2));
+  for (const z of [0.07, 0.05, 0.03, 0.02, 0.01, 0.0]) { s.tip.copy(onWin(win, x, y, z)); win.handle(s); }
+  assert.deepEqual(log.pressed, [], "slowly: tipZ never jumps from above 2.5 cm to 1.5 cm or less");
+  for (const z of [0.1, 0.04]) { s.tip.copy(onWin(win, x, y, z)); win.handle(s); }
+  s.tip.copy(onWin(win, x, y, 0.01));
+  win.hover = null;
+  const r = win.handle(s);
+  assert.equal(r.it.id, "go");
+  assert.equal(win.hover, "go");
+  assert.deepEqual(log.pressed, ["go"]);
+  s.tip.copy(onWin(win, x, y, 0.005));
+  win.handle(s);
+  assert.deepEqual(log.pressed, ["go"], "staying pressed does not repeat");
+});
+
+test("window: a slider is taken by a fingertip, moves only after 5 mm, never jumps, and lets go 4 cm off the window", () => {
+  const { win, log, state, srcs } = makeWindow();
+  const s = srcs[0], b = win.byId("sl"), y = b.y + b.h - 30;
+  // touched at 30 % of the slider while the value is 50 %
+  const x = b.x + b.w * 0.3;
+  for (const z of [0.1, 0.04, 0.01]) { s.tip.copy(onWin(win, x, y, z)); win.handle(s); }
+  assert.equal(s.eng, "sl");
+  assert.equal(win.held, "sl");
+  assert.equal(state.v, 5, "no jump to where it was touched");
+  s.tip.copy(onWin(win, x + 4, y, 0.005)); // 4 px ≈ 2.8 mm
+  assert.equal(win.handle(s).busy, true);
+  assert.equal(state.v, 5, "less than 5 mm sideways");
+  const g = XRW.Slider.geom(b), run = g.x1 - g.x0;
+  s.tip.copy(onWin(win, x + run * 0.2, y, 0.005));
+  win.handle(s);
+  assert.equal(state.v, 7, "moves with the hand from where it was");
+  assert.ok(log.sounds.includes("tick"));
+  s.tip.copy(onWin(win, x + run, y, 0.005));
+  win.handle(s);
+  assert.equal(state.v, 10);
+  assert.ok(log.sounds.includes("stop"), "a clunk at the end");
+  s.tip.copy(onWin(win, x + run, y, 0.05));
+  win.handle(s);
+  assert.equal(s.eng, null);
+  assert.equal(win.held, null);
+});
+
+test("window: a pinch takes a slider close by, and a pinch on the header is returned for grabbing", () => {
+  const { win, state, srcs } = makeWindow();
+  const s = srcs[0], b = win.byId("sl"), y = b.y + b.h - 30, x = b.x + b.w * 0.5;
+  s.pos.copy(onWin(win, x, y, 0.02));
+  s.pinch = s.down = true;
+  win.handle(s);
+  assert.equal(s.eng, "sl");
+  const g = XRW.Slider.geom(b);
+  s.prevDown = true;
+  s.pos.copy(onWin(win, x - (g.x1 - g.x0) * 0.3, y, 0.02));
+  win.handle(s);
+  assert.equal(state.v, 2);
+  s.pinch = s.down = false;
+  win.handle(s);
+  assert.equal(s.eng, null);
+  // the header
+  const h = srcs[1];
+  h.pos.copy(onWin(win, 600, 40, 0.02));
+  h.pinch = h.down = true;
+  const r = win.handle(h);
+  assert.ok(r.hit && win.inHead(r.hit) && !r.it && r.rising);
+  // a pinch on the body is not a header hit
+  h.prevDown = false;
+  h.pos.copy(onWin(win, 600, 300, 0.02));
+  assert.equal(win.handle(h).hit, null);
+});
+
+test("window: a controller ray presses on the rising edge and pulses", () => {
+  const { win, log, srcs } = makeWindow();
+  const s = srcs[0];
+  s.kind = "controller";
+  const [x, y] = mid(XRW.at(2, 0));
+  const p = onWin(win, x, y, 0);
+  s.rayO.copy(p).add(new THREE.Vector3(0, 0, 0.5));
+  s.rayD.set(0, 0, -1);
+  s.down = true;
+  win.handle(s);
+  assert.deepEqual(log.pressed, ["tog"]);
+  assert.equal(s.eng, "ui");
+  assert.deepEqual(log.buzz.at(-1), [0.6, 35], "firmer for on");
+  s.prevDown = true;
+  win.handle(s);
+  assert.deepEqual(log.pressed, ["tog"], "held trigger does not repeat");
+});
+
+test("window: the grab bar zone and its hot colour", () => {
+  const { win } = makeWindow();
+  const bp = win.bar.getWorldPosition(new THREE.Vector3());
+  assert.ok(win.nearBar(bp));
+  assert.ok(win.nearBar(bp.clone().add(new THREE.Vector3(0.15, 0.05, 0))));
+  assert.ok(!win.nearBar(bp.clone().add(new THREE.Vector3(0, 0.1, 0))));
+  win.setBarHot(true);
+  assert.equal("#" + win.barMat.color.getHexString(), PALETTE.C.tile2);
+  win.setBarHot(false);
+  assert.equal("#" + win.barMat.color.getHexString(), PALETTE.C.ink);
+  win.visible = false;
+  assert.ok(!win.nearBar(bp), "a hidden window has no bar");
 });

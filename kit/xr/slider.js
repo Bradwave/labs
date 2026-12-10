@@ -1,8 +1,9 @@
-// Attractor Lab XR · xrslider.js
-/* x: proposal for the kit (kit/xr/): the kit slider (DESIGN.md §6) and its value sticker drawn on a Canvas2D, for the
-   panels in the headset. Pure drawing, no THREE: the lab places the textures itself.
+// Labs kit · xr/slider.js
+/* The kit slider (DESIGN.md §6) and its value sticker drawn on a Canvas2D, for the windows in the headset
+   (kit/xr/window.js), plus the canvas helpers they share (mix, kit icons). Pure drawing, no THREE.
    The 2D slider is drawn at K times its CSS size: groove 10, cap 16 × 28 with a grip line, a ruler of 20 ticks (a long
-   one every quarter), an arrow at the default; the cap's centre runs from 8 to width − 8, and everything uses that run. */
+   one every quarter), an arrow at the default; the cap's centre runs from 8 to width − 8, and everything uses that run.
+   First built in Attractor Lab XR (js/xrslider.js), moved here in kit 0.4.0. */
 
 export const K = 1.75; // panel pixels per CSS pixel of the 2D slider
 export const BODY = 42 * K; // height of the slider body (the 2D input is 42 px tall)

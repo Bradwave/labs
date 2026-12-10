@@ -1,10 +1,11 @@
 // Labs kit · xr/hands.js
-// Giunti della mano disegnati con un solo InstancedMesh per mano (DESIGN.md §17): 1 draw call invece di 25.
-// Three r128 crea hand.joints[nome] (Group con matrixAutoUpdate = false, matrix dalla posa, jointRadius) al primo
-// fotogramma con la mano e mette joint.visible = false quando la posa manca; la mano intera ha visible = false
-// quando non è tracciata. L'InstancedMesh è figlio della mano, quindi ne segue la trasformazione e la visibilità.
+// Hand joints drawn as one InstancedMesh per hand (DESIGN.md §17): 1 draw call instead of 25.
+// Three r128 creates hand.joints[name] (a Group with matrixAutoUpdate = false, its matrix from the pose, jointRadius)
+// on the first frame with the hand and sets joint.visible = false when the pose is missing; the whole hand has
+// visible = false when it is not tracked. The InstancedMesh is a child of the hand, so it follows its transform and
+// its visibility.
 
-// i 25 giunti di WebXR Hand Input, nell'ordine della specifica
+// the 25 joints of WebXR Hand Input, in the specification's order
 export const JOINTS = [
   "wrist",
   "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip",
@@ -16,8 +17,8 @@ export const JOINTS = [
 
 let sharedGeo = null;
 
-// hand: renderer.xr.getHand(i); material: quello dei giunti (chi lo cambia, per esempio per colorare la mano
-// vicino a qualcosa, cambia tutta la mano). opts.radius: raggio quando il visore non lo dà (8 mm).
+// hand: renderer.xr.getHand(i); material: the joints' material (changing it, for example to colour the hand near
+// something, changes the whole hand). opts.radius: the radius when the headset gives none (8 mm).
 export class HandJoints {
   constructor(THREE, hand, material, opts) {
     opts = opts || {};
@@ -25,7 +26,7 @@ export class HandJoints {
     this.hand = hand;
     this.radius = opts.radius || 0.008;
     this.mesh = new THREE.InstancedMesh(sharedGeo, material, JOINTS.length);
-    this.mesh.frustumCulled = false; // le istanze sono lontane dall'origine della geometria
+    this.mesh.frustumCulled = false; // the instances are far from the geometry's origin
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.visible = false;
     this.mesh.name = "kit-hand-joints";
@@ -36,7 +37,7 @@ export class HandJoints {
     this._zero = new THREE.Matrix4().makeScale(0, 0, 0);
   }
 
-  // da chiamare a ogni fotogramma in cui la mano è letta; restituisce quanti giunti si vedono
+  // call on every frame the hand is read; returns how many joints are shown
   update() {
     const J = this.hand.joints, mesh = this.mesh;
     if (!J) { mesh.visible = false; return 0; }
@@ -45,7 +46,7 @@ export class HandJoints {
       const jt = J[JOINTS[k]];
       if (jt && jt.visible) {
         const r = jt.jointRadius || this.radius;
-        // da posizione e rotazione (r128 le ricava dalla posa; i giunti finti dei test hanno almeno la posizione)
+        // from position and rotation (r128 takes them from the pose; the fake joints of tests have at least a position)
         mesh.setMatrixAt(k, this._m.compose(jt.position, jt.quaternion || this._q0, this._sv.set(r, r, r)));
         shown++;
       } else mesh.setMatrixAt(k, this._zero);

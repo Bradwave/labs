@@ -287,8 +287,10 @@ They do not follow sections 4 and 6 inside the immersive view.
 Shared XR code lives in `kit/xr/` (ES modules, Three.js r128 passed in, never imported by `kit.js`); XR labs import it as `../../kit/xr/…` from `js/`, and `sync-kit` precaches it for labs with `"kind": "xr"`:
 - `grab.js`: `GrabController` (one hand moves and turns, a second hand scales and turns; world pose converted back to local; no allocation per frame, so pass the same source objects every frame) and `pinchUpdate` (hysteresis);
 - `hands.js`: `HandJoints`, the 25 joints of a hand as one `InstancedMesh` (one draw call), child of `renderer.xr.getHand(i)`;
-- `renderer.js`: `rendererOptions` (high-performance GPU, no stencil) and `startSession` (`setSession` plus fixed foveation, which r128 has no API for).
-The floating window, the input map and the palm menu move here next (docs/plan-2026-12.md, phase 2). Tests: `tests/kit-xr.test.mjs`.
+- `renderer.js`: `rendererOptions` (high-performance GPU, no stencil) and `startSession` (`setSession` plus fixed foveation, which r128 has no API for);
+- `window.js`: `XRWindow`, the floating window: header (tile wordmark, live value, sub-line; grabbing it moves the window), up to 4 tabs drawn like the kit's (folded corner on the open one), a 4-column body (`at(col, row, span)`, `half`, `seg`; buttons 74 px = 5.2 cm, one accent button), footer, ink grab bar (tile2 when a hand is near; one hand moves, two scale). The lab describes its items once with getters; `frame()` redraws when its `sig()` changes, `handle(src)` does ray + trigger, fingertip presses (crossing from 2.5 cm to 1.5 cm), pinches on sliders and the header, and plays the kit sound of each press. Kit sliders have a raised cap and a value sticker; they move only after 5 mm and never jump;
+- `slider.js`: the kit slider, sticker, cap face and kit icons drawn on a canvas (used by `window.js`).
+The input map and the palm menu move here next (docs/plan-2026-12.md, phase 2). Tests: `tests/kit-xr.test.mjs`.
 
 ## 18. Prototyping a new lab
 

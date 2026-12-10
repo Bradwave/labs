@@ -1,13 +1,12 @@
 // Labs kit · xr/grab.js
-// Presa con una o due mani/controller su oggetti scelti da una funzione pick(pos) (DESIGN.md §17).
-// Stessa API e stesso comportamento del grab.js che ogni app XR copiava, ma senza allocazioni per fotogramma:
-// vettori, quaternioni e matrici di lavoro sono creati una volta nel costruttore, l'elenco delle mani che tengono
-// è aggiornato sul posto e le sorgenti non vengono trattenute (pos e quat sono copiati), quindi chi chiama può
-// passare sempre gli stessi oggetti.
-// Gli oggetti possono essere figli di gruppi trasformati: si lavora in posa mondiale e si riconverte in locale.
-// obj.userData.grab = { scalable: bool, min, max }  (limiti sulla scala LOCALE, uniforme)
+// Grabbing with one or two hands or controllers, on objects chosen by a function pick(pos) (DESIGN.md §17).
+// The same API and behaviour as the grab.js every XR lab copied, without allocations per frame: the working vectors,
+// quaternions and matrices are made once in the constructor, the list of holding sources is updated in place, and
+// sources are not kept (pos and quat are copied), so callers can pass the same objects every frame.
+// Objects may be children of transformed groups: the pose is handled in world space and converted back to local.
+// obj.userData.grab = { scalable: bool, min, max }  (limits on the LOCAL uniform scale)
 
-// Isteresi: si attiva sotto "on", si rilascia sopra "off" (metri). Evita sfarfallii.
+// Hysteresis: on below "on", off above "off" (metres), so the pinch does not flicker.
 export function pinchUpdate(prev, dist, on, off) {
   on = on === undefined ? 0.022 : on;
   off = off === undefined ? 0.035 : off;
@@ -18,14 +17,14 @@ export class GrabController {
   constructor(THREE, opts) {
     opts = opts || {};
     const T = (this.T = THREE);
-    this.smooth = opts.smooth === undefined ? 28 : opts.smooth; // 1/s: più alto = meno ritardo, più tremolio
-    this.s = {}; // stato per sorgente: { pinch, just, grab, pos, quat }
-    this.holding = []; // id delle sorgenti che tengono il bersaglio (al massimo 2)
+    this.smooth = opts.smooth === undefined ? 28 : opts.smooth; // 1/s: higher = less lag, more jitter
+    this.s = {}; // state per source: { pinch, just, grab, pos, quat }
+    this.holding = []; // ids of the sources holding the target (2 at most)
     this.anchor = null;
     this.target = null;
-    this._ids = []; // id in ordine di arrivo (lo stesso ordine di for…in sulle chiavi non numeriche)
+    this._ids = []; // ids in order of arrival (the order of for…in on non-numeric keys)
     this._frame = 0;
-    // oggetti di lavoro
+    // working objects
     const V = () => new T.Vector3(), Q = () => new T.Quaternion();
     this._w = { pos: V(), quat: Q(), scale: 1 };
     this._ws = V();
@@ -43,7 +42,7 @@ export class GrabController {
     this._n1 = V();
   }
 
-  // posa mondiale di obj nell'oggetto di lavoro _w (lo si legge subito: il fotogramma dopo cambia)
+  // obj's world pose in the working object _w (read it at once: it changes on the next call)
   _world(obj) {
     const w = this._w;
     obj.updateWorldMatrix(true, false);
@@ -68,7 +67,7 @@ export class GrabController {
     obj.updateMatrix();
   }
 
-  // sources: [{ id, active, pinching, pos, quat }] (pos e quat sono copiati, non trattenuti)
+  // sources: [{ id, active, pinching, pos, quat }] (pos and quat are copied, not kept)
   update(sources, dt, pick) {
     const T = this.T;
     const a = 1 - Math.exp(-this.smooth * dt);
@@ -100,7 +99,7 @@ export class GrabController {
     if (n !== H.length) { H.length = n; changed = true; }
     if (H.length === 0) this.target = null;
 
-    // 1) chi inizia a pinzare vicino a un oggetto lo afferra
+    // 1) a source that starts pinching near an object grabs it
     for (let k = 0; k < ids.length; k++) {
       const st = this.s[ids[k]];
       if (st.just && !st.grab && H.length < 2 && !this.target) {
@@ -108,7 +107,7 @@ export class GrabController {
         if (hit) { st.grab = true; H.push(ids[k]); this.target = hit; changed = true; }
       }
     }
-    // 2) la seconda mano può pinzare ovunque per scalare / ruotare lo stesso oggetto
+    // 2) a second hand may pinch anywhere to scale and turn the same object
     if (H.length === 1 && this.target) {
       for (let k = 0; k < ids.length; k++) {
         const st = this.s[ids[k]];
@@ -164,7 +163,7 @@ export class GrabController {
     let s = an.s0;
     if (cfg.scalable !== false) {
       s = an.s0 * (d / an.d0);
-      const lo = (cfg.min || 0.001) * an.ps, hi = (cfg.max || 1e3) * an.ps; // limiti locali → mondiali
+      const lo = (cfg.min || 0.001) * an.ps, hi = (cfg.max || 1e3) * an.ps; // local limits → world
       s = Math.min(hi, Math.max(lo, s));
     }
     const ratio = s / an.s0;

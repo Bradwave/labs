@@ -1,14 +1,14 @@
 // Labs kit · xr/renderer.js
-// Impostazioni del renderer per il Quest (DESIGN.md §17). Three r128 non ha renderer.xr.setFoveation:
-// la foveazione fissa si imposta sul baseLayer che setSession crea.
+// Renderer settings for the Quest (DESIGN.md §17). Three r128 has no renderer.xr.setFoveation: fixed foveation is
+// set on the baseLayer that setSession creates.
 
-// opzioni per new THREE.WebGLRenderer: GPU ad alte prestazioni e niente stencil (nessuna app lo usa; con
-// l'MSAA risparmia banda di memoria sulla GPU a tile del Quest). Le opzioni dell'app hanno la precedenza.
+// options for new THREE.WebGLRenderer: the high-performance GPU and no stencil (no lab uses one; with MSAA it saves
+// memory bandwidth on the Quest's tiled GPU). The lab's own options win.
 export function rendererOptions(opts) {
   return Object.assign({ powerPreference: "high-performance", stencil: false }, opts || {});
 }
 
-// al posto di renderer.xr.setSession(session): poi foveazione fissa (0 = nessuna, 1 = massima) se c'è
+// instead of renderer.xr.setSession(session): then fixed foveation (0 none, 1 most) where the browser has it
 export async function startSession(renderer, session, opts) {
   opts = opts || {};
   await renderer.xr.setSession(session);

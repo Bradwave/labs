@@ -2,7 +2,7 @@
 // Scena Three.js 3D, gioco del caos e livelli (Hutchinson), manipolazione diretta delle mappe 3D,
 // ingressi WebXR (mani e controller), pannello flottante e interazione da schermo.
 /* global THREE, IFS3D */
-import * as Slider from "./xrslider.js";
+import * as XRW from "../../kit/xr/window.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
 import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
@@ -687,206 +687,17 @@ export function startApp(kit) {
     e.target.value = "";
   });
 
-  // ---------- pannello flottante XR (canvas → texture, DESIGN.md §17) ----------
-  const PW = 1024,
-    PH = 640,
-    PM = 0.72,
-    PMH = (PM * PH) / PW;
-  const pcv = document.createElement("canvas");
-  pcv.width = PW;
-  pcv.height = PH;
-  const ptex = new THREE.CanvasTexture(pcv);
-  ptex.anisotropy = 4;
-  const panel = new THREE.Group();
-  panel.rotation.order = "YXZ";
-  panel.userData.grab = { scalable: true, min: 0.5, max: 1.8 };
-  panel.visible = false;
-  scene.add(panel);
-  const pmesh = new THREE.Mesh(
-    new THREE.PlaneBufferGeometry(PM, PMH),
-    new THREE.MeshBasicMaterial({ map: ptex }) // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
-  );
-  const pshadow = new THREE.Mesh(
-    new THREE.PlaneBufferGeometry(PM, PMH),
-    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 })
-  );
-  pshadow.position.set(0.008, -0.008, -0.004);
-  // Barra di presa sotto il pannello (come la barra delle finestre su Quest e visionOS, nel nostro stile): inchiostro
-  // con i segni di presa, diventa tile2 quando una mano è vicina; 1 mano sposta e ruota, 2 mani scalano
-  const panelBar = new THREE.Group();
-  const panelBarMat = new THREE.MeshBasicMaterial({ color: C.ink });
-  panelBar.add(new THREE.Mesh(new THREE.BoxBufferGeometry(0.24, 0.028, 0.016), panelBarMat));
-  const gripCv = document.createElement("canvas");
-  gripCv.width = 256;
-  gripCv.height = 32;
-  {
-    const g = gripCv.getContext("2d");
-    g.fillStyle = "#fff";
-    for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) g.fillRect(64 + i * 14, 8 + j * 12, 6, 6);
-  }
-  const gripMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gripCv), transparent: true, color: C.card });
-  const grip = new THREE.Mesh(new THREE.PlaneBufferGeometry(0.24, 0.03), gripMat);
-  grip.position.z = 0.0085;
-  panelBar.add(grip);
-  panelBar.position.set(0, -PMH / 2 - 0.032, 0.005);
-  panel.add(pshadow, pmesh, panelBar);
-
-  // Manopole dei cursori in rilievo: una scatoletta d'accento 1,2 cm davanti al pannello (la sua ombra è disegnata sul
-  // pannello); avvicinata si ingrandisce, tenuta si abbassa a 5 mm e scivola sulla sua ombra, come la manopola 2D premuta
-  const CAP_D = 0.008,
-    capCv = document.createElement("canvas"),
-    capTex = new THREE.CanvasTexture(capCv),
-    capInk = new THREE.MeshBasicMaterial({ color: C.ink }),
-    capFace = new THREE.MeshBasicMaterial({ map: capTex });
-  capTex.anisotropy = 4;
-  let capPal = "";
-  const caps = {};
-  function capFor(id) {
-    if (!caps[id]) {
-      const geo = new THREE.BoxBufferGeometry(Slider.CAP.W * (PM / PW), Slider.CAP.H * (PM / PW), CAP_D);
-      caps[id] = new THREE.Mesh(geo, [capInk, capInk, capInk, capInk, capFace, capInk]);
-      caps[id].renderOrder = 1;
-      panel.add(caps[id]);
-    }
-    return caps[id];
-  }
-
-  // Adesivo del valore (DESIGN.md §6, cursore): mentre un cursore è tenuto, il valore sta sopra la manopola su un
-  // adesivo che galleggia 1,5 cm davanti al pannello, storto di 4°, e compare con un piccolo rimbalzo.
-  // L'origine della geometria è la punta dell'adesivo, così basta metterla sulla manopola.
-  const MPP = PM / PW; // metri per pixel del pannello
-  const STK = Slider.STICKER;
-  const scv = document.createElement("canvas");
-  scv.width = STK.W * STK.R;
-  scv.height = STK.H * STK.R;
-  const stex = new THREE.CanvasTexture(scv);
-  stex.anisotropy = 4;
-  const sgeo = new THREE.PlaneBufferGeometry(STK.W * MPP, STK.H * MPP);
-  sgeo.translate(0, (STK.H / 2 - STK.TIP) * MPP, 0);
-  const sticker = new THREE.Mesh(sgeo, new THREE.MeshBasicMaterial({ map: stex, transparent: true, depthWrite: false }));
-  sticker.rotation.z = -4 * RAD;
-  sticker.renderOrder = 2;
-  sticker.visible = false;
-  panel.add(sticker);
-  const stk = { on: false, t0: 0, t1: 0, text: "", pal: "" };
-  function stickerFrame(now) {
-    if (!slHeld && !sticker.visible) return;
-    if (slHeld) {
-      const it = items.find((i) => i.id === slHeld),
-        d = SL[slHeld],
-        g = Slider.geom(it),
-        cx = g.x0 + Slider.toP(d, d.get()) * (g.x1 - g.x0),
-        txt = d.fmt(d.get());
-      if (!stk.on) {
-        stk.on = true;
-        stk.t0 = now;
-      }
-      if (txt !== stk.text || palName !== stk.pal) {
-        stk.text = txt;
-        stk.pal = palName;
-        Slider.drawSticker(scv, txt, C);
-        stex.needsUpdate = true;
-      }
-      // la punta sulla manopola (che, tenuta, affonda di 2 px del cursore 2D)
-      sticker.position.set((cx + 2 * Slider.K) / PW * PM - PM / 2, PMH / 2 - (g.capTop + 2 * Slider.K) / PH * PMH, 0.026);
-    } else if (stk.on) {
-      stk.on = false;
-      stk.t1 = now;
-    }
-    const m = sticker.material;
-    if (stk.on) {
-      // cubic-bezier(0.34, 1.7, 0.64, 1) del kit, approssimata con un easeOutBack
-      const x = reduceMotion() ? 1 : Math.min(1, (now - stk.t0) / 220),
-        k = 2.6,
-        e = 1 + (k + 1) * (x - 1) ** 3 + k * (x - 1) ** 2;
-      sticker.scale.setScalar(0.6 + 0.4 * e);
-      m.opacity = reduceMotion() ? 1 : Math.min(1, (now - stk.t0) / 100);
-      sticker.visible = true;
-    } else {
-      const f = reduceMotion() ? 0 : 1 - (now - stk.t1) / 100;
-      m.opacity = Math.max(0, f);
-      if (f <= 0) sticker.visible = false;
-    }
-  }
-
-  function capsFrame() {
-    if (capPal !== palName) {
-      capPal = palName;
-      Slider.drawCapFace(capCv, C);
-      capTex.needsUpdate = true;
-      capInk.color.set(C.ink);
-    }
-    for (const it of items) {
-      if (it.kind !== "slider") continue;
-      const m = capFor(it.id),
-        on = panel.visible && shown(it);
-      m.visible = on;
-      if (!on) continue;
-      const d = SL[it.id],
-        g = Slider.geom(it),
-        held = slHeld === it.id,
-        sink = held ? 2 * Slider.K : 0,
-        cx = g.x0 + Slider.toP(d, d.get()) * (g.x1 - g.x0) + sink,
-        cy = g.capTop + Slider.CAP.H / 2 + sink;
-      m.position.set((cx / PW - 0.5) * PM, (0.5 - cy / PH) * PMH, (held ? 0.005 : 0.012) - CAP_D / 2);
-      m.scale.setScalar(!held && pHover === it.id ? 1.12 : 1);
-    }
-  }
-
-  const FONT = '700 {n}px "Space Mono", monospace';
-  const pfont = (n) => FONT.replace("{n}", n);
-  // Finestra del visore (DESIGN.md §17, prova in docs/kit-v1/claude_mockups.html): intestazione con il marchio e un
-  // valore vivo, schede con icona (Mappe, Costruisci, Vista), corpo su 4 colonne con un solo pulsante d'accento (Avvia),
-  // piè di pagina con lo stato. Avvia / Passo / Pulisci restano nella prima riga di ogni scheda.
-  const BH = 74,
-    SLH = 104, // riga dei cursori: etichetta + corpo del cursore del kit (Slider.BODY)
-    W1 = 230,
-    TAB_Y = 104,
-    TAB_H = 64,
-    BODY_Y = 188,
-    R2 = 278,
-    R3 = 368,
-    R4 = 458,
-    FOOT_Y = 552,
-    HEAD_H = 96; // la fascia dell'intestazione si afferra anche per spostare la finestra
-  const TABS = [
-    ["maps", "target", "tab.maps"],
-    ["build", "layers", "tab.build"],
-    ["view", "sliders", "tab.view"],
-  ];
-  let xTab = "maps";
-  // tab: la voce esiste solo in quella scheda; mode: solo in quel metodo (Caos / IFS)
-  // kind: "tab" scheda, "seg" una metà di un segmentato, "slider" un cursore del kit, "label" solo testo
-  const items = [
-    ...TABS.map(([k, ic, lbl], i) => ({ id: "tab:" + k, kind: "tab", ic, lbl, x: 28 + i * 320, y: TAB_Y, w: 324, h: TAB_H })),
-    { id: "play", focal: true, x: 28, y: BODY_Y, w: 476, h: BH },
-    { id: "step", ic: "step", x: 520, y: BODY_Y, w: W1, h: BH },
-    { id: "clear", ic: "reset", x: 766, y: BODY_Y, w: W1, h: BH },
-    // Mappe: frattale (◀ nome ▶), una piastrella per mappa (+ per aggiungerne), poi le azioni sulle mappe
-    { id: "prev", tab: "maps", x: 28, y: R2, w: 110, h: BH },
-    { id: "next", tab: "maps", x: 150, y: R2, w: 110, h: BH },
-    { id: "name", tab: "maps", kind: "label", x: 274, y: R2, w: 722, h: BH },
-    { id: "del", tab: "maps", ic: "close", x: 28, y: R4, w: W1, h: BH },
-    { id: "random", tab: "maps", x: 274, y: R4, w: W1, h: BH },
-    { id: "clearMaps", tab: "maps", x: 520, y: R4, w: W1, h: BH },
-    { id: "boxes", tab: "maps", x: 766, y: R4, w: W1, h: BH },
-    // Costruisci: metodo, colore, velocità o forma, cursori
-    { id: "mChaos", tab: "build", kind: "seg", x: 28, y: R2, w: 238, h: BH },
-    { id: "mLevels", tab: "build", kind: "seg", x: 262, y: R2, w: 238, h: BH },
-    { id: "color", tab: "build", x: 520, y: R2, w: W1, h: BH },
-    { id: "rate", tab: "build", mode: "chaos", x: 766, y: R2, w: W1, h: BH },
-    { id: "seed", tab: "build", mode: "levels", x: 766, y: R2, w: W1, h: BH },
-    { id: "slSize", kind: "slider", tab: "build", mode: "chaos", x: 28, y: R3, w: 460, h: SLH },
-    { id: "slPts", kind: "slider", tab: "build", mode: "chaos", x: 536, y: R3, w: 460, h: SLH },
-    { id: "slLvl", kind: "slider", tab: "build", mode: "levels", x: 28, y: R3, w: 968, h: SLH },
-    // Vista: interruttori e ricentra
-    { id: "glyphs", tab: "view", x: 28, y: R2, w: W1, h: BH },
-    { id: "frame", tab: "view", x: 274, y: R2, w: W1, h: BH },
-    { id: "spin", tab: "view", x: 520, y: R2, w: W1, h: BH },
-    { id: "recenter", tab: "view", x: 766, y: R2, w: W1, h: BH },
-  ];
-  const shown = (it) => (!it.tab || it.tab === xTab) && (!it.mode || it.mode === S.method);
-  // I cursori del pannello: stessi limiti, passi e valori iniziali dei cursori della pagina 2D (index.html)
+  // ---------- finestra flottante XR (kit/xr/window.js, DESIGN.md §17) ----------
+  // Intestazione con il marchio e la dimensione (valore vivo), schede Mappe / Costruisci / Vista, corpo su 4 colonne con
+  // un solo pulsante d'accento (Avvia), piè di pagina con lo stato. Avvia / Passo / Pulisci restano nella prima riga di
+  // ogni scheda. La finestra legge lo stato con i getter delle voci quando ridisegna.
+  const winPal = { C, name: palName }; // aggiornato da applyPalette
+  const presetName = () => (S.preset === "custom" ? t("custom") : t("pr." + S.preset));
+  const rateLbl = () => (S.rate === "slow" ? "3/s" : S.rate === "med" ? "12/s" : S.rate === "fast" ? "60/s" : t("rate.max"));
+  const noMaps = () => !S.maps.length;
+  const isChaos = () => S.method === "chaos",
+    isLevels = () => S.method === "levels";
+  // I cursori della finestra: stessi limiti, passi e valori iniziali dei cursori della pagina 2D (index.html)
   const SL = {
     slSize: { lbl: "x.size", min: 0.2, max: 4, step: 0.1, def: 1, get: () => S.ptSize, fmt: (v) => "×" + fmtNum(v, 1),
       set: (v) => { S.ptSize = v; syncDom(true); } },
@@ -896,11 +707,39 @@ export function startApp(kit) {
       fmt: (v) => (levelActual < v ? `${levelActual} (max)` : String(v)),
       set: (v) => { S.playing = false; S.level = v; rebuildLevels(); syncDom(true); } },
   };
-  let slHeld = null; // id del cursore tenuto (da una mano o da un controller)
-  let pSig = "",
-    pHover = null;
+  // tab: la voce esiste solo in quella scheda; show: solo in quel metodo (Caos / IFS); silent: la voce preme un
+  // controllo della pagina 2D, che suona già dal kit
+  const items = [
+    { id: "play", focal: true, box: XRW.at(0, 0, 2), label: () => t(S.playing ? "x.pause" : "x.play"), icon: () => (S.playing ? "pause" : "play") },
+    { id: "step", box: XRW.at(2, 0), label: () => t("x.step"), icon: "step" },
+    { id: "clear", box: XRW.at(3, 0), label: () => t("x.clear"), icon: "reset" },
+    // Mappe: frattale (◀ nome ▶), una piastrella per mappa (+ per aggiungerne), poi le azioni sulle mappe
+    { id: "prev", tab: "maps", box: { x: 28, y: 278, w: 110, h: 74 }, tri: -1 },
+    { id: "next", tab: "maps", box: { x: 150, y: 278, w: 110, h: 74 }, tri: 1 },
+    { id: "name", tab: "maps", kind: "label", box: XRW.at(1, 1, 3), label: presetName },
+    { id: "del", tab: "maps", box: XRW.at(0, 3), label: () => t("x.del"), icon: "close", off: noMaps },
+    { id: "random", tab: "maps", box: XRW.at(1, 3), label: () => t("btn.random"), off: noMaps, silent: true },
+    { id: "clearMaps", tab: "maps", box: XRW.at(2, 3), label: () => t("x.clearMaps"), off: noMaps },
+    { id: "boxes", tab: "maps", box: XRW.at(3, 3), label: () => t("x.boxes"), on: () => S.showBoxes },
+    // Costruisci: metodo, colore, velocità o forma, cursori
+    { id: "mChaos", tab: "build", kind: "seg", box: XRW.seg(0, 0, 1), label: () => t("x.chaos"), on: isChaos },
+    { id: "mLevels", tab: "build", kind: "seg", box: XRW.seg(1, 0, 1), label: () => t("x.levels"), on: isLevels },
+    { id: "color", tab: "build", box: XRW.at(2, 1), label: () => t("col." + S.colorMode), icon: "palette" },
+    { id: "rate", tab: "build", show: isChaos, box: XRW.at(3, 1), label: rateLbl },
+    { id: "seed", tab: "build", show: isLevels, box: XRW.at(3, 1), label: () => t("seed." + S.seed) },
+    { id: "slSize", kind: "slider", tab: "build", show: isChaos, box: XRW.half(0, 2), slider: SL.slSize },
+    { id: "slPts", kind: "slider", tab: "build", show: isChaos, box: XRW.half(1, 2), slider: SL.slPts },
+    { id: "slLvl", kind: "slider", tab: "build", show: isLevels, box: XRW.at(0, 2, 4, XRW.L.slh), slider: SL.slLvl },
+    // Vista: gli stessi interruttori della pagina 2D (uno stato, un posto) e ricentra
+    { id: "glyphs", tab: "view", box: XRW.at(0, 1), label: () => t("x.glyphs"), on: () => S.showGlyphs, silent: true },
+    { id: "frame", tab: "view", box: XRW.at(1, 1), label: () => t("x.frame"), on: () => S.showFrame, silent: true },
+    { id: "spin", tab: "view", box: XRW.at(2, 1), label: () => t("x.spin"), on: () => S.spin, silent: true },
+    { id: "recenter", tab: "view", box: XRW.at(3, 1), label: () => t("x.recenter") },
+  ];
 
-  // Piastrelle delle mappe (riga R3 della scheda Mappe): fino a 11 in una riga, oltre su due righe più basse
+  // Piastrelle delle mappe (riga 3 della scheda Mappe): fino a 11 in una riga, oltre su due righe più basse
+  const R3 = XRW.at(0, 2).y,
+    BH = XRW.L.bh;
   function mapTiles() {
     const n = S.maps.length + 1, // + la piastrella per aggiungere
       rows = n > 12 ? 2 : 1,
@@ -916,471 +755,135 @@ export function startApp(kit) {
     }
     return out;
   }
-
-  // Marchio a tessere (come h1.word in index.html: a t t r a c t o r + lab + xr)
-  const WORD = [["a", "k"], ["t", ""], ["t", "a"], ["r", ""], ["a", "b"], ["c", ""], ["t", "a"], ["o", "b"], ["r", "k"]];
-  function drawWordmark(c, x, y, s) {
-    c.textAlign = "center";
-    c.textBaseline = "middle";
-    c.font = pfont(Math.round(s * 0.62));
-    WORD.forEach(([ch, role], i) => {
-      const tx = x + i * (s - 4);
-      c.fillStyle = role === "a" ? C.accent : role === "b" ? C.tile2 : role === "k" ? C.ink : C.card;
-      c.fillRect(tx, y, s, s);
-      c.strokeStyle = C.ink;
-      c.lineWidth = 4;
-      c.strokeRect(tx + 2, y + 2, s - 4, s - 4);
-      c.fillStyle = role === "a" ? C.onaccent : role === "b" ? "#111" : role === "k" ? C.card : C.ink;
-      c.fillText(ch, tx + s / 2, y + s / 2 + 1);
-    });
-    let bx = x + WORD.length * (s - 4) + 10;
-    c.font = pfont(Math.round(s * 0.42));
-    for (const tag of ["lab", "xr"]) {
-      const tw = c.measureText(tag).width + 16,
-        th = Math.round(s * 0.6);
-      c.fillStyle = C.ink;
-      c.fillRect(bx, y + s - th, tw, th);
-      c.fillStyle = C.card;
-      c.fillText(tag, bx + tw / 2, y + s - th / 2 + 1);
-      bx += tw + 8;
-    }
-  }
-
-  // Un pulsante: o = { label, ic (nome di un'icona del kit), on (inchiostro), focal (accento con ombra), off (spento) }
-  function drawBtn(c, it, o) {
-    const hov = !o.off && pHover === it.id,
-      fill = o.focal ? C.accent : o.on ? C.ink : C.card,
-      fg = o.focal ? C.onaccent : o.on ? C.card : C.ink;
-    c.save();
-    if (o.off) c.globalAlpha = 0.4;
-    if (o.focal) {
-      c.fillStyle = C.ink;
-      c.fillRect(it.x + 7, it.y + 7, it.w, it.h);
-    }
-    c.fillStyle = fill;
-    c.fillRect(it.x, it.y, it.w, it.h);
-    c.strokeStyle = C.ink;
-    c.lineWidth = hov ? 8 : 4;
-    c.strokeRect(it.x + c.lineWidth / 2, it.y + c.lineWidth / 2, it.w - c.lineWidth, it.h - c.lineWidth);
-    c.font = pfont(o.label && o.label.length > 11 ? 22 : 26);
-    c.textBaseline = "middle";
-    const isz = 30,
-      tw = o.label ? Math.min(c.measureText(o.label).width, it.w - (o.ic ? isz + 34 : 20)) : 0,
-      gap = o.ic && o.label ? 12 : 0,
-      x0 = it.x + (it.w - ((o.ic ? isz : 0) + gap + tw)) / 2,
-      cy = it.y + it.h / 2;
-    if (o.ic) Slider.drawIcon(c, kit.icon(o.ic), x0, cy - isz / 2, isz, fg);
-    if (o.tri) {
-      // ◀ ▶ disegnati, non caratteri
-      const d = o.tri,
-        mx = it.x + it.w / 2;
-      c.fillStyle = fg;
-      c.beginPath();
-      c.moveTo(mx - 11 * d, cy - 15);
-      c.lineTo(mx + 11 * d, cy);
-      c.lineTo(mx - 11 * d, cy + 15);
-      c.closePath();
-      c.fill();
-    }
-    if (o.label) {
-      c.fillStyle = fg;
-      c.textAlign = "left";
-      c.fillText(o.label, x0 + (o.ic ? isz + gap : 0), cy + 1, tw);
-    }
-    c.restore();
-  }
-
-  // Una scheda come quelle del kit: chiuse nel colore della pagina con le parole sbiadite; quella aperta è carta,
-  // senza bordo in basso (si unisce alla pagina) e con l'angolo in alto a destra piegato (l'orecchia del kit)
-  const FOLD = 26;
-  function drawTab(c, it, on) {
-    const { x, y, w, h } = it,
-      hov = !on && pHover === it.id,
-      label = t(it.lbl);
-    c.save();
-    if (on) {
-      c.beginPath();
-      c.moveTo(x, y + h);
-      c.lineTo(x, y);
-      c.lineTo(x + w - FOLD, y);
-      c.lineTo(x + w, y + FOLD);
-      c.lineTo(x + w, y + h);
-      c.closePath();
-      c.fillStyle = C.card;
-      c.fill();
-      // bordi: sinistra, alto, destra (sotto niente)
-      c.fillStyle = C.ink;
-      c.fillRect(x, y, 4, h);
-      c.fillRect(x, y, w - FOLD, 4);
-      c.fillRect(x + w - 4, y + FOLD, 4, h - FOLD);
-      // il lembo: il retro della carta, un po' più scuro, con la linea della piega
-      c.beginPath();
-      c.moveTo(x + w - FOLD, y);
-      c.lineTo(x + w - FOLD, y + FOLD);
-      c.lineTo(x + w, y + FOLD);
-      c.closePath();
-      c.fillStyle = Slider.mix(C.card, C.ink, 0.78);
-      c.fill();
-      c.lineWidth = 4;
-      c.strokeStyle = C.ink;
-      c.lineJoin = "miter";
-      c.beginPath();
-      c.moveTo(x + w - FOLD + 2, y);
-      c.lineTo(x + w - FOLD + 2, y + FOLD - 2);
-      c.lineTo(x + w, y + FOLD - 2);
-      c.moveTo(x + w - FOLD, y + 1);
-      c.lineTo(x + w - 1, y + FOLD);
-      c.stroke();
-    } else {
-      c.fillStyle = C.bg;
-      c.fillRect(x, y + 6, w, h - 10);
-      // il bordo in basso coincide con il bordo della pagina
-      const lw = hov ? 8 : 4;
-      c.strokeStyle = C.ink;
-      c.lineWidth = lw;
-      c.strokeRect(x + lw / 2, y + 6 + lw / 2, w - lw, h - 6 - lw);
-    }
-    const fg = on ? C.ink : Slider.mix(C.ink, C.bg, 0.55);
-    c.font = pfont(26);
-    c.textBaseline = "middle";
-    c.textAlign = "left";
-    const tw = c.measureText(label).width,
-      x0 = x + (w - (on ? FOLD / 2 : 0) - (30 + 12 + tw)) / 2,
-      cy = y + (on ? h / 2 : h / 2 + 4);
-    Slider.drawIcon(c, kit.icon(it.ic), x0, cy - 15, 30, fg);
-    c.fillStyle = fg;
-    c.fillText(label, x0 + 42, cy + 1);
-    c.restore();
-  }
-
-  function drawPanel() {
-    const c = pcv.getContext("2d");
-    c.clearRect(0, 0, PW, PH);
-    c.fillStyle = C.card;
-    c.fillRect(0, 0, PW, PH);
-    c.strokeStyle = C.ink;
-    c.lineWidth = 8;
-    // dietro le schede il colore della pagina (come nella pagina 2D: le schede stanno sopra la scheda aperta)
-    c.fillStyle = C.bg;
-    c.fillRect(0, 0, PW, TAB_Y + TAB_H);
-    c.fillStyle = C.ink;
-    c.fillRect(0, TAB_Y + TAB_H - 4, PW, 4);
-    c.strokeRect(4, 4, PW - 8, PH - 8);
-
-    // Intestazione: marchio a sinistra, la dimensione (valore vivo) e il frattale a destra
-    drawWordmark(c, 28, 26, 46);
-    c.textBaseline = "alphabetic";
-    c.textAlign = "right";
-    c.fillStyle = C.ink;
-    c.font = pfont(40);
-    c.fillText(analysis.dim !== null ? `d = ${fmtNum(analysis.dim, 3)}` : "d = —", PW - 28, 58);
-    c.fillStyle = palName === "dark" ? C.muted : C.ink;
-    c.font = pfont(21);
-    c.fillText(S.preset === "custom" ? t("custom") : t("pr." + S.preset), PW - 28, 86, 420);
-
-    const isChaos = S.method === "chaos";
-    for (const it of items) {
-      if (!shown(it)) continue;
-      if (it.kind === "tab") {
-        drawTab(c, it, it.id === "tab:" + xTab);
-        continue;
-      }
-      if (it.kind === "slider") {
-        const d = SL[it.id];
-        Slider.drawSlider(c, it, {
-          label: t(d.lbl),
-          value: d.fmt(d.get()),
-          p: Slider.toP(d, d.get()),
-          d: Slider.toP(d, d.def),
-          held: slHeld === it.id,
-          hover: pHover === it.id,
-          dark: palName === "dark",
-          raised: true,
-          C: { card: C.card, ink: C.ink, muted: C.muted, accent: C.accent },
-        });
-        continue;
-      }
-      if (it.kind === "label") {
-        // il nome del frattale: testo in una cornice sottile, non un pulsante
+  // colore e numero; quella in modifica piena d'inchiostro; + tratteggiata per aggiungerne
+  function drawMapTiles(c, { C, hover, font }) {
+    for (const tl of mapTiles()) {
+      const hov = hover === (tl.id === "add" ? "add" : "map" + tl.idx);
+      if (tl.id === "add") {
+        const off = S.maps.length >= IFS3D.MAX_MAPS;
+        c.save();
+        if (off) c.globalAlpha = 0.35;
         c.strokeStyle = C.ink;
-        c.lineWidth = 3;
-        c.strokeRect(it.x + 1.5, it.y + 1.5, it.w - 3, it.h - 3);
+        c.lineWidth = hov ? 6 : 4;
+        c.setLineDash([12, 8]);
+        c.strokeRect(tl.x + 2, tl.y + 2, tl.w - 4, tl.h - 4);
+        c.setLineDash([]);
+        const mx = tl.x + tl.w / 2,
+          my = tl.y + tl.h / 2,
+          r = Math.min(14, tl.h / 3);
         c.fillStyle = C.ink;
-        c.font = pfont(26);
-        c.textAlign = "left";
-        c.textBaseline = "middle";
-        c.fillText(S.preset === "custom" ? t("custom") : t("pr." + S.preset), it.x + 22, it.y + it.h / 2 + 1, it.w - 44);
+        c.fillRect(mx - r, my - 2.5, 2 * r, 5);
+        c.fillRect(mx - 2.5, my - r, 5, 2 * r);
+        c.restore();
         continue;
       }
-      const rateLbl = S.rate === "slow" ? "3/s" : S.rate === "med" ? "12/s" : S.rate === "fast" ? "60/s" : t("rate.max");
-      const o =
-        {
-          play: { label: t(S.playing ? "x.pause" : "x.play"), ic: S.playing ? "pause" : "play", focal: true },
-          step: { label: t("x.step"), ic: "step" },
-          clear: { label: t("x.clear"), ic: "reset" },
-          prev: { tri: -1 },
-          next: { tri: 1 },
-          del: { label: t("x.del"), ic: "close", off: !S.maps.length },
-          random: { label: t("btn.random") , off: S.maps.length === 0 },
-          clearMaps: { label: t("x.clearMaps"), off: !S.maps.length },
-          boxes: { label: t("x.boxes"), on: S.showBoxes },
-          mChaos: { label: t("x.chaos"), on: isChaos },
-          mLevels: { label: t("x.levels"), on: !isChaos },
-          color: { label: t("col." + S.colorMode), ic: "palette" },
-          rate: { label: rateLbl },
-          seed: { label: t("seed." + S.seed) },
-          glyphs: { label: t("x.glyphs"), on: S.showGlyphs },
-          frame: { label: t("x.frame"), on: S.showFrame },
-          spin: { label: t("x.spin"), on: S.spin },
-          recenter: { label: t("x.recenter") },
-        }[it.id] || { label: it.id };
-      drawBtn(c, it, o);
+      const m = S.maps[tl.idx],
+        sel = tl.idx === S.sel;
+      c.fillStyle = sel ? C.ink : C.card;
+      c.fillRect(tl.x, tl.y, tl.w, tl.h);
+      c.strokeStyle = C.ink;
+      c.lineWidth = hov ? 7 : 4;
+      c.strokeRect(tl.x + c.lineWidth / 2, tl.y + c.lineWidth / 2, tl.w - c.lineWidth, tl.h - c.lineWidth);
+      const sq = Math.min(26, tl.h - 26),
+        label = String(tl.idx + 1);
+      c.font = font(tl.h < 50 ? 20 : 26);
+      const tw = c.measureText(label).width,
+        x0 = tl.x + (tl.w - (sq + 8 + tw)) / 2,
+        cy = tl.y + tl.h / 2;
+      c.fillStyle = m.color;
+      c.fillRect(x0, cy - sq / 2, sq, sq);
+      c.strokeStyle = sel ? C.card : C.ink;
+      c.lineWidth = 3;
+      c.strokeRect(x0 - 1.5, cy - sq / 2 - 1.5, sq + 3, sq + 3);
+      c.fillStyle = sel ? C.card : C.ink;
+      c.textAlign = "left";
+      c.textBaseline = "middle";
+      c.fillText(label, x0 + sq + 8, cy + 1);
     }
-
-    // Piastrelle delle mappe: colore e numero; quella in modifica piena d'inchiostro; + tratteggiata per aggiungerne
-    if (xTab === "maps") {
-      for (const tl of mapTiles()) {
-        const hov = pHover === (tl.id === "add" ? "add" : "map" + tl.idx);
-        if (tl.id === "add") {
-          const off = S.maps.length >= IFS3D.MAX_MAPS;
-          c.save();
-          if (off) c.globalAlpha = 0.35;
-          c.strokeStyle = C.ink;
-          c.lineWidth = hov ? 6 : 4;
-          c.setLineDash([12, 8]);
-          c.strokeRect(tl.x + 2, tl.y + 2, tl.w - 4, tl.h - 4);
-          c.setLineDash([]);
-          const mx = tl.x + tl.w / 2,
-            my = tl.y + tl.h / 2,
-            r = Math.min(14, tl.h / 3);
-          c.fillStyle = C.ink;
-          c.fillRect(mx - r, my - 2.5, 2 * r, 5);
-          c.fillRect(mx - 2.5, my - r, 5, 2 * r);
-          c.restore();
-          continue;
-        }
-        const m = S.maps[tl.idx],
-          sel = tl.idx === S.sel;
-        c.fillStyle = sel ? C.ink : C.card;
-        c.fillRect(tl.x, tl.y, tl.w, tl.h);
-        c.strokeStyle = C.ink;
-        c.lineWidth = hov ? 7 : 4;
-        c.strokeRect(tl.x + c.lineWidth / 2, tl.y + c.lineWidth / 2, tl.w - c.lineWidth, tl.h - c.lineWidth);
-        const sq = Math.min(26, tl.h - 26),
-          label = String(tl.idx + 1);
-        c.font = pfont(tl.h < 50 ? 20 : 26);
-        const tw = c.measureText(label).width,
-          x0 = tl.x + (tl.w - (sq + 8 + tw)) / 2,
-          cy = tl.y + tl.h / 2;
-        c.fillStyle = m.color;
-        c.fillRect(x0, cy - sq / 2, sq, sq);
-        c.strokeStyle = sel ? C.card : C.ink;
-        c.lineWidth = 3;
-        c.strokeRect(x0 - 1.5, cy - sq / 2 - 1.5, sq + 3, sq + 3);
-        c.fillStyle = sel ? C.card : C.ink;
-        c.textAlign = "left";
-        c.textBaseline = "middle";
-        c.fillText(label, x0 + sq + 8, cy + 1);
-      }
-    }
-
-    // Piè di pagina: stato a sinistra, contrazione a destra
-    c.fillStyle = C.ink;
-    c.fillRect(8, FOOT_Y, PW - 16, 4);
-    c.textBaseline = "middle";
-    c.textAlign = "left";
-    c.fillStyle = C.muted;
-    c.font = pfont(21);
-    const fy = FOOT_Y + (PH - 8 - FOOT_Y) / 2 + 2;
-    const stat = isChaos
-      ? `${ptCount.toLocaleString()}/${Math.round(S.maxPts / 1000)}k ${t("rd.pts")} · ${S.maps.length} ${t("an.maps").toLowerCase()}`
-      : `${t("rd.lvl")} ${levelActual} (${levelCount.toLocaleString()} ${t("rd.copies")}) · ${S.maps.length} ${t("an.maps").toLowerCase()}`;
-    c.fillText(stat, 28, fy, 470);
-    const maxR = analysis.per.length ? Math.max(...analysis.per.map((q) => q.max)) : 0;
-    c.textAlign = "right";
-    c.fillStyle = analysis.expanding.length ? (palName === "dark" ? "#FF7C60" : "#E2412A") : C.accent;
-    c.fillText(
-      !S.maps.length
-        ? t("p.noMaps")
-        : analysis.expanding.length
-          ? t("an.exp", { list: analysis.expanding.map((i) => i + 1).join(", ") })
-          : t("an.ok", { r: fmtNum(maxR, 2) }),
-      PW - 28,
-      fy,
-      470
-    );
-    ptex.needsUpdate = true;
   }
-
-  const panelSig = () =>
-    [
-      xTab,
-      S.preset,
-      S.maps.length,
-      S.sel,
-      S.playing,
-      S.method,
-      S.rate,
-      S.maxPts,
-      S.ptSize,
-      S.seed,
-      S.colorMode,
-      S.showBoxes,
-      S.showGlyphs,
-      S.showFrame,
-      S.spin,
-      S.level,
-      Math.floor(ptCount / 2000),
-      analysis.dim,
-      analysis.expanding.length,
-      palName,
-      pHover,
-      slHeld,
-      levelActual,
-      t("x.play"),
-    ].join("|");
-
-  function itemAt(u, v) {
-    const px = u * PW,
-      py = (1 - v) * PH;
-    const inBox = (it) => px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h;
-    const btn = items.find((it) => shown(it) && it.kind !== "label" && inBox(it));
-    if (btn) return btn;
-    if (xTab === "maps") {
-      const tl = mapTiles().find(inBox);
-      if (tl) return tl.id === "add" ? { ...tl, id: "add" } : { ...tl, id: "map" + tl.idx, map: tl.idx };
+  function hitMapTile(px, py) {
+    for (const tl of mapTiles()) {
+      if (px < tl.x || px > tl.x + tl.w || py < tl.y || py > tl.y + tl.h) continue;
+      return tl.id === "add" ? { ...tl, id: "add", off: S.maps.length >= IFS3D.MAX_MAPS } : { ...tl, id: "map" + tl.idx, map: tl.idx };
     }
     return null;
   }
 
-  // Spenti: nessuna azione e nessun suono
-  const panelOff = (id) =>
-    (["del", "clearMaps", "random"].includes(id) && !S.maps.length) || (id === "add" && S.maps.length >= IFS3D.MAX_MAPS);
   // Interruttori: dopo la pressione suonano on / off secondo lo stato nuovo (come i .tg del kit)
   const PANEL_TG = { boxes: () => S.showBoxes, mChaos: () => S.method === "chaos", mLevels: () => S.method === "levels" };
-  // Ogni pressione sul pannello ha il suo suono, come nella pagina 2D: scheda → page, interruttore → on/off, il resto
-  // → tap. Torna il nome del suono (per l'impulso del controller); le voci che premono un pulsante della pagina 2D
-  // (Vista, Casuale) suonano già lì, dal kit.
-  // Le voci della scheda Vista usano gli stessi interruttori della pagina 2D (uno stato, un posto)
   const VIEW_TG = { glyphs: "tgGlyphs", frame: "tgFrame", spin: "tgSpin" };
+  // Ogni pressione ha il suo suono, come nella pagina 2D (la finestra lo suona): interruttore → on/off, mappa → pick,
+  // il resto → tap. Le voci silent premono un pulsante della pagina 2D, che suona già.
   function runPanelItem(it) {
-    if (!it || panelOff(it.id)) return null;
-    let cue = "tap";
-    if (it.kind === "tab") {
-      const k = it.id.slice(4);
-      if (k === xTab) return null;
-      xTab = k;
-      cue = "page";
-    } else if (it.map != null) {
+    if (it.map != null) {
       S.sel = it.map;
       syncMapBoxes();
       syncDom();
-      cue = "pick";
-    } else if (it.id === "mChaos" || it.id === "mLevels") {
+      return "pick";
+    }
+    if (it.id === "mChaos" || it.id === "mLevels") {
       if ((it.id === "mLevels") !== (S.method === "levels")) ACT.method();
-      cue = "on";
-    } else if (VIEW_TG[it.id]) {
+      return "on";
+    }
+    if (VIEW_TG[it.id]) {
       $(VIEW_TG[it.id]).click();
       return S[{ glyphs: "showGlyphs", frame: "showFrame", spin: "spin" }[it.id]] ? "on" : "off";
-    } else if (it.id === "random") {
+    }
+    if (it.id === "random") {
       $("randBtn").click();
       return "tap";
-    } else if (ACT[it.id]) {
+    }
+    if (ACT[it.id]) {
       ACT[it.id]();
-      if (PANEL_TG[it.id]) cue = PANEL_TG[it.id]() ? "on" : "off";
+      if (PANEL_TG[it.id]) return PANEL_TG[it.id]() ? "on" : "off";
     }
-    sound(cue);
-    return cue;
+    return "tap";
   }
 
-  const _rc = new THREE.Raycaster(),
-    _pl = new THREE.Vector3();
-  function rayPanel(o, d) {
-    if (!panel.visible) return null;
-    _rc.set(o, d);
-    _rc.far = 3;
-    const h = _rc.intersectObject(pmesh)[0];
-    return h && h.uv ? { u: h.uv.x, v: h.uv.y, d: h.distance } : null;
-  }
-  function tipPanel(p) {
-    if (!panel.visible) return null;
-    _pl.copy(p);
-    pmesh.worldToLocal(_pl);
-    if (Math.abs(_pl.x) > PM / 2 || Math.abs(_pl.y) > PMH / 2) return null;
-    return { u: _pl.x / PM + 0.5, v: _pl.y / PMH + 0.5, z: _pl.z };
-  }
-
-  // ---------- cursori del pannello: presa, trascinamento, scatti ----------
-  // Come la guardia dei cursori del kit al tatto: si prende solo partendo dal cursore (raggio + grilletto, dito che
-  // tocca il pannello, o pizzico vicino), e il valore si muove solo dopo 5 mm di lato. Non salta mai dove si tocca:
-  // la manopola resta sotto la mano (scarto fissato alla presa), anche tornando indietro da oltre un estremo.
-  // Ogni ventesimo un tic (più acuto verso l'alto) e una vibrazione breve del controller; agli estremi un colpo.
-  const _sl = new THREE.Vector3(),
-    _sd = new THREE.Vector3();
-  let lastTick = 0;
-  function panelLocal(p) {
-    return pmesh.worldToLocal(_sl.copy(p));
-  }
-  // u (0–1 lungo il pannello) dove il raggio incontra il piano del pannello, anche fuori dal pannello
-  function rayU(o, d) {
-    const lo = pmesh.worldToLocal(_sl.copy(o)).clone();
-    const ld = pmesh.worldToLocal(_sd.copy(o).add(d)).sub(lo);
-    if (Math.abs(ld.z) < 1e-6) return null;
-    const k = -lo.z / ld.z;
-    return k > 0 ? (lo.x + k * ld.x) / PM + 0.5 : null;
-  }
-  function slStart(s, it, u, mode) {
-    const d = SL[it.id],
-      g = Slider.geom(it),
-      p = Slider.toP(d, d.get());
-    s.sl = { id: it.id, mode, us: u, off: (g.x0 + p * (g.x1 - g.x0)) / PW - u, moved: false, det: Math.round(p * 20) };
-    s.eng = "sl";
-    slHeld = it.id;
-    buzz(s, 0.3, 20);
-  }
-  function slMove(s, u) {
-    const h = s.sl;
-    if (!h || u == null || !isFinite(u)) return;
-    if (!h.moved && Math.abs(u - h.us) * PM < 0.005) return;
-    h.moved = true;
-    const it = items.find((i) => i.id === h.id),
-      d = SL[h.id],
-      g = Slider.geom(it),
-      v = Slider.fromP(d, clamp(((u + h.off) * PW - g.x0) / (g.x1 - g.x0), 0, 1));
-    if (v !== d.get()) d.set(v);
-    const p = Slider.toP(d, d.get()),
-      det = Math.round(p * 20);
-    if (det === h.det) return;
-    h.det = det;
-    const now = performance.now();
-    if (p <= 0 || p >= 1) {
-      sound("stop");
-      buzz(s, 0.7, 25);
-    } else if (now - lastTick > 30) {
-      lastTick = now;
-      sound("tick", p);
-      buzz(s, 0.15, 6);
-    }
-  }
-  function slEnd(s) {
-    s.sl = null;
-    s.eng = null;
-    if (!SRC.some((o) => o.eng === "sl")) slHeld = null;
-  }
-  // un frame di una sorgente che tiene un cursore: segue la mano o il raggio, lascia quando la presa finisce
-  function slFollow(s) {
-    if (s.kind === "controller") {
-      if (!s.down) slEnd(s);
-      else slMove(s, rayU(s.rayO, s.rayD));
-      return;
-    }
-    const pinch = s.sl.mode === "pinch",
-      l = panelLocal(pinch ? s.pos : s.tip);
-    if (!pinch) s.tipZ = l.z;
-    // il dito si stacca dal pannello (4 cm), o il pizzico si apre
-    if (pinch ? !s.pinch : l.z > 0.04) slEnd(s);
-    else slMove(s, l.x / PM + 0.5);
-  }
+  // Marchio a tessere (come h1.word in index.html: a t t r a c t o r + lab + xr)
+  const WORD = [["a", "k"], ["t", ""], ["t", "a"], ["r", ""], ["a", "b"], ["c", ""], ["t", "a"], ["o", "b"], ["r", "k"]];
+  const win = new XRW.XRWindow(THREE, {
+    palette: () => winPal,
+    icon: kit.icon,
+    t,
+    sound,
+    buzz: (s, k, ms) => buzz(s, k, ms),
+    reduceMotion,
+    word: WORD,
+    tabs: [
+      { id: "maps", icon: "target", label: "tab.maps" },
+      { id: "build", icon: "layers", label: "tab.build" },
+      { id: "view", icon: "sliders", label: "tab.view" },
+    ],
+    items,
+    extra: [{ tab: "maps", draw: drawMapTiles, hit: hitMapTile }],
+    head: () => ({ value: analysis.dim !== null ? `d = ${fmtNum(analysis.dim, 3)}` : "d = —", sub: presetName() }),
+    foot: () => {
+      const stat = isChaos()
+        ? `${ptCount.toLocaleString()}/${Math.round(S.maxPts / 1000)}k ${t("rd.pts")} · ${S.maps.length} ${t("an.maps").toLowerCase()}`
+        : `${t("rd.lvl")} ${levelActual} (${levelCount.toLocaleString()} ${t("rd.copies")}) · ${S.maps.length} ${t("an.maps").toLowerCase()}`;
+      const maxR = analysis.per.length ? Math.max(...analysis.per.map((q) => q.max)) : 0;
+      return {
+        left: stat,
+        right: !S.maps.length
+          ? t("p.noMaps")
+          : analysis.expanding.length
+            ? t("an.exp", { list: analysis.expanding.map((i) => i + 1).join(", ") })
+            : t("an.ok", { r: fmtNum(maxR, 2) }),
+        rightColor: analysis.expanding.length ? (palName === "dark" ? "#FF7C60" : "#E2412A") : C.accent,
+      };
+    },
+    sig: () =>
+      [S.preset, S.maps.length, S.sel, S.playing, S.method, S.rate, S.maxPts, S.ptSize, S.seed, S.colorMode, S.showBoxes,
+        S.showGlyphs, S.showFrame, S.spin, S.level, Math.floor(ptCount / 2000), analysis.dim, analysis.expanding.length,
+        levelActual, t("x.play")].join("|"),
+    onPress: (it) => runPanelItem(it),
+    get sources() {
+      return SRC;
+    },
+  });
+  const panel = win.group;
+  scene.add(panel);
 
   // ---------- sorgenti WebXR: mani e controller ----------
   const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
@@ -1485,15 +988,7 @@ export function startApp(kit) {
   let mapPick = null;
   const pickMap = () => mapPick;
   const _wpos = new THREE.Vector3();
-  const _barLoc = new THREE.Vector3();
-
-  function nearPanelBar(worldPos) {
-    if (!panel.visible) return false;
-    _barLoc.copy(worldPos);
-    panelBar.worldToLocal(_barLoc);
-    // Zona generosa attorno alla barra di presa del pannello (in coordinate locali della barra)
-    return Math.abs(_barLoc.x) < 0.16 && Math.abs(_barLoc.y) < 0.06 && Math.abs(_barLoc.z) < 0.07;
-  }
+  const nearPanelBar = (p) => win.nearBar(p); // zona generosa attorno alla barra di presa della finestra
 
   function nearestGrabbable(worldPos) {
     // La barra del pannello ha priorità quando la mano è proprio lì
@@ -1525,66 +1020,24 @@ export function startApp(kit) {
   function xrInput(now, dt) {
     if (!ui.placed) placeFromHead();
     SRC.forEach(readSource);
-    pHover = null;
+    win.hover = null;
     let nearBase = false;
     let nearBar = false;
 
     for (const s of SRC) {
       rays[s.i].visible = s.active && s.kind === "controller";
       if (!s.active) {
-        if (s.eng === "sl") slEnd(s);
+        win.release(s);
         s.eng = null;
         continue;
       }
-      if (s.eng === "sl") {
-        if (s.kind === "controller") {
-          const h = rayPanel(s.rayO, s.rayD);
-          rays[s.i].scale.z = h ? h.d / 1.2 : 1;
-        }
-        slFollow(s);
-        if (s.eng === "sl") {
-          pHover = slHeld;
-          continue;
-        }
-      }
-      // Interazione col pannello flottante
-      let hit = null;
-      if (s.kind === "controller") {
-        const h = rayPanel(s.rayO, s.rayD);
-        if (h) {
-          hit = h;
-          rays[s.i].scale.z = h.d / 1.2;
-        } else rays[s.i].scale.z = 1;
-      } else if (s.kind === "hand" && !s.pinch) {
-        const h = tipPanel(s.tip);
-        if (h && h.z > -0.02 && h.z < 0.08) hit = h;
-      }
-      const it = hit ? itemAt(hit.u, hit.v) : null;
-      if (it) pHover = it.id;
-      const rising = s.down && !s.prevDown;
-      if (s.kind === "controller" && rising && it) {
-        if (it.kind === "slider") slStart(s, it, hit.u, "ray");
-        else {
-          const cue = runPanelItem(it);
-          // l'impulso del controller come l'aptica del kit: più deciso per on, breve per tap e page, niente se spento
-          if (cue) buzz(s, cue === "on" ? 0.6 : 0.35, cue === "on" ? 35 : 20);
-          s.eng = "ui";
-        }
-      }
-      if (s.kind === "hand") {
-        const z = hit ? hit.z : 1;
-        if (it && s.tipZ > 0.025 && z <= 0.015) {
-          if (it.kind === "slider") slStart(s, it, hit.u, "poke");
-          else runPanelItem(it);
-        }
-        s.tipZ = hit ? z : 1;
-        // pizzico vicino a un cursore (entro 3 cm dal pannello): lo prende come una manopola
-        if (rising && !s.eng) {
-          const l = tipPanel(s.pos),
-            si = l && l.z > -0.03 && l.z < 0.05 ? itemAt(l.u, l.v) : null;
-          if (si && si.kind === "slider") slStart(s, si, l.u, "pinch");
-        }
-      }
+      // Interazione con la finestra flottante (kit/xr/window.js: raggio, dito, pizzico, cursori, suoni)
+      const r = win.handle(s);
+      if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
+      if (r.busy) continue;
+      const hit = r.hit,
+        it = r.it,
+        rising = r.rising;
 
       // Afferrare la barra del pannello, il cubo-base o una scatola-mappa
       if (rising && !s.eng) {
@@ -1601,8 +1054,8 @@ export function startApp(kit) {
             S.sel = g.idx;
             buzz(s, 0.5, 35);
           }
-        } else if (hit && !it && (1 - hit.v) * PH < HEAD_H) {
-          // Anche afferrare la barra del titolo in alto sul pannello permette di spostarlo
+        } else if (hit && !it && win.inHead(hit)) {
+          // Anche afferrare l'intestazione in alto sulla finestra permette di spostarla
           s.eng = "panel";
           buzz(s, 0.45, 35);
         } else {
@@ -1629,9 +1082,7 @@ export function startApp(kit) {
     // Aggiorna presa sul pannello flottante (sposta con 1 mano, scala con 2 mani)
     for (let k = 0; k < SRC.length; k++) { panelSrc[k].active = SRC[k].active; panelSrc[k].pinching = SRC[k].eng === "panel"; }
     panelGrab.update(panelSrc, dt, pickPanel);
-    panelBar.scale.setScalar(nearBar ? 1.12 : 1);
-    panelBarMat.color.set(nearBar ? C.tile2 : C.ink);
-    gripMat.color.set(nearBar ? C.ink : C.card);
+    win.setBarHot(nearBar);
 
     // Aggiorna presa su una scatola-mappa (se attiva)
     const mapHolder = SRC.find((s) => s.eng && s.eng.startsWith("map:"));
@@ -1679,7 +1130,7 @@ export function startApp(kit) {
     panel.position.copy(hp).addScaledVector(d, 0.52);
     panel.position.y = Math.max(0.55, hy - 0.48);
     ui.placed = true;
-    pSig = "";
+    win.invalidate();
   }
 
   // ---------- sessioni WebXR ----------
@@ -1733,9 +1184,8 @@ export function startApp(kit) {
       sess.addEventListener("end", () => {
         xrSession = null;
         ui.xr = null;
-        SRC.forEach((s) => ((s.eng = null), (s.sl = null)));
-        slHeld = null;
-        panel.visible = false;
+        SRC.forEach((s) => (s.eng = null));
+        win.reset();
         rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr");
         applyPalette(isDark() ? "dark" : "light");
@@ -1750,8 +1200,7 @@ export function startApp(kit) {
       await startSession(renderer, sess); // kit/xr: setSession e foveazione fissa (Quest): meno pixel ai bordi
       document.body.classList.add("inxr");
       applyPalette("dark");
-      panel.visible = true;
-      pSig = "";
+      win.visible = true;
       syncXrButtons();
     } catch (err) {
       xrSession = null;
@@ -1771,8 +1220,8 @@ export function startApp(kit) {
     unitGlyphMat.color.set(C.muted);
     baseFillMat.color.set(C.base);
     baseOutMat.color.set(C.ink);
-    panelBarMat.color.set(C.ink);
-    gripMat.color.set(C.card);
+    winPal.C = C;
+    winPal.name = name;
     jumpMat.color.set(C.tile2);
     curDotMat.color.set(C.tile2);
     burnRingMat.color.set(C.ink);
@@ -1792,7 +1241,7 @@ export function startApp(kit) {
       }
       markAllPts();
     }
-    pSig = "";
+    win.paint(); // colori della barra e delle manopole, e ridisegno
   }
 
   // ---------- schermo: camera orbitale, trascinamento scatole, tastiera ----------
@@ -2199,17 +1648,15 @@ export function startApp(kit) {
   onLang(() => {
     syncDom();
     syncXrButtons();
-    pSig = "";
+    win.invalidate();
   });
   onTheme((dark) => {
     if (!ui.xr) applyPalette(dark ? "dark" : "light");
   });
   if (document.fonts && document.fonts.load) {
     document.fonts
-      .load(pfont(30))
-      .then(() => {
-        pSig = "";
-      })
+      .load('700 30px "Space Mono"')
+      .then(() => win.invalidate())
       .catch(() => {});
   }
 
@@ -2279,14 +1726,8 @@ export function startApp(kit) {
     }
 
     if (presenting) {
-      const sg = panelSig();
-      // mentre un cursore è tenuto, il pannello si ridisegna un frame sì e uno no (altrimenti uno ogni tre)
-      if (sg !== pSig && (frameN % (slHeld ? 2 : 3) === 0 || pSig === "")) {
-        pSig = sg;
-        drawPanel();
-      }
-      stickerFrame(performance.now());
-      capsFrame();
+      // la finestra si ridisegna quando cambia (un frame su tre, uno su due mentre un cursore è tenuto)
+      win.frame(performance.now(), frameN);
     }
     renderer.render(scene, camera);
   });
@@ -2313,8 +1754,9 @@ export function startApp(kit) {
     ui,
     SRC,
     ACT,
+    win, // la finestra flottante (kit/xr/window.js)
     panel,
-    panelBar,
+    panelBar: win.bar,
     panelGrab,
     nearPanelBar,
     items,
@@ -2323,25 +1765,25 @@ export function startApp(kit) {
     hands,
     xrInput,
     placeFromHead,
-    drawPanel,
-    rayPanel,
-    tipPanel,
-    itemAt,
+    drawPanel: () => win.draw(),
+    rayPanel: (o, d) => win.rayHit(o, d),
+    tipPanel: (p) => win.tipHit(p),
+    itemAt: (u, v) => win.itemAt(u, v),
     SL,
-    slStart,
-    slMove,
-    slEnd,
-    stickerFrame,
-    capsFrame,
-    sticker,
+    slStart: (s, it, u, mode) => win.slStart(s, it, u, mode),
+    slMove: (s, u) => win.slMove(s, u),
+    slEnd: (s) => win.slEnd(s),
+    stickerFrame: (now) => win.stickerFrame(now),
+    capsFrame: () => win.capsFrame(),
+    sticker: win.sticker,
     get xTab() {
-      return xTab;
+      return win.tab;
     },
     set xTab(v) {
-      xTab = v;
+      win.tab = v;
     },
-    panelCanvas: pcv,
-    stickerCanvas: scv,
+    panelCanvas: win.canvas,
+    stickerCanvas: win.scv,
     SRC,
     loadPreset,
     mapsChanged,
