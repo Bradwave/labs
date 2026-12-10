@@ -530,7 +530,7 @@ export function startApp(kit) {
   const pcv = document.createElement("canvas"); pcv.width = PW; pcv.height = PH;
   const ptex = new THREE.CanvasTexture(pcv); ptex.anisotropy = 4;
   const panel = new THREE.Group(); panel.rotation.order = "YXZ"; panel.visible = false; scene.add(panel);
-  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex, transparent: true }));
+  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex })); // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
   const pshadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
   pshadow.position.set(0.008, -0.008, -0.004);
   panel.add(pshadow, pmesh);
@@ -767,7 +767,7 @@ export function startApp(kit) {
       sess.addEventListener("end", () => {
         xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); panel.visible = false; rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
-        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.3, 1.0, -0.9); camPlace(); resize();
+        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.3, 1.0, -0.9); camPlace(); resize(); syncDom();
       });
       await renderer.xr.setSession(sess);
       const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
@@ -898,6 +898,7 @@ export function startApp(kit) {
 
   let domSig = "";
   function syncDom(light) {
+    if (ui.xr) return; // nel visore la pagina è nascosta: niente DOM né tele 2D (si risincronizza all'uscita)
     const kmin = S.k0, kmax = S.k1;
     if (+kR.min !== kmin || +kR.max !== kmax) { kR.min = kmin; kR.max = kmax; kR.step = (kmax - kmin) / 400; }
     if (+kR.value !== S.k) kR.value = S.k;
@@ -931,7 +932,7 @@ export function startApp(kit) {
     drawDomSoon();
   }
   let domQ = false;
-  function drawDomSoon() { if (!domQ) { domQ = true; requestAnimationFrame(() => { domQ = false; drawDom(); }); } }
+  function drawDomSoon() { if (!ui.xr && !domQ) { domQ = true; requestAnimationFrame(() => { domQ = false; drawDom(); }); } }
   onLang(() => { syncDom(); syncXrButtons(); pSig = ""; buildFrame(); });
   onTheme((dark) => { if (!ui.xr) applyPalette(dark ? "dark" : "light"); drawDomSoon(); });
   if (document.fonts && document.fonts.load) document.fonts.load(pfont(30)).then(() => { labels.forEach((l) => l.redraw()); pSig = ""; drawDomSoon(); }).catch(() => {});

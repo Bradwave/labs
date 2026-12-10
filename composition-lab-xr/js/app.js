@@ -334,7 +334,7 @@ export function startApp(kit) {
       }
     }
     syncDom(c0, c1, o);
-    pSig = "";
+    if (pSig) pSig = "~"; // pannello da ridisegnare, ma al ritmo di 1 fotogramma su 3 (con "" si ridisegnerebbe a ogni fotogramma durante lo scorrimento)
   }
   function setX(key, x, src) {
     x = Compose.snap(x);
@@ -410,7 +410,7 @@ export function startApp(kit) {
   const pcv = document.createElement("canvas"); pcv.width = PW; pcv.height = PH;
   const ptex = new THREE.CanvasTexture(pcv); ptex.anisotropy = 4;
   const panel = new THREE.Group(); panel.rotation.order = "YXZ"; panel.visible = false; scene.add(panel);
-  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex, transparent: true }));
+  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex })); // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
   const pshadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
   pshadow.position.set(0.006, -0.006, -0.004);
   panel.add(pshadow, pmesh);
@@ -625,7 +625,7 @@ export function startApp(kit) {
       sess.addEventListener("end", () => {
         xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); panel.visible = false; rays.forEach((r) => (r.visible = false)); stringLine.visible = false;
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
-        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.0, -0.6); camPlace(); resize();
+        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.0, -0.6); camPlace(); resize(); update();
       });
       await renderer.xr.setSession(sess);
       const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
@@ -732,6 +732,7 @@ export function startApp(kit) {
   const stepTag = (s) => (s === "none" ? `<span class="tag flat">—</span>` : `<span class="tag ${s}">${t(s)}</span>`);
   let presetSig = "";
   function syncDom(c0, c1, o) {
+    if (ui.xr) return; // nel visore la pagina è nascosta: niente scritture nel DOM (si risincronizza all'uscita)
     c0 = c0 || Compose.chain(f, g, S.x0);
     const ro = $("readout"), n = (v) => fmtNum(v, 2);
     ro.innerHTML = `<span>x₀</span><b>${n(c0.x)}</b><span class="cf">f</span><b>${n(c0.y)}</b>` + (S.level >= 2 ? `<span class="cg">g</span><b>${n(c0.z)}</b>` : "");

@@ -387,7 +387,7 @@ export function startApp(kit) {
   const pcv = document.createElement("canvas"); pcv.width = PW; pcv.height = PH;
   const ptex = new THREE.CanvasTexture(pcv); ptex.anisotropy = 4;
   const panel = new THREE.Group(); panel.rotation.order = "YXZ"; panel.visible = false; scene.add(panel);
-  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex, transparent: true }));
+  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex })); // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
   const pshadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
   pshadow.position.set(0.008, -0.008, -0.004);
   panel.add(pshadow, pmesh);
@@ -713,7 +713,7 @@ export function startApp(kit) {
       sess.addEventListener("end", () => {
         xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); panel.visible = false; rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
-        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.5, 1.2, -0.9); camPlace(); resize();
+        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.5, 1.2, -0.9); camPlace(); resize(); syncDom();
       });
       await renderer.xr.setSession(sess);
       const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
@@ -849,6 +849,9 @@ export function startApp(kit) {
   for (const [id, k] of [["tgWalk", "walk"], ["tgPhase", "phase"], ["tgShadows", "shadows"], ["tgEpi", "epi"]]) $(id).addEventListener("click", advToggle(k));
   for (const [id, k] of [["tgGhost", "ghost"], ["tgPlane", "plane"], ["tgRing", "ring"]]) $(id).addEventListener("click", ACT[k]);
   function syncDom() {
+    sndLabel.set(S.sound === "off" ? "" : "♪ " + t("snd." + S.sound)); // etichetta 3D: serve anche nel visore
+    if (ui.xr) return; // nel visore: niente scritture nel DOM (si risincronizza all'uscita); il pannello si accorge da solo dei cambi (panelSig), senza azzerare pSig che salterebbe il ritmo di 1 disegno ogni 3 fotogrammi
+    pSig = "";
     if (+fR.value !== S.f) fR.value = S.f;
     $("fL").textContent = `${fmtNum(S.f, 2, "Hz")} · ${fmtNum(S.f * F.T, 2)} ${t("x.turns")}`;
     const cc = M.com(S.f);
@@ -862,8 +865,6 @@ export function startApp(kit) {
     for (const b of $("plotSeg").children) { const on = b.dataset.v === S.adv.plot; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     for (const [id, k] of [["tgWalk", "walk"], ["tgPhase", "phase"], ["tgShadows", "shadows"], ["tgEpi", "epi"]]) $(id).setAttribute("aria-pressed", String(S.adv[k]));
     $("sndNote").textContent = S.sound === "off" ? "" : t({ sum: "snd.noteSum", mixer: "snd.noteMixer", probe: "snd.noteProbe" }[S.sound]);
-    sndLabel.set(S.sound === "off" ? "" : "♪ " + t("snd." + S.sound));
-    pSig = "";
     const wm = S.input === "wheel";
     for (const b of $("inSeg").children) { const on = b.dataset.v === S.input; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }
     for (const b of $("kSeg").children) { const on = +b.dataset.v === wheel.kappa; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }

@@ -2,7 +2,7 @@
    Cambia VERSION a ogni rilascio per forzare l'aggiornamento della cache.
    Le richieste di rete saltano la cache HTTP del browser (cache: 'no-cache'): altrimenti un server senza
    intestazioni di cache (python http.server) può far servire file vecchi. */
-const VERSION = 'surface-lab-xr-v14';
+const VERSION = 'surface-lab-xr-v15';
 const FILES = ['./', 'index.html', 'three.min.js', 'core.js', 'grab.js', 'icons.js', 'panel.js', 'pointer.js', 'scene.js', 'probe.js', 'qr.js', 'thumbs.js', 'quick.js', 'app.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {

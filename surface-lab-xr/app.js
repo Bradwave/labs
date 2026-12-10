@@ -385,8 +385,9 @@
     ctx.fillRect(0, 0, w, f); ctx.fillRect(0, h - f, w, f); ctx.fillRect(0, 0, f, h); ctx.fillRect(w - f, 0, f, h);
   }
 
+  renderer.xr.addEventListener('sessionend', () => refreshPanels(true)); // all'uscita (isPresenting già falso) la scheda 2D torna aggiornata
   function refreshPanels(force) {
-    drawPanel(secCtx, secCanvas.width, secCanvas.height, TH_DOM);
+    if (!renderer.xr.isPresenting) drawPanel(secCtx, secCanvas.width, secCanvas.height, TH_DOM); // la scheda 2D è nascosta nel visore
     if (renderer.xr.isPresenting) {
       const t = performance.now();
       if (force || t - lastXrDraw > 60) { drawPanel(xrCtx, 512, 780, TH_XR); drawFrameBand(xrCtx, 512, 780, XRL.frame, xrHot); xrTex.needsUpdate = true; lastXrDraw = t; }

@@ -387,7 +387,7 @@ export function startApp(kit) {
   const pcv = document.createElement("canvas"); pcv.width = PW; pcv.height = PH;
   const ptex = new THREE.CanvasTexture(pcv); ptex.anisotropy = 4;
   const panel = new THREE.Group(); panel.rotation.order = "YXZ"; panel.visible = false; scene.add(panel);
-  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex, transparent: true }));
+  const pmesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ map: ptex })); // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
   const pshadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(PM, PMH), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45 }));
   pshadow.position.set(0.006, -0.006, -0.004);
   panel.add(pshadow, pmesh);
@@ -610,7 +610,7 @@ export function startApp(kit) {
       sess.addEventListener("end", () => {
         xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); panel.visible = false; rays.forEach((r) => (r.visible = false)); S.page = 0;
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
-        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.2, -0.6); camPlace(); resize();
+        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.2, -0.6); camPlace(); resize(); sync(); update();
       });
       await renderer.xr.setSession(sess);
       const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
@@ -742,10 +742,12 @@ export function startApp(kit) {
   }
   for (const k of Dyna.KEYS) $("sw" + k.toUpperCase()).addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { S.col[k] = +b.dataset.i; recolor(); } });
   function syncReadout(c) {
+    if (ui.xr) return; // nel visore la pagina è nascosta
     c = c || {}; const ro = $("readout");
     ro.innerHTML = KEYS.filter((k) => S.vis[k] && c[k]).map((k) => `<span class="c-${k}">${k}</span><b>${n2(c[k].x)} → ${n2(c[k].y)}</b>` + (S.hOn ? `<span class="c-h">h</span><b>${n2(c[k].hv)}</b>` : "")).join("");
   }
   function sync() {
+    if (ui.xr) return; // nel visore la pagina è nascosta: niente scritture nel DOM (si risincronizza all'uscita)
     $("playLbl").textContent = t(S.playing ? "pause" : "sweep"); $("playIcon").innerHTML = kit.icon(S.playing ? "pause" : "play");
     press("tgVisF", S.vis.f); press("tgVisG", S.vis.g); press("tgHOn", S.hOn); press("tgLink", S.link); press("tgCart", S.cart); press("tgFull", S.full); press("tgPulse", S.pulse);
     press("tgTraceF", S.trace.f); press("tgTraceG", S.trace.g); press("tgSampF", S.samp.f); press("tgSampG", S.samp.g);
