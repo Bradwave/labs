@@ -7,6 +7,7 @@
 - Attractor Lab XR is the first lab on `kit/xr/`: grab, hands, renderer and its window (pixel-identical to before in every tab, both methods and both palettes; the same simulated presses give the same state). Its own `grab.js` and `xrslider.js` are gone.
 - `kit/xr/window.js` also takes areas the lab draws (plots; with `onTouch` they are pressed and dragged by fingertip or ray), swatch buttons (`color`) and 4 tabs across the window; the header value never runs over the wordmark.
 - Fourier, Parameter, Composition and Dynagraph XR are on `kit/xr/` too: their own panels became the kit window with tabs from their own content (Fourier: Spectrum, Signal, Input, View; Parameter: Slice, Discussion, Relations; Composition: Functions, Levels, More; Dynagraph: Functions, Traces, Axes, More), every press with the kit sound, the window grabbed by its header or bar like Attractor's. Force XR uses grab, hands and renderer; its panels stay its own for now. No XR lab keeps a copy of `grab.js` except Orbit and Surface (not on the kit yet).
+- Force XR is on the kit window too: in the headset its HUD, options panel and controller gallery became one window (Track, Tracks with the 3D preview above it, Options, More; Retry is the accent button on every tab), opened on Options by holding B/Y and on Tracks by pushing the stick up. The palm card and the zone menu stay where they are; the HUD canvas still serves the page.
 
 ## 0.3.1 · 2026-12-09
 

@@ -4,12 +4,14 @@
 // Riferimento: `stage` (il "palco") contiene pista, palla e zone in coordinate di pista (metri). L'utente può spostarlo, ruotarlo e
 // scalarlo per comodità: la fisica resta nelle coordinate del palco, quindi la difficoltà non cambia.
 /* global THREE, Physics, Tracks, Input, XRPanel, Pointer */
+import * as XRW from "../../kit/xr/window.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
 import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, getLang, setLang, onLang, onTheme, isDark, store } = kit;
+  const sound = kit.sound || (() => {});
   const P = Physics, TR = Tracks, X = XRPanel;
   const V = P.V;
   const $ = (id) => document.getElementById(id);
@@ -75,6 +77,7 @@ export function startApp(kit) {
     floor.visible = ui.xr !== "immersive-ar";
     labels.forEach((l) => l.redraw());
     panels.forEach((p) => (p.sig = ""));
+    winPal.C = Object.assign({}, C, { card: C.surface }); winPal.name = name; win.invalidate();
     drawOptCanvas();
   }
 
@@ -418,6 +421,145 @@ export function startApp(kit) {
   const galP = new PanelMesh("gallery"); scene.add(galP.mesh);
   const zoneP = new PanelMesh("zone"); scene.add(zoneP.mesh);
   const monP = MONITOR ? new PanelMesh("monitor") : null; if (monP) scene.add(monP.mesh);
+
+  // ---------- la finestra del kit (kit/xr/window.js) nel visore: quadro, piste, opzioni ----------
+  // Sostituisce nel visore il quadro sulla pista, il pannello delle opzioni e la galleria del controller (levetta su).
+  // Restano a parte, piccoli e dove sono: la scheda del palmo e il menu di una zona. Il quadro su canvas serve ancora alla pagina.
+  const winPal = { C: Object.assign({}, C, { card: C.surface }), name: isDark() ? "dark" : "light" };
+  const loc = (o) => (o && (o[lang()] || o.en)) || "";
+  const NUM = (v, d) => X.num(v, d, lang());
+  const XL = XRW.L, at = XRW.at;
+  function wrapText(c, text, x, y, maxW, lh, maxLines) {
+    const words = String(text || "").split(" "); let line = "", n = 0;
+    for (const wd of words) {
+      const test = line ? line + " " + wd : wd;
+      if (c.measureText(test).width > maxW && line) { c.fillText(line, x, y + n * lh); n++; line = wd; if (n >= maxLines) return; } else line = test;
+    }
+    if (line && n < maxLines) c.fillText(line, x, y + n * lh);
+  }
+  const frameBox = (c, b) => { c.strokeStyle = winPal.C.ink; c.lineWidth = 3; c.strokeRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3); };
+  // il quadro: la pista, che cosa insegna, che cosa fare adesso
+  function drawInfo(c, b) {
+    const K = winPal.C, hs = hudState();
+    c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left"; frameBox(c, b);
+    c.fillStyle = K.ink; c.font = '700 28px "Space Mono", monospace'; c.fillText((track.sandbox ? "" : track.n + " · ") + loc(track.name), b.x + 20, b.y + 40, b.w - 40);
+    c.font = '400 21px "Space Mono", monospace'; wrapText(c, loc(track.idea), b.x + 20, b.y + 74, b.w - 40, 27, 2);
+    c.fillStyle = K.accent; c.font = '700 24px "Space Mono", monospace'; c.fillText(hs.msg || "", b.x + 20, b.y + b.h - 18, b.w - 40);
+    c.restore();
+  }
+  // v, a, F nei colori della fisica (solo le grandezze con la freccia accesa)
+  function drawRead(c, b) {
+    const K = winPal.C, hs = hudState();
+    c.save(); c.textBaseline = "middle"; c.textAlign = "left"; frameBox(c, b); c.font = '700 26px "Space Mono", monospace';
+    [["v", hs.v, "vel", "m/s"], ["a", hs.a, "acc", "m/s²"], ["F", hs.F, "force", "N"]].forEach((r, i) => {
+      const on = opt.vec[r[0]]; c.fillStyle = on ? K[r[2]] : K.muted; c.globalAlpha = on ? 1 : 0.5;
+      c.fillText(r[0] + " " + NUM(r[1], 2) + " " + r[3], b.x + 24 + i * (b.w / 3), b.y + b.h / 2 + 1, b.w / 3 - 30);
+    });
+    c.restore();
+  }
+  // la pista scelta nella galleria: che cosa insegna, attrezzi, record
+  function drawPick(c, b) {
+    const K = winPal.C, tr = TR.TRACKS[ui.galleryIdx], bst = best[tr.id], md = TR.medalFor(tr, bst);
+    c.save(); c.textBaseline = "alphabetic"; c.textAlign = "left"; frameBox(c, b);
+    c.fillStyle = K.ink; c.font = '400 21px "Space Mono", monospace'; wrapText(c, loc(tr.idea), b.x + 20, b.y + 36, b.w - 40, 27, 3);
+    const tools = tr.sandbox ? "" : [tr.maxZones ? t("x.tool.zones", { n: tr.maxZones }) : t("x.tool.nozones"), tr.band ? t("x.tool.band") : "", tr.maxBlasts ? t("x.tool.blasts", { n: tr.maxBlasts }) : ""].filter(Boolean).join(" · ");
+    c.fillStyle = K.muted; c.font = '700 19px "Space Mono", monospace'; c.fillText(tools, b.x + 20, b.y + b.h - 46, b.w - 40);
+    c.fillText(bst != null ? t("x.best") + " " + NUM(bst, 2) + " s  " + ["", "🥉", "🥈", "🥇"][md || 0] : "", b.x + 20, b.y + b.h - 18, b.w - 40);
+    c.restore();
+  }
+  // una riga con il nome a sinistra e fino a 4 pulsanti
+  const lrow = (tab, r, key, defs, show) => {
+    const y = at(0, r).y, bw = (XRW.W - XL.pad - 240 - 12 * (defs.length - 1)) / defs.length, bx = (i) => 240 + i * (bw + 12);
+    return [{ id: "lbl:" + tab + r, tab, kind: "label", show, box: { x: 28, y, w: 200, h: XL.bh }, label: () => t(key) },
+      ...defs.map((d, i) => Object.assign({ tab, show, box: { x: bx(i), y, w: bw, h: XL.bh } }, d))];
+  };
+  const sandbox = () => !!track.sandbox, gated = () => !track.sandbox;
+  const pick = (id, label, on) => ({ id, label, on });
+  const items = [
+    // su ogni scheda: Riprova (l'unico pulsante in accento), una zona in più, togli le zone
+    { id: "retry", focal: true, box: at(0, 0, 2), label: () => t("x.retry"), icon: "reset" },
+    { id: "addZone", box: at(2, 0), label: () => t("x.addZone") + " +", show: () => track.maxZones > 0, off: () => userZones.length >= track.maxZones },
+    { id: "clearZones", box: at(3, 0), label: () => t("x.clearZones"), icon: "close", show: () => userZones.length > 0 },
+    // Pista: il quadro (nel laboratorio libero gravità e massa al suo posto) e le grandezze
+    { id: "info", kind: "area", tab: "track", show: gated, box: at(0, 1, 4, XL.rowH + XL.bh), draw: drawInfo },
+    ...lrow("track", 1, "xw.gravity", [[0, "x.g.off"], [1, "x.g.low"], [9.8, "x.g.earth"]].map(([g, k]) => pick("g:" + g, () => t(k), () => opt.g === g)), sandbox),
+    ...lrow("track", 2, "xw.mass", [0.25, 0.5, 1].map((m) => pick("mass:" + m, () => NUM(m, m === 0.25 ? 2 : 1) + " kg", () => opt.mass === m)), sandbox),
+    { id: "read", kind: "area", tab: "track", box: at(0, 3, 4), draw: drawRead },
+    // Piste: ◀ nome ▶, che cosa insegna, Gioca
+    { id: "gprev", tab: "tracks", box: { x: 28, y: XL.bodyY + XL.rowH, w: 110, h: XL.bh }, tri: -1 },
+    { id: "gnext", tab: "tracks", box: { x: 150, y: XL.bodyY + XL.rowH, w: 110, h: XL.bh }, tri: 1 },
+    { id: "gname", tab: "tracks", kind: "label", box: at(1, 1, 3), label: () => { const tr = TR.TRACKS[ui.galleryIdx]; return (tr.sandbox ? "" : tr.n + " · ") + loc(tr.name); } },
+    { id: "gpick", kind: "area", tab: "tracks", box: at(0, 2, 3, XL.rowH + XL.bh), draw: drawPick },
+    { id: "gplay", tab: "tracks", box: at(3, 2, 1, XL.rowH + XL.bh), label: () => t("x.play"), icon: "play" },
+    // Opzioni: frecce, rallentatore, traiettoria prevista
+    ...lrow("options", 1, "xw.arrows", [["v", "vel"], ["a", "acc"], ["F", "force"]].map(([k, col]) => ({ id: "vec:" + k, label: k, on: () => opt.vec[k], color: () => (opt.vec[k] ? winPal.C[col] : null) }))),
+    ...lrow("options", 2, "xw.slow", [1, 0.5, 0.25].map((k) => pick("slow:" + k, () => NUM(k, k === 1 ? 0 : k === 0.5 ? 1 : 2) + "×", () => opt.slow === k))),
+    ...lrow("options", 3, "xw.path", ["auto", "always", "never"].map((k) => pick("pred:" + k, () => t("x.predict." + k), () => opt.predict === k))),
+    // Altro: ogni forza, scomponi a, scia, aggancio; zona morta dell'elastico; pista a posto, lingua
+    ...[["each", "x.forces.each"], ["split", "x.split"], ["strobe", "x.strobe"], ["snap", "x.snap"]].map(([k, s], i) => ({ id: k, tab: "more", box: at(i, 1), label: () => t(s), on: () => opt[k] })),
+    ...lrow("more", 2, "xw.band", [0, 0.02, 0.05, 0.1].map((k) => pick("slack:" + k, Math.round(k * 100) + " cm", () => opt.slack === k))),
+    // la pista attorno alla partenza (scaleAboutStart) e la pista a posto
+    ...lrow("more", 3, "xw.size", [0.5, 0.75, 1, 1.5].map((k) => pick("size:" + k, Math.round(k * 100) + "%", () => Math.abs(stage.scale.x - k) < 0.01))
+      .concat([{ id: "homeStage", label: () => t("xw.home"), icon: "target" }])),
+  ];
+  // un pulsante premuto: la stessa azione dei pannelli e della pagina, con il suono del kit
+  const TOGGLES = { each: 1, split: 1, strobe: 1, snap: 1 };
+  function runWinItem(it) {
+    const [k, v] = it.id.split(":");
+    doAction(it.id);
+    if (it.id === "gplay") { win.tab = "track"; ui.winGal = null; }
+    if (k === "vec") return opt.vec[v] ? "on" : "off";
+    if (TOGGLES[k]) return opt[k] ? "on" : "off";
+    if (k === "clearZones") return "off";
+    return v !== undefined && k !== "lang" ? "on" : "tap";
+  }
+  const WORD = [["f", ""], ["o", "a"], ["r", ""], ["c", "b"], ["e", "k"]];
+  const win = new XRW.XRWindow(THREE, {
+    palette: () => winPal,
+    icon: kit.icon,
+    t,
+    sound,
+    buzz: (s, k, ms) => buzz(s, k, ms),
+    reduceMotion: () => matchMedia("(prefers-reduced-motion: reduce)").matches,
+    word: WORD,
+    tabs: [
+      { id: "track", icon: "target", label: "tab.track" },
+      { id: "tracks", icon: "folder", label: "tab.tracks" },
+      { id: "options", icon: "sliders", label: "x.options" },
+      { id: "more", icon: "settings", label: "tab.more" },
+    ],
+    tab: "track",
+    items,
+    head: () => {
+      if (track.sandbox) return { value: loc(track.name), sub: "" };
+      const bl = track.maxBlasts ? `  J ${run.blastsLeft()}/${track.maxBlasts}` : "";
+      return { value: `t = ${NUM(run.time, 2)} s`, sub: `${t("x.gates")} ${run.next}/${track.gates.length}${bl}` };
+    },
+    foot: () => {
+      const g = gNow(), md = track.medals, b = best[track.id];
+      return {
+        left: track.sandbox ? hudState().msg || "" : `m = ${NUM(mNow(), 2)} kg` + (g ? ` · g = ${NUM(g, 1)} m/s²` : ""),
+        right: track.sandbox ? "" : `🥇 ${NUM(md[0], 1)} 🥈 ${NUM(md[1], 1)} 🥉 ${NUM(md[2], 1)} s` + (b != null ? ` · ${t("x.best")} ${NUM(b, 2)}` : ""),
+        rightColor: winPal.C.muted,
+      };
+    },
+    sig: () => {
+      const hs = hudState();
+      return JSON.stringify([hs.msg, NUM(run.time, 2), run.next, hs.v.toFixed(2), hs.a.toFixed(2), hs.F.toFixed(2), best[track.id], mNow(), gNow(), lang(),
+        track.maxBlasts ? run.blastsLeft() : 0, track.id, ui.galleryIdx, userZones.length, opt]);
+    },
+    onPress: (it) => runWinItem(it),
+    get sources() { return SRC; },
+  });
+  scene.add(win.group);
+  // una scheda della finestra, aperta da un tasto o dal palmo (la stessa scheda di nuovo torna al quadro)
+  function showTab(id, toggle) { win.tab = toggle && win.tab === id ? "track" : id; ui.winGal = null; win.group.visible = !!ui.xr; win.invalidate(); }
+  // la finestra all'inizio della sessione: a sinistra della partenza, rivolta verso chi gioca (che è all'origine)
+  function placeWindow() {
+    const sp = track.start.p, g = win.group;
+    g.position.set(sp[0] - 0.72, sp[1] + 0.12, sp[2] - 0.05); g.rotation.set(-0.1, Math.atan2(-g.position.x, -g.position.z), 0); g.scale.setScalar(1);
+    g.visible = true; ui.placed = true; win.invalidate();
+  }
   // anteprima 3D della pista nella galleria
   const miniPivot = new THREE.Group(); scene.add(miniPivot); miniPivot.visible = false;
   let miniFor = -1;
@@ -491,7 +633,7 @@ export function startApp(kit) {
     else if (k === "lang") setLang(v);
     else if (k === "more") ui.more = !ui.more;
     else if (k === "close") ui.options = false;
-    else if (k === "options") { ui.options = !ui.options; ui.gallery = null; }
+    else if (k === "options") { showTab("options", true); ui.gallery = null; }
     else if (k === "exit") { if (xrSession) xrSession.end(); }
     else if (k === "clearZones") { userZones.length = 0; selZone = null; ui.zoneMenu = null; syncZoneViews(); syncDom(); }
     else if (k === "size") scaleAboutStart(+v);
@@ -517,7 +659,7 @@ export function startApp(kit) {
   const GP = { TRIG: 0, GRIP: 1, STICK: 3, A: 4, B: 5 }; // xr-standard dei Touch — DA VERIFICARE sulla Quest (?monitor=1)
   const SRC = [0, 1].map((i) => ({
     i: i, kind: null, handed: null, gp: null, eng: null, grip: false, trig: false, pinch: false, fist: false, palmT: 0, palmUp: false,
-    btnA: new Input.Button(600), btnB: new Input.Button(600), stick: new Input.Stick(), est: new Input.ThrowEstimator(), drag: null, uiDown: false,
+    btnA: new Input.Button(600), btnB: new Input.Button(600), stick: new Input.Stick(), est: new Input.ThrowEstimator(), drag: null, uiDown: false, down: false, prevDown: false, tipZ: 1,
     dbl: new Input.DoubleTap(), blastG: new Input.BlastGesture(), blastT: 0, swipe: null, open: false,
     pos: new THREE.Vector3(), quat: new THREE.Quaternion(), rayO: new THREE.Vector3(), rayD: new THREE.Vector3(), tip: null, palm: null, palmN: null,
   }));
@@ -658,7 +800,10 @@ export function startApp(kit) {
   function xrInput(now, dt) {
     readSources();
     const ballW = toWorld(run.ball.p), sc = stageScale();
-    let hoverHandle = null;
+    let hoverHandle = null, nearBar = false;
+    if (!ui.placed) placeWindow();
+    win.hover = null;
+    if (win.tab !== "tracks") ui.winGal = null;
     for (const s of SRC) {
       rays[s.i].visible = false;
       if (!s.active) {
@@ -669,6 +814,7 @@ export function startApp(kit) {
           const trigOff = s.kind === "controller" && s.gp && !(s.gp.buttons[GP.TRIG] && s.gp.buttons[GP.TRIG].pressed);
           if (trigOff || now - band.lostAt > BAND_LOST_MAX * 1000) endEngagement(s, now);
         } else if (s.eng) endEngagement(s, now);
+        win.release(s); s.down = s.prevDown = false;
         continue;
       }
       if (band && band.src === s) band.lostAt = 0;
@@ -683,11 +829,23 @@ export function startApp(kit) {
       const trigEdge = trigDown && !s.trig, trigUp = !trigDown && s.trig;
       s.grip = gripDown; s.trig = trigDown;
       const dBall = s.pos.distanceTo(ballW) / sc; // distanza in metri di pista
+      // finestra del kit: raggio + grilletto, dito, pizzico sull'intestazione; preme i pulsanti da sé (s.eng = "ui")
+      s.prevDown = s.down; s.down = trigDown;
+      const wr = win.group.visible ? win.handle(s) : { hit: null, it: null, rising: false };
+      if (wr.busy) continue;
+      const onWin = !!wr.hit && !isHand;
+      // afferrare la finestra: barra sotto o intestazione (grilletto, impugnatura, pizzico o pugno); la seconda mano la scala
+      if ((trigEdge || gripEdge) && !s.eng && win.group.visible) {
+        if (win.nearBar(s.pos) || (wr.hit && !wr.it && win.inHead(wr.hit)) || SRC.some((o) => o !== s && o.eng === "panel")) { s.eng = "panel"; buzz(s, 0.45, 35); }
+      }
+      if (s.eng === "panel" && !trigDown && !gripDown) s.eng = null;
+      if (s.eng === "panel") nearBar = true;
+      else if (!s.eng && !trigDown && win.group.visible && win.nearBar(s.pos)) nearBar = true;
       // pannelli: raggio + dito
       const rp = rayPanel(s.rayO, s.rayD);
       const tev = tracker.update("s" + s.i, { down: trigDown, near: isHand ? s.near : false, target: rp && rp.item ? rp.panel.name + "#" + rp.item.id : null, point: null, grabbing: !!s.eng && s.eng !== "ui" }, now);
       if (rp && rp.item) rp.panel.hover = rp.item.id;
-      if (!s.eng) { const r = rays[s.i]; r.visible = !isHand || !!rp; r.scale.z = rp ? rp.t : 0.6; }
+      if (!s.eng || s.eng === "ui") { const r = rays[s.i], tw = onWin ? wr.hit.d : Infinity, tp = rp ? rp.t : Infinity; r.visible = !isHand || !!rp; r.scale.z = Math.min(tw, tp) < Infinity ? Math.min(tw, tp) : 0.6; }
       // gesto "prendere" (impugnatura / pugno)
       if (gripEdge && !s.eng) {
         const h = nearestHandle(sp, 0.07);
@@ -700,7 +858,7 @@ export function startApp(kit) {
       if (gripUp && (s.eng === "ball" || s.eng === "drag" || s.eng === "stage")) endEngagement(s, now);
       // colpo: doppio tocco del grilletto (controller) o pugno → mano aperta (mani), nella direzione del raggio / del palmo
       const dbl = !isHand && s.dbl.update(trigDown, now);
-      if (dbl && !(rp && rp.item) && !(ui.gallery && ui.gallery.owner === s) && track.maxBlasts) {
+      if (dbl && !(rp && rp.item) && !onWin && !(ui.gallery && ui.gallery.owner === s) && ui.winGal !== s && track.maxBlasts) {
         if (band && band.src === s) clearBand();
         if (s.eng === "band" || s.eng === "ui") s.eng = null;
         if (!s.eng) { s.eng = "blast"; doBlast(s, s.rayO, s.rayD, now); }
@@ -712,7 +870,7 @@ export function startApp(kit) {
       }
       // gesto "grilletto / pizzico"
       if (trigEdge && !s.eng) {
-        if (ui.gallery && ui.gallery.owner === s && !isHand) { doAction("gplay"); }
+        if (ui.winGal === s && !isHand && !onWin) { doAction("gplay"); win.tab = "track"; ui.winGal = null; sound("pick"); }
         else if (tev.down) { const [pn, id] = tev.down.split("#"); const p = panels.find((q) => q.name === pn); if (p) pressPanel(p, id); s.eng = "ui"; buzz(s, 0.3, 20); }
         else if (isHand && dBall < 0.08) grabBall(s);
         else if (isHand && (nearKnob(s.pos) || otherOnStage(s))) s.eng = "stage";      // pizzico sulla manopola (o seconda mano: scala)
@@ -721,8 +879,8 @@ export function startApp(kit) {
           const hr = !isHand ? handleOnRay(s.rayO, s.rayD, 0.035) : null;
           if (h) startDrag(s, h, false);
           else if (hr) startDrag(s, hr, true);
-          else if (!rp && !(held && held.s === s) && attachBand(s, sp)) { s.eng = "band"; buzz(s, 0.3, 25); }
-          else if (rp) s.eng = "ui";
+          else if (!rp && !onWin && !(held && held.s === s) && attachBand(s, sp)) { s.eng = "band"; buzz(s, 0.3, 25); }
+          else if (rp || onWin) s.eng = "ui";
         }
       }
       if (trigUp && (s.eng === "band" || s.eng === "ui" || s.eng === "blast" || (s.eng === "drag") || (isHand && (s.eng === "ball" || s.eng === "stage")))) {
@@ -737,8 +895,8 @@ export function startApp(kit) {
         const ea = s.btnA.update(s.aNow, now), eb = s.btnB.update(s.bNow, now);
         if (ea.tap) { const z = addZone(V.add(sp, toStageDir(s.rayD, 0.35))); if (z) buzz(s, 0.3, 30); }
         if (ea.hold) { const z = nearestZone(sp); if (z) { ui.zoneMenu = z; selZone = z; } buzz(s, 0.5, 40); }
-        if (eb.tap) { if (ui.gallery) ui.gallery = null; else retry(); buzz(s, 0.3, 25); }
-        if (eb.hold) { ui.options = !ui.options; ui.gallery = null; buzz(s, 0.5, 40); }
+        if (eb.tap) { if (ui.gallery) ui.gallery = null; else if (ui.winGal) showTab("track"); else retry(); buzz(s, 0.3, 25); }
+        if (eb.hold) { showTab("options", true); ui.gallery = null; sound("page"); buzz(s, 0.5, 40); }
         const prog = Math.max(ea.progress, eb.progress);
         const ring = rings[s.i];
         ring.visible = prog > 0;
@@ -748,9 +906,10 @@ export function startApp(kit) {
           ring.position.copy(s.pos).add(_v.set(0, 0.07, 0)); ring.lookAt(camera.position);
         }
         const ax = s.axes || [], dir = s.stick.update(ax[2] || 0, ax[3] || 0);
-        if (dir === "up" && (!ui.gallery || ui.gallery.owner !== s)) { ui.gallery = { owner: s }; ui.galleryIdx = trackIdx; ui.options = false; buzz(s, 0.3, 20); }
-        else if (ui.gallery && ui.gallery.owner === s) {
-          if (dir === "left") doAction("gprev"); else if (dir === "right") doAction("gnext"); else if (dir === "down") ui.gallery = null;
+        // levetta su: la scheda Piste della finestra (sinistra/destra sfoglia, grilletto gioca, giù torna al quadro)
+        if (dir === "up" && ui.winGal !== s) { ui.galleryIdx = trackIdx; showTab("tracks"); ui.winGal = s; sound("page"); buzz(s, 0.3, 20); }
+        else if (ui.winGal === s) {
+          if (dir === "left") { doAction("gprev"); sound("tap"); } else if (dir === "right") { doAction("gnext"); sound("tap"); } else if (dir === "down") { showTab("track"); sound("page"); }
         }
       } else {
         // palmo in su per 0,4 s: menu del palmo (galleria + azioni)
@@ -777,10 +936,15 @@ export function startApp(kit) {
     // pista: presa con una o due mani (GrabController)
     for (let k = 0; k < SRC.length; k++) { stageSrc[k].active = SRC[k].active; stageSrc[k].pinching = SRC[k].eng === "stage"; }
     grab.update(stageSrc, dt, pickStage);
+    for (let k = 0; k < SRC.length; k++) { panelSrc[k].active = SRC[k].active; panelSrc[k].pinching = SRC[k].eng === "panel"; }
+    panelGrab.update(panelSrc, dt, pickPanel);
+    win.setBarHot(nearBar);
   }
   // kit/xr: sorgenti persistenti (pos e quat sono quelli delle sorgenti, copiati dalla presa), nessuna allocazione per fotogramma
   const grab = new GrabController(THREE, {});
-  const stageSrc = SRC.map((s) => ({ id: "s" + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat })), pickStage = () => stage;
+  const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
+  const stageSrc = grabSrc("s"), pickStage = () => stage;
+  const panelGrab = new GrabController(THREE, {}), panelSrc = grabSrc("p"), pickPanel = () => win.group;
   // Scorrimento orizzontale dell'indice davanti alla scheda della galleria (entro 6 cm dal piano): ≥ 8 cm in 0,4 s = pista successiva/precedente
   function swipeCard(s, x, y, z, p, now) {
     const L = p.layout, hw = L.W * L.MPP / 2 + 0.03, hh = L.H * L.MPP / 2 + 0.03;
@@ -835,8 +999,6 @@ export function startApp(kit) {
   function placeXrPanels(now) {
     const head = camera.getWorldPosition(new THREE.Vector3()), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
     fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
-    if (ui.options && !optP.mesh.visible) { optP.mesh.position.copy(head).addScaledVector(fwd, 0.6).add(_v.set(0, -0.15, 0)); optP.mesh.lookAt(head); }
-    optP.mesh.visible = ui.options;
     if (ui.gallery) {
       const s = ui.gallery.owner;
       const base = s.kind === "hand" && s.palm ? new THREE.Vector3(s.palm[0], s.palm[1], s.palm[2]).add(_v.set(0, 0.16, 0)) : s.pos.clone().add(_v.set(0, 0.17, 0));
@@ -844,6 +1006,10 @@ export function startApp(kit) {
       ui.gallery.anchor = toStage(base.clone().addScaledVector(fwd, 0.3));
       buildMini(ui.galleryIdx); miniPivot.visible = true;
       miniPivot.position.copy(base).add(_v.set(0, galP.mesh.scale.y / 2 + 0.09, 0)); miniPivot.rotation.y = now / 3000;
+    } else if (win.group.visible && win.tab === "tracks") {
+      // la pista scelta nella scheda Piste, in piccolo sopra la finestra
+      const g = win.group; buildMini(ui.galleryIdx); miniPivot.visible = true;
+      miniPivot.position.copy(g.position).add(_v.set(0, 1, 0).applyQuaternion(g.quaternion).multiplyScalar(g.scale.y * win.PMH / 2 + 0.1)); miniPivot.rotation.y = now / 3000;
     } else miniPivot.visible = false;
     galP.mesh.visible = !!ui.gallery;
     if (ui.zoneMenu && zoneViews.get(ui.zoneMenu)) {
@@ -1049,10 +1215,10 @@ export function startApp(kit) {
     try {
       renderer.xr.setReferenceSpaceType("local-floor");
       const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking"] });
-      xrSession = sess; ui.xr = mode;
+      xrSession = sess; ui.xr = mode; ui.placed = false; win.tab = "track";
       sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach(endEngagement); ui.options = false; ui.gallery = null; ui.zoneMenu = null;
-        [optP, galP, zoneP].forEach((p) => (p.mesh.visible = false)); miniPivot.visible = false;
+        xrSession = null; ui.xr = null; SRC.forEach(endEngagement); ui.gallery = null; ui.zoneMenu = null; ui.winGal = null;
+        [optP, galP, zoneP].forEach((p) => (p.mesh.visible = false)); miniPivot.visible = false; win.reset(); SRC.forEach((s) => (s.down = s.prevDown = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons(); placeCamera(); resize();
       });
       await startSession(renderer, sess); // kit/xr: anche la foveazione fissa (Quest)
@@ -1092,14 +1258,14 @@ export function startApp(kit) {
     safe("scene", updateScene);
     animShock(now);
     safe("hud", () => {
-      hudP.mesh.visible = presenting;
-      // nel visore il quadro si aggiorna 1 fotogramma su 4 (~20 Hz): durante un lancio tempo e velocità cambiano sempre, e ogni ridisegno ricarica la texture
-      if (!presenting || frameN % 4 === 0) {
+      hudP.mesh.visible = false;
+      // nel visore il quadro è la finestra del kit (la sua firma la ridisegna solo quando cambia); il canvas del quadro serve alla pagina
+      if (presenting) win.frame(now, frameN);
+      else {
       const hs = hudState(), sig0 = hudP.sig;
       hudP.render(X.buildHud(hs), JSON.stringify([hs.msg, X.num(hs.run.time, 2, "en"), hs.run.next, hs.v.toFixed(2), hs.a.toFixed(2), hs.F.toFixed(2), hs.best, hs.mass, hs.g, lang(), hs.blasts && hs.blasts.left, track.id, opt.vec]));
       if (!presenting && hudP.sig !== sig0) { const hc = $("hudcv"); if (hc.width !== hudP.cv.width || hc.height !== hudP.cv.height) { hc.width = hudP.cv.width; hc.height = hudP.cv.height; } const c2 = hc.getContext("2d"); c2.clearRect(0, 0, hc.width, hc.height); c2.drawImage(hudP.cv, 0, 0); }
       }
-      if (optP.mesh.visible || ui.options) { const L = X.buildOptions({ t, lang: lang(), opt, sandbox: !!track.sandbox, xr: ui.xr, scale: stage.scale.x, more: ui.more, zones: userZones.length }); optP.render(L, JSON.stringify(opt) + lang() + track.id + stage.scale.x.toFixed(2) + ui.more + userZones.length); }
       if (ui.gallery) {
         const tr = TR.TRACKS[ui.galleryIdx];
         galP.render(X.buildGallery({ t, lang: lang(), track: tr, index: tr.n, count: TR.TRACKS.length - 1, best: best[tr.id], medal: TR.medalFor(tr, best[tr.id]), palm: !!ui.gallery.palm, canAdd: userZones.length < track.maxZones, zonesAllowed: track.maxZones > 0 }), ui.galleryIdx + lang() + !!ui.gallery.palm + userZones.length + track.id);
@@ -1116,5 +1282,5 @@ export function startApp(kit) {
   applyPalette(isDark() ? "dark" : "light");
   loadTrack(trackIdx);
   window.__app = { THREE, scene, camera, renderer, stage, ball, get run() { return run; }, get track() { return track; }, get userZones() { return userZones; }, zoneViews, opt, ui, SRC, best,
-    loadTrack, retry, addZone, deleteZone, dragHandle, handlePos, doAction, attachBand, clearBand, get band() { return band; }, xrInput, rayPanel, panels, grab, env, physics, applyPalette, readSources, ctrls, grips, hands, updateScene, placeXrPanels };
+    win, placeWindow, loadTrack, retry, addZone, deleteZone, dragHandle, handlePos, doAction, attachBand, clearBand, get band() { return band; }, xrInput, rayPanel, panels, grab, env, physics, applyPalette, readSources, ctrls, grips, hands, updateScene, placeXrPanels };
 }
