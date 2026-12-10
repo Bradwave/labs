@@ -1,6 +1,6 @@
 // Attractor Lab XR · main.js
 // Entry point: kit setup (header, info, settings, language, theme, PWA), then the XR app (app.js).
-// The maths (ifs3d.js) and grab controller (grab.js) are classic scripts loaded before this module (globals IFS3D, Grab, THREE).
+// The maths (ifs3d.js) is a classic script loaded before this module (globals IFS3D, THREE); grab, hands and renderer setup come from ../kit/xr/.
 import { initKit, icon, toast, fmtNum, showQR, sound, markDefaults } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";

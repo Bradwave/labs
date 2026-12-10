@@ -1,8 +1,11 @@
 // Attractor Lab XR · app.js
 // Scena Three.js 3D, gioco del caos e livelli (Hutchinson), manipolazione diretta delle mappe 3D,
 // ingressi WebXR (mani e controller), pannello flottante e interazione da schermo.
-/* global THREE, IFS3D, Grab */
+/* global THREE, IFS3D */
 import * as Slider from "./xrslider.js";
+import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
+import { HandJoints } from "../../kit/xr/hands.js";
+import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, onLang, onTheme, isDark, toast, fmtNum, store } = kit;
@@ -84,7 +87,7 @@ export function startApp(kit) {
 
   // ---------- THREE.js ----------
   const view = $("view");
-  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
+  const renderer = new THREE.WebGLRenderer(rendererOptions({ canvas: $("cv"), antialias: true, alpha: true }));
   let xrSession = null; // dichiarata qui: updateReadout e syncDom la leggono già all'avvio
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
@@ -1423,8 +1426,8 @@ export function startApp(kit) {
     });
   });
 
-  const jointGeo = new THREE.SphereBufferGeometry(1, 8, 6),
-    jointMat = new THREE.MeshBasicMaterial({ color: 0xf8e9fa }),
+  const jointMat = new THREE.MeshBasicMaterial({ color: 0xf8e9fa }),
+    handJoints = hands.map((h) => new HandJoints(THREE, h, jointMat)), // kit/xr: un InstancedMesh per mano
     _hf = new THREE.Vector3(), _hs = new THREE.Vector3(), _hu = new THREE.Vector3(), _hm = new THREE.Matrix4();
   function readSource(s) {
     s.active = false;
@@ -1435,16 +1438,8 @@ export function startApp(kit) {
       const th = J["thumb-tip"],
         ix = J["index-finger-tip"];
       if (!th || !ix || !th.visible || !ix.visible) return;
-      for (const k in J) {
-        const jt = J[k];
-        if (!jt.userData.vis) {
-          const m = new THREE.Mesh(jointGeo, jointMat);
-          jt.add(m);
-          jt.userData.vis = m;
-        }
-        jt.userData.vis.scale.setScalar(jt.jointRadius || 0.008);
-      }
-      s.pinch = Grab.pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
+      handJoints[s.i].update();
+      s.pinch = pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
       s.tip.copy(ix.position);
       s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
       const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
@@ -1481,9 +1476,14 @@ export function startApp(kit) {
   }
 
   // Tre GrabController: scena intera (cubo-base), scatole-mappa, e pannello flottante (barra gialla sotto)
-  const stageGrab = new Grab.GrabController(THREE, {});
-  const mapGrab = new Grab.GrabController(THREE, {});
-  const panelGrab = new Grab.GrabController(THREE, {});
+  const stageGrab = new GrabController(THREE, {});
+  const mapGrab = new GrabController(THREE, {});
+  const panelGrab = new GrabController(THREE, {});
+  const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
+  const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), mapSrc = grabSrc("m");
+  const pickStage = () => stage, pickPanel = () => panel;
+  let mapPick = null;
+  const pickMap = () => mapPick;
   const _wpos = new THREE.Vector3();
   const _barLoc = new THREE.Vector3();
 
@@ -1622,19 +1622,13 @@ export function startApp(kit) {
     }
 
     // Aggiorna presa sullo stage
-    stageGrab.update(
-      SRC.map((s) => ({ id: "s" + s.i, active: s.active, pinching: s.eng === "base", pos: s.pos.clone(), quat: s.quat.clone() })),
-      dt,
-      () => stage
-    );
+    for (let k = 0; k < SRC.length; k++) { stageSrc[k].active = SRC[k].active; stageSrc[k].pinching = SRC[k].eng === "base"; }
+    stageGrab.update(stageSrc, dt, pickStage);
     baseBox.scale.setScalar(nearBase ? 1.28 : 1);
 
     // Aggiorna presa sul pannello flottante (sposta con 1 mano, scala con 2 mani)
-    panelGrab.update(
-      SRC.map((s) => ({ id: "p" + s.i, active: s.active, pinching: s.eng === "panel", pos: s.pos.clone(), quat: s.quat.clone() })),
-      dt,
-      () => panel
-    );
+    for (let k = 0; k < SRC.length; k++) { panelSrc[k].active = SRC[k].active; panelSrc[k].pinching = SRC[k].eng === "panel"; }
+    panelGrab.update(panelSrc, dt, pickPanel);
     panelBar.scale.setScalar(nearBar ? 1.12 : 1);
     panelBarMat.color.set(nearBar ? C.tile2 : C.ink);
     gripMat.color.set(nearBar ? C.ink : C.card);
@@ -1642,17 +1636,9 @@ export function startApp(kit) {
     // Aggiorna presa su una scatola-mappa (se attiva)
     const mapHolder = SRC.find((s) => s.eng && s.eng.startsWith("map:"));
     const mapIdx = mapHolder ? parseInt(mapHolder.eng.split(":")[1], 10) : -1;
-    mapGrab.update(
-      SRC.map((s) => ({
-        id: "m" + s.i,
-        active: s.active,
-        pinching: mapIdx >= 0 && s.eng === "map:" + mapIdx,
-        pos: s.pos.clone(),
-        quat: s.quat.clone(),
-      })),
-      dt,
-      () => (mapIdx >= 0 ? mapPool[mapIdx].g : null)
-    );
+    for (let k = 0; k < SRC.length; k++) { mapSrc[k].active = SRC[k].active; mapSrc[k].pinching = mapIdx >= 0 && SRC[k].eng === mapHolder.eng; } // anche la seconda mano sulla stessa scatola (scala)
+    mapPick = mapIdx >= 0 ? mapPool[mapIdx].g : null;
+    mapGrab.update(mapSrc, dt, pickMap);
 
     if (mapIdx >= 0 && mapGrab.target === mapPool[mapIdx].g) {
       const g = mapPool[mapIdx].g;
@@ -1761,8 +1747,7 @@ export function startApp(kit) {
         resize();
         syncDom();
       });
-      await renderer.xr.setSession(sess);
-      const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
+      await startSession(renderer, sess); // kit/xr: setSession e foveazione fissa (Quest): meno pixel ai bordi
       document.body.classList.add("inxr");
       applyPalette("dark");
       panel.visible = true;

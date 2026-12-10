@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0 · 2026-12-10
+
+- `kit/xr/`, the shared XR code (DESIGN.md §17), opt-in for XR labs: `grab.js` (the grab controller every XR lab copied, now without allocations per frame; same behaviour, checked frame by frame against the old copy), `hands.js` (hand joints as one `InstancedMesh` per hand: 1 draw call instead of 25), `renderer.js` (renderer flags and fixed foveation). `sync-kit` precaches `kit/xr/` for labs with `"kind": "xr"`. Tests in `tests/kit-xr.test.mjs`.
+- Attractor Lab XR is the first lab on `kit/xr/` (its own `grab.js` copy is gone; grab sources no longer allocated every frame).
+
 ## 0.3.1 · 2026-12-09
 
 - More room between sections: a group title (`h3.grp`) has 28 px above it and 10 px below (was 18 and 8), and More keeps the same 28 px break. A title close to the top (2 px) only at the very top of a pane or card: a box further down that starts with a title (a section shown for one method) keeps the break, so Series and Sequence no longer patch it. The labs that are not on the kit yet (Attractor, Detach, Orbit, Crackler) use the same spacing in their own styles.

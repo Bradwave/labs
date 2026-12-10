@@ -22,6 +22,8 @@ if (!apps.length) console.log('No labs to sync: mark migrated labs with "kit": t
 const KIT_DIR = join(KIT_ROOT, "kit");
 // files of the shared kit that a lab page uses at run time
 const KIT_RUNTIME = ["kit.css", "kit.js", "mathtext.js", "phone.css", "phone.js", "qr.js", ...readdirSync(join(KIT_DIR, "fonts")).filter((f) => f.endsWith(".woff2")).map((f) => "fonts/" + f)];
+// and, for XR labs ("kind": "xr"), the shared XR code in kit/xr/
+const KIT_XR = readdirSync(join(KIT_DIR, "xr")).filter((f) => f.endsWith(".js")).sort().map((f) => "xr/" + f);
 const SKIP_DIRS = new Set([".git", ".github", ".claude", "node_modules", "tests", "test", "docs", "tools", "dist"]);
 const SKIP_FILES = new Set(["sw.js", ".gitignore", ".nojekyll", "CNAME", "LICENSE", "package.json", "package-lock.json", ".DS_Store"]);
 
@@ -83,8 +85,10 @@ for (const app of apps) {
   if (frozen) {
     // escape hatch: a frozen copy inside the lab, refreshed only when the pinned version matches the kit
     if (frozen === KIT_VERSION) {
+      const own = app.kind === "xr" ? [...KIT_RUNTIME, ...KIT_XR] : KIT_RUNTIME;
       if (!dry) mkdirSync(join(dir, "kit", "fonts"), { recursive: true });
-      for (const f of KIT_RUNTIME) if (write(join(dir, "kit", f), readFileSync(join(KIT_DIR, f)))) changed.push(`kit/${f}`);
+      if (!dry && app.kind === "xr") mkdirSync(join(dir, "kit", "xr"), { recursive: true });
+      for (const f of own) if (write(join(dir, "kit", f), readFileSync(join(KIT_DIR, f)))) changed.push(`kit/${f}`);
       if (write(join(dir, "kit", "VERSION"), KIT_VERSION + "\n")) changed.push("kit/VERSION");
     } else console.log(`${app.slug}: keeps its frozen kit ${frozen} (current kit is ${KIT_VERSION})`);
   }
@@ -92,7 +96,7 @@ for (const app of apps) {
 
   // service worker: precache every served file of the lab and the shared kit files it loads
   const files = walk(dir, dir).filter((f) => f !== "sw.js");
-  const kitFiles = frozen ? [] : KIT_RUNTIME;
+  const kitFiles = frozen ? [] : app.kind === "xr" ? [...KIT_RUNTIME, ...KIT_XR] : KIT_RUNTIME;
   const hash = createHash("sha256");
   for (const f of files) hash.update(f).update(readFileSync(join(dir, f)));
   for (const f of kitFiles) hash.update("kit/" + f).update(readFileSync(join(KIT_DIR, f)));

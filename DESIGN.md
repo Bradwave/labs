@@ -284,6 +284,12 @@ Orbit Lab XR and Surface Lab XR run in the Quest Browser and on desktop. They sh
 - inside XR, panels follow the same look in 3D: flat cards, 2 px ink borders, hard offset "shadow" plane, Space Mono rendered to canvas textures, accent buttons; hit targets at least 4 cm at arm's length.
 They do not follow sections 4 and 6 inside the immersive view.
 
+Shared XR code lives in `kit/xr/` (ES modules, Three.js r128 passed in, never imported by `kit.js`); XR labs import it as `../../kit/xr/…` from `js/`, and `sync-kit` precaches it for labs with `"kind": "xr"`:
+- `grab.js`: `GrabController` (one hand moves and turns, a second hand scales and turns; world pose converted back to local; no allocation per frame, so pass the same source objects every frame) and `pinchUpdate` (hysteresis);
+- `hands.js`: `HandJoints`, the 25 joints of a hand as one `InstancedMesh` (one draw call), child of `renderer.xr.getHand(i)`;
+- `renderer.js`: `rendererOptions` (high-performance GPU, no stencil) and `startSession` (`setSession` plus fixed foveation, which r128 has no API for).
+The floating window, the input map and the palm menu move here next (docs/plan-2026-12.md, phase 2). Tests: `tests/kit-xr.test.mjs`.
+
 ## 18. Prototyping a new lab
 
 1. **Cowork, any device**: start from `template/single-file.html` (the kit inlined in one file, fonts included, about 290 kB) and this document. Focus on the physics and the teaching; use only kit components; new needs get `x-` classes.
