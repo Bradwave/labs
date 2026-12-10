@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.3.0";
+export const KIT_VERSION = "0.3.1";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -941,8 +941,8 @@ function syncSlider(el) {
   if (el.dataset.default == null) return;
   const d = rangeAt(el, el.dataset.default);
   ctl.style.setProperty("--d", d);
-  // the arrow sinks away while the cap stands on it (the cap is 16 px wide, its centre runs over the width − 16 px)
-  ctl.classList.toggle("at-def", Math.abs(p - d) * (el.clientWidth - 16) < 8);
+  // the arrow sinks away wherever the cap would touch it (cap 16 px + arrow 12 px wide; the centre runs over width − 16 px)
+  ctl.classList.toggle("at-def", Math.abs(p - d) * (el.clientWidth - 16) < 15);
 }
 // the sticker shows what the label shows (the lab's own formatting and unit), read once the lab's handler has run
 function syncSticker(el) {
@@ -951,6 +951,11 @@ function syncSticker(el) {
   if (!tag) return;
   const b = ctl.querySelector("label b");
   tag.textContent = b && b.textContent.trim() ? b.textContent : RANGE_VALUE.get.call(el);
+  // at either end the label slides inwards so it stays inside the .ctl (no sideways scrollbar), its point still on the cap
+  const x = el.offsetLeft + 8 + rangeAt(el, RANGE_VALUE.get.call(el)) * (el.clientWidth - 16),
+    half = tag.offsetWidth / 2 + 5,
+    w = ctl.clientWidth;
+  tag.style.setProperty("--sx", Math.round(x - half < 0 ? half - x : x + half > w ? w - half - x : 0) + "px");
 }
 // initKit wires the sliders in the page; call it for sliders a lab adds later
 export function sliders(root = document) {

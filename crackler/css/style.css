@@ -603,7 +603,7 @@ input[type="range"]:disabled {
 }
 h3.grp {
   font-size: 12px;
-  margin: 16px 0 6px;
+  margin: 28px 0 8px;
   color: var(--accent);
   text-transform: uppercase;
   letter-spacing: 0.06em;

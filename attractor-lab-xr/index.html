@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -23,21 +24,21 @@
 </header>
 
 <main class="layout">
-  <section class="stage">
+  <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="arBtn" disabled><span class="lbl" data-i18n="ar">Realtà aumentata</span></button>
-      <button class="btn" type="button" id="vrBtn" disabled><span class="lbl" data-i18n="vr">Entra in VR</span></button>
-      <span class="grow"></span>
-      <button class="btn" type="button" id="playBtn" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
+      <button class="btn primary" type="button" id="playBtn" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
       <button class="btn" type="button" id="stepBtn" data-ic="step" data-i18n-aria="step"><span class="lbl" data-i18n="step">Passo</span></button>
       <button class="btn" type="button" id="clearBtn" data-ic="reset" data-i18n-aria="clear"><span class="lbl" data-i18n="clear">Pulisci</span></button>
+      <span class="grow"></span>
+      <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="ar">Entra in AR</span></button>
+      <button class="btn" type="button" id="vrBtn" hidden><span class="lbl" data-i18n="vr">Entra in VR</span></button>
+      <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="headset">Apri nel visore</span></button>
     </div>
     <div class="canvas-wrap card" id="view">
       <canvas id="cv" tabindex="0" data-i18n-aria="stage">Scena frattale 3D</canvas>
       <div class="hint" data-i18n="hint">Trascina per ruotare · Scorri per zoom · Clicca una scatola-mappa per selezionarla e trascinarla</div>
       <div class="readout" id="readout"></div>
     </div>
-    <p class="note" id="xrnote"></p>
   </section>
 
   <aside class="panel">
@@ -53,26 +54,34 @@
       <p class="note q" id="presetNote"></p>
 
       <h3 class="grp" data-i18n="p.maps">Mappe affini 3D</h3>
-      <div class="map-chips" id="mapChips"></div>
-      <div class="row" style="margin-top:8px">
-        <button class="btn" type="button" id="addMapBtn"><span class="lbl" data-i18n="btn.addMap">+ Mappa</span></button>
+      <!-- una piastrella per mappa (scegli quale modificare), poi + per aggiungerne una -->
+      <div class="map-pick" role="group" data-i18n-aria="p.maps">
+        <div class="map-tiles" id="mapChips"></div>
+        <button class="map-add" type="button" id="addMapBtn" data-i18n-aria="btn.addMap" data-i18n-title="btn.addMap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      </div>
+      <div class="row map-acts">
         <button class="btn" type="button" id="randBtn"><span class="lbl" data-i18n="btn.random">Casuale</span></button>
-        <button class="btn" type="button" id="delMapBtn"><span class="lbl" data-i18n="btn.delMap">Elimina</span></button>
         <button class="btn" type="button" id="clearMapsBtn"><span class="lbl" data-i18n="btn.clearMaps">Svuota tutte</span></button>
       </div>
-      <p class="note" id="noMapsNote" hidden data-i18n="p.noMaps">Nessuna mappa: premi + Mappa per iniziare da zero.</p>
+      <p class="note" id="noMapsNote" hidden data-i18n="p.noMaps">Nessuna mappa: premi + per iniziare da zero.</p>
 
       <div id="mapEditor" class="map-editor">
-        <h3 class="grp" id="selTitle" data-i18n="p.selected">Mappa selezionata</h3>
+        <div class="grp-row">
+          <h3 class="grp" id="selTitle" data-i18n="p.selected">Mappa selezionata</h3>
+          <button class="btn" type="button" id="delMapBtn" data-ic="close" data-i18n-aria="btn.delMap"><span class="lbl" data-i18n="btn.delMap">Elimina</span></button>
+        </div>
         <div class="ctl"><label for="mxR"><span data-i18n="m.x">Posizione x</span> <b id="mxL"></b></label><input type="range" id="mxR" min="-0.5" max="0.5" step="0.01"></div>
         <div class="ctl"><label for="myR"><span data-i18n="m.y">Posizione y</span> <b id="myL"></b></label><input type="range" id="myR" min="-0.5" max="0.5" step="0.01"></div>
         <div class="ctl"><label for="mzR"><span data-i18n="m.z">Posizione z</span> <b id="mzL"></b></label><input type="range" id="mzR" min="-0.5" max="0.5" step="0.01"></div>
         <div class="ctl"><label for="msR"><span data-i18n="m.scale">Scala</span> <b id="msL"></b></label><input type="range" id="msR" min="0.05" max="1.1" step="0.01"></div>
-        <div class="ctl"><label for="mrxR"><span data-i18n="m.rx">Rotazione x</span> <b id="mrxL"></b></label><input type="range" id="mrxR" min="-180" max="180" step="1"></div>
-        <div class="ctl"><label for="mryR"><span data-i18n="m.ry">Rotazione y</span> <b id="mryL"></b></label><input type="range" id="mryR" min="-180" max="180" step="1"></div>
-        <div class="ctl"><label for="mrzR"><span data-i18n="m.rz">Rotazione z</span> <b id="mrzL"></b></label><input type="range" id="mrzR" min="-180" max="180" step="1"></div>
-        <div class="ctl"><label for="mpR"><span data-i18n="m.p">Peso p</span> <b id="mpL"></b></label><input type="range" id="mpR" min="0.01" max="1" step="0.01"></div>
-        <button class="tg" type="button" id="tgFlipX" aria-pressed="false"><span class="txt"><span data-i18n="m.flip">Riflessione speculare (x)</span></span><span class="box"></span></button>
+        <button class="more" id="mapMoreBtn" type="button" aria-expanded="false" aria-controls="mapMore"><span class="mt" data-i18n="more.title">Rotazione e peso</span><span class="ms" data-i18n="more.what">rotazione x, y, z · peso p · riflessione</span><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+        <div id="mapMore" hidden>
+          <div class="ctl"><label for="mrxR"><span data-i18n="m.rx">Rotazione x</span> <b id="mrxL"></b></label><input type="range" id="mrxR" min="-180" max="180" step="1"></div>
+          <div class="ctl"><label for="mryR"><span data-i18n="m.ry">Rotazione y</span> <b id="mryL"></b></label><input type="range" id="mryR" min="-180" max="180" step="1"></div>
+          <div class="ctl"><label for="mrzR"><span data-i18n="m.rz">Rotazione z</span> <b id="mrzL"></b></label><input type="range" id="mrzR" min="-180" max="180" step="1"></div>
+          <div class="ctl"><label for="mpR"><span data-i18n="m.p">Peso p</span> <b id="mpL"></b></label><input type="range" id="mpR" min="0.01" max="1" step="0.01"></div>
+          <button class="tg" type="button" id="tgFlipX" aria-pressed="false"><span class="txt"><span data-i18n="m.flip">Riflessione speculare (x)</span></span><span class="box"></span></button>
+        </div>
       </div>
 
       <h3 class="grp" data-i18n="p.weights">Pesi</h3>
@@ -102,15 +111,15 @@
           <button type="button" data-v="fast">60/s</button>
           <button type="button" data-v="max" class="on" data-i18n="rate.max">Max</button>
         </div>
-        <div class="ctl"><label for="maxPtsR"><span data-i18n="b.maxPts">Iterazioni (punti max)</span> <b id="maxPtsL"></b></label><input type="range" id="maxPtsR" min="20000" max="500000" step="20000"></div>
-        <div class="ctl"><label for="sizeR"><span data-i18n="b.ptSize">Dimensione punti</span> <b id="sizeL"></b></label><input type="range" id="sizeR" min="0.2" max="4" step="0.1"></div>
-        <div class="ctl"><label for="burnR"><span data-i18n="b.burn">Punti di avvio (burn-in)</span> <b id="burnL"></b></label><input type="range" id="burnR" min="0" max="50" step="1"></div>
+        <div class="ctl"><label for="maxPtsR"><span data-i18n="b.maxPts">Iterazioni (punti max)</span> <b id="maxPtsL"></b></label><input type="range" id="maxPtsR" min="20000" max="500000" step="10000" data-default="250000"></div>
+        <div class="ctl"><label for="sizeR"><span data-i18n="b.ptSize">Dimensione punti</span> <b id="sizeL"></b></label><input type="range" id="sizeR" min="0.2" max="4" step="0.1" data-default="1"></div>
+        <div class="ctl"><label for="burnR"><span data-i18n="b.burn">Punti di avvio (burn-in)</span> <b id="burnL"></b></label><input type="range" id="burnR" min="0" max="50" step="1" data-default="16"></div>
         <p class="note" data-i18n="b.chaosHint">Con 3/s e Pulisci puoi seguire il punto che salta da una mappa all'altra: i primi punti (vuoti) sono ancora in cammino verso l'attrattore.</p>
       </div>
 
       <div id="levelBox" hidden>
         <h3 class="grp" data-i18n="p.levels">IFS (operatore di Hutchinson)</h3>
-        <div class="ctl"><label for="lvlR"><span data-i18n="b.level">Iterazioni</span> <b id="lvlL"></b></label><input type="range" id="lvlR" min="0" max="8" step="1"></div>
+        <div class="ctl"><label for="lvlR"><span data-i18n="b.level">Iterazioni</span> <b id="lvlL"></b></label><input type="range" id="lvlR" min="0" max="8" step="1" data-default="4"></div>
         <div class="ctl">
           <label data-i18n="b.seed">Forma iniziale</label>
           <div class="seg small" id="seedSeg" role="group" data-i18n-aria="b.seed">

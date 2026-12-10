@@ -1,7 +1,8 @@
 // Attractor Lab XR · main.js
 // Entry point: kit setup (header, info, settings, language, theme, PWA), then the XR app (app.js).
 // The maths (ifs3d.js) and grab controller (grab.js) are classic scripts loaded before this module (globals IFS3D, Grab, THREE).
-import { initKit, icon, toast, fmtNum, showQR } from "../../kit/kit.js";
+import { initKit, icon, toast, fmtNum, showQR, sound, markDefaults } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
@@ -22,4 +23,8 @@ const kit = initKit({
   ],
 });
 for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
-Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, version: VERSION }));
+Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, sound, showQR, version: VERSION }));
+// the arrow at the default of the Build sliders (data-default in index.html); the map sliders change with each map, so none
+markDefaults(document.getElementById("pane-build"));
+// phones in portrait: Watch, Work, Edit (DESIGN.md §4); the fractal rests alone, the panel opens from a tab
+initCompositions({ rest: "watch", split: 0.5 });

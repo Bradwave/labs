@@ -1,6 +1,6 @@
 # Lab design standard
 
-Version 0.3.0 (2026-12-09; kit 0.3.0). This file is the single source of truth for how the math and physics labs look and behave. All the labs live in one repository (`Bradwave/labs`, served at labs.matephis.com): the shared files that implement this standard are in `kit/`, the list of labs with their names, palettes and descriptions is `apps.json`, and each lab is a folder.
+Version 0.3.1 (2026-12-09; kit 0.3.1). This file is the single source of truth for how the math and physics labs look and behave. All the labs live in one repository (`Bradwave/labs`, served at labs.matephis.com): the shared files that implement this standard are in `kit/`, the list of labs with their names, palettes and descriptions is `apps.json`, and each lab is a folder.
 
 Rules use three words on purpose: **must** (the checker fails), **should** (the checker warns, or a reviewer asks why), **may** (free choice).
 
@@ -84,7 +84,7 @@ Other forces (normal, friction, drag) use the app's own tokens, named `--f-norma
 - Shadows are hard: cards `6px 6px 0 var(--ink)` (4 px on phones), buttons `3px 3px 0`, small controls `2px 2px 0`. No blur.
 - Scrollbars are the kit's: an accent thumb framed in ink, on the surface colour. A row of chips that slides (`.slide`) has none.
 - Fonts, bundled in `kit/fonts/`: **Space Mono** 400/700 (`--font-mono`) for everything, canvases included; **Unbounded Black** (`--font-display`) only as a loud display face, a few words at a time: group titles (14 px, uppercase), dialog headings, stickers, and `.kit-display` for a lab's own titles. It is wide: keep titles short. Body 14 px / 1.45. Control text 12.5 px bold. Notes 11.5 px. Numbers use `font-variant-numeric: tabular-nums`.
-- Spacing scale: 4, 6, 8, 10, 12, 16, 22 px. Gaps between cards 22 px desktop, 10 px phones.
+- Spacing scale: 4, 6, 8, 10, 12, 16, 22, 28 px. Gaps between cards 22 px desktop, 10 px phones. A section in a panel opens with its group title 28 px below the section before (10 px under the title), clearly more than the 10 px between controls, so sections read as blocks; More is the same break.
 
 ## 4. Layout
 
@@ -129,7 +129,7 @@ Built by `kit.js`, always in this order:
 3. **Sounds**: `On | Off`, on by default (§6, Sounds and haptics)
 4. **Vibration**: `On | Off`, on by default, only on a phone that can buzz
 5. divider, then the app's own items (each: icon, label, optional value on the right), e.g. share link, scenes, import, export, level, reset
-6. divider, **Install app** (only when the browser offers it), **version** line (`v1.4.0 · kit 0.3.0`)
+6. divider, **Install app** (only when the browser offers it), **version** line (`v1.4.0 · kit 0.3.1`)
 
 It opens under the gear on desktop and as a bottom sheet on phones; closes on outside click, Escape and after an item runs.
 

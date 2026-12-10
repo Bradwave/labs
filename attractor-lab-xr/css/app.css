@@ -56,10 +56,39 @@
 body.inxr .top, body.inxr .layout { visibility: hidden; }
 
 .note.q { font-style: italic; color: var(--ink); margin-top: 6px; }
-.map-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.map-chips .lg { min-width: 52px; justify-content: center; }
-.map-chips .lg.cur { outline: 3px solid var(--ink); outline-offset: 1px; }
-.map-editor { margin-top: 8px; padding-top: 4px; border-top: 1.5px dashed var(--gridline); }
+/* the maps: one tile each (its colour and number), the one being edited filled with ink like an active segment;
+   a dashed + tile adds one. Up to 24 maps (Menger sponge has 20), so the tiles wrap */
+.map-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-tiles { display: contents; }
+.map-tile,
+.map-add {
+  min-width: 46px;
+  height: 36px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font: 700 12.5px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.map-tile i { width: 12px; height: 12px; box-shadow: 0 0 0 1.5px var(--ink); }
+.map-tile[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.map-tile[aria-pressed="true"] i { box-shadow: 0 0 0 1.5px var(--surface); }
+.map-add { border-style: dashed; }
+.map-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: square; }
+.map-add[disabled] { opacity: 0.35; cursor: default; }
+.map-tile:active, .map-add:active { transform: translate(1px, 1px); }
+@media (pointer: coarse) { .map-tile, .map-add { height: 44px; min-width: 50px; } }
+.map-acts { margin-top: 10px; }
+/* the map being edited: its title with Delete on the same line */
+.grp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 28px 0 10px; }
+.grp-row h3.grp { margin: 0; }
 .analysis {
   border: 1.5px solid var(--ink);
   padding: 8px 10px;

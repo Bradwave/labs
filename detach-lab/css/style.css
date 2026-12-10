@@ -104,7 +104,7 @@ button,select,input{font-family:inherit}
 .tab .ms{font-size:18px;width:18px}
 .tab.on{background:var(--surface);opacity:1;position:relative;z-index:1;margin-bottom:-2px;padding-bottom:11px}
 .tabpane{padding:12px 14px;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
-h3.grp{font-size:12px;margin:16px 0 4px;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
+h3.grp{font-size:12px;margin:28px 0 8px;color:var(--accent);text-transform:uppercase;letter-spacing:.06em}
 .tabpane>h3.grp:first-child,.gtop+h3.grp{margin-top:2px}
 :root:not([data-theme="dark"]) h3.grp{color:#C21F5B}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) h3.grp{color:var(--accent)}}
