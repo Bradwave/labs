@@ -84,7 +84,8 @@ export function startApp(kit) {
 
   // ---------- THREE.js ----------
   const view = $("view");
-  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
+  let xrSession = null; // dichiarata qui: updateReadout e syncDom la leggono già all'avvio
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
 
@@ -224,6 +225,25 @@ export function startApp(kit) {
   const ptCloud = new THREE.Points(ptGeo, ptMat);
   ptCloud.frustumCulled = false;
   spinG.add(ptCloud);
+  // Caricamento parziale: solo i punti nuovi vanno alla GPU (updateRange), non i 12 MB dell'intero buffer.
+  // L'intervallo sporco si accumula finché il renderer non carica (avviene prima di onBeforeRender);
+  // con il giro del buffer circolare, o dopo una ricolorazione, si ricarica tutto.
+  let ptLo = Infinity, ptHi = -1, ptAll = false;
+  function markPts(lo, hi) {
+    if (hi <= lo) return;
+    if (lo < ptLo) ptLo = lo;
+    if (hi > ptHi) ptHi = hi;
+    flushPts();
+  }
+  function markAllPts() { ptAll = true; flushPts(); }
+  function flushPts() {
+    for (const a of [ptGeo.attributes.position, ptGeo.attributes.color]) {
+      if (ptAll) a.updateRange.count = -1;
+      else { a.updateRange.offset = ptLo * 3; a.updateRange.count = (ptHi - ptLo) * 3; }
+      a.needsUpdate = true;
+    }
+  }
+  ptCloud.onBeforeRender = () => { ptLo = Infinity; ptHi = -1; ptAll = false; };
 
   // Indicatori per la modalità lenta (salto del punto e burn-in)
   const jumpPos = new Float32Array(6);
@@ -380,6 +400,8 @@ export function startApp(kit) {
     const inkRgb = IFS3D.hexToRgb01(C.accent);
     let dirty = false;
     let lastBurn = false;
+    const start = ptCursor;
+    let written = 0;
     IFS3D.stepChaos(S.maps, affines, cdf, colorsRgb, chaos, count, S.burnIn, null, (x, y, z, idx, cr, cg, cb, isBurn) => {
       lastBurn = isBurn;
       if (isBurn) return;
@@ -403,11 +425,12 @@ export function startApp(kit) {
       }
       ptCursor = (ptCursor + 1) % cap;
       if (ptCount < cap) ptCount++;
+      written++;
       dirty = true;
     });
     if (dirty) {
-      ptGeo.attributes.position.needsUpdate = true;
-      ptGeo.attributes.color.needsUpdate = true;
+      if (start + written > cap) markAllPts(); // il buffer circolare ha fatto il giro
+      else markPts(start, start + written);
       ptGeo.setDrawRange(0, ptCount);
     }
     if (showJump && chaos.lastMap >= 0) {
@@ -678,7 +701,7 @@ export function startApp(kit) {
   scene.add(panel);
   const pmesh = new THREE.Mesh(
     new THREE.PlaneBufferGeometry(PM, PMH),
-    new THREE.MeshBasicMaterial({ map: ptex, transparent: true })
+    new THREE.MeshBasicMaterial({ map: ptex }) // opaco: la tela è piena (C.card), così il test di profondità scarta ciò che sta dietro
   );
   const pshadow = new THREE.Mesh(
     new THREE.PlaneBufferGeometry(PM, PMH),
@@ -1674,7 +1697,6 @@ export function startApp(kit) {
   }
 
   // ---------- sessioni WebXR ----------
-  let xrSession = null;
   const xrOk = {},
     vrBtn = $("vrBtn"),
     arBtn = $("arBtn"),
@@ -1737,8 +1759,10 @@ export function startApp(kit) {
         stage.position.set(0, 1.1, -0.8);
         camPlace();
         resize();
+        syncDom();
       });
       await renderer.xr.setSession(sess);
+      const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
       document.body.classList.add("inxr");
       applyPalette("dark");
       panel.visible = true;
@@ -1781,7 +1805,7 @@ export function startApp(kit) {
         ptCol[i * 3 + 1] = inkRgb[1];
         ptCol[i * 3 + 2] = inkRgb[2];
       }
-      ptGeo.attributes.color.needsUpdate = true;
+      markAllPts();
     }
     pSig = "";
   }
@@ -2088,6 +2112,7 @@ export function startApp(kit) {
   }
 
   function updateReadout() {
+    if (xrSession) return; // nel visore la pagina è nascosta: niente scritture nel DOM (si risincronizza all'uscita)
     const rows = [];
     if (S.method === "chaos") rows.push([t("rd.pts"), ptCount.toLocaleString()]);
     else rows.push([t("rd.lvl"), `${levelActual} (${levelCount})`]);
@@ -2096,6 +2121,7 @@ export function startApp(kit) {
   }
 
   function syncDom(light) {
+    if (xrSession) return;
     $("playLbl").textContent = t(S.playing ? "pause" : "play");
     $("playIcon").innerHTML = kit.icon(S.playing ? "pause" : "play");
     $("maxPtsR").value = S.maxPts;
@@ -2243,7 +2269,7 @@ export function startApp(kit) {
           const cap = Math.min(MAX_PTS, S.maxPts);
           if (ptCount < cap) {
             advanceChaos(6000, false);
-            if (frameN % 8 === 0) updateReadout();
+            if (frameN % 8 === 0 || ptCount >= cap) updateReadout(); // l'ultimo lotto si mostra sempre
           }
         } else {
           const hz = S.rate === "slow" ? 3 : S.rate === "med" ? 12 : 60;

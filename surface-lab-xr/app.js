@@ -16,11 +16,10 @@
   const BG = new THREE.Color(dark ? 0x0d3a33 : 0xf6fbf9);   // come la superficie delle schede della pagina
   scene.background = BG;
   const camera = new THREE.PerspectiveCamera(60, 1, 0.01, 60);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); // alpha: serve alla realtà mista (passthrough)
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false }); // alpha: serve alla realtà mista (passthrough)
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.xr.enabled = true;
   renderer.localClippingEnabled = true;
-  if (renderer.xr.setFoveation) renderer.xr.setFoveation(1);
   $('view').appendChild(renderer.domElement);
 
   scene.add(new THREE.HemisphereLight(0xffffff, dark ? 0x334055 : 0x9aa7b8, 0.9));
@@ -610,6 +609,7 @@
     camera.lookAt(t);
   }
   function resize() { // la scena riempie il palco (#view), non la finestra
+    if (renderer.xr.isPresenting) return; // nel visore le dimensioni le decide la sessione
     const v = $('view'), w = Math.max(1, v.clientWidth), h = Math.max(1, v.clientHeight);
     renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
   }
@@ -1502,6 +1502,7 @@
         scene.background = BG; floorGrid.visible = true;
       });
       await renderer.xr.setSession(sess);
+      const bl = sess.renderState.baseLayer; if (bl && 'fixedFoveation' in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
       scene.background = ar ? null : BG; floorGrid.visible = !ar;   // in realtà mista si vede la stanza, non il fondale né il pavimento
       frameRoot.position.copy(HOME); frameRoot.quaternion.identity(); frameRoot.scale.setScalar(DEF_SCALE);
       btn.querySelector('.lbl').textContent = XR_LABEL[mode][1]; syncXrButtons();

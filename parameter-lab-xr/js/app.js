@@ -39,7 +39,7 @@ export function startApp(kit) {
 
   // ---------- THREE ----------
   const view = $("view");
-  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
   const scene = new THREE.Scene();
@@ -770,6 +770,7 @@ export function startApp(kit) {
         stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.3, 1.0, -0.9); camPlace(); resize();
       });
       await renderer.xr.setSession(sess);
+      const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
       document.body.classList.add("inxr");
       applyPalette("dark"); // scuro nel visore: le tinte chiare si vedono sia nel nero della VR sia nel passthrough
       panel.visible = true; pSig = "";

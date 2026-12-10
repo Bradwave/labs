@@ -2,7 +2,7 @@
    Cambia VERSION a ogni rilascio per forzare l'aggiornamento della cache.
    Le richieste di rete saltano la cache HTTP del browser (cache: 'no-cache'): altrimenti un server senza
    intestazioni di cache (python http.server) può far servire file vecchi. */
-const VERSION = 'orbit-lab-xr-v1';
+const VERSION = 'orbit-lab-xr-v2';
 const FILES = ['./', 'index.html', 'three.min.js', 'core.js', 'sim.js', 'grab.js', 'pointer.js', 'xrpanel.js', 'hud.js', 'app.js', 'manifest.webmanifest', 'icon.svg'];
 
 self.addEventListener('install', e => {

@@ -46,7 +46,7 @@ export function startApp(kit) {
 
   // ---------- THREE ----------
   const view = $("view");
-  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: $("cv"), antialias: true, alpha: true, powerPreference: "high-performance", stencil: false });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
   const scene = new THREE.Scene();
@@ -1025,6 +1025,7 @@ export function startApp(kit) {
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons(); placeCamera(); resize();
       });
       await renderer.xr.setSession(sess);
+      const bl = sess.renderState.baseLayer; if (bl && "fixedFoveation" in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
       document.body.classList.add("inxr");
       applyPalette(mode === "immersive-ar" ? "light" : "dark");
       syncXrButtons();

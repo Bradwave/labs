@@ -32,7 +32,7 @@
 
   // ---------- THREE ----------
   const stage = $('stage');
-  const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true });
+  const renderer = new THREE.WebGLRenderer({ canvas: $('cv'), antialias: true, alpha: true, powerPreference: 'high-performance', stencil: false });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
   const scene = new THREE.Scene();
@@ -626,6 +626,7 @@
         for (const id of Object.keys(held)) holdEnd(id); document.body.classList.remove('inxr'); syncXrButtons(); resize();
       });
       await renderer.xr.setSession(sess);
+      const bl = sess.renderState.baseLayer; if (bl && 'fixedFoveation' in bl) bl.fixedFoveation = 1; // foveazione fissa (Quest): meno pixel ai bordi
       applyPalette(ar ? 'light' : 'dark');
       frameRoot.position.copy(HOME); frameRoot.quaternion.identity(); frameRoot.scale.setScalar(FRAME_SCALE); outPose.p.copy(HOME); outPose.q.identity(); outPose.s = FRAME_SCALE;
       ui.view = ar ? 'ship' : 'planet'; setView(ar ? 'planet' : 'ship');   // AR: vista esterna; VR: dalla nave
