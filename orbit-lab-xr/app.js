@@ -122,7 +122,28 @@
       v(a[0], a[1], hw); v(a[0], a[1], -hw); v(b[0], b[1], hw); v(a[0], a[1], -hw); v(b[0], b[1], -hw); v(b[0], b[1], hw);
       n++;
     }
-    this.geo.attributes.position.needsUpdate = true; this.geo.setDrawRange(0, n * 12);
+    this.markRange(0, n); this.geo.setDrawRange(0, n * 12);
+  };
+  // caricamento parziale: alla GPU va solo la parte del buffer scritta (non i 5000 segmenti di capacità);
+  // l'intervallo si accumula finché il renderer non carica (prima di onBeforeRender, che lo azzera)
+  Ribbon.prototype.markRange = function (lo, hi) {
+    if (this.lo === undefined) { this.lo = Infinity; this.hi = -1; this.mesh.onBeforeRender = () => { this.lo = Infinity; this.hi = -1; }; }
+    if (hi <= lo) return;
+    this.lo = Math.min(this.lo, lo); this.hi = Math.max(this.hi, hi);
+    const at = this.geo.attributes.position; at.updateRange.offset = this.lo * 36; at.updateRange.count = (this.hi - this.lo) * 36; at.needsUpdate = true;
+  };
+  // una sola polilinea, riscritta dal segmento `from` in poi (i precedenti restano come sono): per la scia che cresce
+  Ribbon.prototype.setPoly = function (poly, from, w) {
+    const P = this.pos, hw = w / 2, n = Math.min(poly.length - 1, this.cap); from = Math.max(0, Math.min(from, n));
+    let o = from * 36;
+    const v = (x, y, z) => { P[o++] = x; P[o++] = y; P[o++] = z; };
+    for (let i = from + 1; i <= n; i++) {
+      const a = poly[i - 1], b = poly[i], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
+      const nx = L < 1e-9 ? 0 : -dy / L * hw, ny = L < 1e-9 ? 0 : dx / L * hw, h = L < 1e-9 ? 0 : hw; // segmento nullo: triangoli degeneri
+      v(a[0] + nx, a[1] + ny, 0); v(a[0] - nx, a[1] - ny, 0); v(b[0] + nx, b[1] + ny, 0); v(a[0] - nx, a[1] - ny, 0); v(b[0] - nx, b[1] - ny, 0); v(b[0] + nx, b[1] + ny, 0);
+      v(a[0], a[1], h); v(a[0], a[1], -h); v(b[0], b[1], h); v(a[0], a[1], -h); v(b[0], b[1], -h); v(b[0], b[1], h);
+    }
+    this.markRange(from, n); this.geo.setDrawRange(0, n * 12);
   };
   const orbitRib = new Ribbon(5000, mat('c-ellipse', '', { side: THREE.DoubleSide }));
   const trailRib = new Ribbon(3200, mat('ink', '', { side: THREE.DoubleSide }));
@@ -257,6 +278,7 @@
 
   // ---------- fotogramma: stato fisico -> scena ----------
   let F = null, lastCur = -1, lastSigO = '';
+  let camSig = '';   // ultimo stato disegnato nella finestrella (quello del quadro è hudSig, più sotto)
   function frameState() {
     const q = sim.viewState(), I = CORE.info(q.x, q.y, q.vx, q.vy, q.pad);
     const K = CORE.conic(I, (I.type === 'hyperbola' || I.type === 'parabola') ? 20 : 40);
@@ -265,19 +287,45 @@
   }
   const vecLen = m => Math.min(1.3, 0.45 * (S.scale === 'sqrt' ? Math.sqrt(m) : m));
   const _lastGhost = { n: -1 };
+  // Orbita prevista: un'ellisse chiusa non cambia mentre la nave plana, quindi si ricostruisce solo quando cambiano
+  // gli elementi (spinta, salto nella storia), la vista, lo spessore o la tavolozza; i tratti restano fermi e la nave
+  // ci scorre sopra. Le orbite aperte o che finiscono a terra partono dalla nave: quelle si ricostruiscono sempre.
+  let oKey = '', oEl = null;
+  function orbitChanged(I, w) {
+    const closed = I.bound && !I.crash && !I.radial && I.ra <= 40;
+    const key = [closed, I.type, I.s, w, palName, ui.view].join('|');
+    const dOm = oEl ? Math.abs(Math.atan2(Math.sin(I.omega - oEl.om), Math.cos(I.omega - oEl.om))) : 0;
+    if (!closed || key !== oKey || !oEl || Math.abs(I.e - oEl.e) > 1e-4 || Math.abs(I.p - oEl.p) > 1e-4 * Math.max(1, I.p) || (I.e > 1e-3 && dOm > 1e-4)) {
+      oKey = key; oEl = { e: I.e, p: I.p, om: I.omega }; return true;
+    }
+    return false;
+  }
+  // Scia: i campioni della storia già nel nastro restano; a ogni fotogramma si aggiungono i nuovi e si riscrive
+  // solo la coda (fino alla posizione attuale). Da capo se cambia il passo di campionamento, lo spessore,
+  // o se la storia è stata riscritta (indietro nel tempo, nuova partenza).
+  const trail = { stride: 0, w: 0, pts: [], last: -1, next: 0 };
+  function updateTrail(q, w) {
+    const n = S.cur + 1, stride = Math.max(1, Math.ceil(n / 2500));   // ceil: al massimo 2500 campioni, entro la capacità del nastro
+    let ok = stride === trail.stride && w === trail.w && trail.last < n;
+    if (ok && trail.last >= 0) { const g = sim.H.get(trail.last), p = trail.pts[trail.pts.length - 1]; ok = g.x === p[0] && g.y === p[1]; }
+    if (!ok) { trail.stride = stride; trail.w = w; trail.pts = []; trail.last = -1; trail.next = 0; }
+    const from = Math.max(0, trail.pts.length - 1);
+    for (let i = trail.next; i < n; i += stride) { const g = sim.H.get(i); trail.pts.push([g.x, g.y]); trail.last = i; trail.next = i + stride; }
+    trail.pts.push([q.x, q.y]); trailRib.setPoly(trail.pts, from, w); trail.pts.pop();
+  }
   function updateWorld(dt) {
     const { q, I, K, cmd } = F, shipView = ui.view === 'ship';
     updateTower();
     grid.visible = S.show.grid;
     // orbita prevista, scia, fantasmi
     const RWv = shipView ? RW * 0.3 : RW;
-    const sig = ui.view + '|' + q.t + '|' + S.cur + '|' + S.hold + '|' + S.show.orbit + '|' + S.show.trail + '|' + S.phase + '|' + sim.H.n;
+    const sig = ui.view + '|' + q.t + '|' + S.cur + '|' + S.hold + '|' + S.show.orbit + '|' + S.show.trail + '|' + S.phase + '|' + sim.H.n + '|' + palName;
     if (sig !== lastSigO) {
       lastSigO = sig;
       orbitRib.mesh.visible = S.show.orbit && K.pts.length > 1;
-      if (orbitRib.mesh.visible) { orbitRib.set(dashPolyline(K.pts.filter(p => Math.hypot(p[0], p[1]) <= 40), 0.1, 0.06), RWv); orbitRib.mesh.material.color.set(Hud.orbitColor(I, C)); }
+      if (orbitRib.mesh.visible && orbitChanged(I, RWv)) { orbitRib.set(dashPolyline(K.pts.filter(p => Math.hypot(p[0], p[1]) <= 40), 0.1, 0.06), RWv); orbitRib.mesh.material.color.set(Hud.orbitColor(I, C)); }
       trailRib.mesh.visible = S.show.trail;
-      if (S.show.trail) { const n = S.cur + 1, stride = Math.max(1, Math.floor(n / 2500)), pts = []; for (let i = 0; i < n; i += stride) { const g = sim.H.get(i); pts.push([g.x, g.y]); } pts.push([q.x, q.y]); trailRib.set([pts], RWv * 0.8); }
+      if (S.show.trail) updateTrail(q, RWv * 0.8);
       periM.visible = S.show.orbit && !!K.peri; if (K.peri) periM.position.set(K.peri[0], K.peri[1], 0);
       apoM.visible = S.show.orbit && !!K.apo; if (K.apo) apoM.position.set(K.apo[0], K.apo[1], 0);
       impactM.visible = S.show.orbit && !!K.impact; if (K.impact) impactM.position.set(K.impact[0], K.impact[1], 0);
@@ -349,14 +397,14 @@
   function refreshPanel(force) {
     const now = performance.now();
     const ps = panelState();
-    const sig = JSON.stringify([ps.tab, ps.phase, ps.playing, ps.speed, Math.round(ps.scrub * 200), ps.tLabel, ps.view, ps.xr, ps.faceMe, ps.h, ps.v, ps.ang, ps.tl, ps.dvStep, ps.level, ps.planet, ps.show, ps.scale, ps.thrHeld, ps.noteLines, ps.frameHot, ps.dvUsed.toFixed(3), ps.mission.cur && ps.mission.cur.id, ps.mission.stage, ps.mission.choice, [...sim.done], palName]) + '|' + hover + '|' + Object.keys(held).join() + '|' + (ui.flashUntil > now ? ui.flash : '');
+    const sig = JSON.stringify([ps.tab, ps.phase, ps.playing, ps.speed, Math.round(ps.scrub * 200), ps.tLabel, ps.view, ps.xr, ps.faceMe, ps.h, ps.v, ps.ang, ps.tl, ps.dvStep, ps.level, ps.planet, ps.show, ps.scale, ps.thrHeld, ps.noteLines, ps.frameHot, ps.dvUsed.toFixed(3), ps.mission.cur && ps.mission.cur.id, ps.mission.stage, ps.mission.choice, [...sim.done], palName]) + '|' + ui.hidden + '|' + hover + '|' + Object.keys(held).join() + '|' + (ui.flashUntil > now ? ui.flash : '');
     if (!force && sig === panelSig) return;
     if (!force && now - lastPanelDraw < 80 && !(ui.xr === null)) return;   // in XR massimo ~12 Hz (il caricamento della texture costa)
     panelSig = sig; lastPanelDraw = now;
     layout = XRPanel.build(ps);
     XRPanel.draw(uiCtx, layout, { frameHot: ps.frameHot }, hover, held, ui.flashUntil > now ? ui.flash : null, C);
     uiTex.needsUpdate = true;
-    XRPanel.drawFab(fabCtx(), XRPanel.FAB, hover, C); fabTex.needsUpdate = true;
+    if (ui.hidden) { XRPanel.drawFab(fabCtx(), XRPanel.FAB, hover, C); fabTex.needsUpdate = true; }   // il bottone si vede solo a pannello nascosto
   }
   let _fabCtx = null; const fabCtx = () => _fabCtx || (_fabCtx = fabCanvas.getContext('2d'));
 
@@ -677,8 +725,15 @@
     } else { safe('camera', desktopCamera); hover = hover; }
     safe('pannello', () => refreshPanel(false));
     // quadro e finestrella
-    if (frameN % 4 === 0) safe('quadro', () => { Hud.draw(hudCtx, HUD.W, HUD.H, F, sim, C); hudTex.needsUpdate = true; });
-    if ((S.show.cam && ui.view === 'planet') && frameN % 3 === 0) safe('ship cam', () => { Hud.drawCam(pipCtx, PIP.W, PIP.H, F, 0.05, C); pipTex.needsUpdate = true; });
+    // ridisegno (e caricamento della texture nel visore) solo se lo stato mostrato è cambiato: da fermi non costano nulla
+    const qs = F.q, qSig = [qs.t, qs.x, qs.y, qs.vx, qs.vy, qs.dv, qs.W, F.atEnd, !!F.cmd, palName].join('|');
+    if (frameN % 4 === 0) safe('quadro', () => {
+      const sg = qSig + '|' + [S.show.bars, S.level, S.planet, S.crashed ? S.crashed.t : ''].join('|');
+      if (sg !== hudSig) { hudSig = sg; Hud.draw(hudCtx, HUD.W, HUD.H, F, sim, C); hudTex.needsUpdate = true; }
+    });
+    if ((S.show.cam && ui.view === 'planet') && frameN % 3 === 0) safe('ship cam', () => {
+      if (qSig !== camSig || !Hud.camSettled()) { camSig = qSig; Hud.drawCam(pipCtx, PIP.W, PIP.H, F, 0.05, C); pipTex.needsUpdate = true; }
+    });
     if (frameN % 10 === 0) syncDom();
     renderer.render(scene, camera);
   });

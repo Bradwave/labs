@@ -124,6 +124,8 @@
     c.strokeStyle = C.ink; c.lineWidth = 6; c.strokeRect(0, 0, w, h);
   }
 
-  const api = { rows: rows, draw: draw, drawBars: drawBars, drawCam: drawCam, orbitColor: orbitColor, fmt: fmt };
+  // la cabina è ferma: gli oggetti non si muovono più (senza spinta derivano soltanto, sempre più piano)
+  function camSettled() { return CAB.every(o => Math.abs(o.vx) < 2e-3 && Math.abs(o.vy) < 2e-3); }
+  const api = { rows: rows, draw: draw, drawBars: drawBars, drawCam: drawCam, camSettled: camSettled, orbitColor: orbitColor, fmt: fmt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Hud = api;
 })(typeof window !== 'undefined' ? window : globalThis);

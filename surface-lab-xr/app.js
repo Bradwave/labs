@@ -1538,11 +1538,10 @@
       if (grab.target) {
         hl.add(grab.target);
         if (grab.target === planeG && snapOn) { snapLabel = snapPlane(planeG.position, planeG.quaternion); planeG.updateMatrix(); }
-      } else {
-        snapLabel = '';
-        src.forEach(s => { if (s.active && !s.pinching) { const h = pick(s.pos); if (h) hl.add(h); } });
-      }
-      src.forEach(s => { ctrls[s.ci].userData.hov = !!(s.active && !s.pinching && pick(s.pos)); });
+      } else snapLabel = '';
+      const pk = src.map(s => (s.active && !s.pinching ? pick(s.pos) : null));   // pick una volta per mano (prima era chiamato due volte)
+      if (!grab.target) pk.forEach(h => { if (h) hl.add(h); });
+      src.forEach((s, i) => { ctrls[s.ci].userData.hov = !!pk[i]; });
       const ptr = safe('puntatore', () => updatePointers(src, now0)) || { hover: null, hovSurf: null, presses: [], taps: [], holds: [] };
       if (ptr.hovSurf && !grab.target) hl.add(ptr.hovSurf);
       if (grab.target !== xrPanel) xrPanel.lookAt(camera.position.x, xrPanel.position.y, camera.position.z);
@@ -1560,7 +1559,7 @@
     updateClip();
     highlight(hl);
     const now = performance.now();
-    pumpThumbs(now, renderer.xr.isPresenting ? 250 : 40);
+    if (!(renderer.xr.isPresenting && grab.target)) pumpThumbs(now, renderer.xr.isPresenting ? 250 : 40);   // niente anteprime durante una presa nel visore
     if (now - lastSync > 200) { lastSync = now; if (!renderer.xr.isPresenting) { syncTransform(); syncPlaneControls(); } }
     renderer.render(scene, camera);
   });
