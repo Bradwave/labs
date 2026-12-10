@@ -49,6 +49,7 @@ body {
   height: 100%;
   overflow: hidden;
   background-image: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .scene-wrap {

@@ -18,28 +18,22 @@
   const L = (o, lang) => (o && (o[lang] || o.en)) || '';
 
   // ---------- pannello delle opzioni ----------
-  // s: { t, lang, opt: {vec:{v,a,F}, each, split, strobe, predict, slow, snap, g, mass}, sandbox, xr }
+  // Poche scelte in vista (frecce, rallentatore, e nel laboratorio libero gravità e massa); il resto sta dietro "Altre opzioni".
+  // s: { t, lang, opt: {vec:{v,a,F}, each, split, strobe, predict, slow, snap, g, mass, slack}, sandbox, xr, scale, more, zones }
   function buildOptions(s) {
     const t = s.t, o = s.opt, it = [], W = 640, X = 36, IW = 568;
-    'force'.split('').forEach((c, i) => it.push({ id: 'tile' + i, kind: 'tile', x: X + i * 46, y: 34, w: 50, h: 50, label: c, tone: ['p', 'a', 'p', 'b', 'k'][i] }));
-    if (s.xr) it.push(B('close', W - X - 76, 26, 76, 68, '', { icon: 'close', tip: t('x.close') }));
-    let y = 116;
+    let y = 24;
+    if (s.xr) { // nel visore: marchio e chiusura; nella pagina ci sono già l'intestazione e le impostazioni del kit
+      'force'.split('').forEach((c, i) => it.push({ id: 'tile' + i, kind: 'tile', x: X + i * 46, y: 34, w: 50, h: 50, label: c, tone: ['p', 'a', 'p', 'b', 'k'][i] }));
+      it.push(B('close', W - X - 76, 26, 76, 68, '', { icon: 'close', tip: t('x.close') }));
+      y = 116;
+    }
     const label = (id, key) => { it.push(T(id, X, y, IW, 30, t(key), { small: true, bold: true })); y += 36; };
     label('l-arrows', 'x.arrows');
     it.push.apply(it, row([['vec:v', 'v', { toggle: true, on: o.vec.v, swatch: 'vel' }], ['vec:a', 'a', { toggle: true, on: o.vec.a, swatch: 'acc' }], ['vec:F', 'F', { toggle: true, on: o.vec.F, swatch: 'force' }]], X, y, IW, 68));
-    y += 80;
-    it.push.apply(it, row([['each', t(o.each ? 'x.forces.each' : 'x.forces.net'), { toggle: true, on: o.each }], ['split', t('x.split'), { toggle: true, on: o.split }]], X, y, IW, 68));
-    y += 80;
-    it.push.apply(it, row([['strobe', t('x.strobe'), { toggle: true, on: o.strobe }], ['snap', t('x.snap'), { toggle: true, on: o.snap }]], X, y, IW, 68));
-    y += 88;
-    label('l-pred', 'x.predict');
-    it.push.apply(it, row(['auto', 'always', 'never'].map(k => ['pred:' + k, t('x.predict.' + k), { on: o.predict === k }]), X, y, IW, 68));
     y += 88;
     label('l-slow', 'x.slow');
     it.push.apply(it, row([1, 0.5, 0.25].map(k => ['slow:' + k, num(k, k === 1 ? 0 : k === 0.5 ? 1 : 2, s.lang) + '×', { on: o.slow === k }]), X, y, IW, 68));
-    y += 88;
-    label('l-slack', 'x.slack');
-    it.push.apply(it, row([0, 0.02, 0.05, 0.1].map(k => ['slack:' + k, Math.round(k * 100) + ' cm', { on: o.slack === k }]), X, y, IW, 68));
     y += 88;
     if (s.sandbox) {
       label('l-g', 'x.gravity');
@@ -49,39 +43,63 @@
       it.push.apply(it, row([0.25, 0.5, 1].map(m => ['mass:' + m, num(m, m === 0.25 ? 2 : 1, s.lang) + ' kg', { on: o.mass === m }]), X, y, IW, 68));
       y += 88;
     }
-    label('l-size', 'x.size');
-    const sc = s.scale || 1;
-    it.push.apply(it, row([0.5, 0.75, 1, 1.5].map(k => ['size:' + k, Math.round(k * 100) + '%', { on: Math.abs(sc - k) < 0.01 }]), X, y, IW, 68));
+    it.push(B('more', X, y, IW, 68, t('x.more'), { icon: s.more ? 'up' : 'down' }));
     y += 88;
-    label('l-lang', 'x.lang');
-    it.push.apply(it, row([['lang:it', 'IT', { on: s.lang === 'it' }], ['lang:en', 'EN', { on: s.lang === 'en' }]], X, y, IW, 68));
-    y += 92;
-    it.push.apply(it, row([['clearZones', t('x.clearZones'), { icon: 'trash' }], ['homeStage', t('x.homeStage'), { icon: 'target' }]], X, y, IW, 68));
-    y += 80;
-    if (s.xr) { it.push(B('exit', X, y, IW, 68, t('x.exit'), { icon: 'exit', primary: true })); y += 80; }
-    return { W: W, H: y + 30, MPP: MPP, frame: 0, items: it };
+    if (s.more) {
+      it.push.apply(it, row([['each', t('x.forces.each'), { toggle: true, on: o.each }], ['split', t('x.split'), { toggle: true, on: o.split }]], X, y, IW, 68));
+      y += 80;
+      it.push.apply(it, row([['strobe', t('x.strobe'), { toggle: true, on: o.strobe }], ['snap', t('x.snap'), { toggle: true, on: o.snap }]], X, y, IW, 68));
+      y += 88;
+      label('l-pred', 'x.predict');
+      it.push.apply(it, row(['auto', 'always', 'never'].map(k => ['pred:' + k, t('x.predict.' + k), { on: o.predict === k }]), X, y, IW, 68));
+      y += 88;
+      label('l-slack', 'x.slack');
+      it.push.apply(it, row([0, 0.02, 0.05, 0.1].map(k => ['slack:' + k, Math.round(k * 100) + ' cm', { on: o.slack === k }]), X, y, IW, 68));
+      y += 88;
+      if (s.xr) {
+        label('l-size', 'x.size');
+        const sc = s.scale || 1;
+        it.push.apply(it, row([0.5, 0.75, 1, 1.5].map(k => ['size:' + k, Math.round(k * 100) + '%', { on: Math.abs(sc - k) < 0.01 }]), X, y, IW, 68));
+        y += 88;
+        label('l-lang', 'x.lang');
+        it.push.apply(it, row([['lang:it', 'IT', { on: s.lang === 'it' }], ['lang:en', 'EN', { on: s.lang === 'en' }]], X, y, IW, 68));
+        y += 92;
+      }
+      const acts = [];
+      if (s.zones) acts.push(['clearZones', t('x.clearZones'), { icon: 'trash' }]);
+      if (s.xr) acts.push(['homeStage', t('x.homeStage'), { icon: 'target' }]);   // sullo schermo la pista non si sposta
+      if (acts.length) { it.push.apply(it, row(acts, X, y, IW, 68)); y += 88; }
+    }
+    if (s.xr) { it.push(B('exit', X, y, IW, 68, t('x.exit'), { icon: 'exit', primary: true })); y += 88; }
+    return { W: W, H: y + 14, MPP: MPP, frame: 0, items: it };
   }
 
   // ---------- quadro (HUD) sulla pista ----------
-  // s: { t, lang, track, run: {state, time, next, total, result}, v, a, F, best, msg }
+  // In ordine di lettura: che cosa insegna la pista (idea), che cosa fare adesso (msg), poi i numeri.
+  // Si leggono solo le grandezze di cui è accesa la freccia (s.vec).
+  // s: { t, lang, track, blasts, run: {state, time, next, total}, v, a, F, vec: {v,a,F}, mass, g, best, msg }
   function buildHud(s) {
-    const t = s.t, it = [], W = 600, X = 30, IW = 540, tr = s.track;
+    const t = s.t, it = [], W = 600, X = 30, IW = 540, tr = s.track, vec = s.vec || { v: true, a: true, F: true };
     it.push(T('name', X, 26, IW, 40, (tr.sandbox ? '' : tr.n + ' · ') + L(tr.name, s.lang), { bold: true, px: 30 }));
-    it.push(T('msg', X, 72, IW, 34, s.msg || '', { small: true, color: s.msgColor }));
+    it.push(T('idea', X, 70, IW, 90, L(tr.idea, s.lang), { wrap: true, small: true, px: 22 }));
+    it.push(T('msg', X, 166, IW, 36, s.msg || '', { bold: true, color: 'accent', px: 23 }));
+    let y = 210;
     if (!tr.sandbox) {
-      it.push(T('time', X, 112, 260, 70, 't = ' + num(s.run.time, 2, s.lang) + ' s', { bold: true, px: 40 }));
-      it.push(T('gates', X + 280, 112, 260, 70, t('x.gates') + ' ' + s.run.next + '/' + s.run.total + (s.blasts ? '  J ' + s.blasts.left + '/' + s.blasts.max : ''), { bold: true, px: 30, right: true }));
+      it.push(T('time', X, y, 260, 60, 't = ' + num(s.run.time, 2, s.lang) + ' s', { bold: true, px: 40 }));
+      it.push(T('gates', X + 280, y, 260, 60, t('x.gates') + ' ' + s.run.next + '/' + s.run.total + (s.blasts ? '  J ' + s.blasts.left + '/' + s.blasts.max : ''), { bold: true, px: 30, right: true }));
+      y += 68;
     }
-    const y = tr.sandbox ? 116 : 196;
-    it.push(T('v', X, y, 176, 40, '|v| ' + num(s.v, 2, s.lang), { bold: true, color: 'vel', px: 25 }));
-    it.push(T('a', X + 182, y, 176, 40, '|a| ' + num(s.a, 2, s.lang), { bold: true, color: 'acc', px: 25 }));
-    it.push(T('F', X + 364, y, 176, 40, '|F| ' + num(s.F, 2, s.lang), { bold: true, color: 'force', px: 25 }));
-    it.push(T('units', X, y + 40, IW, 28, 'm/s · m/s² · N   (m = ' + num(s.mass, 2, s.lang) + ' kg' + (s.g ? ', g = ' + num(s.g, 1, s.lang) + ' m/s²' : '') + ')', { small: true, px: 18 }));
+    const read = [['v', s.v, 'vel', 'm/s'], ['a', s.a, 'acc', 'm/s²'], ['F', s.F, 'force', 'N']].filter(r => vec[r[0]]);
+    read.forEach((r, i) => it.push(T(r[0], X + i * 182, y, 176, 40, r[0] + ' ' + num(r[1], 2, s.lang) + ' ' + r[3], { bold: true, color: r[2], px: 23 })));
+    if (read.length) y += 44;
+    it.push(T('units', X, y, IW, 28, 'm = ' + num(s.mass, 2, s.lang) + ' kg' + (s.g ? ' · g = ' + num(s.g, 1, s.lang) + ' m/s²' : ''), { small: true, px: 20 }));
+    y += 32;
     if (!tr.sandbox) {
       const md = tr.medals;
-      it.push(T('medals', X, y + 74, IW, 30, '🥇 ' + num(md[0], 1, s.lang) + '  🥈 ' + num(md[1], 1, s.lang) + '  🥉 ' + num(md[2], 1, s.lang) + ' s' + (s.best != null ? '   · ' + t('x.best') + ' ' + num(s.best, 2, s.lang) : ''), { small: true, px: 19 }));
+      it.push(T('medals', X, y, IW, 30, '🥇 ' + num(md[0], 1, s.lang) + '  🥈 ' + num(md[1], 1, s.lang) + '  🥉 ' + num(md[2], 1, s.lang) + ' s' + (s.best != null ? '   · ' + t('x.best') + ' ' + num(s.best, 2, s.lang) : ''), { small: true, px: 20 }));
+      y += 34;
     }
-    return { W: W, H: (tr.sandbox ? 200 : 316), MPP: MPP, frame: 0, items: it };
+    return { W: W, H: y + 24, MPP: MPP, frame: 0, items: it };
   }
 
   // ---------- scheda della galleria (controller o palmo) ----------
@@ -100,7 +118,11 @@
     it.push(B('gplay', X, y, IW, 72, t('x.play'), { primary: true, icon: 'play' }));
     y += 84;
     if (s.palm) {
-      it.push.apply(it, row([['retry', t('x.retry'), { icon: 'reset' }], ['addZone', t('x.addZone'), { icon: 'plus', off: !s.canAdd }], ['options', '', { icon: 'gear', tip: t('x.options') }]], X, y, IW, 72));
+      // "Zona" c'è solo se la pista in corso permette zone (s.zonesAllowed)
+      const acts = [['retry', t('x.retry'), { icon: 'reset' }]];
+      if (s.zonesAllowed !== false) acts.push(['addZone', t('x.addZone'), { icon: 'plus', off: !s.canAdd }]);
+      acts.push(['options', t('x.options'), { icon: 'gear' }]);
+      it.push.apply(it, row(acts, X, y, IW, 72));
       y += 84;
     }
     return { W: W, H: y + 12, MPP: MPP, frame: 0, items: it };
@@ -175,6 +197,8 @@
         c.moveTo(-h * 0.6, -h * 0.4); c.lineTo(-h * 0.45, h * 0.9); c.lineTo(h * 0.45, h * 0.9); c.lineTo(h * 0.6, -h * 0.4); c.stroke(); break;
       case 'exit': c.moveTo(-h * 0.2, -h * 0.9); c.lineTo(-h * 0.9, -h * 0.9); c.lineTo(-h * 0.9, h * 0.9); c.lineTo(-h * 0.2, h * 0.9); c.moveTo(-h * 0.3, 0); c.lineTo(h * 0.9, 0); c.moveTo(h * 0.3, -h * 0.5); c.lineTo(h * 0.9, 0); c.lineTo(h * 0.3, h * 0.5); c.stroke(); break;
       case 'target': c.arc(0, 0, h * 0.7, 0, Math.PI * 2); c.moveTo(-h, 0); c.lineTo(-h * 0.4, 0); c.moveTo(h * 0.4, 0); c.lineTo(h, 0); c.moveTo(0, -h); c.lineTo(0, -h * 0.4); c.moveTo(0, h * 0.4); c.lineTo(0, h); c.stroke(); break;
+      case 'down': c.moveTo(-h * 0.8, -h * 0.4); c.lineTo(0, h * 0.45); c.lineTo(h * 0.8, -h * 0.4); c.stroke(); break;
+      case 'up': c.moveTo(-h * 0.8, h * 0.4); c.lineTo(0, -h * 0.45); c.lineTo(h * 0.8, h * 0.4); c.stroke(); break;
       case 'gear': c.arc(0, 0, h * 0.42, 0, Math.PI * 2); c.stroke(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; c.moveTo(Math.cos(a) * h * 0.62, Math.sin(a) * h * 0.62); c.lineTo(Math.cos(a) * h * 0.95, Math.sin(a) * h * 0.95); } c.stroke(); break;
       default: break;
     }

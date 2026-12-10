@@ -5,7 +5,7 @@ import { initKit, icon, toast } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
-const VERSION = "0.1.0";
+const VERSION = "0.2.0";
 
 const kit = initKit({
   slug: "force-lab-xr",

@@ -44,7 +44,7 @@
 .word .xr { width: auto; padding: 0 0.25em; margin-left: 6px; border: 2px solid var(--ink); background: var(--ink); color: var(--surface); font-size: 0.6em; height: 1.6em; align-self: flex-end; display: grid; place-items: center; }
 #cv { cursor: grab; }
 /* x: the track HUD drawn over the stage on screen (in the headset it floats next to the track) */
-.canvas-wrap .x-hud { position: absolute; left: 10px; top: 10px; width: min(300px, 45%); height: auto; inset: 10px auto auto 10px; pointer-events: none; }
+.canvas-wrap .x-hud { position: absolute; left: 10px; top: 10px; width: min(340px, 56%); height: auto; inset: 10px auto auto 10px; pointer-events: none; }
 .side { padding: 12px 14px 16px; overflow: auto; }
 /* x: proposal for the kit — a list of large choice buttons (track gallery on screen) */
 .x-tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
