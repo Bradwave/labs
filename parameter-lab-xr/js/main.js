@@ -22,4 +22,4 @@ const kit = initKit({
   ],
 });
 for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
-Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, parseNum, niceTicks, version: VERSION }));
+Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, parseNum, niceTicks, showQR, version: VERSION }));

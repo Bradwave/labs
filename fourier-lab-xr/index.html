@@ -25,12 +25,13 @@
 <main class="layout">
   <section class="stage">
     <div class="toolbar card">
-      <button class="btn" type="button" id="arBtn" disabled><span class="lbl" data-i18n="ar">Realtà aumentata</span></button>
-      <button class="btn" type="button" id="vrBtn" disabled><span class="lbl" data-i18n="vr">Entra in VR</span></button>
-      <span class="grow"></span>
       <button class="btn primary" type="button" id="windBtn" data-ic="layers"><span class="lbl" id="windLbl" data-i18n="wind">Avvolgi</span></button>
       <button class="btn" type="button" id="playBtn"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="sweep">Spazza</span></button>
       <button class="btn" type="button" id="resetBtn" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
+      <span class="grow"></span>
+      <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="ar">Realtà aumentata</span></button>
+      <button class="btn" type="button" id="vrBtn" hidden><span class="lbl" data-i18n="vr">Entra in VR</span></button>
+      <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="headset">Apri nel visore</span></button>
     </div>
     <div class="canvas-wrap card" id="view">
       <canvas id="cv" tabindex="0" data-i18n-aria="stage">Scena 3D</canvas>

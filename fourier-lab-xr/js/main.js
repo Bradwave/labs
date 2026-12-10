@@ -1,7 +1,7 @@
 // Fourier Lab XR · main.js
 // Entry point: kit setup (header, info, settings, language, theme, PWA), then the XR app (app.js).
 // The maths (fourier.js) and the grab controller (grab.js) are classic scripts loaded before this module (globals Fourier, Grab, THREE).
-import { initKit, icon, toast, fmtNum } from "../../kit/kit.js";
+import { initKit, icon, toast, fmtNum, showQR } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
@@ -19,4 +19,4 @@ const kit = initKit({
   ],
 });
 for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
-Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, version: VERSION }));
+Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, showQR, version: VERSION }));

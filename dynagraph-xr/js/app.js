@@ -588,18 +588,22 @@ export function startApp(kit) {
 
   // ---------- sessioni WebXR ----------
   let xrSession = null;
-  const xrOk = {}, vrBtn = $("vrBtn"), arBtn = $("arBtn"), note = $("xrnote");
+  const xrOk = {}, vrBtn = $("vrBtn"), arBtn = $("arBtn"), note = $("xrnote"), headsetBtn = $("headsetBtn");
+  let xrChecked = false;
   function syncXrButtons() {
     for (const [m, b, key] of [["immersive-ar", arBtn, "ar"], ["immersive-vr", vrBtn, "vr"]]) {
-      b.disabled = !xrOk[m] || (!!xrSession && ui.xr !== m);
+      b.hidden = !xrOk[m]; // un ingresso che qui non può funzionare non si mostra
+      b.disabled = !!xrSession && ui.xr !== m;
       b.querySelector(".lbl").textContent = t(ui.xr === m ? "leave" : key);
     }
+    headsetBtn.hidden = !xrChecked || !!(xrOk["immersive-ar"] || xrOk["immersive-vr"]); // niente visore qui: il QR per aprire la pagina sul visore
   }
+  headsetBtn.addEventListener("click", () => kit.showQR && kit.showQR(shareUrl()));
   (async function initXR() {
-    if (!navigator.xr || !navigator.xr.isSessionSupported) { note.textContent = t("noxr"); return; }
+    if (!navigator.xr || !navigator.xr.isSessionSupported) { xrChecked = true; syncXrButtons(); return; }
     for (const m of ["immersive-ar", "immersive-vr"]) { try { xrOk[m] = await navigator.xr.isSessionSupported(m); } catch (e) { xrOk[m] = false; } }
+    xrChecked = true;
     syncXrButtons();
-    if (!xrOk["immersive-ar"] && !xrOk["immersive-vr"]) note.textContent = t("noimm");
   })();
   async function startXR(mode) {
     if (xrSession) { xrSession.end(); return; }
