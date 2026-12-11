@@ -386,12 +386,20 @@ test("window: an area is pressed and dragged by a fingertip or a ray; one withou
   s.tip.copy(onWin(win, 300, y, 0.02));
   assert.equal(win.handle(s).busy, true);
   assert.equal(win.hover, "plot");
-  s.tip.copy(onWin(win, 2000, y, 0.02)); // beyond the window: kept inside the area
+  s.tip.copy(onWin(win, area.x + area.w + 40, y, 0.02)); // just past the edge: kept inside the area
   win.handle(s);
   assert.deepEqual(touches, [200, 300, area.x + area.w]);
-  s.tip.copy(onWin(win, 300, y, 0.06));
+  s.tip.copy(onWin(win, area.x + area.w + 200, y, 0.02)); // well off the area: the drag ends (it used to stay stuck)
   win.handle(s);
-  assert.equal(s.eng, null, "let go 4 cm off the window");
+  assert.equal(s.eng, null, "let go off the area");
+  // again, then let go 4 cm in front of the window, and pushed 4 cm through it
+  for (const z0 of [0.06, -0.06]) {
+    for (const z of [0.1, 0.04, 0.01]) { s.tip.copy(onWin(win, 300, y, z)); win.handle(s); }
+    assert.equal(s.eng, "area");
+    s.tip.copy(onWin(win, 300, y, z0));
+    win.handle(s);
+    assert.equal(s.eng, null, `let go at ${z0} m`);
+  }
   // controller: trigger on the area, drag along the ray, release
   const c = srcs[1];
   c.kind = "controller";

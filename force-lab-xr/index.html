@@ -43,9 +43,15 @@
   </section>
 
   <section class="panel">
-    <div class="card side">
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="tracks" data-ic="folder"><span class="t" data-i18n="tab.tracks">Piste</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="options" data-ic="sliders"><span class="t" data-i18n="x.options">Opzioni</span></button>
+    </div>
+    <div class="tabpane card" id="pane-tracks" role="tabpanel">
       <h3 class="grp" data-i18n="tracks">Piste</h3>
       <div class="x-tracks" id="trackList"></div>
+    </div>
+    <div class="tabpane card" id="pane-options" role="tabpanel" hidden>
       <h3 class="grp" data-i18n="options">Opzioni</h3>
       <canvas id="optcv" class="x-optcv"></canvas>
     </div>

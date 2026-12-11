@@ -2,7 +2,7 @@
 // Entry point: kit setup (header, info, settings, language, theme, PWA), then the XR app (app.js).
 // The maths (fourier.js) and the audio engine (audio.js) are classic scripts loaded before this module (globals Fourier, RadioAudio, THREE);
 // grab, hands, renderer and the floating window come from ../../kit/xr/.
-import { initKit, icon, toast, fmtNum, showQR, sound } from "../../kit/kit.js";
+import { initKit, initTabs, icon, toast, fmtNum, showQR, sound } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
@@ -20,4 +20,6 @@ const kit = initKit({
   ],
 });
 for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
+// le schede del pannello: le stesse della finestra nel visore (DESIGN.md §5)
+initTabs();
 Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, sound, showQR, version: VERSION }));

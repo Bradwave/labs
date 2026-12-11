@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 · 2026-12-11
+
+- `initTabs()` in `kit.js`: wires a panel's folder tabs (click, arrow keys, Home/End, `aria-selected`, one pane shown). Attractor's page already had tabs; now Composition, Dynagraph, Parameter, Fourier, Force and `template/xr` do too, with the same tabs as their headset window (Force: Tracks and Options; Dynagraph: Functions, Traces, Axes).
+- `kit/xr/window.js`: a hand dragging on a window plot (Parameter's discussion bar, Fourier's spectrum) lets go when the finger goes 4 cm through the window or 4 cm off the plot; before, it stayed dragging and the window ignored that hand until a pinch. Unverified on the Quest.
+
 ## 0.6.0 · 2026-12-11
 
 - `kit/xr/app.js`: `XRApp`, the shell every XR lab runs in. Hands and controllers read into one source each, rays, pulses, the head pose, the page's AR / VR / "Open on a headset" buttons, the session, the palm menu, placement in front of the viewer and one input frame in a fixed order (menu, window, grabbing the window or the stage, the lab's objects). Labs give hooks (`place`, `start`, `end`, `grab`, `move`, `release`, `near`, `after`); about 200 lines of copied plumbing gone from each of the six kit XR labs. Force XR passes its own sources and input frame and takes the page, the session and the menu.

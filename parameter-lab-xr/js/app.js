@@ -779,6 +779,8 @@ export function startApp(kit) {
     let f = fit(plotCv); if (f) drawSlice(f.c, 0, 0, f.w, f.h, Math.max(10, Math.min(13, f.w / 28)));
     f = fit(discCv); if (f) drawDisc(f.c, 8, 6, f.w - 16, f.h - 8, 11);
   }
+  // i grafici possono stare in una scheda nascosta: quando la scheda si apre prendono una misura e si ridisegnano
+  for (const cv2 of [plotCv, discCv]) new ResizeObserver(() => drawDomSoon()).observe(cv2);
   const kR = $("kR"), aR = $("aR");
   kR.addEventListener("input", () => { S.playing = false; setK(+kR.value); });
   aR.addEventListener("input", () => { S.p = +aR.value; rebuild(false); clearTimeout(aR._t); aR._t = setTimeout(() => { rebuild(true); saveSoon(); }, 250); });

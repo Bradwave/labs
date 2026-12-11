@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.6.0";
+export const KIT_VERSION = "0.6.1";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -195,6 +195,46 @@ export function t(key, params) {
   if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
   return s;
 }
+// ---------- tabs (DESIGN.md §5: .tabs > button.tab[role=tab][data-tab] over .tabpane#pane-<id>) ----------
+// Wires the panel's folder tabs: click, arrow keys / Home / End (focus follows the selection), aria-selected and
+// aria-controls, one pane shown. onChange(id) after every change. Returns { set(id), get() }.
+export function initTabs(root = document, onChange) {
+  const tabs = [...root.querySelectorAll('.tabs [role="tab"][data-tab]')];
+  const pane = (id) => document.getElementById("pane-" + id);
+  let cur = (tabs.find((b) => b.getAttribute("aria-selected") === "true") || tabs[0] || {}).dataset?.tab;
+  function set(id, focus) {
+    if (!tabs.some((b) => b.dataset.tab === id)) return;
+    cur = id;
+    for (const b of tabs) {
+      const on = b.dataset.tab === id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      const p = pane(b.dataset.tab);
+      if (p) p.hidden = !on;
+      if (on && focus) b.focus();
+    }
+    if (onChange) onChange(id);
+  }
+  tabs.forEach((b, i) => {
+    const p = pane(b.dataset.tab);
+    if (p) {
+      b.setAttribute("aria-controls", p.id);
+      p.setAttribute("role", "tabpanel");
+    }
+    b.addEventListener("click", () => set(b.dataset.tab));
+    b.addEventListener("keydown", (e) => {
+      const n = tabs.length,
+        k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+      if (k === undefined) return;
+      e.preventDefault();
+      set(tabs[(k + n) % n].dataset.tab, true);
+    });
+  });
+  if (cur) set(cur);
+  return { set: (id) => set(id), get: () => cur };
+}
+
 export function applyI18n(root = document) {
   if (root === document) document.documentElement.lang = lang;
   for (const el of root.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
