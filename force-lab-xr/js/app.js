@@ -23,7 +23,7 @@ export function startApp(kit) {
   const PAL = {
     light: { bg: "#2BA3B4", surface: "#F2FBFC", ink: "#062A30", muted: "#3F646A", accent: "#C2410C", onaccent: "#FFFFFF", tile2: "#FFD23F", tile2Ink: "#062A30",
       vel: "#0F9A63", acc: "#B42BA0", force: "#E2412A", pos: "#2350D8", band: "#E8730C", floor: "#9FC9CF", sky: "#F2FBFC" },
-    dark: { bg: "#04242A", surface: "#0B3A42", ink: "#E6FAFC", muted: "#9CC3C9", accent: "#FF9F45", onaccent: "#04242A", tile2: "#F2C230", tile2Ink: "#04242A",
+    dark: { bg: "#085461", surface: "#0B3A42", ink: "#E6FAFC", muted: "#9CC3C9", accent: "#FF9F45", onaccent: "#04242A", tile2: "#F2C230", tile2Ink: "#04242A",
       vel: "#3DDC97", acc: "#F27ADF", force: "#FF7C60", pos: "#86A6FF", band: "#FFA94D", floor: "#1C5560", sky: "#04242A" },
   };
   let C = PAL[isDark() ? "dark" : "light"];

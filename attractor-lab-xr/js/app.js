@@ -38,7 +38,7 @@ export function startApp(kit) {
     },
     dark: {
       scene: "#1E0A22",
-      bg: "#1E0A22",
+      bg: "#631A75",
       card: "#2E1534",
       ink: "#F8E9FA",
       muted: "#C9A6CF",

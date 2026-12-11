@@ -19,8 +19,8 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0e2219;
-    --bgline: rgba(120, 220, 160, 0.06);
+    --bg: #185A40;
+    --bgline: #A8F0D426;
     --surface: #163126;
     --ink: #e3f3da;
     --muted: #9dc2a9;
@@ -36,8 +36,8 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0e2219;
-  --bgline: rgba(120, 220, 160, 0.06);
+  --bg: #185A40;
+  --bgline: #A8F0D426;
   --surface: #163126;
   --ink: #e3f3da;
   --muted: #9dc2a9;

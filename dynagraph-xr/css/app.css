@@ -17,9 +17,9 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #13151A;
-    --bgline: #1B1E25;
-    --surface: #1D2028;
+    --bg: #0C401D;
+    --bgline: #A8F0C026;
+    --surface: #0F2817;
     --ink: #EEF0F4;
     --muted: #9AA1AE;
     --accent: #6DB4FF;
@@ -32,9 +32,9 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #13151A;
-  --bgline: #1B1E25;
-  --surface: #1D2028;
+  --bg: #0C401D;
+  --bgline: #A8F0C026;
+  --surface: #0F2817;
   --ink: #EEF0F4;
   --muted: #9AA1AE;
   --accent: #6DB4FF;

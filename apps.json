@@ -24,7 +24,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#1E0A22",
+          "bg": "#631A75",
           "surface": "#2E1534",
           "ink": "#F8E9FA",
           "muted": "#C9A6CF",
@@ -86,7 +86,7 @@
           "tile2": "#FFD60A"
         },
         "dark": {
-          "bg": "#17041F",
+          "bg": "#580B84",
           "surface": "#2B0D3C",
           "ink": "#FFE9F4",
           "accent": "#C6F500",
@@ -117,7 +117,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#1E0C05",
+          "bg": "#79300E",
           "surface": "#311A0F",
           "ink": "#FFEDE2",
           "muted": "#D9AC95",
@@ -150,7 +150,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#0F1D12",
+          "bg": "#1F5C29",
           "surface": "#182A1B",
           "ink": "#E9F7DC",
           "accent": "#FF5D73",
@@ -230,7 +230,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#04242A",
+          "bg": "#085461",
           "surface": "#0B3A42",
           "ink": "#E6FAFC",
           "muted": "#9CC3C9",
@@ -264,7 +264,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#22160A",
+          "bg": "#532C0E",
           "surface": "#33220F",
           "ink": "#FBEBD3",
           "muted": "#B9A58C",
@@ -298,7 +298,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#2B1220",
+          "bg": "#6B1F4C",
           "surface": "#3B1B2E",
           "ink": "#FFE3EE",
           "muted": "#C79AB0",
@@ -332,7 +332,7 @@
           "tile2": "#FFD84D"
         },
         "dark": {
-          "bg": "#13151A",
+          "bg": "#323846",
           "surface": "#1D2028",
           "ink": "#EEF0F4",
           "muted": "#9AA1AE",
@@ -366,8 +366,8 @@
           "tile2": "#FFD84D"
         },
         "dark": {
-          "bg": "#13151A",
-          "surface": "#1D2028",
+          "bg": "#0C401D",
+          "surface": "#0F2817",
           "ink": "#EEF0F4",
           "muted": "#9AA1AE",
           "accent": "#6DB4FF",
@@ -398,7 +398,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#170C33",
+          "bg": "#2E0E80",
           "surface": "#241648",
           "ink": "#EFE7FF",
           "accent": "#FF8A55",
@@ -476,7 +476,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#050A2C",
+          "bg": "#0B1D84",
           "surface": "#141F5E",
           "ink": "#E9EEFF",
           "accent": "#FF6A4D",
@@ -569,7 +569,7 @@
           "tile2": "#FFC23D"
         },
         "dark": {
-          "bg": "#0A1630",
+          "bg": "#0C3483",
           "surface": "#12213F",
           "ink": "#E8F1FF",
           "accent": "#FF7A50",
@@ -598,7 +598,7 @@
           "tile2": "#F2B632"
         },
         "dark": {
-          "bg": "#2A0F0E",
+          "bg": "#7C1B13",
           "surface": "#3A1714",
           "ink": "#FFE7C2",
           "accent": "#F2B632",
@@ -626,7 +626,7 @@
           "tile2": "#F2C230"
         },
         "dark": {
-          "bg": "#0E2219",
+          "bg": "#185A40",
           "surface": "#163126",
           "ink": "#E3F3DA",
           "accent": "#5FD08A",
@@ -654,7 +654,7 @@
           "tile2": "#F0E442"
         },
         "dark": {
-          "bg": "#06201C",
+          "bg": "#085E51",
           "surface": "#0D3A33",
           "ink": "#E8FBF5",
           "accent": "#FF8A3D",
@@ -735,7 +735,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#170A2B",
+          "bg": "#380E81",
           "surface": "#251442",
           "ink": "#F2EAFF",
           "muted": "#BBA6DA",
@@ -785,7 +785,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#240812",
+          "bg": "#800F36",
           "surface": "#3A1220",
           "ink": "#FFE9EE",
           "muted": "#D9A6B4",
@@ -819,7 +819,7 @@
           "tile2": "#FFD23F"
         },
         "dark": {
-          "bg": "#22071B",
+          "bg": "#7D1264",
           "surface": "#33112B",
           "ink": "#FFEAF7",
           "muted": "#D4A4C6",

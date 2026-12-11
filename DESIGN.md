@@ -34,6 +34,7 @@ Contents: 1 Scope and changes · 2 Identity · 3 Tokens · 4 Layout · 5 Header,
 ### Palette
 - Each app owns one **brand hue**, recorded in `apps.json` (`palette.light` / `palette.dark`). Two apps must not share a hue; a pair like Orbit Lab and Orbit Lab XR shares on purpose (`"sharesPaletteWith"`).
 - The checker compares background hues: closer than 18° with similar lightness is a clash.
+- **Dark theme**: the page is the brand colour too, as in light, so the dark theme stays as loud as the light one. The page (`--bg`) takes the hue of the lab's dark cards (`--surface`), so page and cards are one colour family: saturated, at lightness 28 % for blues, purples, magentas, reds and greys, 24 % for greens, about 17 % for sand, orange-brown, yellow and olive (they turn muddy when deep). Then it is darkened until ink is at least 7:1 and muted text 4.5:1 on it. The cards stay deep and dark; the lab's own stage keeps its scene colour. Two labs must not share their dark cards either (Dynagraph XR had Composition XR's).
 - Proposed hues for apps that clash today are in `apps.json` under `palette.proposed` and on the swatch board in `demo.html`. They become real only after review.
 
 ### Logo, favicon and icons
@@ -55,7 +56,7 @@ All colours are CSS custom properties on `:root`; dark overrides go under `@medi
 | Token | Role |
 |---|---|
 | `--bg` | page background (graph paper) |
-| `--bgline` | graph-paper lines: `--ink` at 12–15 % (light), `--bg` hue at 7 % (dark) |
+| `--bgline` | graph-paper lines: `--ink` at 12–15 % (light); in dark the page's hue at lightness 80 % and 15 % opacity |
 | `--surface` | cards, dialogs, inputs |
 | `--ink` | text, borders, shadows |
 | `--muted` | secondary text |

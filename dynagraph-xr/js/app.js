@@ -26,7 +26,7 @@ export function startApp(kit) {
   // ---------- palette: token del laboratorio; f, g, h seguono i colori scelti ----------
   const PAL = {
     light: { scene: "#ECEEF2", card: "#FFFFFF", ink: "#15161A", muted: "#5B6070", accent: "#0F6FC2", onaccent: "#FFFFFF", tile2: "#FFD84D", grid: "#C2C7D0", base: "#5B6070" },
-    dark: { scene: "#13151A", card: "#1D2028", ink: "#EEF0F4", muted: "#9AA1AE", accent: "#6DB4FF", onaccent: "#13151A", tile2: "#E9B92A", grid: "#3A3F4A", base: "#9AA1AE" },
+    dark: { scene: "#0B1A10", card: "#0F2817", ink: "#EEF0F4", muted: "#9AA1AE", accent: "#6DB4FF", onaccent: "#13151A", tile2: "#E9B92A", grid: "#3A3F4A", base: "#9AA1AE" },
   };
   let palName = isDark() ? "dark" : "light";
   let C = PAL[palName];
