@@ -15,4 +15,5 @@ test("every preset, group and lesson has a name in both languages", () => {
   for (const p of Core.PRESETS) assert.ok(STRINGS.en["pr." + p.id], "pr." + p.id);
   Core.GROUPS.forEach((g, i) => assert.ok(STRINGS.en["gr." + i], "gr." + i));
   for (const l of SceneIO.LESSONS) assert.ok(STRINGS.en["ls." + l.id], "ls." + l.id);
+  for (const l of SceneIO.LESSONS) for (const g of ["it", "en"]) assert.ok(STRINGS[g]["ln." + l.id], g + " ln." + l.id);
 });

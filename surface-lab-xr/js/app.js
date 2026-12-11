@@ -471,7 +471,7 @@ export function startApp(kit) {
     const box = $("chips"); box.innerHTML = "";
     surfaces.forEach((s) => {
       const b = document.createElement("button");
-      b.type = "button"; b.className = "lg" + (s === selected ? " on" : ""); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", s === selected ? "true" : "false");
+      b.type = "button"; b.className = "lg" + (s === selected ? " on" : "") + (s.visible ? "" : " hid"); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", s === selected ? "true" : "false");
       b.innerHTML = `<i class="sw" style="background:${css(PALETTE[s.pal].f)}"></i><span></span><span class="vis" role="checkbox"></span>`;
       b.children[1].textContent = sName(s);
       const v = b.children[2]; v.textContent = s.visible ? "◉" : "○"; v.title = t("o.vis"); v.setAttribute("aria-checked", s.visible ? "true" : "false");
@@ -619,7 +619,7 @@ export function startApp(kit) {
   const SCENES_KEY = "scenes.v1"; // kit store: surface-lab-xr.scenes.v1 (la stessa chiave di prima)
   let saved = [], undoSlot = null;
   try { const a = JSON.parse(store.get(SCENES_KEY) || "[]"); if (Array.isArray(a)) saved = a; } catch (e) { saved = []; }
-  const persist = () => { try { store.set(SCENES_KEY, JSON.stringify(saved)); return true; } catch (e) { return false; } };
+  const persist = () => { const v = JSON.stringify(saved); store.set(SCENES_KEY, v); return store.get(SCENES_KEY) === v; }; // il kit tace gli errori: si rilegge per sapere se è stata salvata
   const poseOf = (o) => ({ p: o.position.toArray(), q: [o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w], s: o.scale.x });
   function applyPose(o, d) { o.position.fromArray(d.p); o.quaternion.set(d.q[0], d.q[1], d.q[2], d.q[3]); o.scale.setScalar(d.s); o.updateMatrix(); dirty = true; }
   function snapScene(name) { // lo stato attuale come scena (formato di scene.js); le superfici di libreria si salvano per id
@@ -669,28 +669,48 @@ export function startApp(kit) {
     if (!undoSlot) return;
     const cur = snapScene(), u = undoSlot;
     undoSlot = { label: u.label, raw: cur };
-    applyScene(u.raw);
+    applyScene(u.raw); curScene = null; refreshSceUI();
     sound("tap");
   }
   const hhmm = (ms) => { const d = new Date(ms); return ("0" + d.getHours()).slice(-2) + ":" + ("0" + d.getMinutes()).slice(-2); };
-  function saveScene() {
-    const sn = snapScene(), nm = surfaces.slice(0, 2).map(sName).join(" + ") + (surfaces.length > 2 ? " +" + (surfaces.length - 2) : "") + " · " + hhmm(Date.now());
-    sn.name = nm; saved.push({ id: "sv" + Date.now().toString(36), name: nm, ts: Date.now(), data: sn }); if (saved.length > 24) saved.shift();
+  let curScene = null; // la scena aperta (una lezione o una scena salvata): evidenziata negli elenchi
+  let sceView = "lessons", minePg = 0; // nella finestra del visore: quale elenco, e la pagina delle mie scene (3 per pagina)
+  const MINE_PG = 3;
+  function saveScene() { // restituisce il nome, o null se il browser non concede spazio
+    const sn = snapScene(), nm = surfaces.slice(0, 2).map(sName).join(" + ") + (surfaces.length > 2 ? " +" + (surfaces.length - 2) : "");
+    let id = "sv" + Date.now().toString(36); while (saved.some((q) => q.id === id)) id += "x"; // due salvataggi nello stesso millisecondo
+    sn.name = nm; saved.push({ id, name: nm, ts: Date.now(), data: sn }); if (saved.length > 24) saved.shift();
     const ok = persist(); setStatus(ok ? t("st.saved", { n: nm }) : t("st.noSpace"), !ok);
-    refreshSceUI(); sceIdx = SceneIO.LESSONS.length; return ok;
+    if (ok) { curScene = id; sceView = "mine"; minePg = 0; }
+    refreshSceUI(); return ok ? nm : null;
   }
   const lessonName = (l) => t("ls." + l.id);
-  const sceList = () => SceneIO.LESSONS.map((l) => ({ id: l.id, name: lessonName(l), data: l.data, lesson: true })).concat(saved.slice().reverse());
-  let sceIdx = 0; // la scena scelta nella finestra (lezioni, poi le scene salvate dalla più recente)
-  function refreshSceUI() {
-    const sel = $("sc-list"); const keep = sel.value; sel.innerHTML = "";
-    [["s.lessons", SceneIO.LESSONS.map((l) => ({ id: l.id, name: lessonName(l) }))], ["s.mine", saved.slice().reverse()]].forEach((gr) => {
-      if (!gr[1].length) return; const og = document.createElement("optgroup"); og.label = t(gr[0]);
-      gr[1].forEach((e) => { const o = document.createElement("option"); o.value = e.id; o.textContent = e.name; og.appendChild(o); }); sel.appendChild(og);
-    });
-    if (keep) sel.value = keep;
+  const mineList = () => saved.slice().reverse(); // la più recente per prima
+  const dispName = (e) => String(e.name || "").replace(/ · \d\d:\d\d$/, ""); // le scene salvate prima del kit avevano l'ora nel nome
+  const sceById = (id) => { const l = SceneIO.LESSONS.find((q) => q.id === id); if (l) return { id, name: lessonName(l), data: l.data, lesson: true }; return saved.find((q) => q.id === id) || null; };
+  function openScene(id) { // apre una lezione o una scena salvata (Annulla riporta quella di prima)
+    const e = sceById(id); if (!e || !applyScene(e.data, "u.open")) return null;
+    curScene = id; setStatus(t("s.opened", { n: e.lesson ? e.name : dispName(e) })); refreshSceUI(); return e;
   }
-  const sceById = (id) => sceList().find((q) => q.id === id) || null;
+  function deleteScene(id) {
+    const e = saved.find((q) => q.id === id); if (!e) return null;
+    saved = saved.filter((q) => q.id !== id); persist(); if (curScene === id) curScene = null;
+    minePg = Math.min(minePg, Math.max(0, Math.ceil(saved.length / MINE_PG) - 1)); refreshSceUI(); return e;
+  }
+  const lang = () => (kit.getLang ? kit.getLang() : "it");
+  const sameDay = (ms) => new Date(ms).toDateString() === new Date().toDateString();
+  const dayText = (ms) => (sameDay(ms) ? t("s.today") : new Date(ms).toLocaleDateString(lang(), { day: "numeric", month: "short", year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : "numeric" }));
+  const surfText = (d) => { const n = (d && d.surfaces && d.surfaces.length) || 1; return n === 1 ? t("s.surf1") : t("s.surfN", { n }); };
+  const escH = (x) => String(x).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function refreshSceUI() {
+    const cur = escH(t("s.current"));
+    const row = (id, name, sub, del) => '<li><button class="scrow" type="button" data-id="' + escH(id) + '"' + (id === curScene ? ' aria-current="true"' : "") + '><span class="nm" data-cur="' + cur + '">' + escH(name) + '</span><span class="sub">' + escH(sub) + "</span></button>" +
+      (del ? '<button class="scdel" type="button" data-del="' + escH(id) + '" aria-label="' + escH(t("s.delAria", { n: name })) + '">' + kit.icon("close") + "</button>" : "") + "</li>";
+    $("sc-lessons").innerHTML = SceneIO.LESSONS.map((l) => row(l.id, lessonName(l), t("ln." + l.id))).join("");
+    const mine = mineList();
+    $("sc-mine").innerHTML = mine.map((e) => row(e.id, dispName(e), dayText(e.ts) + " " + hhmm(e.ts) + " · " + surfText(e.data), true)).join("");
+    $("sc-mine").hidden = !mine.length; $("sc-empty").hidden = !!mine.length;
+  }
   const sceMsg = (tx, err) => { const m = $("sc-msg"); m.textContent = tx; m.dataset.err = err ? "1" : ""; };
   const sceneUrl = () => location.origin + location.pathname.replace(/index\.html$/, "") + "#" + SceneIO.encode(snapScene("Scena"));
   function applyHash() { // un link «…#s3d1.…» apre la scena (QR letto da un telefono, comando adb per la Quest)
@@ -941,13 +961,16 @@ export function startApp(kit) {
     handles: () => { domHandles = !domHandles; return domHandles ? "on" : "off"; },
     tgp: () => { showTg = !showTg; return showTg ? "on" : "off"; },
     unpin: () => { pinned = null; },
-    sprev: () => { const n = sceList().length; sceIdx = (sceIdx - 1 + n) % n; },
-    snext: () => { const n = sceList().length; sceIdx = (sceIdx + 1) % n; },
-    sopen: () => { const e = sceList()[sceIdx]; if (e) applyScene(e.data, "u.open"); },
+    vles: () => { sceView = "lessons"; return "pick"; },
+    vmine: () => { sceView = "mine"; return "pick"; },
     ssave: () => { saveScene(); },
-    snew: () => { applyScene(SceneIO.DEFAULT_SCENE, "u.new"); if (!ui.xr) resetView(); },
-    sdel: () => { const e = sceList()[sceIdx]; if (e && !e.lesson) { saved = saved.filter((q) => q.id !== e.id); persist(); refreshSceUI(); sceIdx = Math.min(sceIdx, sceList().length - 1); } },
+    snew: () => { if (applyScene(SceneIO.DEFAULT_SCENE, "u.new")) { curScene = null; refreshSceUI(); setStatus(t("s.newMsg")); } if (!ui.xr) resetView(); },
+    mprev: () => { const n = Math.ceil(saved.length / MINE_PG); minePg = (minePg - 1 + n) % n; },
+    mnext: () => { const n = Math.ceil(saved.length / MINE_PG); minePg = (minePg + 1) % n; },
   };
+  SceneIO.LESSONS.forEach((l, i) => { ACT["les" + i] = () => { openScene(l.id); return "pick"; }; });
+  const mineAt = (i) => mineList()[minePg * MINE_PG + i] || null;
+  for (let i = 0; i < MINE_PG; i++) ACT["my" + i] = () => { const e = mineAt(i); if (e) openScene(e.id); return "pick"; };
 
   // ---------- finestra flottante (kit/xr/window.js) e scheda della sezione ----------
   const winPal = { C, name: palName };
@@ -999,14 +1022,18 @@ export function startApp(kit) {
     { id: "tgp", tab: "obj", box: XRW.at(1, 2), label: () => t("w.tgp"), on: onOff(() => showTg) },
     { id: "unpin", tab: "obj", box: XRW.at(2, 2), label: () => t("w.unpin"), off: () => !pinned },
     ...[0, 1, 2].map((i) => ({ id: "par" + i, kind: "slider", tab: "obj", box: third(i), show: () => !!parKey(i), slider: parSlider(i) })),
-    // Scene: ◀ lezioni e scene salvate ▶, Apri, Salva, Nuova, Elimina
-    { id: "sprev", tab: "scenes", box: { x: L.pad, y: XRW.at(0, 1).y, w: 110, h: L.bh }, tri: -1 },
-    { id: "snext", tab: "scenes", box: { x: L.pad + 122, y: XRW.at(0, 1).y, w: 110, h: L.bh }, tri: 1 },
-    { id: "sname", tab: "scenes", kind: "label", box: XRW.at(1, 1, 3), label: () => { const e = sceList()[sceIdx]; return e ? e.name : "—"; } },
-    { id: "sopen", tab: "scenes", box: XRW.at(0, 2), label: () => t("s.open") },
-    { id: "ssave", tab: "scenes", box: XRW.at(1, 2), label: () => t("s.save") },
-    { id: "snew", tab: "scenes", box: XRW.at(2, 2), label: () => t("s.new") },
-    { id: "sdel", tab: "scenes", box: XRW.at(3, 2), label: () => t("s.del"), off: () => { const e = sceList()[sceIdx]; return !e || !!e.lesson; } },
+    // Scene: Lezioni | Mie scene, Salva, Nuova; sotto, le scene stesse: un tocco le apre (come le righe della pagina)
+    { id: "vles", kind: "seg", tab: "scenes", box: XRW.seg(0, 0, 1, 2), label: () => t("s.lessons"), on: () => sceView === "lessons" },
+    { id: "vmine", kind: "seg", tab: "scenes", box: XRW.seg(1, 0, 1, 2), label: () => t("s.mine"), on: () => sceView === "mine" },
+    { id: "ssave", tab: "scenes", box: XRW.at(2, 1), label: () => t("w.save") },
+    { id: "snew", tab: "scenes", box: XRW.at(3, 1), label: () => t("w.new") },
+    ...SceneIO.LESSONS.map((l, i) => ({ id: "les" + i, tab: "scenes", box: XRW.at(i % 4, 2 + (i >> 2)), show: () => sceView === "lessons", label: () => lessonName(l), on: () => curScene === l.id })),
+    ...[XRW.at(0, 2, 2), XRW.at(2, 2, 2), XRW.at(0, 3, 2)].map((box, i) => ({ id: "my" + i, tab: "scenes", box, show: () => sceView === "mine" && !!mineAt(i),
+      label: () => { const e = mineAt(i); return e ? dispName(e) + " · " + (sameDay(e.ts) ? hhmm(e.ts) : dayText(e.ts)) : ""; }, on: () => { const e = mineAt(i); return !!e && e.id === curScene; } })),
+    { id: "mprev", tab: "scenes", box: { x: XRW.at(2, 3).x, y: XRW.at(2, 3).y, w: (L.colW - L.gap - 12) / 2, h: L.bh }, tri: -1, show: () => sceView === "mine" && saved.length > MINE_PG },
+    { id: "mnext", tab: "scenes", box: { x: XRW.at(2, 3).x + (L.colW - L.gap + 12) / 2, y: XRW.at(2, 3).y, w: (L.colW - L.gap - 12) / 2, h: L.bh }, tri: 1, show: () => sceView === "mine" && saved.length > MINE_PG },
+    { id: "mpage", tab: "scenes", kind: "label", box: XRW.at(3, 3), show: () => sceView === "mine" && saved.length > MINE_PG, label: () => (minePg + 1) + " / " + Math.ceil(saved.length / MINE_PG) },
+    { id: "mempty", tab: "scenes", kind: "label", box: XRW.at(0, 2, 4), show: () => sceView === "mine" && !saved.length, label: () => t("w.empty") },
   ];
   // i parametri: la "def" del cursore e i limiti seguono il parametro della superficie scelta
   for (let i = 0; i < 3; i++) Object.defineProperties(items.find((it) => it.id === "par" + i).slider, {
@@ -1036,7 +1063,7 @@ export function startApp(kit) {
     items,
     head: () => ({ value: planeShort(), sub: selected ? sName(selected) + ": " + clsText(selected) : "" }),
     foot: () => ({ left: snapLabel ? t("snap.on", { s: snapLabel }) : statusText, right: probeMode ? t("w.probeOn") : "" }),
-    sig: () => [planeText(), snapLabel, statusText, probeMode, showTg, !!pinned, planeOn, clipOn, snapOn, domHandles, !!undoSlot, sceIdx, saved.length, thumbVer, t("tab.plane"),
+    sig: () => [planeText(), snapLabel, statusText, probeMode, showTg, !!pinned, planeOn, clipOn, snapOn, domHandles, !!undoSlot, sceView, minePg, curScene, saved.length, thumbVer, t("tab.plane"),
       surfaces.map((s) => [s.id, s.pal, s.visible, s.locked, s.presetId, s === selected, Object.values(s.params || {}).map((p) => p.v).join(","), s.section.cls.kind, s.section.cls.r, s.section.cls.e].join(":")).join("/")].join("|"),
     onPress: (it) => {
       if (/^sel\d$/.test(it.id)) { const q = surfaces[+it.id.slice(3)]; if (q) select(q); return "pick"; }
@@ -1183,12 +1210,24 @@ export function startApp(kit) {
   on("clip", "click", () => ACT.clip());
   on("snap", "click", () => ACT.snap());
   on("flip", "click", () => ACT.flip());
-  on("sc-save", "click", () => { if (saveScene()) sceMsg(t("s.savedMsg")); });
-  on("sc-new", "click", () => { ACT.snew(); sceMsg(t("s.newMsg")); });
-  on("sc-open", "click", () => { const e = sceById($("sc-list").value); if (e && applyScene(e.data, "u.open")) sceMsg(t("s.opened", { n: e.name })); });
-  on("sc-del", "click", () => { const e = sceById($("sc-list").value); if (!e || e.lesson) { sceMsg(t("s.noDelLesson"), true); return; } saved = saved.filter((q) => q.id !== e.id); persist(); refreshSceUI(); sceMsg(t("s.deleted")); });
+  const scPane = () => $("pane-scenes");
+  on("sc-save", "click", () => { const nm = saveScene(); if (nm) kit.toast(t("s.savedT"), { kind: "ok", title: nm, at: scPane() }); else kit.toast(t("st.noSpace"), { kind: "warn", at: scPane() }); });
+  on("sc-new", "click", () => { ACT.snew(); kit.toast(t("s.newMsg"), { at: scPane() }); });
+  const openFromPage = (id) => { const e = openScene(id); if (e) { sound("tap"); kit.toast(t("s.openedT"), { kind: "ok", title: e.lesson ? e.name : dispName(e), at: scPane() }); } };
+  on("sc-lessons", "click", (ev) => { const b = ev.target.closest(".scrow"); if (b) openFromPage(b.dataset.id); });
+  let delT = 0;
+  on("sc-mine", "click", (ev) => {
+    const d = ev.target.closest(".scdel");
+    if (d) { // due tocchi: il primo chiede conferma («Elimina?»), il secondo elimina (per 3 s)
+      if (!d.classList.contains("sure")) { refreshSceUI(); const nd = $("sc-mine").querySelector('[data-del="' + d.dataset.del + '"]'); nd.classList.add("sure"); nd.textContent = t("s.delSure"); nd.focus(); clearTimeout(delT); delT = setTimeout(refreshSceUI, 3000); sound("tap"); return; }
+      clearTimeout(delT); const e = deleteScene(d.dataset.del); if (e) { sound("tap"); kit.toast(t("s.deleted"), { title: dispName(e), at: scPane() }); }
+      return;
+    }
+    const b = ev.target.closest(".scrow"); if (b) openFromPage(b.dataset.id);
+  });
+  on("sc-moreBtn", "click", () => { const open = $("sc-more").hidden; $("sc-more").hidden = !open; $("sc-moreBtn").setAttribute("aria-expanded", String(open)); sound(open ? "open" : "close"); });
   on("sc-copy", "click", () => { const code = SceneIO.encode(snapScene("Scena")); $("sc-code").value = code; try { navigator.clipboard.writeText(code).then(() => sceMsg(t("s.copied", { n: code.length })), () => sceMsg(t("s.selectCopy"))); } catch (e) { sceMsg(t("s.selectCopy")); } });
-  on("sc-load", "click", () => { const r = SceneIO.decode($("sc-code").value, Core); if (!r.ok) { sceMsg(t("s.badCode", { e: r.errors.join("; ") }), true); return; } if (applyScene(r.scene, "u.code")) sceMsg(t("s.loaded")); });
+  on("sc-load", "click", () => { const r = SceneIO.decode($("sc-code").value, Core); if (!r.ok) { sceMsg(t("s.badCode", { e: r.errors.join("; ") }), true); return; } if (applyScene(r.scene, "u.code")) { curScene = null; refreshSceUI(); sceMsg(t("s.loaded")); } });
   on("sc-adb", "click", () => {
     const host = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? "http://localhost:" + (location.port || "8100") + location.pathname.replace(/index\.html$/, "") : location.origin + location.pathname.replace(/index\.html$/, "");
     const box = $("sc-url"); box.hidden = false; box.value = 'adb shell am start -a android.intent.action.VIEW -d "' + host + "#" + SceneIO.encode(snapScene("Scena")) + '"';
