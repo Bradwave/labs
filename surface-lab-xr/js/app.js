@@ -686,7 +686,7 @@ export function startApp(kit) {
   }
   const lessonName = (l) => t("ls." + l.id);
   const mineList = () => saved.slice().reverse(); // la più recente per prima
-  const dispName = (e) => String(e.name || "").replace(/ · \d\d:\d\d$/, ""); // le scene salvate prima del kit avevano l'ora nel nome
+  const dispName = (e) => (e.named ? String(e.name) : String(e.name || "").replace(/ · \d\d:\d\d$/, "")); // le scene salvate prima del kit avevano l'ora nel nome (non quelle rinominate)
   const sceById = (id) => { const l = SceneIO.LESSONS.find((q) => q.id === id); if (l) return { id, name: lessonName(l), data: l.data, lesson: true }; return saved.find((q) => q.id === id) || null; };
   function openScene(id) { // apre una lezione o una scena salvata (Annulla riporta quella di prima)
     const e = sceById(id); if (!e || !applyScene(e.data, "u.open")) return null;
@@ -705,6 +705,7 @@ export function startApp(kit) {
   function refreshSceUI() {
     const cur = escH(t("s.current"));
     const row = (id, name, sub, del) => '<li><button class="scrow" type="button" data-id="' + escH(id) + '"' + (id === curScene ? ' aria-current="true"' : "") + '><span class="nm" data-cur="' + cur + '">' + escH(name) + '</span><span class="sub">' + escH(sub) + "</span></button>" +
+      (del ? '<button class="scren" type="button" data-ren="' + escH(id) + '" aria-label="' + escH(t("s.renAria", { n: name })) + '">' + kit.icon("pencil") + "</button>" : "") +
       (del ? '<button class="scdel" type="button" data-del="' + escH(id) + '" aria-label="' + escH(t("s.delAria", { n: name })) + '">' + kit.icon("close") + "</button>" : "") + "</li>";
     $("sc-lessons").innerHTML = SceneIO.LESSONS.map((l) => row(l.id, lessonName(l), t("ln." + l.id))).join("");
     const mine = mineList();
@@ -1216,7 +1217,23 @@ export function startApp(kit) {
   const openFromPage = (id) => { const e = openScene(id); if (e) { sound("tap"); kit.toast(t("s.openedT"), { kind: "ok", title: e.lesson ? e.name : dispName(e), at: scPane() }); } };
   on("sc-lessons", "click", (ev) => { const b = ev.target.closest(".scrow"); if (b) openFromPage(b.dataset.id); });
   let delT = 0;
+  function renameRow(id) { // il nome diventa un campo: Invio o un tocco altrove lo conferma, Esc annulla
+    const e = saved.find((q) => q.id === id), li = $("sc-mine").querySelector('[data-ren="' + id + '"]'); if (!e || !li) return;
+    const rowB = li.parentNode.querySelector(".scrow"), inp = document.createElement("input");
+    inp.className = "field scname"; inp.type = "text"; inp.maxLength = 60; inp.value = dispName(e); inp.setAttribute("aria-label", t("s.renAria", { n: dispName(e) }));
+    rowB.replaceWith(inp); inp.focus(); inp.select();
+    let done = false;
+    const end = (keep) => {
+      if (done) return; done = true;
+      const v = inp.value.trim().replace(/\s+/g, " ");
+      if (keep && v && v !== dispName(e)) { e.name = v; e.named = true; if (e.data) e.data.name = v; persist(); kit.toast(t("s.renamed"), { kind: "ok", title: v, at: scPane() }); }
+      refreshSceUI();
+    };
+    inp.addEventListener("keydown", (k) => { if (k.key === "Enter") { k.preventDefault(); end(true); } else if (k.key === "Escape") { k.preventDefault(); end(false); } });
+    inp.addEventListener("blur", () => end(true));
+  }
   on("sc-mine", "click", (ev) => {
+    const rn = ev.target.closest(".scren"); if (rn) { sound("tap"); renameRow(rn.dataset.ren); return; }
     const d = ev.target.closest(".scdel");
     if (d) { // due tocchi: il primo chiede conferma («Elimina?»), il secondo elimina (per 3 s)
       if (!d.classList.contains("sure")) { refreshSceUI(); const nd = $("sc-mine").querySelector('[data-del="' + d.dataset.del + '"]'); nd.classList.add("sure"); nd.textContent = t("s.delSure"); nd.focus(); clearTimeout(delT); delT = setTimeout(refreshSceUI, 3000); sound("tap"); return; }
