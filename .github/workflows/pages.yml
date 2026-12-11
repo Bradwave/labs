@@ -1,6 +1,7 @@
 # Labs · CI and deploy
 # On every push to main: run the kit tests, every lab's tests and the conformance check of the migrated labs
-# (tools/test-all.mjs); if they pass, publish the site to GitHub Pages (labs.matephis.com).
+# (tools/test-all.mjs); if they pass, build the site folder and publish it to GitHub Pages (labs.matephis.com).
+# Pages publishes only from this workflow (Settings → Pages → Source: GitHub Actions).
 name: Test and deploy
 
 on:
@@ -28,13 +29,13 @@ jobs:
           node-version: 22
       - run: node tools/test-all.mjs
 
-  deploy:
+  # build and deploy are two jobs, as in GitHub's Pages template: deploy-pages looks the artifact up through the
+  # API, which can lag a moment behind the upload (in one job it found 0 artifacts); and re-running a failed deploy
+  # then deploys the artifact already built instead of uploading a second one
+  build:
     if: github.event_name != 'pull_request'
     needs: test
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Build the site folder (everything that is served; tools, templates and tests stay out)
@@ -63,5 +64,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
