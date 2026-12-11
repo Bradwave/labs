@@ -86,8 +86,9 @@ textarea.field { resize: vertical; margin-top: 6px; }
 .sclist .scrow:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 .sclist .scrow[aria-current="true"] { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .sclist .scrow[aria-current="true"] .nm::after { content: attr(data-cur); margin-left: 8px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; color: var(--onaccent); background: var(--accent); }
-.sclist .scdel { flex: none; align-self: center; min-width: 44px; height: 36px; margin-left: 6px; padding: 0 8px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
-.sclist .scdel .ki { width: 16px; height: 16px; }
+.sclist :is(.scdel, .scren) { flex: none; align-self: center; min-width: 44px; height: 36px; margin-left: 6px; padding: 0 8px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
+.sclist :is(.scdel, .scren) .ki { width: 16px; height: 16px; }
+.sclist .scname { flex: 1; min-width: 0; align-self: center; margin: 6px 0 6px 4px; font-weight: 700; font-size: 13px; }
 .sclist .scdel.sure { background: var(--err); border-color: var(--err); color: #fff; }
 #sc-empty { margin-top: 2px; }
 #sc-more { margin-top: 4px; }
