@@ -91,12 +91,19 @@ export function renderTemplate(app, dest) {
     mkdirSync(dst, { recursive: true });
     for (const name of readdirSync(src)) {
       const s = join(src, name), d = join(dst, name);
+      if (src === join(KIT_ROOT, "template") && name === "xr") continue; // the XR template is a template of its own
       if (statSync(s).isDirectory()) copyDir(s, d);
       else if (name === "single-file.html") continue;
       else if (/\.(html|css|js|mjs|md|json|svg)$/.test(name)) writeFileSync(d, fill(readFileSync(s, "utf8")));
       else copyFileSync(s, d);
     }
   };
-  copyDir(join(KIT_ROOT, "template"), dest);
+  // XR labs ("kind": "xr") start from template/xr: the kit's XR shell, a stage, a window, Three.js r128
+  const xr = app.kind === "xr";
+  copyDir(join(KIT_ROOT, "template", xr ? "xr" : ""), dest);
+  if (xr) {
+    const three = readdirSync(KIT_ROOT).map((d) => join(KIT_ROOT, d, "js", "three.min.js")).find((f) => existsSync(f));
+    if (three) copyFileSync(three, join(dest, "js", "three.min.js"));
+  }
   writeFileSync(join(dest, "LICENSE"), readFileSync(join(KIT_ROOT, "LICENSE"), "utf8").replace(/\(c\) \d{4}(-\d{4})?/, `(c) ${new Date().getFullYear()}`));
 }

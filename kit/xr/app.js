@@ -1,0 +1,407 @@
+// kit/xr/app.js · the shell every XR lab runs in (DESIGN.md §17)
+//
+// What was copied into every XR lab, once: the controllers, grips and hands (read into one "source" each: kind,
+// handedness, pinch, fingertip, ray, buttons), the rays, the controller pulse, the head pose, the WebXR session (the
+// page's AR / VR / "Open on a headset" buttons, start, end, the `inxr` class), the palm menu (menu.js) with the lab
+// switcher, the placement in front of the viewer, and the order of one input frame:
+//
+//   read the sources → the menu (palm, buttons, stick) → per source: the menu card, the window (window.js), grabbing
+//   the window (its bar or header) or the stage (the lab's "base"), the lab's own objects → the grab controllers.
+//
+// A lab gives its scene, its window, its menu actions and a few hooks; it keeps its own maths, drawing and objects.
+//
+//   const xr = new XRApp(THREE, {
+//     renderer, scene, camera, kit,                  // kit: { t, sound, showQR, icon }
+//     page: { ar, vr, headset, note },               // the page's buttons (any can be missing) and the note for errors
+//     share: () => url,                              // for the QR code of "Open on a headset"
+//     palette: () => ({ C, name }),                  // as for XRWindow (C.ink for rays and joints)
+//     win,                                           // the XRWindow (optional)
+//     stage,                                         // the object the "base" grab moves and scales (optional)
+//     menu: { focal, reset, param, preset, buttons }, // XRMenu options (menu.js); the rest is filled in here
+//     here: "<slug>",                                // this lab, for the switcher
+//     place(f),                                      // put the stage in front of the viewer: f = frame() (below)
+//     beforeStart(mode),                             // inside the tap that starts a session (unlock audio here)
+//     start(mode), end(),                            // after a session starts ("ar" | "vr") and after it ends
+//     grab(s, r) → id | null,                        // on a press away from the window: what the source takes
+//     move(s, dt),                                   // every frame, for a source that holds something (s.eng)
+//     release(s) → keep,                             // when a source lets go; return true to keep s.eng (a drag)
+//     near(p) → id | null,                           // what a free hand is near (for highlights)
+//     shares(eng) → bool,                            // a second hand pressing on nothing joins this hold (default: base, panel)
+//     after(near, dt),                               // after all sources: highlights, the lab's own grab controllers
+//     sources,                                       // the lab's own sources (it reads them, draws its rays and hands and
+//                                                    // runs its own input frame instead of xr.input: Force); default: the shell's
+//     placeWindow: true,                             // false: place() leaves the window to the lab's place(f)
+//   });
+//   renderer.setAnimationLoop(() => { …; if (renderer.xr.isPresenting) xr.input(now, dt); …; xr.frame(now, n); … });
+//
+// Sources: xr.SRC[i] = { i, kind: "hand" | "controller" | null, handed, active, gp, pos, quat, tip, rayO, rayD,
+// pinch, down, prevDown, trig, grip, eng }. The lab may add its own fields. Button indices are xr-standard
+// (trigger 0, grip 1, A/X 4, B/Y 5, stick axes 2, 3) and **unverified on the Quest**.
+
+import { GrabController, pinchUpdate } from "./grab.js";
+import { HandJoints } from "./hands.js";
+import { startSession } from "./renderer.js";
+import { XRMenu } from "./menu.js";
+import { XR_LABS } from "./labs.js";
+
+export const GP = { TRIG: 0, GRIP: 1, A: 4, B: 5, SX: 2, SY: 3 };
+
+// ?xr=ar|vr on arrival (the switcher of another lab sent us here): the session to offer at once
+export function arrivalMode(search) {
+  const m = /[?&]xr=(ar|vr)\b/.exec(search || "");
+  return m ? m[1] : null;
+}
+
+export class XRApp {
+  constructor(THREE, o) {
+    this.T = THREE;
+    this.o = o;
+    const { renderer, scene } = o;
+    this.renderer = renderer;
+    this.scene = scene;
+    this.session = null;
+    this.mode = null; // "ar" | "vr" while presenting
+    this.placed = false;
+    this.ok = {}; // isSessionSupported per mode
+    this.checked = false;
+
+    // ---------- sources ----------
+    this.ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
+    this.grips = [renderer.xr.getControllerGrip(0), renderer.xr.getControllerGrip(1)];
+    this.hands = [renderer.xr.getHand(0), renderer.xr.getHand(1)];
+    const V = () => new THREE.Vector3();
+    this.ownSources = !!o.sources;
+    this.SRC = o.sources || [0, 1].map((i) => ({ i, kind: null, gp: null, handed: null, active: false, pos: V(), tip: V(), quat: new THREE.Quaternion(), rayO: V(), rayD: V(),
+      pinch: false, down: false, prevDown: false, trig: false, grip: false, eng: null, tipZ: 1, raw: "" }));
+    const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1.2)]);
+    this.rays = [0, 1].map(() => new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })));
+    if (!this.ownSources) [0, 1].forEach((i) => {
+      scene.add(this.ctrls[i], this.grips[i], this.hands[i]);
+      this.ctrls[i].add(this.rays[i]);
+      this.rays[i].visible = false;
+      this.ctrls[i].addEventListener("connected", (e) => {
+        const s = this.SRC[i];
+        s.kind = e.data && e.data.hand ? "hand" : "controller";
+        s.gp = (e.data && e.data.gamepad) || null;
+        s.handed = (e.data && e.data.handedness) || null;
+      });
+      this.ctrls[i].addEventListener("disconnected", () => {
+        const s = this.SRC[i];
+        s.kind = null;
+        s.gp = null;
+        s.eng = null;
+        s.active = false;
+      });
+    });
+    this.jointMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.joints = this.ownSources ? [] : this.hands.map((h) => new HandJoints(THREE, h, this.jointMat));
+    this._hf = V();
+    this._hs = V();
+    this._hu = V();
+    this._hm = new THREE.Matrix4();
+
+    // ---------- grabbing: the stage (the lab's "base") and the window (its bar or header) ----------
+    this.stageGrab = new GrabController(THREE, {});
+    this.winGrab = new GrabController(THREE, {});
+    const gs = (p) => this.SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
+    this.stageSrc = gs("s");
+    this.winSrc = gs("w");
+    this._pickStage = () => o.stage;
+    this._pickWin = () => o.win && o.win.group;
+    this.nearMap = {};
+
+    // ---------- the palm menu, with the lab switcher ----------
+    const W = o.win;
+    const pal = o.palette || (W && W.o.palette);
+    this.menu = new XRMenu(THREE, Object.assign({
+      palette: pal,
+      icon: (o.kit && o.kit.icon) || (W && W.o.icon),
+      t: (o.kit && o.kit.t) || (W && W.o.t),
+      sound: (o.kit && o.kit.sound) || (W && W.o.sound) || (() => {}),
+      buzz: (s, k, ms) => this.buzz(s, k, ms),
+      sources: this.SRC,
+      hands: this.hands,
+      window: W || null,
+      recentre: () => this.recentre(),
+      end: () => this.session && this.session.end(),
+      labs: o.labs || XR_LABS,
+      here: o.here,
+      mode: () => this.mode,
+    }, o.menu || {}));
+    scene.add(this.menu.group);
+    this.headPose = { pos: V(), quat: new THREE.Quaternion() };
+
+    if (o.page) this.initPage();
+  }
+
+  // ---------- one source ----------
+  readSource(s) {
+    s.active = false;
+    s.prevDown = s.down;
+    s.down = false;
+    if (s.kind === "hand") {
+      const J = this.hands[s.i].joints || {};
+      const th = J["thumb-tip"],
+        ix = J["index-finger-tip"];
+      if (!th || !ix || !th.visible || !ix.visible) return;
+      this.joints[s.i].update();
+      s.pinch = pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
+      s.tip.copy(ix.position);
+      s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
+      const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
+      if (wr && mm && im && pm && wr.visible && mm.visible && im.visible && pm.visible) {
+        const f = this._hf, sd = this._hs, u = this._hu;
+        f.copy(mm.position).sub(wr.position).normalize();
+        sd.copy(im.position).sub(pm.position);
+        sd.addScaledVector(f, -sd.dot(f)).normalize();
+        u.crossVectors(f, sd);
+        s.quat.setFromRotationMatrix(this._hm.makeBasis(sd, u, f));
+      }
+      s.down = s.pinch;
+      s.active = true;
+      s.raw = "hand pinch=" + s.pinch;
+    } else if (s.kind === "controller" && s.gp) {
+      const b = s.gp.buttons || [];
+      s.trig = !!(b[GP.TRIG] && b[GP.TRIG].pressed);
+      s.grip = !!(b[GP.GRIP] && b[GP.GRIP].pressed);
+      this.grips[s.i].getWorldPosition(s.pos);
+      this.grips[s.i].getWorldQuaternion(s.quat);
+      this.ctrls[s.i].getWorldPosition(s.rayO);
+      s.rayD.set(0, 0, -1).transformDirection(this.ctrls[s.i].matrixWorld);
+      s.tip.copy(s.rayO).addScaledVector(s.rayD, 0.03);
+      s.down = s.trig || s.grip;
+      s.active = this.grips[s.i].visible !== false;
+      s.raw = `ctrl btn[${b.map((x, k) => (x && x.pressed ? k : "")).filter((x) => x !== "").join(",")}]`;
+    }
+  }
+  readSources() {
+    for (const s of this.SRC) this.readSource(s);
+  }
+  // a controller pulse (k 0–1, ms); nothing on hands or where haptics are missing
+  buzz(s, k, ms) {
+    const gp = s && s.gp;
+    if (!gp || s.kind !== "controller") return;
+    try {
+      const a = gp.hapticActuators && gp.hapticActuators[0];
+      if (a && a.pulse) a.pulse(k, ms);
+    } catch (e) {
+      /* not supported */
+    }
+  }
+  // the viewer's head (world), the XR camera while presenting
+  head() {
+    const xc = this.renderer.xr.isPresenting ? this.renderer.xr.getCamera(this.o.camera) : this.o.camera;
+    xc.getWorldPosition(this.headPose.pos);
+    xc.getWorldQuaternion(this.headPose.quat);
+    return this.headPose;
+  }
+  // the viewer's frame on the floor: head position, the flat forward direction d, its left, the yaw th, eye height hy
+  frame() {
+    const T = this.T, h = this.head();
+    const d = new T.Vector3(0, 0, -1).applyQuaternion(h.quat);
+    d.y = 0;
+    if (d.lengthSq() < 1e-6) d.set(0, 0, -1);
+    d.normalize();
+    return { pos: h.pos.clone(), d, left: new T.Vector3(d.z, 0, -d.x), right: new T.Vector3(-d.z, 0, d.x), th: Math.atan2(-d.x, -d.z), hy: Math.max(1.0, h.pos.y) };
+  }
+  // the kit window's place in every lab: to the left, 0.72 m out and 0.45 m ahead, turned towards the viewer, tilted back
+  placeWindow(f) {
+    const w = this.o.win;
+    if (!w) return;
+    const g = w.group;
+    g.rotation.set(-0.35, f.th + 0.5, 0);
+    g.scale.setScalar(1);
+    g.position.copy(f.pos).addScaledVector(f.d, 0.45).addScaledVector(f.left, 0.72);
+    g.position.y = Math.max(0.6, f.hy - 0.45);
+    w.invalidate();
+  }
+  place() {
+    const f = this.frame();
+    if (this.o.place) this.o.place(f);
+    if (this.o.placeWindow !== false) this.placeWindow(f);
+    this.placed = true;
+  }
+  recentre() {
+    this.place();
+    if (this.o.win) this.o.win.visible = true;
+  }
+
+  // ---------- one input frame (call while presenting) ----------
+  input(now, dt) {
+    const o = this.o, W = o.win, menu = this.menu;
+    if (!this.placed) this.place();
+    this.readSources();
+    menu.update(now, dt, this.head());
+    const near = (this.nearMap = {});
+    if (W) W.hover = null;
+    let nearBar = false;
+    for (const s of this.SRC) {
+      const ray = this.rays[s.i];
+      ray.visible = s.active && s.kind === "controller";
+      if (!s.active) {
+        if (W) W.release(s);
+        s.eng = null;
+        continue;
+      }
+      // the menu card first: a ray or a fingertip on it touches nothing else
+      const mr = menu.handle(s, now);
+      if (mr) {
+        if (s.kind === "controller") ray.scale.z = Math.max(0.05, mr.hit.d / 1.2);
+        if (!s.down && s.eng === "ui") s.eng = null;
+        continue;
+      }
+      const r = W ? W.handle(s) : { hit: null, it: null, rising: s.down && !s.prevDown };
+      if (s.kind === "controller") ray.scale.z = r.hit ? r.hit.d / 1.2 : 1;
+      if (r.busy) continue;
+      if (r.rising && !s.eng) {
+        if (W && W.group.visible && (W.nearBar(s.pos) || (r.hit && !r.it && W.inHead(r.hit)))) {
+          s.eng = "panel";
+          this.buzz(s, 0.45, 35);
+        } else {
+          const id = o.grab ? o.grab(s, r) : null;
+          if (id) {
+            s.eng = id;
+            this.buzz(s, 0.5, 40);
+          } else {
+            // the second hand joins the first: it scales the stage, the window (or what the lab's shares() allows)
+            const shares = o.shares || ((e) => e === "base" || e === "panel");
+            const other = this.SRC.find((x) => x !== s && x.eng && shares(x.eng));
+            if (other) s.eng = other.eng;
+          }
+        }
+      }
+      if (!s.down && s.eng) {
+        const keep = o.release ? o.release(s) : false;
+        if (!keep) s.eng = null;
+      }
+      if (s.eng && o.move) o.move(s, dt);
+      if (!s.eng && !s.down) {
+        const id = o.near ? o.near(s.pos) : null;
+        if (id) near[id] = true;
+        else if (W && W.group.visible && W.nearBar(s.pos)) nearBar = true;
+      }
+      if (s.eng === "panel") nearBar = true;
+      else if (s.eng) near[s.eng] = true;
+    }
+    for (let k = 0; k < this.SRC.length; k++) {
+      const s = this.SRC[k];
+      this.stageSrc[k].active = this.winSrc[k].active = s.active;
+      this.stageSrc[k].pinching = s.eng === "base";
+      this.winSrc[k].pinching = s.eng === "panel";
+    }
+    if (o.stage) this.stageGrab.update(this.stageSrc, dt, this._pickStage);
+    if (W) {
+      this.winGrab.update(this.winSrc, dt, this._pickWin);
+      W.setBarHot(nearBar);
+    }
+    if (o.after) o.after(near, dt);
+  }
+  // the window and the menu card redraw themselves when needed (call every frame while presenting)
+  frameDraw(now, n) {
+    if (this.o.win) this.o.win.frame(now, n);
+  }
+
+  // ---------- the page: AR / VR / "Open on a headset", the session ----------
+  initPage() {
+    const p = this.o.page, t = this.o.kit.t;
+    if (p.ar) p.ar.addEventListener("click", () => this.start("ar"));
+    if (p.vr) p.vr.addEventListener("click", () => this.start("vr"));
+    if (p.headset) p.headset.addEventListener("click", () => this.o.kit.showQR && this.o.kit.showQR(this.o.share ? this.o.share() : location.href));
+    const arrive = typeof location !== "undefined" ? arrivalMode(location.search) : null;
+    (async () => {
+      if (typeof navigator !== "undefined" && navigator.xr && navigator.xr.isSessionSupported) {
+        for (const m of ["ar", "vr"]) {
+          try {
+            this.ok[m] = await navigator.xr.isSessionSupported("immersive-" + m);
+          } catch (e) {
+            this.ok[m] = false;
+          }
+        }
+      }
+      this.checked = true;
+      this.syncButtons();
+      if (arrive && this.ok[arrive]) this.offer(arrive);
+    })();
+    void t;
+  }
+  syncButtons() {
+    const p = this.o.page;
+    if (!p) return;
+    const t = this.o.kit.t;
+    for (const m of ["ar", "vr"]) {
+      const b = p[m];
+      if (!b) continue;
+      b.hidden = !this.ok[m]; // an entry that cannot work here is not shown
+      b.disabled = !!this.session && this.mode !== m;
+      const l = b.querySelector(".lbl") || b;
+      l.textContent = t(this.mode === m ? "kit.xr.leave" : "kit.xr." + m);
+    }
+    if (p.headset) p.headset.hidden = !this.checked || !!(this.ok.ar || this.ok.vr); // no headset here: the QR code
+  }
+  // arriving from another lab's switcher: one tap to go back into the headset (a session needs a user gesture)
+  offer(mode) {
+    const t = this.o.kit.t;
+    try {
+      history.replaceState(null, "", location.pathname + location.search.replace(/[?&]xr=(ar|vr)\b/, "").replace(/^&/, "?") + location.hash);
+    } catch (e) {
+      /* ignore */
+    }
+    const d = document.createElement("div");
+    d.className = "kit-xr-offer";
+    d.style.cssText = "position:fixed;inset:0;z-index:1000;display:grid;place-items:center;background:color-mix(in srgb, var(--bg) 82%, transparent)";
+    d.innerHTML = `<div style="display:grid;gap:16px;justify-items:center;padding:28px;background:var(--surface);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink)">
+      <button class="btn primary" type="button" style="font-size:26px;padding:24px 44px"></button>
+      <button class="btn" type="button"></button></div>`;
+    const [go, stay] = d.querySelectorAll("button");
+    go.textContent = t("kit.xr." + mode);
+    stay.textContent = t("kit.xr.stay");
+    go.addEventListener("click", () => {
+      d.remove();
+      this.start(mode);
+    });
+    stay.addEventListener("click", () => d.remove());
+    document.body.appendChild(d);
+    go.focus();
+  }
+  async start(mode) {
+    if (this.session) {
+      this.session.end();
+      return;
+    }
+    const o = this.o, r = this.renderer;
+    if (o.beforeStart) o.beforeStart(mode); // still inside the tap: e.g. unlock audio
+    try {
+      r.xr.setReferenceSpaceType("local-floor");
+      const sess = await navigator.xr.requestSession("immersive-" + mode, { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking"] });
+      this.session = sess;
+      this.mode = mode;
+      this.placed = false;
+      sess.addEventListener("end", () => {
+        this.session = null;
+        this.mode = null;
+        if (!this.ownSources) this.SRC.forEach((s) => (s.eng = null));
+        if (o.win) o.win.reset();
+        this.menu.reset();
+        this.rays.forEach((x) => (x.visible = false));
+        document.body.classList.remove("inxr");
+        if (o.end) o.end();
+        this.syncButtons();
+      });
+      await startSession(r, sess); // renderer.js: setSession and fixed foveation
+      document.body.classList.add("inxr");
+      if (o.start) o.start(mode);
+      const C = (o.palette || (o.win && o.win.o.palette))().C;
+      for (const x of this.rays) x.material.color.set(C.ink);
+      this.jointMat.color.set(C.ink);
+      if (o.win) o.win.visible = true;
+      this.syncButtons();
+    } catch (err) {
+      this.session = null;
+      this.mode = null;
+      this.syncButtons();
+      const msg = o.kit.t("kit.xr.fail", { msg: err.message });
+      if (o.page && o.page.note) o.page.note.textContent = msg;
+      else if (o.kit.toast) o.kit.toast(msg);
+    }
+  }
+}

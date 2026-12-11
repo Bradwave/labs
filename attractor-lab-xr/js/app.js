@@ -3,10 +3,9 @@
 // ingressi WebXR (mani e controller), pannello flottante e interazione da schermo.
 /* global THREE, IFS3D */
 import * as XRW from "../../kit/xr/window.js";
-import { XRMenu } from "../../kit/xr/menu.js";
-import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
-import { HandJoints } from "../../kit/xr/hands.js";
-import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
+import { XRApp } from "../../kit/xr/app.js";
+import { GrabController } from "../../kit/xr/grab.js";
+import { rendererOptions } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, onLang, onTheme, isDark, toast, fmtNum, store } = kit;
@@ -89,7 +88,8 @@ export function startApp(kit) {
   // ---------- THREE.js ----------
   const view = $("view");
   const renderer = new THREE.WebGLRenderer(rendererOptions({ canvas: $("cv"), antialias: true, alpha: true }));
-  let xrSession = null; // dichiarata qui: updateReadout e syncDom la leggono già all'avvio
+  let xr = null; // kit/xr/app.js (dopo la finestra): sorgenti, sessione, menu del palmo
+  const buzz = (s, k, ms) => xr && xr.buzz(s, k, ms);
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
   renderer.xr.enabled = true;
 
@@ -887,355 +887,82 @@ export function startApp(kit) {
   const panel = win.group;
   scene.add(panel);
 
-  // ---------- sorgenti WebXR: mani e controller ----------
-  const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
-  const grips = [renderer.xr.getControllerGrip(0), renderer.xr.getControllerGrip(1)];
-  const hands = [renderer.xr.getHand(0), renderer.xr.getHand(1)];
-  const GP = { TRIG: 0, GRIP: 1 };
-  const SRC = [0, 1].map((i) => ({
-    i,
-    kind: null,
-    gp: null,
-    handed: null,
-    active: false,
-    pos: new THREE.Vector3(),
-    tip: new THREE.Vector3(),
-    quat: new THREE.Quaternion(),
-    rayO: new THREE.Vector3(),
-    rayD: new THREE.Vector3(),
-    pinch: false,
-    down: false,
-    prevDown: false,
-    eng: null,
-    tipZ: 1,
-  }));
-
-  const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1.2)]);
-  const rays = [0, 1].map(() => new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xf8e9fa, transparent: true, opacity: 0.55 })));
-  [0, 1].forEach((i) => {
-    scene.add(ctrls[i], grips[i], hands[i]);
-    ctrls[i].add(rays[i]);
-    rays[i].visible = false;
-    ctrls[i].addEventListener("connected", (e) => {
-      const s = SRC[i];
-      s.kind = e.data && e.data.hand ? "hand" : "controller";
-      s.gp = (e.data && e.data.gamepad) || null;
-      s.handed = (e.data && e.data.handedness) || null;
-    });
-    ctrls[i].addEventListener("disconnected", () => {
-      const s = SRC[i];
-      s.kind = null;
-      s.gp = null;
-      s.eng = null;
-      s.active = false;
-    });
-  });
-
-  const jointMat = new THREE.MeshBasicMaterial({ color: 0xf8e9fa }),
-    handJoints = hands.map((h) => new HandJoints(THREE, h, jointMat)), // kit/xr: un InstancedMesh per mano
-    _hf = new THREE.Vector3(), _hs = new THREE.Vector3(), _hu = new THREE.Vector3(), _hm = new THREE.Matrix4();
-  function readSource(s) {
-    s.active = false;
-    s.prevDown = s.down;
-    s.down = false;
-    if (s.kind === "hand") {
-      const J = hands[s.i].joints || {};
-      const th = J["thumb-tip"],
-        ix = J["index-finger-tip"];
-      if (!th || !ix || !th.visible || !ix.visible) return;
-      handJoints[s.i].update();
-      s.pinch = pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
-      s.tip.copy(ix.position);
-      s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
-      const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
-      if (wr && mm && im && pm && wr.visible && mm.visible && im.visible && pm.visible) {
-        _hf.copy(mm.position).sub(wr.position).normalize();
-        _hs.copy(im.position).sub(pm.position); _hs.addScaledVector(_hf, -_hs.dot(_hf)).normalize();
-        _hu.crossVectors(_hf, _hs); s.quat.setFromRotationMatrix(_hm.makeBasis(_hs, _hu, _hf));
-      }
-      s.down = s.pinch;
-      s.active = true;
-    } else if (s.kind === "controller" && s.gp) {
-      const b = s.gp.buttons || [];
-      const trig = !!(b[GP.TRIG] && b[GP.TRIG].pressed);
-      const grip = !!(b[GP.GRIP] && b[GP.GRIP].pressed);
-      grips[s.i].getWorldPosition(s.pos);
-      grips[s.i].getWorldQuaternion(s.quat);
-      ctrls[s.i].getWorldPosition(s.rayO);
-      s.rayD.set(0, 0, -1).transformDirection(ctrls[s.i].matrixWorld);
-      s.tip.copy(s.rayO).addScaledVector(s.rayD, 0.03);
-      s.down = trig || grip;
-      s.active = grips[s.i].visible !== false;
-    }
-  }
-
-  function buzz(s, k, ms) {
-    const gp = s.gp;
-    if (!gp || s.kind !== "controller") return;
-    try {
-      const a = gp.hapticActuators && gp.hapticActuators[0];
-      if (a && a.pulse) a.pulse(k, ms);
-    } catch (e) {
-      /* non supportata */
-    }
-  }
-
-  // Tre GrabController: scena intera (cubo-base), scatole-mappa, e pannello flottante (barra gialla sotto)
-  const stageGrab = new GrabController(THREE, {});
+  // ---------- XR: sorgenti, sessione, menu del palmo, ordine dell'input (kit/xr/app.js) ----------
+  // le scatole-mappa si afferrano con un GrabController del laboratorio (sposta con una mano, scala con due)
   const mapGrab = new GrabController(THREE, {});
-  const panelGrab = new GrabController(THREE, {});
-  const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
-  const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), mapSrc = grabSrc("m");
-  const pickStage = () => stage, pickPanel = () => panel;
-  let mapPick = null;
+  let mapSrc = null, mapPick = null;
   const pickMap = () => mapPick;
   const _wpos = new THREE.Vector3();
-  const nearPanelBar = (p) => win.nearBar(p); // zona generosa attorno alla barra di presa della finestra
-
   function nearestGrabbable(worldPos) {
-    // La barra del pannello ha priorità quando la mano è proprio lì
-    if (nearPanelBar(worldPos)) return { kind: "panel" };
     const reach = 0.08 + 0.16 * stage.scale.x;
-    let best = null,
-      bd = reach;
-    // Controlla prima il cubo-base
+    let best = null, bd = reach;
+    // prima il cubo-base, poi i centri delle scatole-mappa visibili
     baseBox.getWorldPosition(_wpos);
     const db = _wpos.distanceTo(worldPos);
-    if (db < bd) {
-      bd = db;
-      best = { kind: "base" };
-    }
-    // Poi controlla i centri delle scatole-mappa visibili
+    if (db < bd) { bd = db; best = "base"; }
     if (S.showBoxes) {
       for (let i = 0; i < S.maps.length; i++) {
         mapPool[i].g.getWorldPosition(_wpos);
         const dm = _wpos.distanceTo(worldPos);
-        if (dm < bd) {
-          bd = dm;
-          best = { kind: "map", idx: i };
-        }
+        if (dm < bd) { bd = dm; best = "map:" + i; }
       }
     }
     return best;
   }
-
-  // ---------- menu del palmo e mappa dei tasti (kit/xr/menu.js) ----------
-  // Palmo sinistro in su (o B/Y tenuto): Avvia, Azzera (Annulla per 5 s), Finestra, Centra, Laboratori, Esci.
-  // A/X = Avvia, B/Y = Azzera, levetta ↕ = il parametro principale, ↔ = esempio precedente/successivo.
-  const menu = new XRMenu(THREE, {
-    palette: win.o.palette, icon: win.o.icon, t: win.o.t, sound: win.o.sound, buzz: win.o.buzz,
-    sources: SRC, hands, window: win,
-    focal: { label: () => t(S.playing ? "x.pause" : "x.play"), icon: () => (S.playing ? "pause" : "play"), run: () => { ACT.play(); return S.playing ? "on" : "off"; } },
-    reset: () => { ACT.clear(); return null; },
-    recentre: () => { placeFromHead(); win.visible = true; },
-    end: () => xrSession && xrSession.end(),
-    preset: (d) => cyclePreset(d),
+  // il palco davanti a chi guarda (0,85 m); la finestra la mette il kit (a sinistra)
+  function placeStage(f) {
+    stage.rotation.set(0, f.th, 0);
+    stage.position.copy(f.pos).addScaledVector(f.d, 0.85); stage.position.y = f.hy - 0.15;
+  }
+  xr = new XRApp(THREE, {
+    renderer, scene, camera, kit: { t, sound, icon: kit.icon, showQR: kit.showQR, toast },
+    page: { ar: $("arBtn"), vr: $("vrBtn"), headset: $("headsetBtn") },
+    share: () => shareUrl(),
+    win, stage, here: "attractor-lab-xr",
+    // Menu del palmo: Avvia, Azzera (Annulla per 5 s), Finestra, Centra, Laboratori, Esci.
+    // A/X = Avvia, B/Y = Azzera, levetta ↔ = esempio precedente/successivo.
+    menu: {
+      focal: { label: () => t(S.playing ? "x.pause" : "x.play"), icon: () => (S.playing ? "pause" : "play"), run: () => { ACT.play(); return S.playing ? "on" : "off"; } },
+      reset: () => { ACT.clear(); return null; },
+      preset: (d) => cyclePreset(d),
+    },
+    place: placeStage,
+    start: (mode) => { ui.xr = "immersive-" + mode; applyPalette("dark"); },
+    end: () => {
+      ui.xr = null; applyPalette(isDark() ? "dark" : "light");
+      stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.1, -0.8); camPlace(); resize(); syncDom();
+    },
+    grab: (s) => {
+      const id = nearestGrabbable(s.pos);
+      if (id && id.startsWith("map:")) S.sel = parseInt(id.slice(4), 10);
+      return id;
+    },
+    shares: (e) => e === "base" || e === "panel" || e.startsWith("map:"), // la seconda mano scala ciò che l'altra tiene
+    release: (s) => s.eng === "sl",
+    near: (p) => nearestGrabbable(p),
+    after: (near, dt) => {
+      baseBox.scale.setScalar(near.base || SRC.some((s) => s.eng === "base") ? 1.28 : 1);
+      // presa su una scatola-mappa (se attiva): anche la seconda mano sulla stessa scatola (scala)
+      if (!mapSrc) mapSrc = SRC.map((s) => ({ id: "m" + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
+      const mapHolder = SRC.find((s) => s.eng && s.eng.startsWith("map:"));
+      const mapIdx = mapHolder ? parseInt(mapHolder.eng.split(":")[1], 10) : -1;
+      for (let k = 0; k < SRC.length; k++) { mapSrc[k].active = SRC[k].active; mapSrc[k].pinching = mapIdx >= 0 && SRC[k].eng === mapHolder.eng; }
+      mapPick = mapIdx >= 0 ? mapPool[mapIdx].g : null;
+      mapGrab.update(mapSrc, dt, pickMap);
+      if (mapIdx >= 0 && mapGrab.target === mapPool[mapIdx].g) {
+        const g = mapPool[mapIdx].g, m = S.maps[mapIdx];
+        m.x = clamp(g.position.x, -0.6, 0.6); m.y = clamp(g.position.y, -0.6, 0.6); m.z = clamp(g.position.z, -0.6, 0.6);
+        const e = new THREE.Euler().setFromQuaternion(g.quaternion, "YXZ");
+        m.rx = e.x; m.ry = e.y; m.rz = e.z;
+        const sc = clamp(Math.abs(g.scale.x), 0.05, 1.1);
+        m.sx = sc; m.sy = sc; m.sz = sc;
+        mapsChanged(false);
+      }
+    },
   });
-  scene.add(menu.group);
-  const headPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-  function head() {
-    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
-    xc.getWorldPosition(headPose.pos); xc.getWorldQuaternion(headPose.quat);
-    return headPose;
-  }
-  function xrInput(now, dt) {
-    if (!ui.placed) placeFromHead();
-    SRC.forEach(readSource);
-    menu.update(now, dt, head());
-    win.hover = null;
-    let nearBase = false;
-    let nearBar = false;
-
-    for (const s of SRC) {
-      rays[s.i].visible = s.active && s.kind === "controller";
-      if (!s.active) {
-        win.release(s);
-        s.eng = null;
-        continue;
-      }
-      // Interazione con la finestra flottante (kit/xr/window.js: raggio, dito, pizzico, cursori, suoni)
-      // il menu prima della finestra: un raggio o un dito sul menu non tocca altro
-      const mr = menu.handle(s, now);
-      if (mr) { if (s.kind === "controller") rays[s.i].scale.z = Math.max(0.05, mr.hit.d / 1.2); if (!s.down && s.eng === "ui") s.eng = null; continue; }
-      const r = win.handle(s);
-      if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
-      if (r.busy) continue;
-      const hit = r.hit,
-        it = r.it,
-        rising = r.rising;
-
-      // Afferrare la barra del pannello, il cubo-base o una scatola-mappa
-      if (rising && !s.eng) {
-        const g = nearestGrabbable(s.pos);
-        if (g) {
-          if (g.kind === "panel") {
-            s.eng = "panel";
-            buzz(s, 0.45, 35);
-          } else if (g.kind === "base") {
-            s.eng = "base";
-            buzz(s, 0.5, 35);
-          } else if (g.kind === "map") {
-            s.eng = "map:" + g.idx;
-            S.sel = g.idx;
-            buzz(s, 0.5, 35);
-          }
-        } else if (hit && !it && win.inHead(hit)) {
-          // Anche afferrare l'intestazione in alto sulla finestra permette di spostarla
-          s.eng = "panel";
-          buzz(s, 0.45, 35);
-        } else {
-          // Seconda mano che pinza ovunque scala ciò che l'altra mano sta tenendo
-          const other = SRC.find((o) => o !== s && o.eng && (o.eng === "base" || o.eng === "panel" || o.eng.startsWith("map:")));
-          if (other) s.eng = other.eng;
-        }
-      }
-      if (!s.down && s.eng !== "sl") s.eng = null;
-      if (s.eng === "base") nearBase = true;
-      if (s.eng === "panel") nearBar = true;
-      if (!s.eng && !s.down) {
-        const g = nearestGrabbable(s.pos);
-        if (g && g.kind === "base") nearBase = true;
-        if (g && g.kind === "panel") nearBar = true;
-      }
-    }
-
-    // Aggiorna presa sullo stage
-    for (let k = 0; k < SRC.length; k++) { stageSrc[k].active = SRC[k].active; stageSrc[k].pinching = SRC[k].eng === "base"; }
-    stageGrab.update(stageSrc, dt, pickStage);
-    baseBox.scale.setScalar(nearBase ? 1.28 : 1);
-
-    // Aggiorna presa sul pannello flottante (sposta con 1 mano, scala con 2 mani)
-    for (let k = 0; k < SRC.length; k++) { panelSrc[k].active = SRC[k].active; panelSrc[k].pinching = SRC[k].eng === "panel"; }
-    panelGrab.update(panelSrc, dt, pickPanel);
-    win.setBarHot(nearBar);
-
-    // Aggiorna presa su una scatola-mappa (se attiva)
-    const mapHolder = SRC.find((s) => s.eng && s.eng.startsWith("map:"));
-    const mapIdx = mapHolder ? parseInt(mapHolder.eng.split(":")[1], 10) : -1;
-    for (let k = 0; k < SRC.length; k++) { mapSrc[k].active = SRC[k].active; mapSrc[k].pinching = mapIdx >= 0 && SRC[k].eng === mapHolder.eng; } // anche la seconda mano sulla stessa scatola (scala)
-    mapPick = mapIdx >= 0 ? mapPool[mapIdx].g : null;
-    mapGrab.update(mapSrc, dt, pickMap);
-
-    if (mapIdx >= 0 && mapGrab.target === mapPool[mapIdx].g) {
-      const g = mapPool[mapIdx].g;
-      const m = S.maps[mapIdx];
-      m.x = clamp(g.position.x, -0.6, 0.6);
-      m.y = clamp(g.position.y, -0.6, 0.6);
-      m.z = clamp(g.position.z, -0.6, 0.6);
-      const e = new THREE.Euler().setFromQuaternion(g.quaternion, "YXZ");
-      m.rx = e.x;
-      m.ry = e.y;
-      m.rz = e.z;
-      const sc = clamp(Math.abs(g.scale.x), 0.05, 1.1);
-      m.sx = sc;
-      m.sy = sc;
-      m.sz = sc;
-      mapsChanged(false);
-    }
-  }
-
-  // ---------- posizionamento davanti a chi guarda ----------
-  function placeFromHead() {
-    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
-    const hp = new THREE.Vector3(),
-      hq = new THREE.Quaternion();
-    xc.getWorldPosition(hp);
-    xc.getWorldQuaternion(hq);
-    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(hq);
-    d.y = 0;
-    if (d.lengthSq() < 1e-6) d.set(0, 0, -1);
-    d.normalize();
-    const th = Math.atan2(-d.x, -d.z),
-      hy = Math.max(1.0, hp.y);
-    stage.rotation.set(0, th, 0);
-    stage.position.copy(hp).addScaledVector(d, 0.85);
-    stage.position.y = hy - 0.15;
-    panel.rotation.set(-0.55, th, 0);
-    panel.scale.setScalar(1);
-    panel.position.copy(hp).addScaledVector(d, 0.52);
-    panel.position.y = Math.max(0.55, hy - 0.48);
-    ui.placed = true;
-    win.invalidate();
-  }
-
-  // ---------- sessioni WebXR ----------
-  const xrOk = {},
-    vrBtn = $("vrBtn"),
-    arBtn = $("arBtn"),
-    headsetBtn = $("headsetBtn");
-  let xrChecked = false;
-
-  // Solo i pulsanti che servono: AR e VR dove il browser li offre; altrimenti "Apri nel visore", che mostra il
-  // codice QR della pagina (è così che un insegnante porta il laboratorio dal computer al visore)
-  function syncXrButtons() {
-    for (const [m, b, key] of [
-      ["immersive-ar", arBtn, "ar"],
-      ["immersive-vr", vrBtn, "vr"],
-    ]) {
-      b.hidden = !xrOk[m];
-      b.disabled = !!xrSession && ui.xr !== m;
-      b.querySelector(".lbl").textContent = t(ui.xr === m ? "leave" : key);
-    }
-    headsetBtn.hidden = !xrChecked || !!(xrOk["immersive-ar"] || xrOk["immersive-vr"]);
-  }
-  headsetBtn.addEventListener("click", () => kit.showQR && kit.showQR(shareUrl()));
-  onLang(syncXrButtons);
-
-  (async function initXR() {
-    if (navigator.xr && navigator.xr.isSessionSupported) {
-      for (const m of ["immersive-ar", "immersive-vr"]) {
-        try {
-          xrOk[m] = await navigator.xr.isSessionSupported(m);
-        } catch (e) {
-          xrOk[m] = false;
-        }
-      }
-    }
-    xrChecked = true;
-    syncXrButtons();
-  })();
-
-  async function startXR(mode) {
-    if (xrSession) {
-      xrSession.end();
-      return;
-    }
-    try {
-      renderer.xr.setReferenceSpaceType("local-floor");
-      const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
-      xrSession = sess;
-      ui.xr = mode;
-      ui.placed = false;
-      sess.addEventListener("end", () => {
-        xrSession = null;
-        ui.xr = null;
-        SRC.forEach((s) => (s.eng = null));
-        win.reset(); menu.reset();
-        rays.forEach((r) => (r.visible = false));
-        document.body.classList.remove("inxr");
-        applyPalette(isDark() ? "dark" : "light");
-        syncXrButtons();
-        stage.rotation.set(0, 0, 0);
-        stage.scale.setScalar(S0);
-        stage.position.set(0, 1.1, -0.8);
-        camPlace();
-        resize();
-        syncDom();
-      });
-      await startSession(renderer, sess); // kit/xr: setSession e foveazione fissa (Quest): meno pixel ai bordi
-      document.body.classList.add("inxr");
-      applyPalette("dark");
-      win.visible = true;
-      syncXrButtons();
-    } catch (err) {
-      xrSession = null;
-      ui.xr = null;
-      syncXrButtons();
-      toast(t("xrfail", { msg: err.message }), { kind: "error" });
-    }
-  }
-  arBtn.addEventListener("click", () => startXR("immersive-ar"));
-  vrBtn.addEventListener("click", () => startXR("immersive-vr"));
+  const SRC = xr.SRC, menu = xr.menu, hands = xr.hands, ctrls = xr.ctrls, grips = xr.grips;
+  const xrInput = (now, dt) => xr.input(now, dt);
+  const placeFromHead = () => xr.place();
 
   // ---------- palette ----------
   function applyPalette(name) {
@@ -1571,7 +1298,7 @@ export function startApp(kit) {
   }
 
   function updateReadout() {
-    if (xrSession) return; // nel visore la pagina è nascosta: niente scritture nel DOM (si risincronizza all'uscita)
+    if (ui.xr) return; // nel visore la pagina è nascosta: niente scritture nel DOM (si risincronizza all'uscita)
     const rows = [];
     if (S.method === "chaos") rows.push([t("rd.pts"), ptCount.toLocaleString()]);
     else rows.push([t("rd.lvl"), `${levelActual} (${levelCount})`]);
@@ -1580,7 +1307,7 @@ export function startApp(kit) {
   }
 
   function syncDom(light) {
-    if (xrSession) return;
+    if (ui.xr) return;
     $("playLbl").textContent = t(S.playing ? "pause" : "play");
     $("playIcon").innerHTML = kit.icon(S.playing ? "pause" : "play");
     $("maxPtsR").value = S.maxPts;
@@ -1672,7 +1399,7 @@ export function startApp(kit) {
 
   onLang(() => {
     syncDom();
-    syncXrButtons();
+    xr.syncButtons();
     win.invalidate();
   });
   onTheme((dark) => {
@@ -1767,7 +1494,7 @@ export function startApp(kit) {
   resize();
   syncDom();
 
-  window.__app = { menu,
+  window.__app = { xr, menu,
     THREE,
     IFS3D,
     scene,
@@ -1782,8 +1509,8 @@ export function startApp(kit) {
     win, // la finestra flottante (kit/xr/window.js)
     panel,
     panelBar: win.bar,
-    panelGrab,
-    nearPanelBar,
+    panelGrab: xr.winGrab,
+    nearPanelBar: (p) => win.nearBar(p),
     items,
     ctrls,
     grips,

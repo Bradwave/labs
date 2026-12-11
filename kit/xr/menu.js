@@ -1,8 +1,8 @@
 // kit/xr/menu.js · the palm menu and the one input map of every XR lab (DESIGN.md §17)
 //
 // The menu card: Play/Pause (focal, or the lab's own focal action), Reset (turns into Undo for 5 s when the lab can
-// undo), Window (show/hide the kit window; the menu stays open), Recentre, Labs and Exit (both held 0.6 s, with a
-// ring filling). It opens above the left palm (palm towards the eyes and looked at for 0.3 s) or above a controller
+// undo), Window (show/hide the kit window; the menu stays open), Recentre, Labs (the list of XR labs: one press ends
+// the session and opens the chosen lab, which offers to enter AR or VR again) and Exit (held 0.6 s, a frame filling). It opens above the left palm (palm towards the eyes and looked at for 0.3 s) or above a controller
 // while B/Y is held, and it cannot get stuck: it closes when the palm turns away (0.15 s, with hysteresis), when the
 // hand leaves tracking (0.3 s), when it pinches or grabs, after an action, on ✕, and for a controller on B/Y again.
 //
@@ -124,7 +124,23 @@ const MORE_ICONS = {
   exit: '<path d="M14 4H4v16h10"/><path d="M10 12h11M17 8l4 4-4 4"/>',
   undo: '<path d="M20 4v6h-6"/><path d="M19 10a8 8 0 1 0-2 6"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+  grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>',
+  back: '<path d="M20 12H4M10 6l-6 6 6 6"/>',
 };
+// the list of XR labs: a wider card, 4 tiles across, the lab's own colours (opts.labs, from kit/xr/labs.js)
+export const LW = 900;
+const LL = { pad: 20, gap: 14, headH: 88, th: 118, cols: 4 };
+const ltW = (LW - 2 * LL.pad - (LL.cols - 1) * LL.gap) / LL.cols;
+export function listLayout(labs) {
+  const items = [{ id: "back", x: LL.pad, y: 12, w: 64, h: 64 }, { id: "close", x: LW - LL.pad - 64, y: 12, w: 64, h: 64 }];
+  const tiles = [...labs.map((l) => ({ id: "go:" + l.slug, lab: l })), { id: "home", home: true }];
+  tiles.forEach((it, k) => {
+    const col = k % LL.cols, row = Math.floor(k / LL.cols);
+    items.push(Object.assign(it, { x: LL.pad + col * (ltW + LL.gap), y: LL.headH + row * (LL.th + LL.gap), w: ltW, h: LL.th }));
+  });
+  const rows = Math.ceil(tiles.length / LL.cols);
+  return { items, h: LL.headH + rows * (LL.th + LL.gap) - LL.gap + LL.pad };
+}
 const pfont = (n) => `700 ${n}px "Space Mono", monospace`;
 const val = (x) => (typeof x === "function" ? x() : x);
 export const UNDO_MS = 5000,
@@ -139,6 +155,8 @@ export class XRMenu {
   //          off), reset() → an undo function or null, window: the XRWindow (Window shows or hides it),
   //   recentre(), end(): ends the session, home: where Labs goes ("../"),
   //   param(v, dt): the stick ↕ (v −1…1), preset(dir): the stick ↔, buttons: { a: true, b: true } (false: the lab's own)
+  //   labs: the XR labs ([{ slug, name, bg, ink }], kit/xr/labs.js), here: this lab's slug, mode(): "ar" | "vr" (the
+  //   session to offer in the next lab), navigate(url) (default: location.href = url)
   //   gp: { A: 4, B: 5, SX: 2, SY: 3 } (xr-standard on Quest Touch; unverified on the Quest)
   // }
   constructor(THREE, opts) {
@@ -161,7 +179,7 @@ export class XRMenu {
       { id: "reset", box: box(1, 0) },
       { id: "window", box: box(2, 0) },
       { id: "recentre", box: box(0, 1) },
-      { id: "labs", box: box(1, 1), hold: true },
+      { id: "labs", box: box(1, 1) },
       { id: "exit", box: box(2, 1), hold: true },
       { id: "close", box: { x: CW - CL.pad - CL.x, y: 10, w: CL.x, h: CL.x } },
     ];
@@ -199,6 +217,24 @@ export class XRMenu {
     this.ring = new THREE.Mesh(rg, this.ringMat);
     this.ring.renderOrder = 3;
     this.ring.visible = false;
+    // the list of XR labs (page "labs"): a second, wider card in the same place
+    this.page = "menu";
+    const lay = listLayout(opts.labs || []);
+    this.lItems = lay.items;
+    this.LH = lay.h;
+    this.lCanvas = mk();
+    this.lCanvas.width = LW;
+    this.lCanvas.height = this.LH;
+    this.lTex = new THREE.CanvasTexture(this.lCanvas);
+    this.lTex.anisotropy = 4;
+    this.LMPP = 0.34 / LW; // 34 cm wide: tiles 7.4 × 4.5 cm
+    this.lMesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(LW * this.LMPP, this.LH * this.LMPP), new THREE.MeshBasicMaterial({ map: this.lTex }));
+    const lShadow = new THREE.Mesh(new THREE.PlaneBufferGeometry(LW * this.LMPP, this.LH * this.LMPP), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42 }));
+    lShadow.position.set(0.004, -0.004, -0.003);
+    this.list = new THREE.Group();
+    this.list.add(lShadow, this.lMesh);
+    this.list.visible = false;
+    this.card.add(this.list);
     this.group.add(this.card, this.ring);
 
     this._rc = new THREE.Raycaster();
@@ -216,6 +252,7 @@ export class XRMenu {
     this.isOpen = true;
     this.owner = s;
     this.card.visible = true;
+    this.setPage("menu");
     this.snap = true;
     this.sig = "";
     this.o.sound("open");
@@ -229,9 +266,27 @@ export class XRMenu {
     this.isOpen = false;
     this.owner = null;
     this.card.visible = false;
+    this.setPage("menu");
     this.hold = null;
     this.hover = null;
     this.o.sound("close");
+  }
+  setPage(p) {
+    this.page = p;
+    this.mesh.visible = p === "menu";
+    this.mesh.parent.children.forEach((m) => {
+      if (m !== this.list) m.visible = p === "menu";
+    });
+    this.list.visible = p === "labs";
+    this.hover = null;
+    this.hold = null;
+    this.sig = "";
+  }
+  // the page that a ray or a fingertip meets: its mesh, size in px and metres per px, items
+  cur() {
+    return this.page === "labs"
+      ? { mesh: this.lMesh, W: LW, H: this.LH, mpp: this.LMPP, items: this.lItems }
+      : { mesh: this.mesh, W: CW, H: CH, mpp: this.MPP, items: this.items };
   }
   // when the session ends
   reset() {
@@ -278,12 +333,24 @@ export class XRMenu {
     } else if (id === "recentre") {
       if (this.o.recentre) this.o.recentre();
       this.close(true);
-    } else if (id === "labs" || id === "exit") {
-      this.close(true);
-      const home = this.o.home || "../";
-      Promise.resolve(this.o.end ? this.o.end() : null).then(() => {
-        if (id === "labs" && typeof location !== "undefined") location.href = home;
-      });
+    } else if (id === "labs") {
+      this.setPage("labs");
+      cue = "page";
+    } else if (id === "back") {
+      this.setPage("menu");
+      cue = "page";
+    } else if (id.startsWith("go:") || id === "home" || id === "exit") {
+      const slug = id.startsWith("go:") ? id.slice(3) : null;
+      if (slug && slug === this.o.here) {
+        this.setPage("menu"); // this lab: nothing to switch to
+        cue = "tap";
+      } else {
+        this.close(true);
+        const mode = this.o.mode ? this.o.mode() : null;
+        const url = slug ? `../${slug}/${mode ? "?xr=" + mode : ""}` : id === "home" ? this.o.home || "../" : null;
+        const go = this.o.navigate || ((u) => typeof location !== "undefined" && (location.href = u));
+        Promise.resolve(this.o.end ? this.o.end() : null).then(() => url && go(url));
+      }
     } else if (id === "close") {
       this.close(true);
       cue = null;
@@ -443,10 +510,11 @@ export class XRMenu {
   // up does not press it (a controller that opened it does, with its ray).
   handle(s, now) {
     if (!this.isOpen || (s === this.owner && s.kind === "hand")) return null;
+    const P = this.cur();
     if (s.kind === "controller") {
       this._rc.set(s.rayO, s.rayD);
       this._rc.far = 3;
-      const h = this._rc.intersectObject(this.mesh)[0];
+      const h = this._rc.intersectObject(P.mesh)[0];
       if (!h || !h.uv) {
         if (this.hold && this.hold.s === s) this.hold = null;
         return null;
@@ -463,9 +531,9 @@ export class XRMenu {
       return { hit: { d: h.distance } };
     }
     if (s.kind === "hand" && s.tip && !s.pinch) {
-      const l = this.mesh.worldToLocal(this._v.copy(s.tip)),
-        w = (CW * this.MPP) / 2,
-        hh = (CH * this.MPP) / 2;
+      const l = P.mesh.worldToLocal(this._v.copy(s.tip)),
+        w = (P.W * P.mpp) / 2,
+        hh = (P.H * P.mpp) / 2;
       const inside = Math.abs(l.x) < w && Math.abs(l.y) < hh && l.z > -0.03 && l.z < 0.08;
       if (!inside) {
         if (this.hold && this.hold.s === s) this.hold = null;
@@ -485,9 +553,10 @@ export class XRMenu {
     return null;
   }
   itemAt(u, v) {
-    const px = u * CW,
-      py = (1 - v) * CH;
-    for (const it of this.items) if (px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h) return it;
+    const P = this.cur(),
+      px = u * P.W,
+      py = (1 - v) * P.H;
+    for (const it of P.items) if (px >= it.x && px <= it.x + it.w && py >= it.y && py <= it.y + it.h) return it;
     return null;
   }
 
@@ -496,12 +565,17 @@ export class XRMenu {
     if (!this.isOpen) return;
     const f = this.o.focal,
       w = this.o.window;
-    const s = [f ? val(f.label) + val(f.icon) : "", this.undoLeft(now), w ? w.visible : "", this.hover, this.hold ? this.hold.id + Math.round(this.hold.p * 20) : "",
+    const s = [this.page, f ? val(f.label) + val(f.icon) : "", this.undoLeft(now), w ? w.visible : "", this.hover, this.hold ? this.hold.id + Math.round(this.hold.p * 20) : "",
       this.o.palette().name, this.o.t("kit.xr.menu")].join("|");
     if (s === this.sig) return;
     this.sig = s;
-    this.draw(now);
-    this.tex.needsUpdate = true;
+    if (this.page === "labs") {
+      this.drawList();
+      this.lTex.needsUpdate = true;
+    } else {
+      this.draw(now);
+      this.tex.needsUpdate = true;
+    }
   }
   icon(name) {
     return MORE_ICONS[name] || this.o.icon(name);
@@ -532,11 +606,65 @@ export class XRMenu {
       reset: u ? { label: t("kit.xr.undo"), small: u + " s", ic: "undo", undo: true } : { label: t("kit.xr.reset"), ic: "reset" },
       window: { label: t("kit.xr.window"), ic: "window", on: wv, off: !this.o.window },
       recentre: { label: t("kit.xr.recentre"), ic: "target" },
-      labs: { label: t("kit.xr.labs"), small: t("kit.xr.hold"), ic: "home" },
+      labs: { label: t("kit.xr.labs"), small: "XR ▸", ic: "grid" },
       exit: { label: t("kit.xr.exit"), small: t("kit.xr.hold"), ic: "exit" },
       close: { ic: "close" },
     };
     for (const it of this.items) this.drawBtn(c, it, spec[it.id], C, card);
+  }
+  drawList() {
+    const c = this.lCanvas.getContext && this.lCanvas.getContext("2d");
+    if (!c) return;
+    const { C } = this.o.palette(),
+      t = this.o.t,
+      card = C.card || C.surface,
+      H = this.LH;
+    c.fillStyle = card;
+    c.fillRect(0, 0, LW, H);
+    c.strokeStyle = C.ink;
+    c.lineWidth = 6;
+    c.strokeRect(3, 3, LW - 6, H - 6);
+    c.textBaseline = "middle";
+    c.fillStyle = C.ink;
+    c.font = pfont(30);
+    c.textAlign = "left";
+    c.fillText(t("kit.xr.labsXR"), LL.pad + 84, 46);
+    for (const it of this.lItems) {
+      if (it.id === "back" || it.id === "close") {
+        this.drawBtn(c, it, { ic: it.id }, C, card);
+        continue;
+      }
+      const here = it.lab && it.lab.slug === this.o.here,
+        hov = this.hover === it.id,
+        bg = it.home ? card : it.lab.bg,
+        ink = it.home ? C.ink : it.lab.ink;
+      // the tile: the lab's own colours (light palette, as on the landing page), the hard ink shadow of the kit
+      c.fillStyle = C.ink;
+      c.fillRect(it.x + 6, it.y + 6, it.w, it.h);
+      c.fillStyle = bg;
+      c.fillRect(it.x, it.y, it.w, it.h);
+      c.strokeStyle = here ? C.tile2 : C.ink;
+      c.lineWidth = hov || here ? 8 : 4;
+      c.strokeRect(it.x + c.lineWidth / 2, it.y + c.lineWidth / 2, it.w - c.lineWidth, it.h - c.lineWidth);
+      c.fillStyle = ink;
+      c.textAlign = "center";
+      if (it.home) {
+        Slider.drawIcon(c, this.icon("home"), it.x + it.w / 2 - 18, it.y + 16, 36, ink);
+        c.font = pfont(21);
+        c.fillText(t("kit.xr.allLabs"), it.x + it.w / 2, it.y + 86, it.w - 16);
+        continue;
+      }
+      // the name without "Lab XR" / "XR" (every tile is an XR lab), one line, as large as fits
+      const name = it.lab.name.replace(/\s+(Lab\s+)?XR$/i, "");
+      let fs = 30;
+      c.font = pfont(fs);
+      while (fs > 18 && c.measureText(name).width > it.w - 20) c.font = pfont((fs -= 2));
+      c.fillText(name, it.x + it.w / 2, it.y + it.h / 2 - (here ? 12 : 0), it.w - 16);
+      if (here) {
+        c.font = '400 18px "Space Mono", monospace';
+        c.fillText(t("kit.xr.here"), it.x + it.w / 2, it.y + it.h - 20, it.w - 16);
+      }
+    }
   }
   drawBtn(c, it, o, C, card) {
     const hov = !o.off && this.hover === it.id,

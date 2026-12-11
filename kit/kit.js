@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.5.0";
+export const KIT_VERSION = "0.6.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -33,6 +33,9 @@ const KIT_STRINGS = {
     "kit.home": "Tutti i laboratori",
     "kit.xr.menu": "Menu", "kit.xr.play": "Avvia", "kit.xr.pause": "Pausa", "kit.xr.reset": "Azzera", "kit.xr.undo": "Annulla",
     "kit.xr.window": "Finestra", "kit.xr.recentre": "Centra", "kit.xr.labs": "Laboratori", "kit.xr.exit": "Esci", "kit.xr.hold": "tieni",
+    "kit.xr.labsXR": "Laboratori XR", "kit.xr.allLabs": "Tutti i lab", "kit.xr.here": "sei qui", "kit.xr.ar": "Entra in AR", "kit.xr.vr": "Entra in VR",
+    "kit.xr.leave": "Esci da XR", "kit.xr.headset": "Apri nel visore", "kit.xr.fail": "Non è stato possibile avviare la sessione: {msg}",
+    "kit.xr.resume": "Continua nel visore", "kit.xr.stay": "Resta sulla pagina",
     "kit.qr": "Mostra il QR",
     "kit.qrNote": "Inquadra il codice per aprire questa pagina così com'è adesso.",
     "kit.qrFail": "Non riesco a creare il QR di questo link",
@@ -63,6 +66,9 @@ const KIT_STRINGS = {
     "kit.home": "All labs",
     "kit.xr.menu": "Menu", "kit.xr.play": "Play", "kit.xr.pause": "Pause", "kit.xr.reset": "Reset", "kit.xr.undo": "Undo",
     "kit.xr.window": "Window", "kit.xr.recentre": "Recentre", "kit.xr.labs": "Labs", "kit.xr.exit": "Exit", "kit.xr.hold": "hold",
+    "kit.xr.labsXR": "XR labs", "kit.xr.allLabs": "All labs", "kit.xr.here": "you are here", "kit.xr.ar": "Enter AR", "kit.xr.vr": "Enter VR",
+    "kit.xr.leave": "Exit XR", "kit.xr.headset": "Open on a headset", "kit.xr.fail": "Could not start the session: {msg}",
+    "kit.xr.resume": "Continue in the headset", "kit.xr.stay": "Stay on the page",
     "kit.qr": "Show QR code",
     "kit.qrNote": "Scan the code to open this page as it is now.",
     "kit.qrFail": "Cannot make a QR code of this link",

@@ -434,7 +434,9 @@ test("window: the hide button hides it by ray + trigger or a fingertip crossing,
 });
 
 // ---------- kit/xr/menu.js ----------
-import { PalmGate, HoldButton, StickMap, XRMenu, UNDO_MS, HOLD_MS, CW, CH } from "../kit/xr/menu.js";
+import { PalmGate, HoldButton, StickMap, XRMenu, UNDO_MS, HOLD_MS, CW, CH, listLayout } from "../kit/xr/menu.js";
+import { arrivalMode } from "../kit/xr/app.js";
+import { XR_LABS } from "../kit/xr/labs.js";
 
 test("palm gate: opens after 0.3 s facing and looked at; the timer is capped; hysteresis; closes on away, busy and lost", () => {
   const up = { tracked: true, facing: 0.9, look: 0.9, busy: false };
@@ -651,4 +653,59 @@ test("menu: the stick moves the main parameter and flicks presets; not while the
   assert.deepEqual(log.preset, [1]);
   s.eng = "handle"; s.gp.axes[2] = 0; s.gp.axes[3] = -1; const n = log.param.length; menu.update(60, 0.02, head);
   assert.equal(log.param.length, n);
+});
+
+// ---------- the lab switcher (menu.js "labs" page) and the arrival hint (app.js) ----------
+const LABS = [{ slug: "a-xr", name: "A Lab XR", bg: "#fff", ink: "#000" }, { slug: "b-xr", name: "B XR", bg: "#eee", ink: "#111" }];
+const onPage = (menu, id) => {
+  const P = menu.cur(), it = P.items.find((i) => i.id === id);
+  menu.card.updateMatrixWorld(true);
+  return P.mesh.localToWorld(new THREE.Vector3(((it.x + it.w / 2) / P.W - 0.5) * P.W * P.mpp, (0.5 - (it.y + it.h / 2) / P.H) * P.H * P.mpp, 0));
+};
+
+test("labs list: generated from apps.json, every XR lab once, with its colours", () => {
+  assert.ok(XR_LABS.length >= 6);
+  assert.equal(new Set(XR_LABS.map((l) => l.slug)).size, XR_LABS.length);
+  for (const l of XR_LABS) assert.match(l.bg + l.ink, /^#[0-9a-fA-F]{6}#[0-9a-fA-F]{6}$/);
+  const lay = listLayout(XR_LABS);
+  assert.equal(lay.items.filter((i) => i.id.startsWith("go:")).length, XR_LABS.length);
+  assert.ok(lay.items.some((i) => i.id === "home") && lay.items.some((i) => i.id === "back"));
+});
+
+test("menu: Labs opens the list; a lab ends the session and opens it with ?xr=; this lab and Back stay", async () => {
+  const went = [];
+  let mode = "vr";
+  const { menu, log, srcs, head } = makeMenu({ labs: LABS, here: "a-xr", mode: () => mode, navigate: (u) => went.push(u) });
+  const s = srcs[1];
+  const click = (id, t) => { const p = onPage(menu, id); s.rayO.copy(p).add(new THREE.Vector3(0, 0, 0.4).applyQuaternion(menu.card.quaternion)); s.rayD.copy(p).sub(s.rayO).normalize(); s.prevDown = false; s.down = true; menu.handle(s, t); s.prevDown = true; s.down = false; menu.handle(s, t + 10); s.prevDown = false; };
+  menu.open(srcs[0]); menu.update(0, 0.016, head);
+  click("labs", 100);
+  assert.equal(menu.page, "labs");
+  assert.equal(menu.isOpen, true);
+  click("back", 200);
+  assert.equal(menu.page, "menu");
+  click("labs", 300);
+  click("go:a-xr", 400);
+  assert.equal(menu.isOpen, true, "this lab: nothing to switch to");
+  assert.equal(menu.page, "menu");
+  click("labs", 500);
+  click("go:b-xr", 600);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(menu.isOpen, false);
+  assert.equal(log.end, 1);
+  assert.deepEqual(went, ["../b-xr/?xr=vr"]);
+  mode = null;
+  menu.open(srcs[0]); menu.update(1000, 0.016, head);
+  click("labs", 1100); click("home", 1200);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(went[1], "../", "All labs: the landing page");
+  menu.open(srcs[0]);
+  assert.equal(menu.page, "menu", "the menu always opens on its first page");
+});
+
+test("arrival hint: ?xr=ar or ?xr=vr, nothing else", () => {
+  assert.equal(arrivalMode("?xr=vr"), "vr");
+  assert.equal(arrivalMode("?monitor=1&xr=ar"), "ar");
+  assert.equal(arrivalMode("?xr=xx"), null);
+  assert.equal(arrivalMode(""), null);
 });
