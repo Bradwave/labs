@@ -8,7 +8,7 @@ AR version (prototype, 2026-11-18) of the *Dynagraph* web app (`Bradwave/dynagra
 |---|---|
 | `js/expr.js` | copy of Composition Lab XR's parser (`compileFn(src, "x")` / `tryFn`; every function here uses `x`; no `eval` of user text). |
 | `js/dyna.js` | **pure** (global `Dyna`): axis views (`valToX`, `zoom`, `pan`, `setRange`, `ticks`), `chain` (x → f(x) → h(f(x))), `lines` (2→3 / 1→3 / both), `sampleXs`, `curve` (cartesian plots), `Trace`, link `toQuery`/`fromQuery`, colour palette. |
-| `js/app.js` | THREE scene, the description of its floating window (kit/xr/window.js: Sweep, Clear, Recentre on every tab; tabs Functions, Traces, Axes, More), hand/controller input, desktop camera and Shift+drag/wheel on axes, state and links. Test hook `window.__app`. |
+| `js/app.js` | THREE scene, the description of its floating window (kit/xr/window.js: Play, Clear, Recentre on every tab; tabs Functions, Traces, Axes, More), hand/controller input, desktop camera and Shift+drag/wheel on axes, state and links. Test hook `window.__app`. |
 | `../kit/xr/` | shared XR code (DESIGN.md §17): grab (stage and window), hand joints, renderer flags and foveation, the floating window (`window.js`). |
 | `js/main.js`, `js/strings.js`, `css/app.css`, `index.html` | kit setup, strings, page. |
 
@@ -18,4 +18,4 @@ Embodiment: the **hand's x is the input** (pinch or trigger/grip near the ball o
 
 Tests: `node tests/dyna.test.mjs`. Headless XR check: set `__app.SRC[i].kind = "hand"`, fake `__app.hands[i].joints` (`thumb-tip`, `index-finger-tip`, Object3D with `visible = true`) and call `__app.xrInput(now, dt)`.
 
-**Palm menu and buttons** (`kit/xr/menu.js` through the shell `kit/xr/app.js`, DESIGN.md §17; **unverified on the Quest**): left palm up towards the eyes for 0.3 s, or B/Y held, opens the menu: Sweep/Pause, Clear, Window (show or hide the window; the ✕ right of its grab bar hides it too), Recentre, Labs (the list of XR labs: a tile ends the session and opens that lab, which offers Enter AR/VR) and Exit (held). A/X = Sweep/Pause; B/Y tap = Clear (stops the sweep and clears the traces; no undo); stick ↕ = x of the shown inputs (0.6 of the input range per second); stick ↔ = nothing.
+**Palm menu and buttons** (`kit/xr/menu.js` through the shell `kit/xr/app.js`, DESIGN.md §17; **unverified on the Quest**): left palm up towards the eyes for 0.3 s, or B/Y held, opens the menu: Play/Pause, Clear, Window (show or hide the window; the ✕ right of its grab bar hides it too), Recentre, Labs (the list of XR labs: a tile ends the session and opens that lab, which offers Enter AR/VR) and Exit (held). A/X = Play/Pause; B/Y tap = Clear (stops the sweep and clears the traces; no undo); stick ↕ = x of the shown inputs (0.6 of the input range per second); stick ↔ = nothing.
