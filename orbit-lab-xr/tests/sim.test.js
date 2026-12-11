@@ -1,6 +1,7 @@
+// Orbit Lab XR · tests/sim.test.js
 // Test dello stato di simulazione: lancio, riavvolgimento, propulsori (clic breve / pressione lunga), livelli, missioni.
-const { CORE } = require('../core.js');
-const { Sim, MISSIONS } = require('../sim.js');
+const { CORE } = require('../js/core.js');
+const { Sim, MISSIONS } = require('../js/sim.js');
 let fail = 0;
 const t = (name, ok, info) => { if (!ok) fail++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (info ? '  ' + info : '')); };
 const run = (sim, seconds, dt = 1 / 60, t0 = 0) => { let now = t0; for (let i = 0; i < seconds / dt; i++) { now += dt * 1000; sim.update(dt, now); } return now; };
@@ -69,6 +70,16 @@ s = new Sim(); s.missionOpen(6); s.missionPick(1);
 t('missione 6: il livello sale a 2', s.S.level === 2);
 let now2 = run(s, 1); s.thrDown('pro', now2); s.thrUp('pro');
 t('missione 6: dopo un passo non è ancora risolta (serve scendere di velocità)', !s.missionCheck());
-t('tutte le missioni hanno setup, domanda, 3 opzioni e check', MISSIONS.every(m => m.setup && m.q && m.opts.length === 3 && typeof m.check === 'function'));
+t('tutte le missioni hanno setup, 3 opzioni, la risposta giusta e check', MISSIONS.every(m => m.setup && m.opts === 3 && m.correct >= 0 && m.correct < 3 && typeof m.check === 'function'));
+// i messaggi sono chiavi delle stringhe, non testo
+s = new Sim(); s.thrDown('pro', 0); t('messaggi: chiave e parametri', s.events[0].k === 'ev.thrFirst');
+// annulla un azzeramento: storia, fase e fantasmi tornano come prima
+s = new Sim(); s.S.v = 0.9; s.launchChanged(); s.launch(); run(s, 2);
+const snap = s.snapshot(), n0 = s.H.n, cur0 = s.S.cur, x0 = s.viewState().x;
+s.resetFlight(true);
+t('azzera: torna alla torre, un fantasma in più', s.S.phase === 'prep' && s.H.n === 1 && s.S.ghosts.length === 1);
+s.restore(snap);
+t('annulla: stessa storia, stesso cursore, stessa posizione, niente fantasma', s.S.phase === 'flying' && s.H.n === n0 && s.S.cur === cur0 && s.viewState().x === x0 && s.S.ghosts.length === 0);
+run(s, 1); t('annulla: la simulazione riprende', s.H.n > n0);
 console.log(fail ? fail + ' FALLITI' : 'tutti i test di sim superati');
 process.exit(fail ? 1 : 0);

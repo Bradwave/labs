@@ -1,3 +1,37 @@
-{ "name": "Orbit Lab XR", "short_name": "Orbit Lab XR", "description": "Orbit Lab in WebXR: fly from the cockpit (VR), watch from outside (AR)",
-  "start_url": "./index.html", "scope": "./", "display": "standalone", "background_color": "#0A1630", "theme_color": "#8CCBEB",
-  "icons": [ { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" } ] }
+{
+  "name": "Orbit Lab XR",
+  "short_name": "Orbit XR",
+  "description": "Orbit Lab in WebXR, for Meta Quest.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,37 +1,42 @@
-/* hud.js — quadro strumenti di Orbit Lab su canvas 2D (porta di readoutHTML, drawBars e drawCam di orbit-lab.html).
-   Serve alla plancia in VR, al pannello accanto al pianeta in AR e alla finestrella "Ship cam" nella vista dall'esterno.
-   Nessun THREE né DOM: riceve il contesto 2D e la palette. Global `Hud`. */
+/* Orbit Lab XR · hud.js
+   Quadro strumenti di Orbit Lab su canvas 2D (porta di readoutHTML, drawBars e drawCam di orbit-lab.html).
+   Serve alla plancia nella vista dalla nave, al quadro accanto al pianeta e alla finestrella "camera di bordo".
+   Nessun THREE né DOM: riceve il contesto 2D, la palette e L = { t, num, type } (stringhe del kit, numeri con la
+   virgola in italiano, nome del tipo di orbita). Global `Hud`. */
 (function (root) {
   'use strict';
 
   const Core = root.OrbitCore || (typeof require !== 'undefined' ? require('./core.js') : null);
-  const SimM = root.OrbitSim || (typeof require !== 'undefined' ? require('./sim.js') : null);
   const CORE = Core.CORE;
   const FONT = '"Space Mono", ui-monospace, Menlo, Consolas, monospace';
   const font = (px, bold) => (bold ? '700 ' : '400 ') + px + 'px ' + FONT;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const fmt = (v, d) => { d = d === undefined ? 3 : d; return !isFinite(v) ? '∞' : (Math.abs(v) < 5e-4 && d >= 3 ? '0' : v.toFixed(d)); };
+  const fmt0 = (v, d) => { d = d === undefined ? 3 : d; return !isFinite(v) ? '∞' : (Math.abs(v) < 5e-4 && d >= 3 ? '0' : v.toFixed(d)); };
+  // L di riserva (test in Node): inglese, punto decimale
+  const L0 = { t: (k, p) => k + (p ? ' ' + JSON.stringify(p) : ''), num: fmt0, type: I => I.type };
+  let fmt = fmt0;
 
   const orbitColor = (I, C) => I.crash ? C['c-crash'] : I.type === 'circle' ? C['c-circle'] : I.type === 'ellipse' ? C['c-ellipse'] : I.type === 'parabola' ? C['c-parab'] : I.type === 'hyperbola' ? C['c-hyper'] : C['c-crash'];
 
   // righe di lettura (stesse voci di readoutHTML) per l'orbita prevista Io e lo stato attuale I
-  function rows(sim, q, I) {
-    const Io = I, p = sim.planetInfo(), real = sim.feat('realUnits') && p.R;
+  function rows(sim, q, I, L) {
+    L = L || L0; fmt = L.num;
+    const t = L.t, Io = I, p = sim.planetInfo(), real = sim.feat('realUnits') && p.R;
     const out = [];
     if (!sim.feat('readFull')) {
-      out.push(['Closest', Io.crash ? 'the ground' : fmt(Io.rp - 1, 2) + ' R above']);
-      out.push(['Farthest', Io.ra === Infinity ? 'escapes' : fmt(Io.ra - 1, 2) + ' R above']);
+      out.push([t('ro.closest'), Io.crash ? t('ro.ground') : t('ro.above', { x: fmt(Io.rp - 1, 2) })]);
+      out.push([t('ro.farthest'), Io.ra === Infinity ? t('ro.escapes') : t('ro.above', { x: fmt(Io.ra - 1, 2) })]);
       return out;
     }
     const alt = I.r - 1;
-    out.push(['Altitude', fmt(alt, 3) + ' R' + (real ? ' · ' + Math.round(alt * p.R).toLocaleString('en') + ' km' : '')]);
-    out.push(['Speed', fmt(I.v, 3) + (real ? ' · ' + (I.v * p.v0).toFixed(2) + ' km/s' : '')]);
+    out.push([t('ro.alt'), fmt(alt, 3) + ' R' + (real ? ' · ' + fmt(Math.round(alt * p.R), 0) + ' km' : '')]);
+    out.push([t('ro.speed'), fmt(I.v, 3) + (real ? ' · ' + fmt(I.v * p.v0, 2) + ' km/s' : '')]);
     out.push(['e', fmt(Io.e, 3)]);
     out.push(['a', Io.a === Infinity ? '∞' : fmt(Io.a, 3) + ' R']);
-    out.push(['r_p', Io.crash ? fmt(Io.rp, 3) + ' (below ground)' : fmt(Io.rp, 3) + ' R']);
+    out.push(['r_p', Io.crash ? fmt(Io.rp, 3) + ' ' + t('ro.below') : fmt(Io.rp, 3) + ' R']);
     out.push(['r_a', Io.ra === Infinity ? '∞' : fmt(Io.ra, 3) + ' R']);
-    out.push(['T', Io.T === Infinity ? '∞' : fmt(Io.T, 2) + (real ? ' · ' + (Io.T * p.tau / 60).toFixed(1) + ' min' : '')]);
-    out.push(['Δv used', fmt(q.dv, 3)]);
+    out.push(['T', Io.T === Infinity ? '∞' : fmt(Io.T, 2) + (real ? ' · ' + fmt(Io.T * p.tau / 60, 1) + ' min' : '')]);
+    out.push([t('ro.dv'), fmt(q.dv, 3)]);
     return out;
   }
 
@@ -42,12 +47,13 @@
   }
 
   // barre dell'energia K (piena), U (a tratteggio), E (punteggiata) in [x, y, w, h]
-  function drawBars(c, x, y, w, h, q, sim, C) {
+  function drawBars(c, x, y, w, h, q, sim, C, L) {
+    L = L || L0;
     c.save(); c.translate(x, y);
     c.fillStyle = C.surface; c.fillRect(0, 0, w, h); c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(0, 0, w, h);
     const en = CORE.energy(q.x, q.y, q.vx, q.vy), Eu = 0.5, K = en.K / Eu, U = en.U / Eu, E = en.E / Eu;
     const top = 34, bot = h - 30, lo = -2.6, hi = 3.2, Y = v => top + (hi - clamp(v, lo, hi)) / (hi - lo) * (bot - top), y0 = Y(0);
-    c.font = font(17, true); c.fillStyle = C.muted; c.textBaseline = 'alphabetic'; c.fillText('E=0 escape', 8, y0 + 18);
+    c.font = font(17, true); c.fillStyle = C.muted; c.textBaseline = 'alphabetic'; c.fillText(L.t('ro.escLine'), 8, y0 + 18);
     const bw = Math.min(56, (w - 30) / 3.4), gx = (w - 3 * bw) / 4, xs = [gx, 2 * gx + bw, 3 * gx + 2 * bw];
     const bar = (i, v, kind) => {
       const bx = xs[i], yv = Y(v), ytop = Math.min(y0, yv), hh = Math.abs(yv - y0);
@@ -58,7 +64,7 @@
       c.strokeRect(bx, ytop, bw, hh); c.setLineDash([]);
       if (sim.feat('barNumbers')) { c.fillStyle = C.ink; c.textAlign = 'center'; c.font = font(16, true); c.fillText(fmt(v, 2), bx + bw / 2, v >= 0 ? ytop - 5 : ytop + hh + 16); c.textAlign = 'left'; }
     };
-    bar(0, K, 'K'); bar(1, U, 'U'); bar(2, E, 'E');
+    bar(0, K, 'K'); bar(1, U, 'U'); bar(2, E, 'E');   // K piena (--ek), U a tratteggio (--ep), E punteggiata (inchiostro)
     c.strokeStyle = C.ink; c.lineWidth = 3; c.beginPath(); c.moveTo(0, y0); c.lineTo(w, y0); c.stroke();
     c.fillStyle = C.ink; c.textAlign = 'center'; c.font = font(20, true); ['K', 'U', 'E'].forEach((s, i) => c.fillText(s, xs[i] + bw / 2, h - 8)); c.textAlign = 'left';
     if (sim.feat('work')) { c.fillStyle = C.thr; c.font = font(16, true); c.fillText('W_T=' + fmt(q.W / Eu, 2), 8, 22); }
@@ -66,7 +72,8 @@
   }
 
   // quadro completo: schede (tipo di orbita + letture) e barre. w x h in pixel.
-  function draw(c, w, h, F, sim, C) {
+  function draw(c, w, h, F, sim, C, L) {
+    L = L || L0; fmt = L.num;
     const q = F.q, Io = F.Io, I = F.I, S = sim.S;
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h);
     c.fillStyle = C.ink; c.fillRect(8, 8, w - 8, h - 8);
@@ -74,24 +81,26 @@
     c.strokeStyle = C.ink; c.lineWidth = 4; c.strokeRect(0, 0, w - 8, h - 8);
     const showBars = S.show.bars, lw = showBars ? w * 0.58 : w - 8;
     c.textBaseline = 'alphabetic';
-    c.font = font(34, true); c.fillStyle = orbitColor(Io, C); c.fillText(SimM.typeLabel(Io), 22, 52);
-    const rs = rows(sim, q, I);
+    c.font = font(34, true); c.fillStyle = orbitColor(Io, C); c.fillText(L.type(Io), 22, 52, lw - 36);
+    const rs = rows(sim, q, I, L);
     c.font = font(26, false);
     const rh = Math.min(38, (h - 100) / Math.max(rs.length, 1));
     rs.forEach((r, i) => {
       const y = 96 + i * rh;
       c.fillStyle = C.muted; c.font = font(24, false); c.fillText(r[0], 22, y);
-      c.fillStyle = C.ink; c.font = font(24, true); c.textAlign = 'right'; c.fillText(r[1], lw - 14, y); c.textAlign = 'left';
+      const lab = c.measureText(r[0]).width;   // il valore non passa mai sopra l'etichetta (in italiano sono più lunghe)
+      c.fillStyle = C.ink; c.font = font(24, true); c.textAlign = 'right'; c.fillText(r[1], lw - 14, y, Math.max(40, lw - 14 - 22 - lab - 14)); c.textAlign = 'left';
     });
-    if (showBars) drawBars(c, lw + 6, 18, w - lw - 32, h - 44, q, sim, C);
+    if (showBars) drawBars(c, lw + 6, 18, w - lw - 32, h - 44, q, sim, C, L);
     // stato: a terra / in attesa
-    if (S.crashed && F.atEnd) { c.fillStyle = C.accent; c.fillRect(22, h - 68, 360, 40); c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(22, h - 68, 360, 40); c.fillStyle = C.onaccent; c.font = font(22, true); c.fillText('Landed at t = ' + S.crashed.t.toFixed(2), 34, h - 40); }
+    if (S.crashed && F.atEnd) { c.fillStyle = C.accent; c.fillRect(22, h - 68, 360, 40); c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(22, h - 68, 360, 40); c.fillStyle = C.onaccent; c.font = font(22, true); c.fillText(L.t('ro.landed', { t: fmt(S.crashed.t, 2) }), 34, h - 40, 336); }
   }
 
   // ---------- Ship cam (finestrella 2D, porta di drawCam) ----------
   const CAB = [{ x: .2, y: .78, vx: 0, vy: 0, c: '#FF6A3D', s: 9 }, { x: .5, y: .84, vx: 0, vy: 0, c: '#FFC23D', s: 7 }, { x: .78, y: .8, vx: 0, vy: 0, c: '#6E3FE0', s: 8 }, { x: .62, y: .7, vx: 0, vy: 0, c: '#0F9A63', s: 6 }];
   const STARS = Array.from({ length: 70 }, (_, i) => { const a = Math.sin(i * 127.1) * 43758.5453, b = Math.sin(i * 311.7) * 43758.5453; return [a - Math.floor(a), b - Math.floor(b), .5 + ((i * 37) % 10) / 10]; });
-  function drawCam(c, w, h, F, dtReal, C) {
+  function drawCam(c, w, h, F, dtReal, C, L) {
+    L = L || L0;
     const q = F.q, I = F.I, cmd = F.cmd;
     c.setTransform(1, 0, 0, 1, 0, 0);
     const rho = Math.asin(Math.min(1, 1 / Math.max(I.r, 1))), dip = Math.PI / 2 - rho, beta = clamp(dip * .6, 0, 1.1);
@@ -120,12 +129,12 @@
       if (o.x < .05 || o.x > .95) { o.vx *= -1; o.x = clamp(o.x, .05, .95); }
       c.fillStyle = o.c; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.arc(o.x * w, o.y * h, o.s * 2.2, 0, Math.PI * 2); c.fill(); c.stroke();
     }
-    c.font = font(20, true); c.fillStyle = '#E8F1FF'; c.fillText('SHIP CAM · alt ' + fmt(I.r - 1, 2), 12, 26);
+    c.font = font(20, true); c.fillStyle = '#E8F1FF'; c.fillText(L.t('ro.cam', { x: L.num(I.r - 1, 2) }), 12, 26, w - 24);
     c.strokeStyle = C.ink; c.lineWidth = 6; c.strokeRect(0, 0, w, h);
   }
 
   // la cabina è ferma: gli oggetti non si muovono più (senza spinta derivano soltanto, sempre più piano)
   function camSettled() { return CAB.every(o => Math.abs(o.vx) < 2e-3 && Math.abs(o.vy) < 2e-3); }
-  const api = { rows: rows, draw: draw, drawBars: drawBars, drawCam: drawCam, camSettled: camSettled, orbitColor: orbitColor, fmt: fmt };
+  const api = { rows: rows, draw: draw, drawBars: drawBars, drawCam: drawCam, camSettled: camSettled, orbitColor: orbitColor };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Hud = api;
 })(typeof window !== 'undefined' ? window : globalThis);
