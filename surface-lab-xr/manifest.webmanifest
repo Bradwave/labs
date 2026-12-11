@@ -1,15 +1,37 @@
 {
   "name": "Surface Lab XR",
-  "short_name": "Surface Lab XR",
-  "description": "Esplora superfici e sezioni coniche in 3D con le mani (WebXR)",
-  "start_url": "./index.html",
+  "short_name": "Surface XR",
+  "description": "Quadric surfaces and conic sections in 3D, on desktop or Meta Quest.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#141a22",
-  "theme_color": "#141a22",
+  "background_color": "#8FD3C0",
+  "theme_color": "#8FD3C0",
   "icons": [
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

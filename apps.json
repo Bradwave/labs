@@ -636,11 +636,12 @@
     },
     {
       "slug": "surface-lab-xr",
+      "test": "node tests/run.mjs",
       "name": "Surface Lab XR",
       "kind": "xr",
       "subject": "mathematics",
       "port": 8113,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Superfici quadriche e sezioni coniche in 3D, sul computer o con Meta Quest.",
         "en": "Quadric surfaces and conic sections in 3D, on desktop or Meta Quest."

@@ -10,7 +10,7 @@ import { rendererOptions, startSession, setFoveation } from "../kit/xr/renderer.
 
 const require = createRequire(import.meta.url);
 const THREE = require("../attractor-lab-xr/js/three.min.js");
-const Old = require("../surface-lab-xr/grab.js"); // the copy the XR labs used (identical in all eight)
+const Old = require("./fixtures/grab-legacy.js"); // the copy the XR labs used before the kit (identical in all eight), frozen here
 
 // a repeatable generator
 function rng(seed) {

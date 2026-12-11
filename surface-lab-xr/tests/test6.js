@@ -1,5 +1,5 @@
-const Core = require('../core.js');
-const Thumbs = require('../thumbs.js');
+const Core = require('../js/core.js');
+const Thumbs = require('../js/thumbs.js');
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 

@@ -1,4 +1,4 @@
-const Core = require('../core.js'), S = require('../scene.js');
+const Core = require('../js/core.js'), S = require('../js/scene.js');
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const near = (a, b, t) => Math.abs(a - b) <= t;

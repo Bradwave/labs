@@ -1,0 +1,72 @@
+/* Surface Lab XR · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #8FD3C0;
+  --bgline: rgba(10, 42, 38, 0.13);
+  --surface: #F6FBF9;
+  --ink: #0A2A26;
+  --muted: color-mix(in srgb, #0A2A26 66%, #F6FBF9);
+  --accent: #D55E00;
+  --onaccent: #FFFFFF;
+  --tile2: #F0E442;
+  --gridline: color-mix(in srgb, #0A2A26 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #085E51;
+    --bgline: #A8F0E526;
+    --surface: #0D3A33;
+    --ink: #E8FBF5;
+    --muted: color-mix(in srgb, #E8FBF5 65%, #0D3A33);
+    --accent: #FF8A3D;
+    --onaccent: #06201C;
+    --tile2: #F0E442;
+    --gridline: color-mix(in srgb, #E8FBF5 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #085E51;
+  --bgline: #A8F0E526;
+  --surface: #0D3A33;
+  --ink: #E8FBF5;
+  --muted: color-mix(in srgb, #E8FBF5 65%, #0D3A33);
+  --accent: #FF8A3D;
+  --onaccent: #06201C;
+  --tile2: #F0E442;
+  --gridline: color-mix(in srgb, #E8FBF5 14%, transparent);
+}
+
+/* ---------- app-specific styles below ---------- */
+[hidden] { display: none !important; }
+/* XR suffix after the lab badge (as in the other XR labs) */
+.word .xr { width: auto; padding: 0 0.25em; margin-left: 6px; border: 2px solid var(--ink); background: var(--ink); color: var(--surface); font-size: 0.6em; height: 1.6em; align-self: flex-end; display: grid; place-items: center; }
+#cv { cursor: grab; touch-action: none; }
+#cv.held { cursor: grabbing; }
+body.inxr .top, body.inxr .layout { visibility: hidden; }
+
+/* la sezione piana: una scheda sopra la scena, in basso a destra (nel visore è la scheda accanto alla finestra) */
+.seccard { position: absolute; right: 10px; bottom: 10px; width: clamp(150px, 24%, 230px); border: 1.5px solid var(--ink); background: var(--surface); pointer-events: none; }
+.canvas-wrap .seccard canvas { position: static; inset: auto; display: block; width: 100%; height: auto; }
+@media (max-width: 540px) { .seccard { width: 34%; } }
+
+.plane-eq { font-weight: 700; font-size: 15px; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+.note.snap { min-height: 1.4em; margin-top: 0; color: var(--accent); }
+.btns { margin: 8px 0; }
+.tg + .tg { margin-top: 4px; }
+.nums { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; }
+.nums .num { flex-direction: column; align-items: flex-start; gap: 3px; }
+.nums .num input { width: 58px; }
+input.field, textarea.field { width: 100%; font-size: 14px; }
+textarea.field { resize: vertical; margin-top: 6px; }
+.fl { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.fl > span { flex: none; min-width: 5.5ch; font-weight: 700; font-size: 12.5px; }
+.fl.short { margin-top: 0; }
+.fl.short input { width: 82px; }
+#improw > .field { margin-top: 8px; }
+.note.status[data-err="1"], #sc-msg[data-err="1"] { color: var(--err); }
+/* le superfici nella scena: un chip per superficie (colore, nome, visibile) */
+.chips .lg { gap: 7px; cursor: pointer; }
+.chips .lg .sw { width: 12px; height: 12px; border: 1.5px solid var(--ink); border-radius: 50%; flex: none; }
+.chips .lg.on { background: var(--ink); color: var(--surface); }
+.chips .lg .vis { margin-left: 2px; opacity: 0.85; }
+#parsliders .ctl + .ctl { margin-top: 2px; }

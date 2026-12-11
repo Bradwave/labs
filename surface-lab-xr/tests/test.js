@@ -1,6 +1,5 @@
-const THREE = require('three');
-const Core = require('../core.js');
-const Grab = require('../grab.js');
+const THREE = require('../js/three.min.js');
+const Core = require('../js/core.js');
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
@@ -65,9 +64,6 @@ ok(Core.polygonize(Core.compile('sqrt(x)+y=0').fn, { R: 2, N: 20 }).positions.ev
 t0 = Date.now(); m = Core.polygonize(Core.compile('x^2+y^2+z^2=1').fn, { R: 1.5, N: 80 });
 console.log('   sfera N=80:', m.triangles, 'tri', Date.now() - t0, 'ms');
 
-// ---- pinch hysteresis
-ok(Grab.pinchUpdate(false, 0.03) === false && Grab.pinchUpdate(false, 0.02) === true, 'pinch: attiva sotto 2.2 cm');
-ok(Grab.pinchUpdate(true, 0.03) === true && Grab.pinchUpdate(true, 0.04) === false, 'pinch: rilascio oltre 3.5 cm (isteresi)');
 
 
 console.log(fails ? '\n' + fails + ' TEST FALLITI' : '\nTUTTI I TEST OK');

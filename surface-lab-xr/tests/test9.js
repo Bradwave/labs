@@ -1,4 +1,4 @@
-const Core = require('../core.js'), PM = require('../probe.js');
+const Core = require('../js/core.js'), PM = require('../js/probe.js');
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };
 const near = (a, b, t) => Math.abs(a - b) <= t;
