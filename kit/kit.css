@@ -1601,24 +1601,18 @@ kbd {
   }
 }
 
-/* ---------- narrow: every tab keeps its label and drops its icon, so the row keeps its shape when you switch.
-   If the labels do not fit (kit.js sets .tight), icons come back and only the open tab is labelled ---------- */
+/* ---------- tab rows that do not fit (kit.js sets .tight, at any width): icons only, and the open tab keeps its label.
+   Icons never go away; on narrow screens the tabs only get tighter padding ---------- */
+.tabs.tight .tab .t {
+  display: none;
+}
+.tabs.tight .tab.on .t,
+.tabs.tight .tab[aria-selected="true"] .t {
+  display: inline;
+}
 @media (max-width: 540px) {
-  .tab:has(.t) .ki {
-    display: none;
-  }
   .tab {
     padding: 7px 10px;
-  }
-  .tabs.tight .tab .t {
-    display: none;
-  }
-  .tabs.tight .tab .ki {
-    display: inline-block;
-  }
-  .tabs.tight .tab.on .t,
-  .tabs.tight .tab[aria-selected="true"] .t {
-    display: inline;
   }
 }
 
