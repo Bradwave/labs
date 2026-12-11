@@ -147,26 +147,28 @@
     </div>
 
     <div class="tabpane card" id="pane-scenes" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="s.lessons">Lezioni</h3>
+      <p class="note" data-i18n="s.lessonsNote">Tocca una lezione per aprirla: superficie e piano già pronti. Annulla riporta la scena di prima.</p>
+      <ul class="sclist" id="sc-lessons"></ul>
+      <h3 class="grp" data-i18n="s.mine">Mie scene</h3>
       <div class="row btns">
-        <button class="btn primary" type="button" id="sc-save" data-ic="download"><span class="lbl" data-i18n="s.save">Salva</span></button>
-        <button class="btn" type="button" id="sc-new" data-ic="pencil"><span class="lbl" data-i18n="s.new">Nuova</span></button>
+        <button class="btn primary" type="button" id="sc-save"><span class="lbl" data-i18n="s.save">Salva questa scena</span></button>
+        <button class="btn" type="button" id="sc-new"><span class="lbl" data-i18n="s.new">Nuova scena</span></button>
       </div>
-      <h3 class="grp" data-i18n="s.list">Lezioni e mie scene</h3>
-      <label class="sel"><select id="sc-list" data-i18n-aria="s.list"></select></label>
-      <div class="row btns">
-        <button class="btn" type="button" id="sc-open" data-ic="folder"><span class="lbl" data-i18n="s.open">Apri</span></button>
-        <button class="btn" type="button" id="sc-del" data-ic="close"><span class="lbl" data-i18n="s.del">Elimina</span></button>
+      <ul class="sclist" id="sc-mine"></ul>
+      <p class="note" id="sc-empty" data-i18n="s.empty">Nessuna scena salvata. «Salva questa scena» conserva le superfici, il piano e la vista in questo browser.</p>
+      <button class="more" id="sc-moreBtn" type="button" aria-expanded="false" aria-controls="sc-more"><span class="mt" data-i18n="s.share">Condividi o sposta</span><span class="ms" data-i18n="s.shareWhat">codice della scena · comando per la Quest</span><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+      <div id="sc-more" hidden>
+        <p class="note" data-i18n="s.note">Le scene salvate restano in questo browser. Per portare la scena aperta su un altro dispositivo copia il codice e caricalo lì, oppure usa il link o il QR del menu ⚙.</p>
+        <textarea class="field" id="sc-code" rows="3" spellcheck="false" autocomplete="off" placeholder="s3d1.…" data-i18n-aria="s.code"></textarea>
+        <div class="row btns">
+          <button class="btn" type="button" id="sc-copy"><span class="lbl" data-i18n="s.copy">Copia codice</span></button>
+          <button class="btn" type="button" id="sc-load"><span class="lbl" data-i18n="s.load">Carica codice</span></button>
+          <button class="btn" type="button" id="sc-adb"><span class="lbl" data-i18n="s.adb">Comando Quest</span></button>
+        </div>
+        <textarea class="field" id="sc-url" rows="3" readonly hidden spellcheck="false"></textarea>
+        <p class="note" id="sc-msg" role="status"></p>
       </div>
-      <h3 class="grp" data-i18n="s.code">Codice della scena</h3>
-      <textarea class="field" id="sc-code" rows="3" spellcheck="false" autocomplete="off" placeholder="s3d1.…"></textarea>
-      <div class="row btns">
-        <button class="btn" type="button" id="sc-copy" data-ic="copy"><span class="lbl" data-i18n="s.copy">Copia codice</span></button>
-        <button class="btn" type="button" id="sc-load" data-ic="upload"><span class="lbl" data-i18n="s.load">Carica codice</span></button>
-        <button class="btn" type="button" id="sc-adb"><span class="lbl" data-i18n="s.adb">Comando Quest</span></button>
-      </div>
-      <textarea class="field" id="sc-url" rows="3" readonly hidden spellcheck="false"></textarea>
-      <p class="note" id="sc-msg" role="status"></p>
-      <p class="note" data-i18n="s.note">Le scene salvate restano in questo browser: per passarle a un altro dispositivo usa il codice, il link o il QR (menu ⚙). Le lezioni sono sempre disponibili.</p>
     </div>
   </aside>
 </main>

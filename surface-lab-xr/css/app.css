@@ -67,6 +67,27 @@ textarea.field { resize: vertical; margin-top: 6px; }
 /* le superfici nella scena: un chip per superficie (colore, nome, visibile) */
 .chips .lg { gap: 7px; cursor: pointer; }
 .chips .lg .sw { width: 12px; height: 12px; border: 1.5px solid var(--ink); border-radius: 50%; flex: none; }
-.chips .lg.on { background: var(--ink); color: var(--surface); }
+/* una scelta (radio), non un interruttore: la scelta è piena d'inchiostro e piatta (come un segmento attivo);
+   bordo tratteggiato e campione sbiadito solo per le superfici nascoste */
+.chips .lg, .chips .lg:not(.on) { border-style: solid; box-shadow: none; }
+.chips .lg:not(.on) :is(.sw, .vs, i) { opacity: 1; }
+.chips .lg.on { background: var(--ink); color: var(--surface); box-shadow: none; }
+.chips .lg.hid { border-style: dashed; }
+.chips .lg.hid :is(.sw, span:not(.vis)) { opacity: 0.45; }
 .chips .lg .vis { margin-left: 2px; opacity: 0.85; }
 #parsliders .ctl + .ctl { margin-top: 2px; }
+/* scheda Scene: lezioni e mie scene come elenchi (una riga = una scena, si apre con un tocco) */
+.sclist { list-style: none; margin: 4px 0 6px; padding: 0; border-top: 2px solid var(--ink); }
+.sclist li { display: flex; align-items: stretch; border-bottom: 1px dotted var(--gridline); }
+.sclist .scrow { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; min-height: 44px; padding: 8px 8px 8px 10px; border: 0; border-left: 4px solid transparent; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.sclist .scrow .nm { font-weight: 700; font-size: 13px; }
+.sclist .scrow .sub { font-size: 11.5px; color: var(--muted); }
+.sclist .scrow:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.sclist .scrow:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.sclist .scrow[aria-current="true"] { border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.sclist .scrow[aria-current="true"] .nm::after { content: attr(data-cur); margin-left: 8px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; color: var(--onaccent); background: var(--accent); }
+.sclist .scdel { flex: none; align-self: center; min-width: 44px; height: 36px; margin-left: 6px; padding: 0 8px; border: 2px solid var(--ink); background: var(--surface); color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; display: grid; place-items: center; }
+.sclist .scdel .ki { width: 16px; height: 16px; }
+.sclist .scdel.sure { background: var(--err); border-color: var(--err); color: #fff; }
+#sc-empty { margin-top: 2px; }
+#sc-more { margin-top: 4px; }
