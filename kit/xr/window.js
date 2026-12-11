@@ -759,7 +759,7 @@ export class XRWindow {
     s.area = null;
     s.eng = null;
   }
-  // one frame of a source dragging in an area: a controller while the trigger is down, a fingertip within 4 cm
+  // one frame of a source dragging in an area: a controller while the trigger is down, a fingertip within 4 cm of it
   areaFollow(s, ray) {
     const it = s.area;
     if (s.kind === "controller") {
@@ -768,9 +768,13 @@ export class XRWindow {
       return;
     }
     const l = this.local(s.tip);
-    if (s.pinch || l.z > 0.04) return this.areaEnd(s);
+    // a pinch, the finger 4 cm away from the window (in front or pushed through it), or 4 cm (60 px) off the area ends
+    // the drag: before, sliding off the plot or through the window left the hand dragging, deaf to every other button
+    if (s.pinch || Math.abs(l.z) > 0.04) return this.areaEnd(s);
     const px = (l.x / this.PM + 0.5) * W,
-      py = (0.5 - l.y / this.PMH) * H;
+      py = (0.5 - l.y / this.PMH) * H,
+      m = 60;
+    if (px < it.x - m || px > it.x + it.w + m || py < it.y - m || py > it.y + it.h + m) return this.areaEnd(s);
     it.onTouch(Math.min(it.x + it.w, Math.max(it.x, px)), Math.min(it.y + it.h, Math.max(it.y, py)), s);
   }
 

@@ -42,10 +42,28 @@
   </section>
 
   <aside class="panel">
-    <div class="card side">
-      <canvas id="sigcv" class="mini" role="img" data-i18n-aria="sig.canvas"></canvas>
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="spectrum" data-ic="chart"><span class="t" data-i18n="tab.spectrum">Spettro</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="signal" data-ic="waves"><span class="t" data-i18n="tab.signal">Segnale</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="input" data-ic="haptic"><span class="t" data-i18n="tab.input">Ingresso</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="view" data-ic="layers"><span class="t" data-i18n="tab.view">Vista</span></button>
+    </div>
+    <div class="tabpane card" id="pane-spectrum" role="tabpanel">
       <canvas id="gcv" class="plot" role="img" data-i18n-aria="g.canvas"></canvas>
       <div class="ctl"><label for="fR"><span data-i18n="p.f">Frequenza di avvolgimento f</span> <b id="fL"></b></label><input type="range" id="fR" min="0" max="6" step="0.01" value="0"></div>
+      <div class="meter"><span class="note" data-i18n="explored">Esplorato</span><div class="bar"><i id="expBar"></i></div><b id="expTxt"></b></div>
+    </div>
+    <div class="tabpane card" id="pane-signal" role="tabpanel" hidden>
+      <canvas id="sigcv" class="mini" role="img" data-i18n-aria="sig.canvas"></canvas>
+      <h3 class="grp" data-i18n="p.preset">Esempio</h3>
+      <div class="seg full x-presets" id="presetSeg" role="group" data-i18n-aria="p.preset">
+        <button type="button" data-v="one" class="on" data-i18n="preset.one">Una sinusoide</button>
+        <button type="button" data-v="two" data-i18n="preset.two">Due sinusoidi</button>
+        <button type="button" data-v="mean" data-i18n="preset.mean">Con valore medio</button>
+        <button type="button" data-v="noisy" data-i18n="preset.noisy">Nascosta nel rumore</button>
+      </div>
+    </div>
+    <div class="tabpane card" id="pane-input" role="tabpanel" hidden>
       <h3 class="grp" data-i18n="in.label">Ingresso</h3>
       <div class="seg full" id="inSeg" role="group" data-i18n-aria="in.label"><button type="button" data-v="direct" class="on" data-i18n="in.direct">Diretto</button><button type="button" data-v="wheel" data-i18n="in.wheel">Ruota</button><button type="button" data-v="radio" data-i18n="in.radio">Radio</button></div>
       <div class="row x-wheelctl" id="wheelCtl" hidden>
@@ -56,19 +74,14 @@
       <h3 class="grp" data-i18n="snd.label">Suono</h3>
       <div class="seg full" id="sndSeg" role="group" data-i18n-aria="snd.label"><button type="button" data-v="off" class="on" data-i18n="snd.off">Spento</button><button type="button" data-v="sum" data-i18n="snd.sum">Battimenti</button><button type="button" data-v="mixer" data-i18n="snd.mixer">Mixer</button><button type="button" data-v="probe" data-i18n="snd.probe">Sonda</button></div>
       <p class="note" id="sndNote"></p>
-      <h3 class="grp" data-i18n="p.preset">Esempio</h3>
-      <div class="seg full x-presets" id="presetSeg" role="group" data-i18n-aria="p.preset">
-        <button type="button" data-v="one" class="on" data-i18n="preset.one">Una sinusoide</button>
-        <button type="button" data-v="two" data-i18n="preset.two">Due sinusoidi</button>
-        <button type="button" data-v="mean" data-i18n="preset.mean">Con valore medio</button>
-        <button type="button" data-v="noisy" data-i18n="preset.noisy">Nascosta nel rumore</button>
-      </div>
+    </div>
+    <div class="tabpane card" id="pane-view" role="tabpanel" hidden>
       <h3 class="grp" data-i18n="g.show">Mostra</h3>
       <button class="tg" type="button" id="tgGhost" aria-pressed="false"><span class="txt"><span data-i18n="tg.ghost">Curva intera</span></span><span class="box"></span></button>
       <button class="tg" type="button" id="tgPlane" aria-pressed="true"><span class="txt"><span data-i18n="tg.plane">Piano di avvolgimento</span></span><span class="box"></span></button>
       <button class="tg" type="button" id="tgRing" aria-pressed="true"><span class="txt"><span data-i18n="tg.ring">Manopola</span></span><span class="box"></span></button>
-      <details class="x-adv" id="adv">
-        <summary data-i18n="adv.title">Avanzate</summary>
+      <div class="x-adv" id="adv">
+        <h3 class="grp" data-i18n="adv.title">Avanzate</h3>
         <p class="note" data-i18n="adv.note">Altri modi di vedere l'integrale.</p>
         <button class="tg" type="button" id="tgWalk" aria-pressed="false"><span class="txt"><span data-i18n="adv.walk">Cammino</span><small data-i18n="adv.walkHint">l'integrale parziale, passo dopo passo</small></span><span class="box"></span></button>
         <button class="tg" type="button" id="tgPhase" aria-pressed="false"><span class="txt"><span data-i18n="adv.phase">Traccia colorata dalla fase</span><small data-i18n="adv.phaseHint">tinta = arg c</small></span><span class="box"></span></button>
@@ -76,8 +89,7 @@
         <button class="tg" type="button" id="tgEpi" aria-pressed="false"><span class="txt"><span data-i18n="adv.epi">Epicicli</span><small data-i18n="adv.epiHint">la direzione inversa: i picchi ricostruiscono g(t)</small></span><span class="box"></span></button>
         <h3 class="grp" data-i18n="adv.plot">Grafico del segnale</h3>
         <div class="seg full" id="plotSeg" role="group" data-i18n-aria="adv.plot"><button type="button" data-v="signal" class="on" data-i18n="plot.signal">g(t)</button><button type="button" data-v="product" data-i18n="plot.product">Prodotto</button><button type="button" data-v="scatter" data-i18n="plot.scatter">Correlazione</button></div>
-      </details>
-      <div class="meter"><span class="note" data-i18n="explored">Esplorato</span><div class="bar"><i id="expBar"></i></div><b id="expTxt"></b></div>
+      </div>
     </div>
   </aside>
 </main>

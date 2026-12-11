@@ -41,12 +41,20 @@
   </section>
 
   <aside class="panel">
-    <div class="card side">
+    <!-- le schede della pagina sono le stesse della finestra nel visore (stessi id, icone ed etichette) -->
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="main" data-ic="sliders"><span class="t" data-i18n="p.preset">Esempio</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="more" data-ic="settings"><span class="t" data-i18n="x.more">Altro</span></button>
+    </div>
+    <div class="tabpane card" id="pane-main" role="tabpanel">
       <h3 class="grp" data-i18n="p.preset">Esempio</h3>
       <label class="sel"><select id="presetSel" data-i18n-aria="p.preset"></select></label>
       <p class="note q" id="question"></p>
       <h3 class="grp" data-i18n="p.param">Parametro</h3>
       <div class="sl"><input type="range" id="aIn" min="0.5" max="3" step="0.05"><output id="aOut"></output></div>
+    </div>
+    <div class="tabpane card" id="pane-more" role="tabpanel" hidden>
+      <p class="note" data-i18n="p.moreNote">Le opzioni avanzate.</p>
     </div>
   </aside>
 </main>
