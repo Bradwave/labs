@@ -5,10 +5,10 @@
 // scalarlo per comodità: la fisica resta nelle coordinate del palco, quindi la difficoltà non cambia.
 /* global THREE, Physics, Tracks, Input, XRPanel, Pointer */
 import * as XRW from "../../kit/xr/window.js";
-import { XRMenu } from "../../kit/xr/menu.js";
+import { XRApp } from "../../kit/xr/app.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
-import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
+import { rendererOptions } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, getLang, setLang, onLang, onTheme, isDark, store } = kit;
@@ -634,7 +634,7 @@ export function startApp(kit) {
     else if (k === "more") ui.more = !ui.more;
     else if (k === "close") ui.options = false;
     else if (k === "options") showTab("options", true);
-    else if (k === "exit") { if (xrSession) xrSession.end(); }
+    else if (k === "exit") { if (xr.session) xr.session.end(); }
     else if (k === "clearZones") { userZones.length = 0; selZone = null; ui.zoneMenu = null; syncZoneViews(); syncDom(); }
     else if (k === "size") scaleAboutStart(+v);
     else if (k === "homeStage") { stage.position.set(0, 0, 0); stage.quaternion.identity(); stage.scale.setScalar(1); }
@@ -799,29 +799,35 @@ export function startApp(kit) {
   // ---------- menu del palmo e tasto B/Y (kit/xr/menu.js) ----------
   // Palmo sinistro in su o B/Y tenuto: Piste (al posto di Avvia: qui non c'è nulla da avviare), Riprova, Finestra, Centra,
   // Laboratori, Esci. B/Y toccato = riprova (senza Annulla: si riprova di continuo). A/X e la levetta restano di Force.
-  const menu = new XRMenu(THREE, {
-    palette: win.o.palette, icon: win.o.icon, t: win.o.t, sound: win.o.sound, buzz: win.o.buzz,
-    sources: SRC, hands, window: win,
-    focal: { label: () => t("tab.tracks"), icon: "folder", run: () => { ui.galleryIdx = trackIdx; showTab("tracks"); return "page"; } },
-    reset: () => { retry(); if (ui.winGal) showTab("track"); return null; },
-    recentre: () => { doAction("homeStage"); placeWindow(); },
-    end: () => xrSession && xrSession.end(),
-    buttons: { a: false },
+  // La sessione, i pulsanti della pagina, il menu (con l'elenco dei laboratori XR) vengono da kit/xr/app.js; le sorgenti,
+  // i raggi, le mani e il fotogramma di ingressi restano di Force (lancio, elastico, zone, colpo).
+  const xr = new XRApp(THREE, {
+    renderer, scene, camera, kit: { t, sound, icon: kit.icon, showQR: kit.showQR, toast },
+    page: { vr: $("vrBtn"), ar: $("arBtn"), headset: $("headsetBtn"), note: $("xrnote") },
+    win, stage, here: "force-lab-xr", sources: SRC,
+    menu: {
+      focal: { label: () => t("tab.tracks"), icon: "folder", run: () => { ui.galleryIdx = trackIdx; showTab("tracks"); return "page"; } },
+      reset: () => { retry(); if (ui.winGal) showTab("track"); return null; },
+      recentre: () => { doAction("homeStage"); placeWindow(); },
+      buttons: { a: false },
+    },
+    place: () => placeWindow(), placeWindow: false, // la finestra a sinistra della partenza della pista, non della testa
+    start: (mode) => { ui.xr = "immersive-" + mode; win.tab = "track"; applyPalette(mode === "ar" ? "light" : "dark"); },
+    end: () => {
+      ui.xr = null; SRC.forEach(endEngagement); ui.zoneMenu = null; ui.winGal = null;
+      zoneP.mesh.visible = false; miniPivot.visible = false; SRC.forEach((s) => (s.down = s.prevDown = false));
+      applyPalette(isDark() ? "dark" : "light"); placeCamera(); resize();
+    },
   });
-  scene.add(menu.group);
-  const headPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-  function head() {
-    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
-    xc.getWorldPosition(headPose.pos); xc.getWorldQuaternion(headPose.quat);
-    return headPose;
-  }
+  const menu = xr.menu;
+  const head = () => xr.head();
   // un fotogramma di ingressi XR
   function xrInput(now, dt) {
     readSources();
     menu.update(now, dt, head());
     const ballW = toWorld(run.ball.p), sc = stageScale();
     let hoverHandle = null, nearBar = false;
-    if (!ui.placed) placeWindow();
+    if (!xr.placed) xr.place();
     win.hover = null;
     if (win.tab !== "tracks") ui.winGal = null;
     for (const s of SRC) {
@@ -1184,47 +1190,8 @@ export function startApp(kit) {
   $("retryBtn").onclick = () => retry();
   $("zoneBtn").onclick = () => addZone();
   $("delZoneBtn").onclick = () => selZone && deleteZone(selZone);
-  onLang(() => { rebuildVisual(); labels.forEach((l) => l.redraw()); zoneViews.forEach((v) => (v.sig = "")); syncDom(); });
+  onLang(() => { rebuildVisual(); labels.forEach((l) => l.redraw()); zoneViews.forEach((v) => (v.sig = "")); syncDom(); xr.syncButtons(); });
   onTheme((dark) => { if (!ui.xr) applyPalette(dark ? "dark" : "light"); });
-
-  // ---------- sessioni XR ----------
-  let xrSession = null;
-  const xrOk = {}, vrBtn = $("vrBtn"), arBtn = $("arBtn"), note = $("xrnote"), headsetBtn = $("headsetBtn");
-  let xrChecked = false;
-  function syncXrButtons() {
-    for (const [m, b, key] of [["immersive-vr", vrBtn, "vr"], ["immersive-ar", arBtn, "ar"]]) {
-      b.hidden = !xrOk[m]; // un ingresso che qui non può funzionare non si mostra
-      b.disabled = !!xrSession && ui.xr !== m;
-      b.querySelector(".lbl").textContent = t(ui.xr === m ? "leave" : key);
-    }
-    headsetBtn.hidden = !xrChecked || !!(xrOk["immersive-ar"] || xrOk["immersive-vr"]); // niente visore qui: il QR per aprire la pagina sul visore
-  }
-  headsetBtn.addEventListener("click", () => kit.showQR && kit.showQR(location.href));
-  (async function initXR() {
-    if (!navigator.xr || !navigator.xr.isSessionSupported) { xrChecked = true; syncXrButtons(); return; }
-    for (const m of ["immersive-vr", "immersive-ar"]) { try { xrOk[m] = await navigator.xr.isSessionSupported(m); } catch (e) { xrOk[m] = false; } }
-    xrChecked = true;
-    syncXrButtons();
-  })();
-  async function startXR(mode) {
-    if (xrSession) { xrSession.end(); return; }
-    try {
-      renderer.xr.setReferenceSpaceType("local-floor");
-      const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking"] });
-      xrSession = sess; ui.xr = mode; ui.placed = false; win.tab = "track";
-      sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach(endEngagement); ui.zoneMenu = null; ui.winGal = null;
-        zoneP.mesh.visible = false; miniPivot.visible = false; win.reset(); menu.reset(); SRC.forEach((s) => (s.down = s.prevDown = false));
-        document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons(); placeCamera(); resize();
-      });
-      await startSession(renderer, sess); // kit/xr: anche la foveazione fissa (Quest)
-      document.body.classList.add("inxr");
-      applyPalette(mode === "immersive-ar" ? "light" : "dark");
-      syncXrButtons();
-    } catch (err) { xrSession = null; ui.xr = null; syncXrButtons(); note.textContent = t("xrfail", { msg: err.message }); }
-  }
-  vrBtn.addEventListener("click", () => startXR("immersive-vr"));
-  arBtn.addEventListener("click", () => startXR("immersive-ar"));
 
   // ---------- monitor (?monitor=1): tasti e assi grezzi, palmo ----------
   function monitorLayout() {
@@ -1273,6 +1240,6 @@ export function startApp(kit) {
   placeCamera(); resize();
   applyPalette(isDark() ? "dark" : "light");
   loadTrack(trackIdx);
-  window.__app = { menu, THREE, scene, camera, renderer, stage, ball, get run() { return run; }, get track() { return track; }, get userZones() { return userZones; }, zoneViews, opt, ui, SRC, best,
+  window.__app = { xr, menu, THREE, scene, camera, renderer, stage, ball, get run() { return run; }, get track() { return track; }, get userZones() { return userZones; }, zoneViews, opt, ui, SRC, best,
     win, placeWindow, loadTrack, retry, addZone, deleteZone, dragHandle, handlePos, doAction, attachBand, clearBand, get band() { return band; }, xrInput, rayPanel, panels, grab, env, physics, applyPalette, readSources, ctrls, grips, hands, updateScene, placeXrPanels };
 }

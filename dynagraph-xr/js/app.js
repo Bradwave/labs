@@ -7,10 +7,8 @@
 // L'interazione lavora in coordinate del palco (stage.worldToLocal): spostare o scalare il palco non cambia il significato di x.
 /* global THREE, Expr, Dyna */
 import * as XRW from "../../kit/xr/window.js";
-import { XRMenu } from "../../kit/xr/menu.js";
-import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
-import { HandJoints } from "../../kit/xr/hands.js";
-import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
+import { XRApp } from "../../kit/xr/app.js";
+import { rendererOptions } from "../../kit/xr/renderer.js";
 
 export function startApp(kit) {
   const { t, onLang, onTheme, isDark, toast, fmtNum, parseNum, store } = kit;
@@ -41,7 +39,9 @@ export function startApp(kit) {
     d12: 4, d23: 4, playing: false, page: 0,
   };
   const fn = { f: (x) => x + 1, g: (x) => (x * x) / 2, h: (y) => Math.sin(y) };
-  const ui = { xr: null, placed: false };
+  const ui = { xr: null };
+  let xr = null; // kit/xr/app.js (dopo la finestra): sorgenti, sessione, menu del palmo
+  const buzz = (s, k, ms) => xr && xr.buzz(s, k, ms);
   const tr = { f: new Dyna.Trace(S.traceLen), g: new Dyna.Trace(S.traceLen) };
   const pageName = () => (isDark() ? "dark" : "light");
   const hexOf = (key, name) => Dyna.COLORS[S.col[key]][name || palName];
@@ -490,53 +490,7 @@ export function startApp(kit) {
   const panel = win.group;
   scene.add(panel);
 
-  // ---------- sorgenti XR: controller e mani ----------
-  const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
-  const grips = [renderer.xr.getControllerGrip(0), renderer.xr.getControllerGrip(1)];
-  const hands = [renderer.xr.getHand(0), renderer.xr.getHand(1)];
-  const GP = { TRIG: 0, GRIP: 1, STICKX: 2 }; // xr-standard dei Touch — DA VERIFICARE sulla Quest (?monitor=1)
-  const SRC = [0, 1].map((i) => ({ i, kind: null, gp: null, handed: null, active: false, pos: new THREE.Vector3(), tip: new THREE.Vector3(), quat: new THREE.Quaternion(),
-    rayO: new THREE.Vector3(), rayD: new THREE.Vector3(), pinch: false, down: false, prevDown: false, eng: null, off: 0, tipZ: 1, raw: "", stick: 0 }));
-  const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1.2)]);
-  const rays = [0, 1].map(() => new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xeef0f4, transparent: true, opacity: 0.5 })));
-  [0, 1].forEach((i) => {
-    scene.add(ctrls[i], grips[i], hands[i]); ctrls[i].add(rays[i]); rays[i].visible = false;
-    ctrls[i].addEventListener("connected", (e) => { const s = SRC[i]; s.kind = e.data && e.data.hand ? "hand" : "controller"; s.gp = (e.data && e.data.gamepad) || null; s.handed = (e.data && e.data.handedness) || null; });
-    ctrls[i].addEventListener("disconnected", () => { const s = SRC[i]; s.kind = null; s.gp = null; s.eng = null; s.active = false; });
-  });
-  const jointMat = new THREE.MeshBasicMaterial({ color: 0xeef0f4 });
-  const handJoints = hands.map((h) => new HandJoints(THREE, h, jointMat)); // kit/xr: un InstancedMesh per mano
-  const _hf = new THREE.Vector3(), _hs = new THREE.Vector3(), _hu = new THREE.Vector3(), _hm = new THREE.Matrix4();
-  function readSource(s) {
-    s.active = false; s.prevDown = s.down; s.down = false; s.stick = 0;
-    if (s.kind === "hand") {
-      const J = hands[s.i].joints || {};
-      const th = J["thumb-tip"], ix = J["index-finger-tip"];
-      if (!th || !ix || !th.visible || !ix.visible) return;
-      handJoints[s.i].update();
-      s.pinch = pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
-      s.tip.copy(ix.position); s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
-      const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
-      if (wr && mm && im && pm && wr.visible && mm.visible && im.visible && pm.visible) {
-        _hf.copy(mm.position).sub(wr.position).normalize();
-        _hs.copy(im.position).sub(pm.position); _hs.addScaledVector(_hf, -_hs.dot(_hf)).normalize();
-        _hu.crossVectors(_hf, _hs); s.quat.setFromRotationMatrix(_hm.makeBasis(_hs, _hu, _hf));
-      }
-      s.down = s.pinch; s.active = true; s.raw = "hand pinch=" + s.pinch;
-    } else if (s.kind === "controller" && s.gp) {
-      const b = s.gp.buttons || [], ax = s.gp.axes || [];
-      const trig = !!(b[GP.TRIG] && b[GP.TRIG].pressed), grip = !!(b[GP.GRIP] && b[GP.GRIP].pressed);
-      grips[s.i].getWorldPosition(s.pos); grips[s.i].getWorldQuaternion(s.quat);
-      ctrls[s.i].getWorldPosition(s.rayO); s.rayD.set(0, 0, -1).transformDirection(ctrls[s.i].matrixWorld);
-      s.tip.copy(s.rayO).addScaledVector(s.rayD, 0.03);
-      s.down = trig || grip; s.trig = trig; s.active = grips[s.i].visible !== false;
-      const sx_ = ax.length >= 3 ? ax[GP.STICKX] : 0; s.stick = Math.abs(sx_) > 0.18 ? sx_ : 0;
-      s.raw = `ctrl btn[${b.map((x, k) => (x.pressed ? k : "")).filter((x) => x !== "").join(",")}] stick=${s.stick.toFixed(2)}`;
-    }
-  }
-  function monLines() { return SRC.map((s) => `${s.handed || s.i}: ${s.kind ? s.raw || s.kind : "—"} ${s.eng || ""}`); }
-  function buzz(s, k, ms) { const gp = s.gp; if (!gp || s.kind !== "controller") return; try { const a = gp.hapticActuators && gp.hapticActuators[0]; if (a && a.pulse) a.pulse(k, ms); } catch (e) { /* non supportata */ } }
-
+  // ---------- XR: sorgenti, sessione, menu del palmo, ordine dell'input (kit/xr/app.js) ----------
   // bersagli afferrabili, in coordinate del palco → mondo: le maniglie d'ingresso (una sola se gli ingressi sono collegati) e la base
   const _l = new THREE.Vector3();
   const reach = () => 0.06 + 0.4 * stage.scale.x;
@@ -553,129 +507,42 @@ export function startApp(kit) {
   }
   const localOf = (w) => stage.worldToLocal(_l.copy(w));
   const valAtX = (X) => Dyna.xToVal(clamp(X, -R, R), S.view.in);
-  // prese: il palco (cubo-base) e la finestra (barra o intestazione); sorgenti persistenti, nessuna allocazione per fotogramma
-  const grab = new GrabController(THREE, {}), panelGrab = new GrabController(THREE, {});
-  const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
-  const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), pickStage = () => stage, pickPanel = () => panel;
-  let near = {};
-  // ---------- menu del palmo e mappa dei tasti (kit/xr/menu.js) ----------
-  // Palmo sinistro in su (o B/Y tenuto): Avvia, Azzera (Annulla per 5 s), Finestra, Centra, Laboratori, Esci.
-  // A/X = Avvia, B/Y = Azzera, levetta ↕ = il parametro principale, ↔ = esempio precedente/successivo.
-  const menu = new XRMenu(THREE, {
-    palette: win.o.palette, icon: win.o.icon, t: win.o.t, sound: win.o.sound, buzz: win.o.buzz,
-    sources: SRC, hands, window: win,
-    focal: { label: () => t(S.playing ? "pause" : "sweep"), icon: () => (S.playing ? "pause" : "play"), run: () => { ACT.sweep(); return S.playing ? "on" : "off"; } },
-    reset: () => { S.playing = false; ACT.clear(); return null; },
-    recentre: () => { placeFromHead(); win.visible = true; },
-    end: () => xrSession && xrSession.end(),
-    param: (v, dt) => { S.playing = false; for (const k of inputKeys()) setX(k, S.x[k] + v * S.view.in.hr * 0.6 * dt); },
+  // il palco davanti a chi guarda: gli assi alla portata del braccio (0,6 m); la finestra la mette il kit (a sinistra)
+  function placeStage(f) {
+    stage.rotation.set(0, f.th, 0); stage.scale.setScalar(S0);
+    stage.position.copy(f.pos).addScaledVector(f.d, 0.6); stage.position.y = f.hy - 0.15;
+  }
+  xr = new XRApp(THREE, {
+    renderer, scene, camera, kit: { t, sound, icon: kit.icon, showQR: kit.showQR, toast },
+    page: { ar: $("arBtn"), vr: $("vrBtn"), headset: $("headsetBtn"), note: $("xrnote") },
+    share: () => shareUrl(),
+    win, stage, here: "dynagraph-xr",
+    // Menu del palmo: Avvia, Azzera, Finestra, Centra, Laboratori, Esci. A/X = Avvia, B/Y = Azzera, levetta ↕ = x.
+    menu: {
+      focal: { label: () => t(S.playing ? "pause" : "sweep"), icon: () => (S.playing ? "pause" : "play"), run: () => { ACT.sweep(); return S.playing ? "on" : "off"; } },
+      reset: () => { S.playing = false; ACT.clear(); return null; },
+      param: (v, dt) => { S.playing = false; for (const k of inputKeys()) setX(k, S.x[k] + v * S.view.in.hr * 0.6 * dt); },
+    },
+    place: placeStage,
+    start: (mode) => { ui.xr = "immersive-" + mode; applyPalette("dark"); }, // scuro nel visore: le tinte chiare si vedono sia nel nero della VR sia nel passthrough
+    end: () => {
+      ui.xr = null; applyPalette(isDark() ? "dark" : "light");
+      stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.2, -0.6); camPlace(); resize(); sync(); update();
+    },
+    // afferrare una maniglia d'ingresso o la base
+    grab: (s) => {
+      const id = nearest(s.pos);
+      if (id === "f" || id === "g") { s.off = localOf(s.pos).x - ptIn(id, S.x[id]).x; S.playing = false; }
+      return id;
+    },
+    move: (s) => { if (s.eng === "f" || s.eng === "g") setX(s.eng, valAtX(localOf(s.pos).x - s.off), s); },
+    near: (p) => nearest(p),
+    after: (near) => { for (const k of KEYS) K[k].handle.scale.setScalar(near[k] ? 0.4 : 0.3); baseBox.scale.setScalar(near.base ? 1.15 : 0.9); },
   });
-  scene.add(menu.group);
-  const headPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-  function head() {
-    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
-    xc.getWorldPosition(headPose.pos); xc.getWorldQuaternion(headPose.quat);
-    return headPose;
-  }
-  function xrInput(now, dt) {
-    if (!ui.placed) placeFromHead();
-    SRC.forEach(readSource);
-    menu.update(now, dt, head());
-    near = {};
-    win.hover = null;
-    let nearBar = false;
-    for (const s of SRC) {
-      rays[s.i].visible = s.active && s.kind === "controller";
-      if (!s.active) { win.release(s); s.eng = null; continue; }
-      // finestra flottante (kit/xr/window.js): raggio, dito, suoni
-      // il menu prima della finestra: un raggio o un dito sul menu non tocca altro
-      const mr = menu.handle(s, now);
-      if (mr) { if (s.kind === "controller") rays[s.i].scale.z = Math.max(0.05, mr.hit.d / 1.2); if (!s.down && s.eng === "ui") s.eng = null; continue; }
-      const r = win.handle(s);
-      if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
-      if (r.busy) continue;
-      const hit = r.hit, it = r.it, rising = r.rising;
-      // afferrare una maniglia d'ingresso o la base; la seconda mano sulla base scala la scena
-      if (rising && !s.eng) {
-        const id = nearest(s.pos);
-        if (win.nearBar(s.pos) || (hit && !it && win.inHead(hit))) { s.eng = "panel"; buzz(s, 0.45, 35); } // la finestra: barra sotto o intestazione
-        else if (id === "f" || id === "g") { s.eng = id; s.off = localOf(s.pos).x - ptIn(id, S.x[id]).x; S.playing = false; buzz(s, 0.5, 40); }
-        else if (id === "base") { s.eng = "base"; buzz(s, 0.5, 40); }
-        else { const o = SRC.find((o) => o !== s && (o.eng === "base" || o.eng === "panel")); if (o) s.eng = o.eng; } // la seconda mano scala la scena o la finestra
-      }
-      if (!s.down) s.eng = null;
-      if (s.eng === "f" || s.eng === "g") setX(s.eng, valAtX(localOf(s.pos).x - s.off), s);
-      if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; else if (win.nearBar(s.pos)) nearBar = true; }
-      if (s.eng === "panel") nearBar = true;
-      else if (s.eng) near[s.eng] = true;
-    }
-    for (let k = 0; k < SRC.length; k++) {
-      stageSrc[k].active = panelSrc[k].active = SRC[k].active;
-      stageSrc[k].pinching = SRC[k].eng === "base"; panelSrc[k].pinching = SRC[k].eng === "panel";
-    }
-    grab.update(stageSrc, dt, pickStage);
-    panelGrab.update(panelSrc, dt, pickPanel);
-    win.setBarHot(nearBar);
-    for (const k of KEYS) K[k].handle.scale.setScalar(near[k] ? 0.4 : 0.3);
-    baseBox.scale.setScalar(near.base ? 1.15 : 0.9);
-  }
-
-  // ---------- posizionamento davanti a chi guarda: gli assi alla portata del braccio, pannello a sinistra ----------
-  function placeFromHead() {
-    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
-    const hp = new THREE.Vector3(), hq = new THREE.Quaternion();
-    xc.getWorldPosition(hp); xc.getWorldQuaternion(hq);
-    const d = new THREE.Vector3(0, 0, -1).applyQuaternion(hq); d.y = 0;
-    if (d.lengthSq() < 1e-6) d.set(0, 0, -1);
-    d.normalize();
-    const th = Math.atan2(-d.x, -d.z), hy = Math.max(1.0, hp.y), left = new THREE.Vector3(d.z, 0, -d.x); // sinistra di chi guarda
-    stage.rotation.set(0, th, 0); stage.scale.setScalar(S0);
-    stage.position.copy(hp).addScaledVector(d, 0.6); stage.position.y = hy - 0.15;
-    panel.rotation.set(-0.35, th + 0.5, 0); panel.scale.setScalar(1);
-    panel.position.copy(hp).addScaledVector(d, 0.45).addScaledVector(left, 0.72); // finestra del kit (0,72 m): a sinistra, girata verso chi guarda
-    panel.position.y = Math.max(0.6, hy - 0.45);
-    ui.placed = true; win.invalidate();
-  }
-
-  // ---------- sessioni WebXR ----------
-  let xrSession = null;
-  const xrOk = {}, vrBtn = $("vrBtn"), arBtn = $("arBtn"), note = $("xrnote"), headsetBtn = $("headsetBtn");
-  let xrChecked = false;
-  function syncXrButtons() {
-    for (const [m, b, key] of [["immersive-ar", arBtn, "ar"], ["immersive-vr", vrBtn, "vr"]]) {
-      b.hidden = !xrOk[m]; // un ingresso che qui non può funzionare non si mostra
-      b.disabled = !!xrSession && ui.xr !== m;
-      b.querySelector(".lbl").textContent = t(ui.xr === m ? "leave" : key);
-    }
-    headsetBtn.hidden = !xrChecked || !!(xrOk["immersive-ar"] || xrOk["immersive-vr"]); // niente visore qui: il QR per aprire la pagina sul visore
-  }
-  headsetBtn.addEventListener("click", () => kit.showQR && kit.showQR(shareUrl()));
-  (async function initXR() {
-    if (!navigator.xr || !navigator.xr.isSessionSupported) { xrChecked = true; syncXrButtons(); return; }
-    for (const m of ["immersive-ar", "immersive-vr"]) { try { xrOk[m] = await navigator.xr.isSessionSupported(m); } catch (e) { xrOk[m] = false; } }
-    xrChecked = true;
-    syncXrButtons();
-  })();
-  async function startXR(mode) {
-    if (xrSession) { xrSession.end(); return; }
-    try {
-      renderer.xr.setReferenceSpaceType("local-floor");
-      const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
-      xrSession = sess; ui.xr = mode; ui.placed = false;
-      sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); menu.reset(); rays.forEach((r) => (r.visible = false));
-        document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
-        stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.2, -0.6); camPlace(); resize(); sync(); update();
-      });
-      await startSession(renderer, sess); // kit/xr: anche la foveazione fissa (Quest)
-      document.body.classList.add("inxr");
-      applyPalette("dark"); // scuro nel visore: le tinte chiare si vedono sia nel nero della VR sia nel passthrough
-      win.visible = true;
-      syncXrButtons();
-    } catch (err) { xrSession = null; ui.xr = null; syncXrButtons(); note.textContent = t("xrfail", { msg: err.message }); }
-  }
-  arBtn.addEventListener("click", () => startXR("immersive-ar"));
-  vrBtn.addEventListener("click", () => startXR("immersive-vr"));
+  const SRC = xr.SRC, menu = xr.menu, hands = xr.hands, ctrls = xr.ctrls, grips = xr.grips;
+  function monLines() { return SRC.map((s) => `${s.handed || s.i}: ${s.kind ? s.raw || s.kind : "—"} ${s.eng || ""}`); }
+  const xrInput = (now, dt) => xr.input(now, dt);
+  const placeFromHead = () => xr.place();
 
   // ---------- palette ----------
   function applyPalette(name) {
@@ -813,7 +680,7 @@ export function startApp(kit) {
     if (act !== $("density")) $("density").value = fmtNum(S.density, S.density < 1 ? 1 : 0).replace(/([.,]\d*?)0+$/, "$1");
     syncAxisFields();
   }
-  onLang(() => { sync(); syncSwatches(); syncXrButtons(); win.invalidate(); for (const k of Dyna.KEYS) showErr(k, null); layout(); update(); });
+  onLang(() => { sync(); syncSwatches(); xr.syncButtons(); win.invalidate(); for (const k of Dyna.KEYS) showErr(k, null); layout(); update(); });
   onTheme((dark) => { syncSwatches(); if (!ui.xr) applyPalette(dark ? "dark" : "light"); });
   if (document.fonts && document.fonts.load) document.fonts.load(pfont(30)).then(() => { labels.forEach((l) => l.redraw()); win.invalidate(); }).catch(() => {});
 
@@ -845,6 +712,6 @@ export function startApp(kit) {
   applyState(init || Object.assign({}, Dyna.DEFAULTS, { col: Dyna.DEFAULT_COLORS, view: { in: Dyna.newView(), out: Dyna.newView(), comp: Dyna.newView() } }));
   window.addEventListener("hashchange", () => { const st = readQuery(location.hash); if (st) applyState(st); }); // un link incollato nella stessa scheda
   camPlace(); resize();
-  window.__app = { menu, win, THREE, scene, camera, renderer, stage, S, ui, SRC, ACT, panel, ctrls, grips, hands, xrInput, setX, placeFromHead, items: win.items, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v), Dyna, tr, K, fn, flush, draw, cart, axes, applyState, stateQuery, setView, layoutChanged, zoomAxis, panAxis };
+  window.__app = { xr, menu, win, THREE, scene, camera, renderer, stage, S, ui, SRC, ACT, panel, ctrls, grips, hands, xrInput, setX, placeFromHead, items: win.items, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v), Dyna, tr, K, fn, flush, draw, cart, axes, applyState, stateQuery, setView, layoutChanged, zoomAxis, panAxis };
   return { reset: ACT.reset, share, url: shareUrl };
 }
