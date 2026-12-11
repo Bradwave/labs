@@ -7,6 +7,7 @@
 // L'interazione lavora in coordinate del palco (stage.worldToLocal): spostare o scalare il palco non cambia il significato di x.
 /* global THREE, Expr, Dyna */
 import * as XRW from "../../kit/xr/window.js";
+import { XRMenu } from "../../kit/xr/menu.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
 import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
@@ -459,6 +460,7 @@ export function startApp(kit) {
   // marchio a tessere (come h1.word in index.html: d y n a + graph + xr)
   const WORD = [["d", "a"], ["y", ""], ["n", "b"], ["a", ""]];
   const win = new XRW.XRWindow(THREE, {
+    hide: true, // ✕ accanto alla barra: nasconde la finestra (il menu del palmo la riporta)
     palette: () => winPal,
     icon: kit.icon,
     t,
@@ -556,9 +558,29 @@ export function startApp(kit) {
   const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
   const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), pickStage = () => stage, pickPanel = () => panel;
   let near = {};
+  // ---------- menu del palmo e mappa dei tasti (kit/xr/menu.js) ----------
+  // Palmo sinistro in su (o B/Y tenuto): Avvia, Azzera (Annulla per 5 s), Finestra, Centra, Laboratori, Esci.
+  // A/X = Avvia, B/Y = Azzera, levetta ↕ = il parametro principale, ↔ = esempio precedente/successivo.
+  const menu = new XRMenu(THREE, {
+    palette: win.o.palette, icon: win.o.icon, t: win.o.t, sound: win.o.sound, buzz: win.o.buzz,
+    sources: SRC, hands, window: win,
+    focal: { label: () => t(S.playing ? "pause" : "sweep"), icon: () => (S.playing ? "pause" : "play"), run: () => { ACT.sweep(); return S.playing ? "on" : "off"; } },
+    reset: () => { S.playing = false; ACT.clear(); return null; },
+    recentre: () => { placeFromHead(); win.visible = true; },
+    end: () => xrSession && xrSession.end(),
+    param: (v, dt) => { S.playing = false; for (const k of inputKeys()) setX(k, S.x[k] + v * S.view.in.hr * 0.6 * dt); },
+  });
+  scene.add(menu.group);
+  const headPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+  function head() {
+    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
+    xc.getWorldPosition(headPose.pos); xc.getWorldQuaternion(headPose.quat);
+    return headPose;
+  }
   function xrInput(now, dt) {
     if (!ui.placed) placeFromHead();
     SRC.forEach(readSource);
+    menu.update(now, dt, head());
     near = {};
     win.hover = null;
     let nearBar = false;
@@ -566,6 +588,9 @@ export function startApp(kit) {
       rays[s.i].visible = s.active && s.kind === "controller";
       if (!s.active) { win.release(s); s.eng = null; continue; }
       // finestra flottante (kit/xr/window.js): raggio, dito, suoni
+      // il menu prima della finestra: un raggio o un dito sul menu non tocca altro
+      const mr = menu.handle(s, now);
+      if (mr) { if (s.kind === "controller") rays[s.i].scale.z = Math.max(0.05, mr.hit.d / 1.2); if (!s.down && s.eng === "ui") s.eng = null; continue; }
       const r = win.handle(s);
       if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
       if (r.busy) continue;
@@ -580,7 +605,6 @@ export function startApp(kit) {
       }
       if (!s.down) s.eng = null;
       if (s.eng === "f" || s.eng === "g") setX(s.eng, valAtX(localOf(s.pos).x - s.off), s);
-      if (s.stick && !s.eng) { S.playing = false; for (const k of inputKeys()) setX(k, S.x[k] + s.stick * S.view.in.hr * 0.6 * dt); }
       if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; else if (win.nearBar(s.pos)) nearBar = true; }
       if (s.eng === "panel") nearBar = true;
       else if (s.eng) near[s.eng] = true;
@@ -639,7 +663,7 @@ export function startApp(kit) {
       const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
       xrSession = sess; ui.xr = mode; ui.placed = false;
       sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); rays.forEach((r) => (r.visible = false));
+        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); menu.reset(); rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
         stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(0, 1.2, -0.6); camPlace(); resize(); sync(); update();
       });
@@ -821,6 +845,6 @@ export function startApp(kit) {
   applyState(init || Object.assign({}, Dyna.DEFAULTS, { col: Dyna.DEFAULT_COLORS, view: { in: Dyna.newView(), out: Dyna.newView(), comp: Dyna.newView() } }));
   window.addEventListener("hashchange", () => { const st = readQuery(location.hash); if (st) applyState(st); }); // un link incollato nella stessa scheda
   camPlace(); resize();
-  window.__app = { win, THREE, scene, camera, renderer, stage, S, ui, SRC, ACT, panel, ctrls, grips, hands, xrInput, setX, placeFromHead, items: win.items, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v), Dyna, tr, K, fn, flush, draw, cart, axes, applyState, stateQuery, setView, layoutChanged, zoomAxis, panAxis };
+  window.__app = { menu, win, THREE, scene, camera, renderer, stage, S, ui, SRC, ACT, panel, ctrls, grips, hands, xrInput, setX, placeFromHead, items: win.items, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v), Dyna, tr, K, fn, flush, draw, cart, axes, applyState, stateQuery, setView, layoutChanged, zoomAxis, panAxis };
   return { reset: ACT.reset, share, url: shareUrl };
 }

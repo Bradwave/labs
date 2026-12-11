@@ -5,6 +5,7 @@
 // scalarlo per comodità: la fisica resta nelle coordinate del palco, quindi la difficoltà non cambia.
 /* global THREE, Physics, Tracks, Input, XRPanel, Pointer */
 import * as XRW from "../../kit/xr/window.js";
+import { XRMenu } from "../../kit/xr/menu.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
 import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
@@ -42,7 +43,7 @@ export function startApp(kit) {
   const zonesByTrack = {};
   let userZones = (zonesByTrack[track.id] = []);
   let selZone = null;
-  const ui = { xr: null, options: false, gallery: null, galleryIdx: trackIdx, zoneMenu: null, more: false, msg: null, msgUntil: 0, lostAt: 0 };
+  const ui = { xr: null, galleryIdx: trackIdx, zoneMenu: null, more: false, msg: null, msgUntil: 0, lostAt: 0 };
   const lang = () => getLang();
   const gNow = () => (track.sandbox ? opt.g : track.g);
   const mNow = () => (track.sandbox ? opt.mass : track.mass);
@@ -417,8 +418,6 @@ export function startApp(kit) {
     this.tex.needsUpdate = true;
   };
   const hudP = new PanelMesh("hud"); stage.add(hudP.mesh);
-  const optP = new PanelMesh("options"); scene.add(optP.mesh);
-  const galP = new PanelMesh("gallery"); scene.add(galP.mesh);
   const zoneP = new PanelMesh("zone"); scene.add(zoneP.mesh);
   const monP = MONITOR ? new PanelMesh("monitor") : null; if (monP) scene.add(monP.mesh);
 
@@ -515,6 +514,7 @@ export function startApp(kit) {
   }
   const WORD = [["f", ""], ["o", "a"], ["r", ""], ["c", "b"], ["e", "k"]];
   const win = new XRW.XRWindow(THREE, {
+    hide: true, // ✕ accanto alla barra: nasconde la finestra (il menu del palmo la riporta)
     palette: () => winPal,
     icon: kit.icon,
     t,
@@ -633,16 +633,16 @@ export function startApp(kit) {
     else if (k === "lang") setLang(v);
     else if (k === "more") ui.more = !ui.more;
     else if (k === "close") ui.options = false;
-    else if (k === "options") { showTab("options", true); ui.gallery = null; }
+    else if (k === "options") showTab("options", true);
     else if (k === "exit") { if (xrSession) xrSession.end(); }
     else if (k === "clearZones") { userZones.length = 0; selZone = null; ui.zoneMenu = null; syncZoneViews(); syncDom(); }
     else if (k === "size") scaleAboutStart(+v);
     else if (k === "homeStage") { stage.position.set(0, 0, 0); stage.quaternion.identity(); stage.scale.setScalar(1); }
     else if (k === "retry") retry();
-    else if (k === "addZone") addZone(ui.gallery && ui.gallery.anchor ? ui.gallery.anchor : null);
+    else if (k === "addZone") addZone(null);
     else if (k === "gprev") { ui.galleryIdx = (ui.galleryIdx + TR.TRACKS.length - 1) % TR.TRACKS.length; }
     else if (k === "gnext") { ui.galleryIdx = (ui.galleryIdx + 1) % TR.TRACKS.length; }
-    else if (k === "gplay") { loadTrack(ui.galleryIdx); ui.gallery = null; }
+    else if (k === "gplay") loadTrack(ui.galleryIdx);
     else if (k === "zclose") ui.zoneMenu = null;
     else if (k === "zdel" && ui.zoneMenu) deleteZone(ui.zoneMenu);
     else if (k === "zdup" && ui.zoneMenu) duplicateZone(ui.zoneMenu);
@@ -658,8 +658,8 @@ export function startApp(kit) {
   const rings = [0, 1].map(() => { const g = new THREE.RingBufferGeometry(0.03, 0.04, 48, 1); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false })); m.visible = false; m.renderOrder = 10; scene.add(m); return m; });
   const GP = { TRIG: 0, GRIP: 1, STICK: 3, A: 4, B: 5 }; // xr-standard dei Touch — DA VERIFICARE sulla Quest (?monitor=1)
   const SRC = [0, 1].map((i) => ({
-    i: i, kind: null, handed: null, gp: null, eng: null, grip: false, trig: false, pinch: false, fist: false, palmT: 0, palmUp: false,
-    btnA: new Input.Button(600), btnB: new Input.Button(600), stick: new Input.Stick(), est: new Input.ThrowEstimator(), drag: null, uiDown: false, down: false, prevDown: false, tipZ: 1,
+    i: i, kind: null, handed: null, gp: null, eng: null, grip: false, trig: false, pinch: false, fist: false,
+    btnA: new Input.Button(600), stick: new Input.Stick(), est: new Input.ThrowEstimator(), drag: null, uiDown: false, down: false, prevDown: false, tipZ: 1,
     dbl: new Input.DoubleTap(), blastG: new Input.BlastGesture(), blastT: 0, swipe: null, open: false,
     pos: new THREE.Vector3(), quat: new THREE.Quaternion(), rayO: new THREE.Vector3(), rayD: new THREE.Vector3(), tip: null, palm: null, palmN: null,
   }));
@@ -682,7 +682,7 @@ export function startApp(kit) {
     s.pinch = pinchUpdate(s.pinch, th.distanceTo(ix)); s.near = th.distanceTo(ix) < 0.04;
     const j = { wrist: arr(J["wrist"].position), indexMeta: arr(J["index-finger-metacarpal"].position), pinkyMeta: arr(J["pinky-finger-metacarpal"].position), middleMeta: arr(J["middle-finger-metacarpal"].position),
       indexTip: arr(ix), middleTip: arr(J["middle-finger-tip"].position), ringTip: arr(J["ring-finger-tip"].position) };
-    s.fist = Input.fist(j); s.open = Input.openHand(j); s.palmN = Input.palmNormal(j, s.handed); s.palmUpNow = s.palmN[1] > 0.75;
+    s.fist = Input.fist(j); s.open = Input.openHand(j); s.palmN = Input.palmNormal(j, s.handed);
     s.palm = j.middleMeta; s.tip = ix.clone();
     _f.copy(J["middle-finger-metacarpal"].position).sub(J["wrist"].position).normalize();
     _s.copy(J["index-finger-metacarpal"].position).sub(J["pinky-finger-metacarpal"].position); _s.addScaledVector(_f, -_s.dot(_f)).normalize();
@@ -746,7 +746,7 @@ export function startApp(kit) {
   function nearestZone(p) { let b = null, bd = 0.6; for (const z of userZones) { const v = zoneViews.get(z), d = V.len(V.sub(v.center(), p)); if (d < bd || P.inBox(p, z)) { bd = d; b = z; } } return b || selZone; }
 
   // pannelli attivi (per raggi e dita)
-  function activePanels() { return [optP, galP, zoneP].filter((p) => p.mesh.visible && p.layout); }
+  function activePanels() { return [zoneP].filter((p) => p.mesh.visible && p.layout); }
   function rayPanel(o, d) {
     let best = null;
     for (const p of activePanels()) {
@@ -796,9 +796,29 @@ export function startApp(kit) {
     dragHandle(d.view, d.kind, p);
   }
 
+  // ---------- menu del palmo e tasto B/Y (kit/xr/menu.js) ----------
+  // Palmo sinistro in su o B/Y tenuto: Piste (al posto di Avvia: qui non c'è nulla da avviare), Riprova, Finestra, Centra,
+  // Laboratori, Esci. B/Y toccato = riprova (senza Annulla: si riprova di continuo). A/X e la levetta restano di Force.
+  const menu = new XRMenu(THREE, {
+    palette: win.o.palette, icon: win.o.icon, t: win.o.t, sound: win.o.sound, buzz: win.o.buzz,
+    sources: SRC, hands, window: win,
+    focal: { label: () => t("tab.tracks"), icon: "folder", run: () => { ui.galleryIdx = trackIdx; showTab("tracks"); return "page"; } },
+    reset: () => { retry(); if (ui.winGal) showTab("track"); return null; },
+    recentre: () => { doAction("homeStage"); placeWindow(); },
+    end: () => xrSession && xrSession.end(),
+    buttons: { a: false },
+  });
+  scene.add(menu.group);
+  const headPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+  function head() {
+    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
+    xc.getWorldPosition(headPose.pos); xc.getWorldQuaternion(headPose.quat);
+    return headPose;
+  }
   // un fotogramma di ingressi XR
   function xrInput(now, dt) {
     readSources();
+    menu.update(now, dt, head());
     const ballW = toWorld(run.ball.p), sc = stageScale();
     let hoverHandle = null, nearBar = false;
     if (!ui.placed) placeWindow();
@@ -829,8 +849,10 @@ export function startApp(kit) {
       const trigEdge = trigDown && !s.trig, trigUp = !trigDown && s.trig;
       s.grip = gripDown; s.trig = trigDown;
       const dBall = s.pos.distanceTo(ballW) / sc; // distanza in metri di pista
-      // finestra del kit: raggio + grilletto, dito, pizzico sull'intestazione; preme i pulsanti da sé (s.eng = "ui")
+      // menu del kit, poi la finestra: raggio + grilletto, dito, pizzico sull'intestazione; premono i pulsanti da sé (s.eng = "ui")
       s.prevDown = s.down; s.down = trigDown;
+      const mr = menu.handle(s, now);
+      if (mr) { if (!isHand) { rays[s.i].visible = true; rays[s.i].scale.z = Math.max(0.05, mr.hit.d); } if (!trigDown && s.eng === "ui") s.eng = null; continue; }
       const wr = win.group.visible ? win.handle(s) : { hit: null, it: null, rising: false };
       if (wr.busy) continue;
       const onWin = !!wr.hit && !isHand;
@@ -858,7 +880,7 @@ export function startApp(kit) {
       if (gripUp && (s.eng === "ball" || s.eng === "drag" || s.eng === "stage")) endEngagement(s, now);
       // colpo: doppio tocco del grilletto (controller) o pugno → mano aperta (mani), nella direzione del raggio / del palmo
       const dbl = !isHand && s.dbl.update(trigDown, now);
-      if (dbl && !(rp && rp.item) && !onWin && !(ui.gallery && ui.gallery.owner === s) && ui.winGal !== s && track.maxBlasts) {
+      if (dbl && !(rp && rp.item) && !onWin && ui.winGal !== s && track.maxBlasts) {
         if (band && band.src === s) clearBand();
         if (s.eng === "band" || s.eng === "ui") s.eng = null;
         if (!s.eng) { s.eng = "blast"; doBlast(s, s.rayO, s.rayD, now); }
@@ -892,17 +914,16 @@ export function startApp(kit) {
       if (!s.eng) { const h = isHand ? nearestHandle(sp, 0.06) : handleOnRay(s.rayO, s.rayD, 0.035); if (h) hoverHandle = h.mesh; }
       // --- pulsanti dei controller ---
       if (!isHand) {
-        const ea = s.btnA.update(s.aNow, now), eb = s.btnB.update(s.bNow, now);
+        const ea = s.btnA.update(s.aNow, now);
         if (ea.tap) { const z = addZone(V.add(sp, toStageDir(s.rayD, 0.35))); if (z) buzz(s, 0.3, 30); }
         if (ea.hold) { const z = nearestZone(sp); if (z) { ui.zoneMenu = z; selZone = z; } buzz(s, 0.5, 40); }
-        if (eb.tap) { if (ui.gallery) ui.gallery = null; else if (ui.winGal) showTab("track"); else retry(); buzz(s, 0.3, 25); }
-        if (eb.hold) { showTab("options", true); ui.gallery = null; sound("page"); buzz(s, 0.5, 40); }
-        const prog = Math.max(ea.progress, eb.progress);
+        // B/Y è della mappa del kit (kit/xr/menu.js): tocco = riprova, tenuto = il menu sopra il controller
+        const prog = ea.progress;
         const ring = rings[s.i];
         ring.visible = prog > 0;
         if (prog > 0) {
           ring.geometry.setDrawRange(0, Math.ceil(prog * 48) * 6);
-          ring.material.color.set(ea.progress >= eb.progress ? C.force : C.accent);
+          ring.material.color.set(C.force);
           ring.position.copy(s.pos).add(_v.set(0, 0.07, 0)); ring.lookAt(camera.position);
         }
         const ax = s.axes || [], dir = s.stick.update(ax[2] || 0, ax[3] || 0);
@@ -911,21 +932,13 @@ export function startApp(kit) {
         else if (ui.winGal === s) {
           if (dir === "left") { doAction("gprev"); sound("tap"); } else if (dir === "right") { doAction("gnext"); sound("tap"); } else if (dir === "down") { showTab("track"); sound("page"); }
         }
-      } else {
-        // palmo in su per 0,4 s: menu del palmo (galleria + azioni)
-        const free = !s.eng && !s.pinch && !s.fist;
-        s.palmT = s.palmUpNow && free ? s.palmT + dt : Math.max(0, s.palmT - dt * 0.5);
-        if (s.palmT > 0.4 && (!ui.gallery || ui.gallery.owner !== s)) { ui.gallery = { owner: s, palm: true }; ui.galleryIdx = trackIdx; }
-        if (ui.gallery && ui.gallery.owner === s && s.palmT === 0) ui.gallery = null;
       }
     }
-    // dito indice: poke sui pannelli (ogni mano su ogni pannello, tranne il menu del proprio palmo)
+    // dito indice: poke sui pannelli (il menu di una zona)
     for (const s of SRC) {
       if (!s.active || s.kind !== "hand" || !s.tip) continue;
       for (const p of activePanels()) {
-        if (p === galP && ui.gallery && ui.gallery.owner === s) continue;
         p.mesh.updateMatrixWorld(true); _l.copy(s.tip); p.mesh.worldToLocal(_l);
-        if (p === galP) swipeCard(s, _l.x * p.mesh.scale.x, _l.y * p.mesh.scale.y, _l.z, p, now);
         const r = poke.update(s.i + p.name, { x: _l.x * p.mesh.scale.x, y: _l.y * p.mesh.scale.y, z: _l.z }, s.pinch, p.layout, 1);
         if (r.hover) p.hover = r.hover;
         if (r.press) pressPanel(p, r.press);
@@ -945,15 +958,6 @@ export function startApp(kit) {
   const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
   const stageSrc = grabSrc("s"), pickStage = () => stage;
   const panelGrab = new GrabController(THREE, {}), panelSrc = grabSrc("p"), pickPanel = () => win.group;
-  // Scorrimento orizzontale dell'indice davanti alla scheda della galleria (entro 6 cm dal piano): ≥ 8 cm in 0,4 s = pista successiva/precedente
-  function swipeCard(s, x, y, z, p, now) {
-    const L = p.layout, hw = L.W * L.MPP / 2 + 0.03, hh = L.H * L.MPP / 2 + 0.03;
-    const inside = Math.abs(z) < 0.06 && Math.abs(x) < hw && Math.abs(y) < hh;
-    if (!inside) { s.swipe = null; return; }
-    if (!s.swipe || now - s.swipe.t > 400) { s.swipe = { x: x, t: now }; return; }
-    const dx = x - s.swipe.x;
-    if (Math.abs(dx) > 0.08) { doAction(dx > 0 ? "gnext" : "gprev"); s.swipe = { x: x, t: now + 250 }; } // breve pausa dopo uno scatto
-  }
 
   // ---------- colpo (impulso) ----------
   const shock = new THREE.Mesh(new THREE.ConeBufferGeometry(1, 1, 24, 1, true), mat("force", { transparent: true, opacity: 0.4, side: THREE.DoubleSide, depthWrite: false }));
@@ -999,19 +1003,11 @@ export function startApp(kit) {
   function placeXrPanels(now) {
     const head = camera.getWorldPosition(new THREE.Vector3()), fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
     fwd.y = 0; if (fwd.lengthSq() < 1e-6) fwd.set(0, 0, -1); fwd.normalize();
-    if (ui.gallery) {
-      const s = ui.gallery.owner;
-      const base = s.kind === "hand" && s.palm ? new THREE.Vector3(s.palm[0], s.palm[1], s.palm[2]).add(_v.set(0, 0.16, 0)) : s.pos.clone().add(_v.set(0, 0.17, 0));
-      galP.mesh.position.copy(base); galP.mesh.lookAt(head);
-      ui.gallery.anchor = toStage(base.clone().addScaledVector(fwd, 0.3));
-      buildMini(ui.galleryIdx); miniPivot.visible = true;
-      miniPivot.position.copy(base).add(_v.set(0, galP.mesh.scale.y / 2 + 0.09, 0)); miniPivot.rotation.y = now / 3000;
-    } else if (win.group.visible && win.tab === "tracks") {
+    if (win.group.visible && win.tab === "tracks") {
       // la pista scelta nella scheda Piste, in piccolo sopra la finestra
       const g = win.group; buildMini(ui.galleryIdx); miniPivot.visible = true;
       miniPivot.position.copy(g.position).add(_v.set(0, 1, 0).applyQuaternion(g.quaternion).multiplyScalar(g.scale.y * win.PMH / 2 + 0.1)); miniPivot.rotation.y = now / 3000;
     } else miniPivot.visible = false;
-    galP.mesh.visible = !!ui.gallery;
     if (ui.zoneMenu && zoneViews.get(ui.zoneMenu)) {
       const c = toWorld(zoneViews.get(ui.zoneMenu).center()), toHead = head.clone().sub(c).normalize();
       zoneP.mesh.position.copy(c).addScaledVector(toHead, 0.35); zoneP.mesh.lookAt(head); zoneP.mesh.visible = true;
@@ -1217,8 +1213,8 @@ export function startApp(kit) {
       const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "bounded-floor", "hand-tracking"] });
       xrSession = sess; ui.xr = mode; ui.placed = false; win.tab = "track";
       sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach(endEngagement); ui.gallery = null; ui.zoneMenu = null; ui.winGal = null;
-        [optP, galP, zoneP].forEach((p) => (p.mesh.visible = false)); miniPivot.visible = false; win.reset(); SRC.forEach((s) => (s.down = s.prevDown = false));
+        xrSession = null; ui.xr = null; SRC.forEach(endEngagement); ui.zoneMenu = null; ui.winGal = null;
+        zoneP.mesh.visible = false; miniPivot.visible = false; win.reset(); menu.reset(); SRC.forEach((s) => (s.down = s.prevDown = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons(); placeCamera(); resize();
       });
       await startSession(renderer, sess); // kit/xr: anche la foveazione fissa (Quest)
@@ -1266,10 +1262,6 @@ export function startApp(kit) {
       hudP.render(X.buildHud(hs), JSON.stringify([hs.msg, X.num(hs.run.time, 2, "en"), hs.run.next, hs.v.toFixed(2), hs.a.toFixed(2), hs.F.toFixed(2), hs.best, hs.mass, hs.g, lang(), hs.blasts && hs.blasts.left, track.id, opt.vec]));
       if (!presenting && hudP.sig !== sig0) { const hc = $("hudcv"); if (hc.width !== hudP.cv.width || hc.height !== hudP.cv.height) { hc.width = hudP.cv.width; hc.height = hudP.cv.height; } const c2 = hc.getContext("2d"); c2.clearRect(0, 0, hc.width, hc.height); c2.drawImage(hudP.cv, 0, 0); }
       }
-      if (ui.gallery) {
-        const tr = TR.TRACKS[ui.galleryIdx];
-        galP.render(X.buildGallery({ t, lang: lang(), track: tr, index: tr.n, count: TR.TRACKS.length - 1, best: best[tr.id], medal: TR.medalFor(tr, best[tr.id]), palm: !!ui.gallery.palm, canAdd: userZones.length < track.maxZones, zonesAllowed: track.maxZones > 0 }), ui.galleryIdx + lang() + !!ui.gallery.palm + userZones.length + track.id);
-      }
       if (ui.zoneMenu) zoneP.render(X.buildZoneMenu({ t, lang: lang(), F: V.len(ui.zoneMenu.F), snap: opt.snap, canAdd: userZones.length < track.maxZones }), V.len(ui.zoneMenu.F).toFixed(2) + opt.snap + lang() + userZones.length);
       if (monP && frameN % 6 === 0) monP.render(monitorLayout(), String(frameN));
     });
@@ -1281,6 +1273,6 @@ export function startApp(kit) {
   placeCamera(); resize();
   applyPalette(isDark() ? "dark" : "light");
   loadTrack(trackIdx);
-  window.__app = { THREE, scene, camera, renderer, stage, ball, get run() { return run; }, get track() { return track; }, get userZones() { return userZones; }, zoneViews, opt, ui, SRC, best,
+  window.__app = { menu, THREE, scene, camera, renderer, stage, ball, get run() { return run; }, get track() { return track; }, get userZones() { return userZones; }, zoneViews, opt, ui, SRC, best,
     win, placeWindow, loadTrack, retry, addZone, deleteZone, dragHandle, handlePos, doAction, attachBand, clearBand, get band() { return band; }, xrInput, rayPanel, panels, grab, env, physics, applyPalette, readSources, ctrls, grips, hands, updateScene, placeXrPanels };
 }

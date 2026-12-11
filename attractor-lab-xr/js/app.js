@@ -3,6 +3,7 @@
 // ingressi WebXR (mani e controller), pannello flottante e interazione da schermo.
 /* global THREE, IFS3D */
 import * as XRW from "../../kit/xr/window.js";
+import { XRMenu } from "../../kit/xr/menu.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
 import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
@@ -843,6 +844,7 @@ export function startApp(kit) {
   // Marchio a tessere (come h1.word in index.html: a t t r a c t o r + lab + xr)
   const WORD = [["a", "k"], ["t", ""], ["t", "a"], ["r", ""], ["a", "b"], ["c", ""], ["t", "a"], ["o", "b"], ["r", "k"]];
   const win = new XRW.XRWindow(THREE, {
+    hide: true, // ✕ accanto alla barra: nasconde la finestra (il menu del palmo la riporta)
     palette: () => winPal,
     icon: kit.icon,
     t,
@@ -1017,9 +1019,29 @@ export function startApp(kit) {
     return best;
   }
 
+  // ---------- menu del palmo e mappa dei tasti (kit/xr/menu.js) ----------
+  // Palmo sinistro in su (o B/Y tenuto): Avvia, Azzera (Annulla per 5 s), Finestra, Centra, Laboratori, Esci.
+  // A/X = Avvia, B/Y = Azzera, levetta ↕ = il parametro principale, ↔ = esempio precedente/successivo.
+  const menu = new XRMenu(THREE, {
+    palette: win.o.palette, icon: win.o.icon, t: win.o.t, sound: win.o.sound, buzz: win.o.buzz,
+    sources: SRC, hands, window: win,
+    focal: { label: () => t(S.playing ? "x.pause" : "x.play"), icon: () => (S.playing ? "pause" : "play"), run: () => { ACT.play(); return S.playing ? "on" : "off"; } },
+    reset: () => { ACT.clear(); return null; },
+    recentre: () => { placeFromHead(); win.visible = true; },
+    end: () => xrSession && xrSession.end(),
+    preset: (d) => cyclePreset(d),
+  });
+  scene.add(menu.group);
+  const headPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+  function head() {
+    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
+    xc.getWorldPosition(headPose.pos); xc.getWorldQuaternion(headPose.quat);
+    return headPose;
+  }
   function xrInput(now, dt) {
     if (!ui.placed) placeFromHead();
     SRC.forEach(readSource);
+    menu.update(now, dt, head());
     win.hover = null;
     let nearBase = false;
     let nearBar = false;
@@ -1032,6 +1054,9 @@ export function startApp(kit) {
         continue;
       }
       // Interazione con la finestra flottante (kit/xr/window.js: raggio, dito, pizzico, cursori, suoni)
+      // il menu prima della finestra: un raggio o un dito sul menu non tocca altro
+      const mr = menu.handle(s, now);
+      if (mr) { if (s.kind === "controller") rays[s.i].scale.z = Math.max(0.05, mr.hit.d / 1.2); if (!s.down && s.eng === "ui") s.eng = null; continue; }
       const r = win.handle(s);
       if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
       if (r.busy) continue;
@@ -1185,7 +1210,7 @@ export function startApp(kit) {
         xrSession = null;
         ui.xr = null;
         SRC.forEach((s) => (s.eng = null));
-        win.reset();
+        win.reset(); menu.reset();
         rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr");
         applyPalette(isDark() ? "dark" : "light");
@@ -1742,7 +1767,7 @@ export function startApp(kit) {
   resize();
   syncDom();
 
-  window.__app = {
+  window.__app = { menu,
     THREE,
     IFS3D,
     scene,

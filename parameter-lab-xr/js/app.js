@@ -6,6 +6,7 @@
 // L'interazione lavora in coordinate del palco (stage.worldToLocal): spostare o scalare il palco non cambia il significato di k.
 /* global THREE, Expr, Engine, Presets */
 import * as XRW from "../../kit/xr/window.js";
+import { XRMenu } from "../../kit/xr/menu.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
 import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
@@ -596,6 +597,7 @@ export function startApp(kit) {
   // marchio a tessere (come h1.word in index.html: p a r a m e t e r + lab + xr)
   const WORD = [["p", "k"], ["a", ""], ["r", "a"], ["a", ""], ["m", "b"], ["e", ""], ["t", "a"], ["e", ""], ["r", "k"]];
   const win = new XRW.XRWindow(THREE, {
+    hide: true, // ✕ accanto alla barra: nasconde la finestra (il menu del palmo la riporta)
     palette: () => winPal,
     icon: kit.icon,
     t,
@@ -698,9 +700,30 @@ export function startApp(kit) {
   const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
   const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), pickStage = () => stage, pickPanel = () => panel;
   let near = {};
+  // ---------- menu del palmo e mappa dei tasti (kit/xr/menu.js) ----------
+  // Palmo sinistro in su (o B/Y tenuto): Avvia, Azzera (Annulla per 5 s), Finestra, Centra, Laboratori, Esci.
+  // A/X = Avvia, B/Y = Azzera, levetta ↕ = il parametro principale, ↔ = esempio precedente/successivo.
+  const menu = new XRMenu(THREE, {
+    palette: win.o.palette, icon: win.o.icon, t: win.o.t, sound: win.o.sound, buzz: win.o.buzz,
+    sources: SRC, hands, window: win,
+    focal: { label: () => t(S.playing ? "x.pause" : "x.sweep"), icon: () => (S.playing ? "pause" : "play"), run: () => { ACT.sweep(); return S.playing ? "on" : "off"; } },
+    reset: () => { const k0 = S.k; ACT.reset(); return () => setK(k0); },
+    recentre: () => { placeFromHead(); win.visible = true; },
+    end: () => xrSession && xrSession.end(),
+    param: (v, dt) => { S.playing = false; setK(S.k + v * (S.k1 - S.k0) * 0.25 * dt); },
+    preset: (d) => cyclePreset(d),
+  });
+  scene.add(menu.group);
+  const headPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+  function head() {
+    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
+    xc.getWorldPosition(headPose.pos); xc.getWorldQuaternion(headPose.quat);
+    return headPose;
+  }
   function xrInput(now, dt) {
     if (!ui.placed) placeFromHead();
     SRC.forEach(readSource);
+    menu.update(now, dt, head());
     near = {};
     win.hover = null;
     let nearBar = false;
@@ -708,6 +731,9 @@ export function startApp(kit) {
       rays[s.i].visible = s.active && s.kind === "controller";
       if (!s.active) { win.release(s); s.eng = null; continue; }
       // finestra flottante (kit/xr/window.js): raggio, dito, trascinamento sulla discussione, suoni
+      // il menu prima della finestra: un raggio o un dito sul menu non tocca altro
+      const mr = menu.handle(s, now);
+      if (mr) { if (s.kind === "controller") rays[s.i].scale.z = Math.max(0.05, mr.hit.d / 1.2); if (!s.down && s.eng === "ui") s.eng = null; continue; }
       const r = win.handle(s);
       if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
       if (r.busy) continue;
@@ -721,7 +747,6 @@ export function startApp(kit) {
       }
       if (!s.down && s.eng !== "area") s.eng = null; // il dito che trascina sulla discussione non pizzica
       if (s.eng === "handle") setKSnap(kOfY(localOf(s.pos).y - s.off), s);
-      if (s.stick && !s.eng) { S.playing = false; setK(S.k + s.stick * (S.k1 - S.k0) * 0.25 * dt); }
       if (!s.eng && !s.down) { const id = nearest(s.pos); if (id) near[id] = true; else if (win.nearBar(s.pos)) nearBar = true; }
       if (s.eng === "panel") nearBar = true;
       else if (s.eng) near[s.eng] = true;
@@ -778,7 +803,7 @@ export function startApp(kit) {
       const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
       xrSession = sess; ui.xr = mode; ui.placed = false;
       sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); rays.forEach((r) => (r.visible = false));
+        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); menu.reset(); rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
         stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.3, 1.0, -0.9); camPlace(); resize(); rebuild(true); // di nuovo a piena risoluzione per la pagina (chiama syncDom)
       });
@@ -970,6 +995,6 @@ export function startApp(kit) {
   if (init) applyState(init); else loadPreset("linecircle");
   window.addEventListener("hashchange", () => { const st = readQuery(location.hash); if (st) applyState(st); }); // un link incollato nella stessa scheda
   camPlace(); resize(); drawDom();
-  window.__app = { THREE, scene, camera, renderer, stage, S, R, ui, SRC, ACT, panel, win, items, ctrls, grips, hands, xrInput, setK, placeFromHead, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v), Engine, get sc() { return sc; }, get dis() { return dis; }, get slice() { return slice; }, get chain() { return chain; }, loadPreset, applyState, rebuild };
+  window.__app = { menu, THREE, scene, camera, renderer, stage, S, R, ui, SRC, ACT, panel, win, items, ctrls, grips, hands, xrInput, setK, placeFromHead, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v), Engine, get sc() { return sc; }, get dis() { return dis; }, get slice() { return slice; }, get chain() { return chain; }, loadPreset, applyState, rebuild };
   return { reset: () => loadPreset(Presets.byId(S.preset) ? S.preset : "linecircle"), share, url: shareUrl, discText };
 }

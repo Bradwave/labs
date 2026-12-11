@@ -6,6 +6,7 @@
 // quindi spostare o scalare non cambia il significato di f.
 /* global THREE, Fourier, RadioAudio */
 import * as XRW from "../../kit/xr/window.js";
+import { XRMenu } from "../../kit/xr/menu.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
 import { rendererOptions, startSession } from "../../kit/xr/renderer.js";
@@ -517,6 +518,7 @@ export function startApp(kit) {
   // marchio a tessere (come h1.word in index.html: f o u r i e r + lab + xr)
   const WORD = [["f", "k"], ["o", ""], ["u", "a"], ["r", ""], ["i", "b"], ["e", ""], ["r", "a"]];
   const win = new XRW.XRWindow(THREE, {
+    hide: true, // ✕ accanto alla barra: nasconde la finestra (il menu del palmo la riporta)
     palette: () => winPal,
     icon: kit.icon,
     t,
@@ -618,9 +620,35 @@ export function startApp(kit) {
   const grabSrc = (p) => SRC.map((s) => ({ id: p + s.i, active: false, pinching: false, pos: s.pos, quat: s.quat }));
   const stageSrc = grabSrc("s"), panelSrc = grabSrc("p"), pickStage = () => stage, pickPanel = () => panel;
   let near = {};
+  // ---------- menu del palmo e mappa dei tasti (kit/xr/menu.js) ----------
+  // Palmo sinistro in su (o B/Y tenuto): Avvia, Azzera (Annulla per 5 s), Finestra, Centra, Laboratori, Esci.
+  // A/X = Avvia, B/Y = Azzera, levetta ↕ = il parametro principale, ↔ = esempio precedente/successivo.
+  const menu = new XRMenu(THREE, {
+    palette: win.o.palette, icon: win.o.icon, t: win.o.t, sound: win.o.sound, buzz: win.o.buzz,
+    sources: SRC, hands, window: win,
+    focal: { label: () => t(S.input === "wheel" ? "x.brake" : S.playing ? "x.pause" : "x.sweep"), icon: () => (S.playing ? "pause" : "play"), run: () => { ACT.sweep(); return S.playing ? "on" : "off"; } },
+    reset: () => {
+      // Azzera la corsa (f = 0, tracce); Annulla per 5 s rimette f, le tracce e il volano
+      const f0 = S.f, vis = M.visited.slice(), w0 = wheel.w;
+      resetAll(false);
+      return () => { S.f = f0; M.visited.set(vis); wheel.w = w0; dirty = traceDirty = true; syncDom(); };
+    },
+    recentre: () => { placeFromHead(); win.visible = true; },
+    end: () => xrSession && xrSession.end(),
+    param: (v, dt) => { S.playing = false; setF(clamp(S.f + v * 1.5 * dt, 0, FMAX)); },
+    preset: (d) => { const o = F.PRESET_ORDER; applyPreset(o[(o.indexOf(S.preset) + d + o.length) % o.length]); },
+  });
+  scene.add(menu.group);
+  const headPose = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
+  function head() {
+    const xc = renderer.xr.isPresenting ? renderer.xr.getCamera(camera) : camera;
+    xc.getWorldPosition(headPose.pos); xc.getWorldQuaternion(headPose.quat);
+    return headPose;
+  }
   function xrInput(now, dt) {
     if (!ui.placed) placeFromHead();
     SRC.forEach(readSource);
+    menu.update(now, dt, head());
     near = {};
     win.hover = null;
     let nearBar = false;
@@ -628,6 +656,9 @@ export function startApp(kit) {
       rays[s.i].visible = s.active && s.kind === "controller";
       if (!s.active) { win.release(s); s.eng = null; continue; }
       // finestra flottante (kit/xr/window.js): raggio, dito, trascinamento sullo spettro, suoni
+      // il menu prima della finestra: un raggio o un dito sul menu non tocca altro
+      const mr = menu.handle(s, now);
+      if (mr) { if (s.kind === "controller") rays[s.i].scale.z = Math.max(0.05, mr.hit.d / 1.2); if (!s.down && s.eng === "ui") s.eng = null; continue; }
       const r = win.handle(s);
       if (s.kind === "controller") rays[s.i].scale.z = r.hit ? r.hit.d / 1.2 : 1;
       if (r.busy) continue;
@@ -718,7 +749,7 @@ export function startApp(kit) {
       const sess = await navigator.xr.requestSession(mode, { optionalFeatures: ["local-floor", "hand-tracking"] });
       xrSession = sess; ui.xr = mode; ui.placed = false;
       sess.addEventListener("end", () => {
-        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); rays.forEach((r) => (r.visible = false));
+        xrSession = null; ui.xr = null; SRC.forEach((s) => (s.eng = null)); win.reset(); menu.reset(); rays.forEach((r) => (r.visible = false));
         document.body.classList.remove("inxr"); applyPalette(isDark() ? "dark" : "light"); syncXrButtons();
         stage.rotation.set(0, 0, 0); stage.scale.setScalar(S0); stage.position.set(-0.5, 1.2, -0.9); camPlace(); resize(); syncDom();
       });
@@ -935,6 +966,6 @@ export function startApp(kit) {
   M.setPreset("one"); buildGhost(); phs = M.phasors(4); paintWound();
   applyPalette(palName);
   Rcur = M.R; camPlace(); resize(); syncDom(); updateStage();
-  window.__app = { wheel, setInput, setSound, audio: () => audio, phs: () => phs, THREE, scene, camera, renderer, stage, M, S, ui, SRC, ACT, panel, win, items, ctrls, grips, hands, xrInput, setF, placeFromHead, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v) };
+  window.__app = { menu, wheel, setInput, setSound, audio: () => audio, phs: () => phs, THREE, scene, camera, renderer, stage, M, S, ui, SRC, ACT, panel, win, items, ctrls, grips, hands, xrInput, setF, placeFromHead, drawPanel: () => win.draw(), rayPanel: (o, d) => win.rayHit(o, d), tipPanel: (p) => win.tipHit(p), itemAt: (u, v) => win.itemAt(u, v) };
   return { reset: () => resetAll(true), csv };
 }

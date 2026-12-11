@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 · 2026-12-11
+
+- `kit/xr/menu.js`: the palm menu and one button map for every XR lab (`XRMenu`, with `PalmGate`, `HoldButton`, `StickMap`). A 22 cm card: the lab's focal action, Reset (Undo for 5 s where the lab can undo it), Window, Recentre, Labs and Exit (held 0.6 s, a frame fills round the button). It opens with the left palm turned up towards the eyes for 0.3 s (following the palm) or by holding B/Y (above the controller, where it stays); it closes when the palm turns away or the hand is lost, on a pinch, after an action, on ✕ or on B/Y, and does not reopen until the palm has turned away (Force's old palm card could stay stuck open). Controllers: A/X the focal action, B/Y tap Reset or Undo, stick ↕ the main parameter, ↔ the previous or next example. Strings `kit.xr.*` in Italian and English.
+- `kit/xr/window.js`: with `hide: true`, a 4 cm ✕ right of the grab bar hides the window (by ray or fingertip); the menu's Window brings it back.
+- All six kit XR labs use the menu. Attractor: Play, Clear, presets on the stick. Fourier: Sweep, Reset with Undo, f and signal presets on the stick. Parameter: Sweep, Reset with Undo, k and examples. Composition: Sweep, Clear, x₀ and examples. Dynagraph: Sweep, Clear, x. Force: Tracks is the focal button and B/Y retries; A/X and the stick stay Force's (zones, tracks); its palm card and its B/Y → Options are gone. In Composition and Dynagraph the stick's main value moved from ↔ to ↕. All unverified on the Quest.
+
 ## 0.4.0 · 2026-12-10
 
 - `kit/xr/`, the shared XR code (DESIGN.md §17), opt-in for XR labs: `grab.js` (the grab controller every XR lab copied, now without allocations per frame; same behaviour, checked frame by frame against the old copy), `hands.js` (hand joints as one `InstancedMesh` per hand: 1 draw call instead of 25), `renderer.js` (renderer flags and fixed foveation). `sync-kit` precaches `kit/xr/` for labs with `"kind": "xr"`. Tests in `tests/kit-xr.test.mjs`.

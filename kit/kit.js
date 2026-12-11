@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.4.0";
+export const KIT_VERSION = "0.5.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -31,6 +31,8 @@ const KIT_STRINGS = {
     "kit.license": "Licenza MIT",
     "kit.more": "Altri laboratori",
     "kit.home": "Tutti i laboratori",
+    "kit.xr.menu": "Menu", "kit.xr.play": "Avvia", "kit.xr.pause": "Pausa", "kit.xr.reset": "Azzera", "kit.xr.undo": "Annulla",
+    "kit.xr.window": "Finestra", "kit.xr.recentre": "Centra", "kit.xr.labs": "Laboratori", "kit.xr.exit": "Esci", "kit.xr.hold": "tieni",
     "kit.qr": "Mostra il QR",
     "kit.qrNote": "Inquadra il codice per aprire questa pagina così com'è adesso.",
     "kit.qrFail": "Non riesco a creare il QR di questo link",
@@ -59,6 +61,8 @@ const KIT_STRINGS = {
     "kit.license": "MIT licence",
     "kit.more": "More labs",
     "kit.home": "All labs",
+    "kit.xr.menu": "Menu", "kit.xr.play": "Play", "kit.xr.pause": "Pause", "kit.xr.reset": "Reset", "kit.xr.undo": "Undo",
+    "kit.xr.window": "Window", "kit.xr.recentre": "Recentre", "kit.xr.labs": "Labs", "kit.xr.exit": "Exit", "kit.xr.hold": "hold",
     "kit.qr": "Show QR code",
     "kit.qrNote": "Scan the code to open this page as it is now.",
     "kit.qrFail": "Cannot make a QR code of this link",

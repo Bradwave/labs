@@ -169,7 +169,7 @@ import * as XRW from "../kit/xr/window.js";
 const fakeCanvas = () => ({ width: 0, height: 0, getContext: () => null });
 const PALETTE = { C: { card: "#ffffff", ink: "#111111", bg: "#eeeeee", muted: "#777777", accent: "#00aa88", onaccent: "#ffffff", tile2: "#ffcc00" }, name: "light" };
 
-function makeWindow(extra) {
+function makeWindow(extra, more) {
   const log = { sounds: [], buzz: [], pressed: [] };
   const state = { on: false, v: 5, off: false };
   const srcs = [0, 1].map((i) => ({
@@ -198,6 +198,7 @@ function makeWindow(extra) {
     sig: () => "",
     onPress: (it) => { log.pressed.push(it.id); return it.id === "tog" ? ((state.on = !state.on) ? "on" : "off") : "tap"; },
     sources: srcs,
+    ...(more || {}),
   });
   win.visible = true;
   win.group.updateMatrixWorld(true);
@@ -401,4 +402,253 @@ test("window: an area is pressed and dragged by a fingertip or a ray; one withou
   c.down = false; win.handle(c);
   assert.equal(c.eng, null);
   assert.deepEqual(touches.slice(-2), [400, 500]);
+});
+
+test("window: the hide button hides it by ray + trigger or a fingertip crossing, and only when asked for", () => {
+  assert.equal(makeWindow().win.hideBtn, null, "no button without hide");
+  let hidden = 0;
+  const { win, log, srcs } = makeWindow(null, { hide: true, onHide: () => hidden++ });
+  const s = srcs[0];
+  const p = win.hideBtn.getWorldPosition(new THREE.Vector3());
+  s.kind = "controller";
+  s.rayO.copy(p).add(new THREE.Vector3(0, 0, 0.5));
+  s.rayD.set(0, 0, -1);
+  const r = win.handle(s);
+  assert.ok(r && r.hit && r.hit.d > 0.4 && !r.it, "the ray stops on the button");
+  assert.equal(win.inHead(r.hit), false, "not a header grab");
+  assert.equal(win.visible, true, "pointing alone does not hide");
+  s.down = true;
+  win.handle(s);
+  assert.equal(win.visible, false);
+  assert.equal(hidden, 1);
+  assert.equal(log.sounds.at(-1), "off");
+  // a fingertip: resting in front does nothing, crossing the face hides
+  win.visible = true;
+  const h = srcs[1];
+  for (const z of [0.05, 0.03]) { h.tip.copy(p).add(new THREE.Vector3(0, 0, 0.008 + z)); win.handle(h); }
+  assert.equal(win.visible, true);
+  h.tip.copy(p).add(new THREE.Vector3(0, 0, 0.012));
+  win.handle(h);
+  assert.equal(win.visible, false);
+  assert.equal(hidden, 2);
+});
+
+// ---------- kit/xr/menu.js ----------
+import { PalmGate, HoldButton, StickMap, XRMenu, UNDO_MS, HOLD_MS, CW, CH } from "../kit/xr/menu.js";
+
+test("palm gate: opens after 0.3 s facing and looked at; the timer is capped; hysteresis; closes on away, busy and lost", () => {
+  const up = { tracked: true, facing: 0.9, look: 0.9, busy: false };
+  const run = (g, f, secs) => { let o; for (let t = 0; t < secs - 1e-9; t += 0.05) o = g.update(0.05, f); return o; };
+  let g = new PalmGate();
+  assert.equal(run(g, up, 0.25), false);
+  assert.equal(run(g, up, 0.1), true);
+  assert.equal(run(new PalmGate(), { ...up, look: 0.5 }, 2), false, "palm up but not looked at");
+  assert.equal(run(new PalmGate(), { ...up, busy: true }, 2), false, "a pinching hand does not open it");
+  // ten seconds up, then away: closed within 0.15 s, not twenty seconds
+  g = new PalmGate();
+  run(g, up, 10);
+  assert.equal(run(g, { ...up, facing: 0.6 }, 2), true, "between the thresholds it stays open");
+  assert.equal(run(g, { ...up, facing: 0.3 }, 0.1), true);
+  assert.equal(run(g, { ...up, facing: 0.3 }, 0.1), false);
+  // the hand leaves the view: closed after 0.3 s, not frozen
+  g = new PalmGate();
+  run(g, up, 1);
+  assert.equal(run(g, { tracked: false }, 0.25), true);
+  assert.equal(run(g, { tracked: false }, 0.1), false);
+  // pinching closes it at once
+  g = new PalmGate();
+  run(g, up, 1);
+  assert.equal(g.update(0.016, { ...up, busy: true }), false);
+  // closed by an action: it reopens only after the palm has turned away
+  g = new PalmGate();
+  run(g, up, 1);
+  g.close();
+  assert.equal(run(g, up, 2), false, "latched while the palm stays up");
+  run(g, { ...up, facing: 0.2 }, 0.1);
+  assert.equal(run(g, up, 0.4), true);
+});
+
+test("hold button: a tap, one hold at 600 ms, progress while held", () => {
+  const b = new HoldButton(600);
+  assert.deepEqual(b.update(true, 0), { tap: false, hold: false, progress: 0 });
+  assert.equal(b.update(true, 300).progress, 0.5);
+  assert.equal(b.update(false, 400).tap, true);
+  b.update(true, 1000);
+  const h = b.update(true, 1600);
+  assert.equal(h.hold, true);
+  assert.equal(b.update(true, 2500).hold, false, "once");
+  assert.equal(b.update(false, 2600).tap, false, "a hold is not also a tap");
+});
+
+test("stick: a dead zone, up is +, a sideways flick once until it comes back", () => {
+  const st = new StickMap();
+  assert.equal(st.update(0, -0.1).v, 0);
+  assert.ok(st.update(0, -1).v > 0.99, "pushed up (axis −1) is +1");
+  assert.ok(st.update(0, 0.6).v < 0);
+  assert.equal(st.update(0.9, 0.3).v, 0, "a sideways push does not move the parameter");
+  assert.equal(st.update(0.9, 0).flick, 0, "still held: no second flick");
+  st.update(0, 0);
+  assert.equal(st.update(-0.8, 0).flick, -1);
+});
+
+// a menu with two controllers and two hands, and the lab's actions counted
+function makeMenu(more) {
+  const log = { sounds: [], focal: 0, reset: 0, undone: 0, recentre: 0, end: 0, param: [], preset: [] };
+  const btn = () => ({ pressed: false });
+  const srcs = [0, 1].map((i) => ({
+    i, kind: "controller", handed: i ? "right" : "left", active: true, down: false, prevDown: false, pinch: false, eng: null,
+    gp: { buttons: [0, 1, 2, 3, 4, 5].map(btn), axes: [0, 0, 0, 0] },
+    pos: new THREE.Vector3(i ? 0.2 : -0.2, 1, -0.3), tip: new THREE.Vector3(), rayO: new THREE.Vector3(), rayD: new THREE.Vector3(0, 0, -1),
+  }));
+  const win = { visible: true };
+  const hands = [{ joints: {} }, { joints: {} }];
+  const menu = new XRMenu(THREE, {
+    makeCanvas: fakeCanvas, palette: () => PALETTE, icon: () => "", t: (k) => k,
+    sound: (n) => log.sounds.push(n), buzz: () => {},
+    sources: srcs, hands, window: win,
+    focal: { label: "Play", icon: "play", run: () => { log.focal++; return "on"; } },
+    reset: () => { log.reset++; return () => log.undone++; },
+    recentre: () => log.recentre++, end: () => log.end++,
+    param: (v, dt) => log.param.push(v), preset: (d) => log.preset.push(d),
+    ...(more || {}),
+  });
+  const head = { pos: new THREE.Vector3(0, 1.6, 0), quat: new THREE.Quaternion() };
+  return { menu, log, srcs, win, hands, head };
+}
+const B = 5, A = 4;
+const press = (s, k, on) => (s.gp.buttons[k].pressed = on);
+
+test("menu: B/Y tap resets with Undo for 5 s; a second tap undoes; a lab without undo always resets", () => {
+  const { menu, log, srcs, head } = makeMenu();
+  const s = srcs[1];
+  let now = 0;
+  const tapB = () => { press(s, B, true); menu.update((now += 50), 0.05, head); press(s, B, false); menu.update((now += 50), 0.05, head); };
+  tapB();
+  assert.equal(log.reset, 1);
+  assert.equal(menu.undoLeft(now), 5);
+  tapB();
+  assert.equal(log.undone, 1, "within 5 s the second press undoes");
+  tapB();
+  assert.equal(log.reset, 2);
+  now += UNDO_MS;
+  tapB();
+  assert.equal(log.reset, 3, "after 5 s it resets again");
+  const m2 = makeMenu({ reset: () => { m2.log.reset++; return null; } });
+  for (let k = 0; k < 3; k++) { press(m2.srcs[1], B, true); m2.menu.update(k * 100, 0.05, head); press(m2.srcs[1], B, false); m2.menu.update(k * 100 + 50, 0.05, head); }
+  assert.equal(m2.log.reset, 3, "Force's retry: every press retries");
+});
+
+test("menu: A/X runs the focal action; B/Y held opens the card above that controller and B/Y closes it", () => {
+  const { menu, log, srcs, head } = makeMenu();
+  const s = srcs[0];
+  press(s, A, true); menu.update(0, 0.016, head); press(s, A, false); menu.update(50, 0.016, head);
+  assert.equal(log.focal, 1);
+  press(s, B, true);
+  for (let t = 0; t <= HOLD_MS + 20; t += 20) menu.update(100 + t, 0.02, head);
+  assert.equal(menu.isOpen, true);
+  assert.equal(menu.owner, s);
+  assert.equal(log.reset, 0, "a hold is not a reset");
+  assert.ok(menu.card.position.distanceTo(s.pos.clone().add(new THREE.Vector3(0, 0.14, 0))) < 1e-6, "14 cm above the controller");
+  press(s, B, false); menu.update(800, 0.02, head);
+  press(s, B, true); menu.update(850, 0.02, head); press(s, B, false); menu.update(900, 0.02, head);
+  assert.equal(menu.isOpen, false, "B/Y again closes it");
+  assert.equal(log.reset, 0);
+});
+
+// the card's item centre in world coordinates, z metres in front of it
+const onCard = (menu, id, z) => {
+  const it = menu.items.find((i) => i.id === id);
+  menu.card.updateMatrixWorld(true);
+  return menu.mesh.localToWorld(new THREE.Vector3(((it.x + it.w / 2) / CW - 0.5) * CW * menu.MPP, (0.5 - (it.y + it.h / 2) / CH) * CH * menu.MPP, z));
+};
+
+test("menu: presses by ray; Window keeps it open, Recentre closes it; Exit needs a 0.6 s hold", () => {
+  const { menu, log, srcs, win, head } = makeMenu();
+  const s = srcs[1];
+  menu.open(srcs[0]);
+  menu.update(0, 0.016, head);
+  const aim = (id) => { const p = onCard(menu, id, 0); s.rayO.copy(p).add(new THREE.Vector3(0, 0, 0.4).applyQuaternion(menu.card.quaternion)); s.rayD.copy(p).sub(s.rayO).normalize(); };
+  const click = (id, t) => { aim(id); s.prevDown = false; s.down = true; const r = menu.handle(s, t); s.prevDown = true; s.down = false; menu.handle(s, t + 10); s.prevDown = false; return r; };
+  const r = click("window", 100);
+  assert.ok(r && r.hit.d > 0.3, "the ray stops on the card");
+  assert.equal(win.visible, false);
+  assert.equal(menu.isOpen, true, "Window keeps the menu open");
+  click("reset", 200);
+  assert.equal(log.reset, 1);
+  assert.equal(menu.isOpen, true, "Reset keeps it open, for Undo");
+  // Exit: let go after 0.3 s → nothing; hold 0.6 s → the session ends
+  aim("exit"); s.down = true; menu.handle(s, 300); s.prevDown = true;
+  menu.update(450, 0.016, head); menu.handle(s, 450);
+  menu.update(600, 0.016, head);
+  s.down = false; menu.handle(s, 610); s.prevDown = false;
+  menu.update(1000, 0.016, head);
+  assert.equal(log.end, 0, "released early");
+  aim("exit"); s.down = true; menu.handle(s, 1100); s.prevDown = true;
+  for (let t = 1100; t <= 1100 + HOLD_MS + 40; t += 40) { menu.handle(s, t); menu.update(t, 0.04, head); }
+  assert.equal(menu.isOpen, false, "held 0.6 s: the menu closes and the session ends (next test)");
+  s.down = false;
+  // recentre closes
+  menu.open(srcs[0]); menu.update(2000, 0.016, head);
+  click("recentre", 2100);
+  assert.equal(log.recentre, 1);
+  assert.equal(menu.isOpen, false);
+});
+
+test("menu: the exit hold ends the session", async () => {
+  const { menu, log, srcs, head } = makeMenu();
+  const s = srcs[1];
+  menu.open(srcs[0]); menu.update(0, 0.016, head);
+  const p = onCard(menu, "exit", 0);
+  s.rayO.copy(p).add(new THREE.Vector3(0, 0, 0.4).applyQuaternion(menu.card.quaternion)); s.rayD.copy(p).sub(s.rayO).normalize();
+  s.down = true;
+  for (let t = 0; t <= HOLD_MS + 40; t += 40) { menu.handle(s, t); s.prevDown = true; menu.update(t, 0.04, head); }
+  await new Promise((r) => setTimeout(r, 0));
+  assert.equal(log.end, 1);
+});
+
+test("menu: the left palm opens it; the same hand's fingertip is ignored, the other one pokes", () => {
+  const { menu, log, srcs, hands, head } = makeMenu();
+  const L = srcs[0], R = srcs[1];
+  L.kind = R.kind = "hand";
+  // a left palm 45 cm in front of the eyes and 30 cm below, turned towards them
+  const J = {};
+  for (const n of ["wrist", "index-finger-metacarpal", "pinky-finger-metacarpal", "middle-finger-metacarpal"]) J[n] = { visible: true, position: new THREE.Vector3() };
+  hands[0].joints = J;
+  const c = new THREE.Vector3(0, 1.3, -0.45), toEye = head.pos.clone().sub(c).normalize();
+  const side = new THREE.Vector3(1, 0, 0), fwd = new THREE.Vector3().crossVectors(toEye, side).normalize(); // fingers away from the body
+  J["wrist"].position.copy(c).addScaledVector(fwd, -0.05);
+  J["middle-finger-metacarpal"].position.copy(c).addScaledVector(fwd, 0.05);
+  // a left hand palm up: the thumb (index side) points left
+  J["index-finger-metacarpal"].position.copy(c).addScaledVector(side, -0.03).addScaledVector(fwd, 0.04);
+  J["pinky-finger-metacarpal"].position.copy(c).addScaledVector(side, 0.03).addScaledVector(fwd, 0.04);
+  head.quat.setFromUnitVectors(new THREE.Vector3(0, 0, -1), c.clone().sub(head.pos).normalize());
+  let t = 0;
+  for (; t < 400; t += 20) menu.update(t, 0.02, head);
+  assert.equal(menu.isOpen, true);
+  assert.equal(menu.owner, L);
+  // the owner's own fingertip on the card does nothing
+  L.tip.copy(onCard(menu, "recentre", 0.04)); menu.handle(L, t);
+  L.tip.copy(onCard(menu, "recentre", 0.0)); assert.equal(menu.handle(L, t), null);
+  assert.equal(log.recentre, 0);
+  // the right fingertip crossing the card presses
+  for (const z of [0.05, 0.03, 0.01]) { R.tip.copy(onCard(menu, "recentre", z)); menu.handle(R, t); }
+  assert.equal(log.recentre, 1);
+  assert.equal(menu.isOpen, false, "an action closes it");
+  // the palm turned away and back: it opens again
+  hands[0].joints = {};
+  for (let k = 0; k < 20; k++) menu.update((t += 20), 0.02, head);
+  hands[0].joints = J;
+  for (let k = 0; k < 20; k++) menu.update((t += 20), 0.02, head);
+  assert.equal(menu.isOpen, true);
+});
+
+test("menu: the stick moves the main parameter and flicks presets; not while the controller holds something", () => {
+  const { menu, log, srcs, head } = makeMenu();
+  const s = srcs[1];
+  s.gp.axes[3] = -1; menu.update(0, 0.02, head);
+  assert.ok(log.param.at(-1) > 0.99);
+  s.gp.axes[3] = 0; s.gp.axes[2] = 0.9; menu.update(20, 0.02, head); menu.update(40, 0.02, head);
+  assert.deepEqual(log.preset, [1]);
+  s.eng = "handle"; s.gp.axes[2] = 0; s.gp.axes[3] = -1; const n = log.param.length; menu.update(60, 0.02, head);
+  assert.equal(log.param.length, n);
 });

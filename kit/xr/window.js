@@ -77,7 +77,8 @@ export class XRWindow {
   //   head: () => ({ value, sub }), foot: () => ({ left, right, rightColor })
   //   sig: () => a string that changes when anything the lab draws changes
   //   onPress(item, src) → the sound cue ("tap", "on", "off", "pick", …) or null
-  //   sources: the lab's input sources, meters (0.72), grab: { min, max } scale limits, reduceMotion() }
+  //   sources: the lab's input sources, meters (0.72), grab: { min, max } scale limits, reduceMotion()
+  //   hide: true adds the ✕ right of the grab bar (it hides the window; onHide() is called) }
   constructor(THREE, opts) {
     this.T = THREE;
     this.o = opts;
@@ -147,6 +148,22 @@ export class XRWindow {
     this.bar.position.set(0, -PMH / 2 - 0.032, 0.005);
     g.add(shadow, this.mesh, this.bar);
     this.barHot = null;
+    // the hide button right of the bar (opts.hide): ✕ hides the window, never ends the session; the palm menu's
+    // Window brings it back
+    this.hideBtn = null;
+    if (opts.hide) {
+      const hcv = mk();
+      hcv.width = hcv.height = 64;
+      this.hideCv = hcv;
+      this.hideTex = new THREE.CanvasTexture(hcv);
+      this.hideFace = new THREE.MeshBasicMaterial({ map: this.hideTex });
+      this.hideInk = new THREE.MeshBasicMaterial({ color: 0x000000 });
+      const S = 0.04;
+      this.hideBtn = new THREE.Mesh(new THREE.BoxBufferGeometry(S, S, 0.016), [this.hideInk, this.hideInk, this.hideInk, this.hideInk, this.hideFace, this.hideInk]);
+      this.hideBtn.position.set(0.12 + 0.03 + S / 2, this.bar.position.y, 0.005);
+      g.add(this.hideBtn);
+      this.hideHot = null;
+    }
 
     // raised slider caps: a thin accent box 1.2 cm in front of the window (its shadow is drawn on the canvas); it grows
     // when pointed at, and held it sinks to 5 mm and slides on its shadow, like the pressed 2D cap
@@ -200,6 +217,20 @@ export class XRWindow {
     const { C } = this.o.palette();
     this.barHot = null;
     this.setBarHot(false);
+    if (this.hideBtn) {
+      const hc = this.hideCv.getContext && this.hideCv.getContext("2d");
+      if (hc) {
+        hc.fillStyle = C.card;
+        hc.fillRect(0, 0, 64, 64);
+        hc.strokeStyle = C.ink;
+        hc.lineWidth = 6;
+        hc.strokeRect(3, 3, 58, 58);
+        Slider.drawIcon(hc, this.o.icon("close"), 16, 16, 32, C.ink);
+      }
+      this.hideTex.needsUpdate = true;
+      this.hideInk.color.set(C.ink);
+      this.hideHot = null;
+    }
     this.capInk.color.set(C.ink);
     this.sig = "";
   }
@@ -591,6 +622,60 @@ export class XRWindow {
     this.gripMat.color.set(on ? C.ink : C.card);
   }
 
+  // ---------- the hide button ----------
+  // the ray's distance to the button, or null
+  hideRay(o, d) {
+    if (!this.hideBtn || !this.group.visible) return null;
+    this._rc.set(o, d);
+    this._rc.far = 3;
+    const h = this._rc.intersectObject(this.hideBtn)[0];
+    return h ? h.distance : null;
+  }
+  // a fingertip over the button: z in metres in front of its face, or null
+  hideTip(p) {
+    if (!this.hideBtn || !this.group.visible || !p) return null;
+    const l = this.hideBtn.worldToLocal(this._v.copy(p));
+    return Math.abs(l.x) < 0.03 && Math.abs(l.y) < 0.03 ? l.z - 0.008 : null;
+  }
+  // a controller ray + trigger or a fingertip crossing its face (from 2.5 cm to 1 cm) hides the window
+  hideHandle(s) {
+    if (!this.hideBtn || !this.group.visible) return null;
+    let on = false,
+      d = 0;
+    if (s.kind === "controller") {
+      const r = this.hideRay(s.rayO, s.rayD);
+      if (r !== null) {
+        on = true;
+        d = r;
+        if (s.down && !s.prevDown) this.hide(s);
+      }
+    } else if (s.kind === "hand" && !s.pinch) {
+      const z = this.hideTip(s.tip);
+      if (z !== null && z > -0.02 && z < 0.08) {
+        on = true;
+        if ((s.hideZ === undefined || s.hideZ > 0.025) && z <= 0.01) this.hide(s);
+      }
+      s.hideZ = z === null ? 1 : z;
+    }
+    this.setHideHot(on);
+    return on ? { hit: { u: -1, v: -1, d, z: 0 }, it: null, rising: false, hide: true } : null;
+  }
+  hide(s) {
+    this.visible = false;
+    this.setHideHot(false);
+    if (s && s.kind === "controller") {
+      s.eng = "ui";
+      this.o.buzz(s, 0.35, 20);
+    }
+    this.o.sound("off");
+    if (this.o.onHide) this.o.onHide();
+  }
+  setHideHot(on) {
+    if (!this.hideBtn || on === this.hideHot) return;
+    this.hideHot = on;
+    this.hideBtn.scale.setScalar(on ? 1.15 : 1);
+  }
+
   // ---------- presses ----------
   // an item pressed: tabs switch here, off items do nothing; returns the sound cue (also for the controller pulse)
   press(it, src) {
@@ -709,6 +794,8 @@ export class XRWindow {
   // Presses: controller ray + trigger or grip (rising edge), a fingertip crossing the window (from 2.5 cm in front
   // to 1.5 cm), a pinch within 3 cm of a slider.
   handle(s) {
+    const hd = this.hideHandle(s);
+    if (hd) return hd;
     if (s.eng === "area") {
       const ray = s.kind === "controller" ? this.rayHit(s.rayO, s.rayD) : null;
       this.areaFollow(s, ray);

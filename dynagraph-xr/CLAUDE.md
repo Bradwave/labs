@@ -17,3 +17,5 @@ Features of the web app that are in: draggable inputs of f and g, link inputs, c
 Embodiment: the **hand's x is the input** (pinch or trigger/grip near the ball on the top axis; two hands move f and g independently, `Link` ties them); a tick on controllers at every tick mark of the axis.
 
 Tests: `node tests/dyna.test.mjs`. Headless XR check: set `__app.SRC[i].kind = "hand"`, fake `__app.hands[i].joints` (`thumb-tip`, `index-finger-tip`, Object3D with `visible = true`) and call `__app.xrInput(now, dt)`.
+
+**Palm menu and buttons** (`kit/xr/menu.js`, DESIGN.md §17; **unverified on the Quest**): left palm up towards the eyes for 0.3 s, or B/Y held, opens the menu: Sweep/Pause, Clear, Window (show or hide the window; the ✕ right of its grab bar hides it too), Recentre, Labs and Exit (held). A/X = Sweep/Pause; B/Y tap = Clear (stops the sweep and clears the traces; no undo); stick ↕ = x of the shown inputs (0.6 of the input range per second); stick ↔ = nothing.
