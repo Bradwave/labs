@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 · 2026-12-12
+
+- Tabs never lose their icons. Before, on screens up to 540 px the tabs dropped their icons and kept their labels. Now, at any width, a tab row that fits shows icon and label, and one that does not fit shows icons only, with the open tab labelled (`.tight`, which was set by `kit.js` before too but only took effect up to 540 px).
+
 ## 0.6.1 · 2026-12-11
 
 - `initTabs()` in `kit.js`: wires a panel's folder tabs (click, arrow keys, Home/End, `aria-selected`, one pane shown). Attractor's page already had tabs; now Composition, Dynagraph, Parameter, Fourier, Force and `template/xr` do too, with the same tabs as their headset window (Force: Tracks and Options; Dynagraph: Functions, Traces, Axes).
