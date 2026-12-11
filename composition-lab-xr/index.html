@@ -41,18 +41,23 @@
   </section>
 
   <aside class="panel">
-    <div class="card side">
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="fn" data-ic="chart"><span class="t" data-i18n="x.fn">Funzioni</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="levels" data-ic="layers"><span class="t" data-i18n="tab.levels">Livelli</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="more" data-ic="sliders"><span class="t" data-i18n="x.adv">Altro</span></button>
+    </div>
+    <div class="tabpane card" id="pane-fn" role="tabpanel">
       <h3 class="grp" data-i18n="p.preset">Esempio</h3>
       <label class="sel"><select id="presetSel" data-i18n-aria="p.preset"></select></label>
       <p class="note q" id="question"></p>
-
       <h3 class="grp" data-i18n="p.fns">Funzioni</h3>
       <div class="rel"><label for="fx" class="cf">f(x) =</label><input class="field" id="fx" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"></div>
       <p class="note err" id="errF" role="alert"></p>
       <div class="rel"><label for="gy" class="cg">g(y) =</label><input class="field" id="gy" type="text" spellcheck="false" autocomplete="off" autocapitalize="off"></div>
       <p class="note err" id="errG" role="alert"></p>
       <p class="note" data-i18n="p.syntax">Per esempio x^2, 2x+1, sqrt(x), 1/x, sin(x), exp(x), ln(x).</p>
-
+    </div>
+    <div class="tabpane card" id="pane-levels" role="tabpanel" hidden>
       <h3 class="grp" data-i18n="p.levels">Cosa mostrare</h3>
       <div class="seg full" id="levels" role="group">
         <button type="button" data-l="1" aria-pressed="false">f</button>
@@ -60,23 +65,21 @@
         <button type="button" data-l="3" aria-pressed="true" class="on">f, g, g∘f</button>
       </div>
       <p class="note" data-i18n="p.levelsHint">Costruisci la composizione un piano alla volta.</p>
-
       <h3 class="grp"><span class="cgf">g∘f</span> <span data-i18n="p.onxz">sul piano xz</span></h3>
       <div class="seg full" id="modeGF" role="group">
         <button type="button" data-m="trace" class="on" aria-pressed="true" data-i18n="trace">Traccia</button>
         <button type="button" data-m="full" aria-pressed="false" data-i18n="full">Completa</button>
       </div>
       <button class="btn" type="button" id="clear" data-ic="reset"><span class="lbl" data-i18n="clear">Cancella traccia</span></button>
-
       <h3 class="grp" data-i18n="p.order">Ordine</h3>
       <button class="tg" type="button" id="tgOrder" aria-pressed="false"><span class="txt"><span data-i18n="compare">Secondo punto x₁</span><small data-i18n="compareSub">f e g conservano o invertono l'ordine?</small></span><span class="box"></span></button>
       <div class="ord" id="ordOut" hidden></div>
-      <details class="adv" id="adv">
-        <summary data-i18n="p.adv">Impostazioni avanzate</summary>
+    </div>
+    <div class="tabpane card" id="pane-more" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="p.adv">Impostazioni avanzate</h3>
         <button class="tg" type="button" id="tgTraceFG" aria-pressed="false"><span class="txt"><span data-i18n="tg.traceFG">Traccia anche f e g</span><small data-i18n="tg.traceFGSub"></small></span><span class="box"></span></button>
         <button class="tg" type="button" id="tgSpace" aria-pressed="false"><span class="txt"><span data-i18n="tg.space">Curva nello spazio</span><small data-i18n="tg.spaceSub"></small></span><span class="box"></span></button>
         <button class="tg" type="button" id="tgBall" aria-pressed="false"><span class="txt"><span data-i18n="tg.ball">Impulso che viaggia</span><small data-i18n="tg.ballSub"></small></span><span class="box"></span></button>
-      </details>
     </div>
   </aside>
 </main>

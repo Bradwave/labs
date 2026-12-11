@@ -41,18 +41,12 @@
   </section>
 
   <aside class="panel">
-    <div class="card side">
-      <h3 class="grp" data-i18n="p.preset">Esempio</h3>
-      <label class="sel"><select id="presetSel" data-i18n-aria="p.preset"></select></label>
-      <p class="note q" id="question"></p>
-
-      <h3 class="grp" data-i18n="p.rel">Relazioni</h3>
-      <div class="rel"><i class="swA" aria-hidden="true"></i><input class="field" id="relA" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" data-i18n-aria="p.relA"></div>
-      <p class="note err" id="errA" role="alert"></p>
-      <div class="rel"><i class="swB" aria-hidden="true"></i><input class="field" id="relB" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" data-i18n-aria="p.relB" data-i18n-placeholder="p.relBph" placeholder="(seconda relazione, facoltativa)"></div>
-      <p class="note err" id="errB" role="alert"></p>
-      <p class="note" data-i18n="p.syntax">Usa x, y, k (e a) · ^ per le potenze · sqrt(), abs(), sin() … · =, &lt;, ≤, &gt;, ≥</p>
-
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="slice" data-ic="target"><span class="t" data-i18n="tab.slice">Fetta</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="disc" data-ic="axes"><span class="t" data-i18n="tab.disc">Discussione</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="rels" data-ic="layers"><span class="t" data-i18n="tab.rels">Relazioni</span></button>
+    </div>
+    <div class="tabpane card" id="pane-slice" role="tabpanel">
       <h3 class="grp" data-i18n="p.k">Parametro</h3>
       <div class="ctl"><label for="kR"><span data-i18n="p.kname">k (la fetta)</span> <b id="kL"></b></label><input type="range" id="kR" min="-4" max="4" step="0.01" value="0"></div>
       <div class="ctl" id="aCtl" hidden><label for="aR"><span data-i18n="p.a">a (parametro fisso)</span> <b id="aL"></b></label><input type="range" id="aR" min="-3" max="3" step="0.05" value="1"></div>
@@ -61,16 +55,26 @@
         <label class="num"><span data-i18n="p.kmax">k max</span><input id="k1In" type="text" data-step="1" value="4"></label>
         <label class="num"><span data-i18n="p.win">Finestra ±</span><input id="wIn" type="text" data-step="1" data-min="1" value="4"></label>
       </div>
-
       <h3 class="grp" data-i18n="p.slice">Grafico alla fetta</h3>
       <canvas id="plot" role="img" data-i18n-aria="plot.aria"></canvas>
       <div class="info" id="sliceInfo" aria-live="polite"></div>
-
+    </div>
+    <div class="tabpane card" id="pane-disc" role="tabpanel" hidden>
       <h3 class="grp" data-i18n="p.disc">Discussione</h3>
       <canvas id="disc" role="img" data-i18n-aria="disc.aria"></canvas>
       <div class="chips" id="crits"></div>
       <button class="tg" type="button" id="tgDisc" aria-pressed="true"><span class="txt"><span data-i18n="tg.disc">Mostra la discussione</span><small data-i18n="tg.discHint">Nascondila per far prevedere prima la risposta</small></span><span class="box"></span></button>
-
+    </div>
+    <div class="tabpane card" id="pane-rels" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="p.preset">Esempio</h3>
+      <label class="sel"><select id="presetSel" data-i18n-aria="p.preset"></select></label>
+      <p class="note q" id="question"></p>
+      <h3 class="grp" data-i18n="p.rel">Relazioni</h3>
+      <div class="rel"><i class="swA" aria-hidden="true"></i><input class="field" id="relA" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" data-i18n-aria="p.relA"></div>
+      <p class="note err" id="errA" role="alert"></p>
+      <div class="rel"><i class="swB" aria-hidden="true"></i><input class="field" id="relB" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" data-i18n-aria="p.relB" data-i18n-placeholder="p.relBph" placeholder="(seconda relazione, facoltativa)"></div>
+      <p class="note err" id="errB" role="alert"></p>
+      <p class="note" data-i18n="p.syntax">Usa x, y, k (e a) · ^ per le potenze · sqrt(), abs(), sin() … · =, &lt;, ≤, &gt;, ≥</p>
       <h3 class="grp" data-i18n="p.show">Mostra</h3>
       <button class="tg" type="button" id="tgLayers" aria-pressed="true"><span class="txt"><span data-i18n="tg.layers">Strati</span></span><span class="box"></span></button>
       <button class="tg" type="button" id="tgSurface" aria-pressed="true"><span class="txt"><span data-i18n="tg.surface">Superfici</span></span><span class="box"></span></button>
