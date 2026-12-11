@@ -1,5 +1,6 @@
+// Orbit Lab XR · tests/core.test.js
 // Test della fisica (porta dei test in-page di orbit-lab.html) e della geometria 3D. Solo Node, nessuna installazione.
-const { CORE, shipFrame, toShipLocal, dashPolyline } = require('../core.js');
+const { CORE, shipFrame, toShipLocal, dashPolyline } = require('../js/core.js');
 let fail = 0;
 const t = (name, ok, info) => { if (!ok) fail++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (info ? '  ' + info : '')); };
 const near = (a, b, e = 1e-9) => Math.abs(a - b) <= e;

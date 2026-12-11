@@ -1,110 +1,155 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Orbit Lab XR</title>
-<meta name="description" content="Orbit Lab in WebXR: launch a ship from a tower, fly it from the cockpit in VR, and watch the orbit from outside in AR.">
+<meta name="description" content="Orbit Lab in WebXR, for Meta Quest: launch a ship from a tower, fly it from the cockpit in VR, and watch the orbit from outside in AR.">
+<meta name="theme-color" content="#6554D4">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E0C2A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#8CCBEB">
-<style>
-/* Orbit Lab XR · token e stile della famiglia Orbit Lab / Quadrature / Pendulum Lab (tessere, bordi d'inchiostro, ombre dure). Nessun font o icona remoti: la Quest non è in rete. */
-:root{--bg:#8CCBEB;--bgline:rgba(11,27,58,.12);--surface:#F5F9FC;--ink:#0B1B3A;--muted:#4D6585;--accent:#FF6A3D;--onaccent:#0B1B3A;--tile2:#FFC23D;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0A1630;--bgline:rgba(140,203,235,.07);--surface:#12213F;--ink:#E8F1FF;--muted:#9BB0CF;--accent:#FF7A50;--onaccent:#0A1630;--tile2:#E9A92A;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0A1630;--bgline:rgba(140,203,235,.07);--surface:#12213F;--ink:#E8F1FF;--muted:#9BB0CF;--accent:#FF7A50;--onaccent:#0A1630;--tile2:#E9A92A;color-scheme:dark}
-*,*::before,*::after{box-sizing:border-box}
-[hidden]{display:none!important}
-html,body{margin:0;height:100%}
-body{background-color:var(--bg);background-image:linear-gradient(var(--bgline) 1.5px,transparent 1.5px),linear-gradient(90deg,var(--bgline) 1.5px,transparent 1.5px);background-size:28px 28px;color:var(--ink);font-family:"Space Mono",ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.45;display:flex;flex-direction:column;overflow:hidden}
-button{font-family:inherit}
-:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;max-width:1400px;width:100%;margin:0 auto;padding:14px 16px 2px;flex:none}
-.word{display:flex;flex-wrap:wrap;margin:0;font-size:clamp(20px,3vw,34px);font-weight:700;line-height:1}
-.word span{width:1.32em;height:1.32em;display:grid;place-items:center;border:2px solid var(--ink);margin:0 -2px -2px 0;background:var(--surface);color:var(--ink)}
-.word span.a{background:var(--accent);color:var(--onaccent)}.word span.b{background:var(--tile2);color:#0B1B3A}.word span.k{background:var(--ink);color:var(--surface)}.word span.gap{width:.6em;border:none;background:none}
-.word span.sw{animation:orb 6s linear infinite;border-radius:50%}
-@keyframes orb{to{transform:rotate(360deg)}}
-.tag-line{margin:8px 0 0;font-size:12.5px;max-width:70ch}
-.icon-btn{border:2px solid var(--ink);background:var(--surface);color:var(--ink);min-width:42px;height:42px;display:grid;place-items:center;box-shadow:3px 3px 0 var(--ink);cursor:pointer;font-weight:700}
-.icon-btn:active{transform:translate(3px,3px);box-shadow:none}
-.layout{flex:1;min-height:0;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:22px;max-width:1400px;margin:0 auto;padding:12px 16px 18px}
-.card{background:var(--surface);border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink)}
-.stagecol{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
-.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;flex:none}
-.grow{flex:1}
-.btn{border:2px solid var(--ink);background:var(--surface);color:var(--ink);padding:6px 12px;box-shadow:3px 3px 0 var(--ink);display:inline-flex;gap:6px;align-items:center;font-size:12.5px;font-weight:700;cursor:pointer;min-height:38px}
-.btn:active{transform:translate(3px,3px);box-shadow:none}
-.btn.primary{background:var(--accent);color:var(--onaccent)}
-.btn:disabled{opacity:.4;pointer-events:none}
-.seg{display:inline-flex;border:2px solid var(--ink);background:var(--surface)}
-.seg button{font-weight:700;font-size:12.5px;padding:6px 12px;background:transparent;color:var(--ink);border:none;cursor:pointer;min-height:34px}
-.seg button+button{border-left:2px solid var(--ink)}
-.seg button.on{background:var(--ink);color:var(--surface)}
-#stage{position:relative;flex:1 1 auto;min-height:260px;overflow:hidden;background:var(--surface)}
-#cv{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
-#hudbox{position:absolute;left:10px;bottom:10px;width:min(340px,46%);pointer-events:none}
-#hud{display:block;width:100%;height:auto}
-#pipbox{position:absolute;right:10px;bottom:10px;width:min(240px,34%);border:2px solid var(--ink);background:#000;pointer-events:none}
-#camcv{display:block;width:100%;height:auto}
-.hint{position:absolute;left:10px;top:10px;font-size:11px;color:var(--muted);background:var(--surface);padding:2px 7px;border:1.5px solid var(--ink);max-width:60%}
-.toast{position:absolute;top:10px;left:50%;transform:translate(-50%,-8px);background:var(--ink);color:var(--surface);padding:8px 12px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:80%;text-align:center;z-index:5}
-.toast.show{opacity:1;transform:translate(-50%,0)}
-.side{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:auto;align-items:center}
-#ui{width:100%;max-width:430px;height:auto;touch-action:none;display:block}
-.note{font-size:11.5px;color:var(--muted);margin:6px 0}
-dialog{border:2px solid var(--ink);box-shadow:6px 6px 0 var(--ink);background:var(--surface);color:var(--ink);max-width:min(660px,92vw);max-height:86dvh;padding:18px 20px;font-family:inherit}
-dialog::backdrop{background:rgba(10,22,48,.5)}
-dialog h2{margin:0 0 6px;font-size:22px}dialog h3{font-size:13px;color:var(--accent);margin:14px 0 4px}dialog p,dialog li{font-size:12.5px}
-kbd{font-family:inherit;font-size:10px;border:1px solid currentColor;padding:0 3px}
-@media (max-width:900px){body{overflow:auto}.layout{display:flex;flex-direction:column}#stage{min-height:340px;flex:none}.side{overflow:visible}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-body.inxr .top,body.inxr .layout{display:none}
-</style>
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <header class="top">
-  <div>
-    <h1 class="word" aria-label="Orbit Lab XR"><span class="k sw">o</span><span class="a">r</span><span>b</span><span class="b">i</span><span>t</span><span class="gap"></span><span class="k">x</span><span class="a">r</span></h1>
-    <p class="tag-line">Launch a ship from a tower, then <b>fly it from the cockpit</b> (VR) or <b>watch the orbit from outside</b> on your table (AR). Same physics as Orbit Lab.</p>
+  <h1 class="word" aria-label="Orbit Lab XR"><span class="k sw">o</span><span class="a">r</span><span>b</span><span class="b">i</span><span>t</span><b class="lab">lab</b><span class="xr">XR</span></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
   </div>
-  <div style="display:flex;gap:8px"><button class="icon-btn" id="themeBtn" aria-label="Toggle light and dark">◐</button><button class="icon-btn" id="helpBtn" aria-label="How it works">?</button></div>
 </header>
+
 <main class="layout">
-  <section class="stagecol">
+  <section class="stage">
     <div class="toolbar card">
-      <button class="btn primary" id="vrBtn" disabled><span class="lbl">Enter VR · ship view</span></button>
-      <button class="btn" id="arBtn" disabled><span class="lbl">Enter AR · outside view</span></button>
+      <button class="btn primary" type="button" id="playBtn"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="launch">Lancia</span></button>
+      <button class="btn" type="button" id="resetBtn" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
+      <button class="btn" type="button" id="stepBtn" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
+      <div class="seg" id="viewSeg" role="group" data-i18n-aria="x.view">
+        <button type="button" data-v="planet" class="on" aria-pressed="true" data-i18n="view.planet">Pianeta</button>
+        <button type="button" data-v="ship" aria-pressed="false" data-i18n="view.ship">Nave</button>
+      </div>
       <span class="grow"></span>
-      <div class="seg" id="viewSeg" aria-label="View"><button data-v="planet" class="on">Planet</button><button data-v="ship">Ship</button></div>
+      <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="kit.xr.ar">Entra in AR</span></button>
+      <button class="btn" type="button" id="vrBtn" hidden><span class="lbl" data-i18n="kit.xr.vr">Entra in VR</span></button>
+      <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="kit.xr.headset">Apri nel visore</span></button>
     </div>
-    <div id="stage" class="card">
-      <canvas id="cv" aria-label="3D view"></canvas>
-      <div class="hint">drag: look around · wheel: zoom · W S D A: thrusters · Space: play · R: reset · V: view</div>
-      <div id="hudbox"><canvas id="hud" aria-label="Readouts and energy bars"></canvas></div>
-      <div id="pipbox"><canvas id="camcv" aria-label="Ship cam"></canvas></div>
-      <div class="toast" id="toast" role="status"></div>
+    <div class="canvas-wrap card" id="view">
+      <canvas id="cv" tabindex="0" data-i18n-aria="stage">Scena 3D</canvas>
+      <div class="hint" data-i18n="hint">Trascina per girare attorno · rotella per lo zoom · W S D A propulsori · spazio avvia</div>
+      <div id="hudbox"><canvas id="hud" data-i18n-aria="hud"></canvas></div>
+      <div id="pipbox"><canvas id="camcv" data-i18n-aria="camcv"></canvas></div>
     </div>
-    <p class="note" id="vrnote"></p>
+    <p class="note" id="xrnote"></p>
   </section>
-  <aside class="side"><canvas id="ui" aria-label="Controls"></canvas></aside>
+
+  <aside class="panel">
+    <!-- le schede della pagina sono le stesse della finestra nel visore (stessi id, icone ed etichette) -->
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="launch" data-ic="launch"><span class="t" data-i18n="tab.launch">Lancio</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="fly" data-ic="up"><span class="t" data-i18n="tab.fly">Volo</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="show" data-ic="layers"><span class="t" data-i18n="tab.show">Mostra</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="more" data-ic="sliders"><span class="t" data-i18n="tab.more">Altro</span></button>
+    </div>
+
+    <div class="tabpane card" id="pane-launch" role="tabpanel">
+      <h3 class="grp" data-i18n="p.h">Altezza della torre h</h3>
+      <div class="sl"><input type="range" id="hIn" min="0" max="1.5" step="0.01" data-i18n-aria="p.h"><output id="hOut"></output></div>
+      <h3 class="grp" data-i18n="p.v">Velocità di lancio v</h3>
+      <div class="sl"><input type="range" id="vIn" min="0" max="1.6" step="0.01" data-i18n-aria="p.v"><output id="vOut"></output></div>
+      <div class="row">
+        <button class="btn" type="button" id="vcBtn"><span class="lbl" data-i18n="vc">v circolare</span></button>
+        <button class="btn" type="button" id="vescBtn"><span class="lbl" data-i18n="vesc">v di fuga</span></button>
+      </div>
+      <p class="note" data-i18n="p.vNote">In unità della velocità circolare al suolo.</p>
+      <h3 class="grp" data-i18n="p.ang">Angolo sull'orizzontale</h3>
+      <div class="sl"><input type="range" id="aIn" min="-10" max="90" step="1" data-i18n-aria="p.ang"><output id="aOut"></output></div>
+      <h3 class="grp" data-i18n="p.orbit">Orbita prevista</h3>
+      <p class="orbit-type" id="orbitType"></p>
+      <p class="note" id="orbitNear"></p>
+    </div>
+
+    <div class="tabpane card" id="pane-fly" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="p.thr">Propulsori</h3>
+      <div class="thr">
+        <button class="btn" type="button" data-thr="pro"><span class="lbl" data-i18n="thr.pro">Progrado</span></button>
+        <button class="btn" type="button" data-thr="retro"><span class="lbl" data-i18n="thr.retro">Retrogrado</span></button>
+        <button class="btn" type="button" data-thr="out"><span class="lbl" data-i18n="thr.out">Radiale fuori</span></button>
+        <button class="btn" type="button" data-thr="in"><span class="lbl" data-i18n="thr.in">Radiale dentro</span></button>
+      </div>
+      <p class="note" data-i18n="p.thrNote">Tieni premuto per accendere il motore; un tocco breve dà un passo di Δv.</p>
+      <p class="note" id="dvUsed"></p>
+      <h3 class="grp" data-i18n="p.time">Tempo</h3>
+      <div class="sl"><input type="range" id="tIn" min="0" max="1" step="0.001" value="0" data-i18n-aria="p.time"><output id="tOut"></output></div>
+      <p class="note" data-i18n="p.timeNote">Torna indietro nel tempo e cambia strada.</p>
+      <h3 class="grp" data-i18n="p.speed">Velocità della simulazione</h3>
+      <label class="sel"><select id="speedSel" data-i18n-aria="p.speed"></select></label>
+    </div>
+
+    <div class="tabpane card" id="pane-show" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="p.vectors">Vettori</h3>
+      <div id="showVec"></div>
+      <h3 class="grp" data-i18n="p.paths">Traiettorie</h3>
+      <div id="showPath"></div>
+      <h3 class="grp" data-i18n="p.panels">Strumenti</h3>
+      <div id="showInst"></div>
+      <div class="row"><button class="btn" type="button" id="ghostBtn" data-ic="reset"><span class="lbl" data-i18n="ghostclear">Cancella i fantasmi</span></button></div>
+    </div>
+
+    <div class="tabpane card" id="pane-more" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="p.level">Livello</h3>
+      <div class="seg full" id="levelSeg" role="group" data-i18n-aria="p.level">
+        <button type="button" data-l="1">1</button><button type="button" data-l="2">2</button><button type="button" data-l="3">3</button>
+      </div>
+      <p class="note" id="levelNote"></p>
+      <h3 class="grp" data-i18n="p.arrows">Lunghezza delle frecce</h3>
+      <div class="seg full" id="scaleSeg" role="group" data-i18n-aria="p.arrows">
+        <button type="button" data-s="lin" data-i18n="arr.lin">lineare</button><button type="button" data-s="sqrt">√</button>
+      </div>
+      <h3 class="grp" data-i18n="p.tl">Spinta del motore</h3>
+      <div class="sl"><input type="range" id="tlIn" min="0.02" max="1" step="0.02" data-i18n-aria="p.tl"><output id="tlOut"></output></div>
+      <h3 class="grp" data-i18n="p.dv">Passo di Δv</h3>
+      <div class="sl"><input type="range" id="dvIn" min="0.005" max="0.1" step="0.005" data-i18n-aria="p.dv"><output id="dvOut"></output></div>
+      <div id="planetBox" hidden>
+        <h3 class="grp" data-i18n="p.planet">Pianeta vero (solo le unità)</h3>
+        <label class="sel"><select id="planetSel" data-i18n-aria="p.planet"></select></label>
+      </div>
+      <h3 class="grp" data-i18n="p.missions">Missioni</h3>
+      <div id="missions" class="missions"></div>
+    </div>
+  </aside>
 </main>
-<dialog id="help">
-  <h2>How it works</h2>
-  <p><b>Free fall around a planet.</b> The ship starts at the top of a tower. Throw it sideways: gravity keeps pulling it toward the centre, and at one speed the ground curves away as fast as the ship falls. That is an orbit.</p>
-  <h3>Outside view (AR / screen)</h3><p>The planet floats in front of you. Pinch or grip near it to move, turn and (with two hands) scale it. Arrows: velocity (green), gravity (blue), thrust (magenta). The dashed curve is the predicted orbit.</p>
-  <h3>Ship view (VR)</h3><p>You sit in the cockpit: up is away from the planet, forward is the direction of motion. Green circle = prograde, red cross = retrograde. Objects in the cabin float while you coast and drift backward when you burn.</p>
-  <h3>Controls in the headset</h3><p>Trigger or hand-ray pinch presses panel buttons (hold a thruster to burn, tap for a small Δv step). Controllers: A/B burn prograde/retrograde, X/Y radial out/in, stick press hides the panel. Fingertip poke works too.</p>
-  <div style="margin-top:14px"><button class="btn primary" id="helpClose">Close</button></div>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="k">o</span><span class="a">r</span><span>b</span><span class="b">i</span><span>t</span><b class="lab">lab</b><span class="xr">XR</span></h1>
+  <p data-i18n="info.about"></p>
+  <h3 data-i18n="info.how">Come funziona</h3>
+  <ul>
+    <li data-i18n="info.how1"></li>
+    <li data-i18n="info.how2"></li>
+    <li data-i18n="info.how3"></li>
+    <li data-i18n="info.how4"></li>
+  </ul>
+  <h3 data-i18n="info.ctrl">Comandi nel visore</h3>
+  <ul>
+    <li data-i18n="info.c1"></li>
+    <li data-i18n="info.c2"></li>
+    <li data-i18n="info.c3"></li>
+  </ul>
+  <h3 data-i18n="info.keys">Sullo schermo</h3>
+  <p data-i18n="info.k1"></p>
+  <p class="note" data-i18n="info.unverified"></p>
+  <p class="meta kit-meta"></p>
 </dialog>
-<script src="three.min.js"></script>
-<script src="core.js"></script>
-<script src="sim.js"></script>
-<script src="grab.js"></script>
-<script src="pointer.js"></script>
-<script src="xrpanel.js"></script>
-<script src="hud.js"></script>
-<script src="app.js"></script>
-<script>if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
+
+<script src="js/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/hud.js"></script>
+<script type="module" src="js/main.js"></script>
 </body>
 </html>
