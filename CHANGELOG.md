@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3 · 2026-12-12
+
+- Closed tabs readable on every palette: a 25 % veil of the card over the page colour and the words at 65 % ink (were 55 % ink straight on the page colour, 2:1 on Orbit Lab's indigo). At least 3:1 on every lab in both themes, and still clearly behind the open tab. The same in the XR window's tabs (`kit/xr/window.js`).
+
 ## 0.6.2 · 2026-12-12
 
 - Tabs never lose their icons. Before, on screens up to 540 px the tabs dropped their icons and kept their labels. Now, at any width, a tab row that fits shows icon and label, and one that does not fit shows icons only, with the open tab labelled (`.tight`, which was set by `kit.js` before too but only took effect up to 540 px).

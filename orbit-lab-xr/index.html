@@ -29,8 +29,8 @@
       <button class="btn" type="button" id="resetBtn" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
       <button class="btn" type="button" id="stepBtn" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
       <div class="seg" id="viewSeg" role="group" data-i18n-aria="x.view">
-        <button type="button" data-v="planet" class="on" aria-pressed="true" data-i18n="view.planet">Pianeta</button>
-        <button type="button" data-v="ship" aria-pressed="false" data-i18n="view.ship">Nave</button>
+        <button type="button" data-v="planet" class="on" aria-pressed="true"><span data-i18n="view.planet">Pianeta</span></button>
+        <button type="button" data-v="ship" aria-pressed="false"><span data-i18n="view.ship">Nave</span></button>
       </div>
       <span class="grow"></span>
       <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="kit.xr.ar">Entra in AR</span></button>
@@ -39,9 +39,10 @@
     </div>
     <div class="canvas-wrap card" id="view">
       <canvas id="cv" tabindex="0" data-i18n-aria="stage">Scena 3D</canvas>
-      <div class="hint" data-i18n="hint">Trascina per girare attorno · rotella per lo zoom · W S D A propulsori · spazio avvia</div>
+      <div class="hint" data-i18n="hint">Trascina per girare attorno · le maniglie gialla e verde regolano il lancio · W A S D propulsori · spazio avvia</div>
       <div id="hudbox"><canvas id="hud" data-i18n-aria="hud"></canvas></div>
       <div id="pipbox"><canvas id="camcv" data-i18n-aria="camcv"></canvas></div>
+      <div class="pad mini" id="padView"></div>
     </div>
     <p class="note" id="xrnote"></p>
   </section>
@@ -58,15 +59,34 @@
     <div class="tabpane card" id="pane-launch" role="tabpanel">
       <h3 class="grp" data-i18n="p.h">Altezza della torre h</h3>
       <div class="sl"><input type="range" id="hIn" min="0" max="1.5" step="0.01" data-i18n-aria="p.h"><output id="hOut"></output></div>
-      <h3 class="grp" data-i18n="p.v">Velocità di lancio v</h3>
-      <div class="sl"><input type="range" id="vIn" min="0" max="1.6" step="0.01" data-i18n-aria="p.v"><output id="vOut"></output></div>
-      <div class="row">
-        <button class="btn" type="button" id="vcBtn"><span class="lbl" data-i18n="vc">v circolare</span></button>
-        <button class="btn" type="button" id="vescBtn"><span class="lbl" data-i18n="vesc">v di fuga</span></button>
+      <div id="modeBox">
+        <h3 class="grp" data-i18n="mode">Modalità di lancio</h3>
+        <div class="seg full" id="modeSeg" role="group" data-i18n-aria="mode">
+          <button type="button" data-mode="cannon" data-i18n="mode.cannon">Cannone</button><button type="button" data-mode="program" data-i18n="mode.prog">Programma di spinta</button>
+        </div>
       </div>
-      <p class="note" data-i18n="p.vNote">In unità della velocità circolare al suolo.</p>
-      <h3 class="grp" data-i18n="p.ang">Angolo sull'orizzontale</h3>
-      <div class="sl"><input type="range" id="aIn" min="-10" max="90" step="1" data-i18n-aria="p.ang"><output id="aOut"></output></div>
+      <div id="cannonBox">
+        <h3 class="grp" data-i18n="p.v">Velocità di lancio v</h3>
+        <div class="sl"><input type="range" id="vIn" min="0" max="1.6" step="0.01" data-i18n-aria="p.v"><output id="vOut"></output></div>
+        <div class="row">
+          <button class="btn" type="button" id="vcBtn"><span class="lbl" data-i18n="vc">v circolare</span></button>
+          <button class="btn" type="button" id="vescBtn"><span class="lbl" data-i18n="vesc">v di fuga</span></button>
+        </div>
+        <p class="note" data-i18n="p.vNote">In unità della velocità circolare al suolo.</p>
+        <h3 class="grp" data-i18n="p.ang">Angolo sull'orizzontale</h3>
+        <div class="sl"><input type="range" id="aIn" min="-10" max="90" step="1" data-i18n-aria="p.ang"><output id="aOut"></output></div>
+        <p class="note" data-i18n="p.dragNote">Puoi anche trascinare nella scena: la cima della torre per l'altezza, la punta della freccia per velocità e angolo.</p>
+      </div>
+      <div id="progBox" hidden>
+        <h3 class="grp" data-i18n="p.burn">Durata dell'accensione</h3>
+        <div class="sl"><input type="range" id="bIn" min="0.5" max="20" step="0.1" data-i18n-aria="p.burn"><output id="bOut"></output></div>
+        <h3 class="grp" data-i18n="prog.a">Spinta a(t), in unità di g₀</h3>
+        <canvas class="prog" id="progA" data-k="a" data-i18n-aria="prog.a"></canvas>
+        <h3 class="grp" data-i18n="prog.th">Assetto θ(t) dalla verticale</h3>
+        <canvas class="prog" id="progT" data-k="th" data-i18n-aria="prog.th"></canvas>
+        <p class="note" data-i18n="prog.note"></p>
+        <div class="row"><button class="btn" type="button" id="progResetBtn" data-ic="reset"><span class="lbl" data-i18n="prog.reset">Programma iniziale</span></button></div>
+      </div>
       <h3 class="grp" data-i18n="p.orbit">Orbita prevista</h3>
       <p class="orbit-type" id="orbitType"></p>
       <p class="note" id="orbitNear"></p>
@@ -74,12 +94,7 @@
 
     <div class="tabpane card" id="pane-fly" role="tabpanel" hidden>
       <h3 class="grp" data-i18n="p.thr">Propulsori</h3>
-      <div class="thr">
-        <button class="btn" type="button" data-thr="pro"><span class="lbl" data-i18n="thr.pro">Progrado</span></button>
-        <button class="btn" type="button" data-thr="retro"><span class="lbl" data-i18n="thr.retro">Retrogrado</span></button>
-        <button class="btn" type="button" data-thr="out"><span class="lbl" data-i18n="thr.out">Radiale fuori</span></button>
-        <button class="btn" type="button" data-thr="in"><span class="lbl" data-i18n="thr.in">Radiale dentro</span></button>
-      </div>
+      <div class="pad" id="padFly"></div>
       <p class="note" data-i18n="p.thrNote">Tieni premuto per accendere il motore; un tocco breve dà un passo di Δv.</p>
       <p class="note" id="dvUsed"></p>
       <h3 class="grp" data-i18n="p.time">Tempo</h3>

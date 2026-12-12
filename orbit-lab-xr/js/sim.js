@@ -1,7 +1,7 @@
 /* Orbit Lab XR · sim.js
    Stato della simulazione di Orbit Lab senza DOM né THREE: lancio, storia dei passi (riavvolgimento), propulsori, livelli,
-   missioni. Porta fedele della sezione SIM/UI del 2D Orbit Lab (`../orbit-lab`), tranne la modalità "programma di spinta"
-   (e quindi la missione 7), che in VR richiederebbe un editor di grafici. Il tempo è passato dall'esterno (nessun setTimeout):
+   missioni. Porta fedele della sezione SIM/UI del 2D Orbit Lab (`../orbit-lab`), con le due modalità di lancio: "cannone"
+   (velocità e angolo dalla torre) e "programma di spinta" (spinta a(t) e assetto θ(t) a tratti lineari, dalla rampa). Il tempo è passato dall'esterno (nessun setTimeout):
    `update(dtReal, nowMs)` fa avanzare la simulazione e promuove i clic lunghi dei propulsori in accensioni continue. */
 (function (root) {
   'use strict';
@@ -21,7 +21,7 @@
   ];
   for (const p of PLANETS) if (p.R) { p.v0 = Math.sqrt(p.GM / p.R); p.tau = p.R / p.v0; }
 
-  const LEVEL_FEATS = { numbers: 2, readFull: 2, barNumbers: 2, radial: 2, kepler: 2, realUnits: 3, advread: 3, work: 3, budget: 3, shipcam: 1 };
+  const LEVEL_FEATS = { numbers: 2, readFull: 2, barNumbers: 2, radial: 2, program: 2, kepler: 2, realUnits: 3, advread: 3, work: 3, budget: 3, shipcam: 1 };
   const KEYS = { pro: 1, retro: 2, out: 3, in: 4 };
 
 
@@ -45,8 +45,14 @@
       check: c => Math.abs(c.info.eps) < 0.01 && c.info.type !== 'radial' && c.runs.length > 0 },
     { id: 6, level: 2, setup: { h: 0.5, v: 'vc', ang: 0, launch: true },
       opts: 3, correct: 1,
-      check: c => c.sim.vFirstBurn > 0 && c.sim.dv >= 0.03 && !c.info.crash && c.info.e > 0.05 && c.info.r > 1.1 * (1 + c.sim.h) && c.info.v < c.sim.vFirstBurn }
+      check: c => c.sim.vFirstBurn > 0 && c.sim.dv >= 0.03 && !c.info.crash && c.info.e > 0.05 && c.info.r > 1.1 * (1 + c.sim.h) && c.info.v < c.sim.vFirstBurn },
+    { id: 7, level: 3, setup: { h: 0, mode: 'program' },
+      opts: 3, correct: 1,
+      check: c => c.sim.launchH === 0 && c.sim.mode === 'program' && !c.info.crash && c.info.e < 0.05 && c.info.rp > 1.02 && c.info.type !== 'stay' }
   ];
+  // il programma di partenza (lo stesso del 2D): 4 unità di tempo, spinta forte poi ridotta, si inclina da verticale a orizzontale
+  const PROG0 = () => ({ burn: 4, a: [[0, 1.3], [0.2, 1.3], [0.3, 0.4], [1, 0.4]], th: [[0, 0], [0.3, 0], [1, 90]] });
+  const PROG_LIM = { a: [0, 3.2], th: [0, 90], burn: [0.5, 20] }; // come i grafici del 2D
 
   // ---------- storia dei passi: righe Float64 [t,x,y,vx,vy,W,dv,k,a,ang,pad] ----------
   const HS = 11;
@@ -69,12 +75,12 @@
   function Sim(opts) {
     opts = opts || {};
     this.S = {
-      level: 1, ovr: {}, h: 0.5, v: 0, ang: 0, planet: 'none',
+      level: 1, ovr: {}, h: 0.5, v: 0, ang: 0, planet: 'none', mode: 'cannon', prog: PROG0(),
       phase: 'prep', cur: 0, playing: false, speed: 1, acc: 0,
       tl: 0.2, dvStep: 0.02, budget: 2, hold: 0,
       show: { vel: true, grav: true, thr: true, net: false, labels: false, trail: true, orbit: true, grid: false, ghosts: true, bars: true, strobe: false, cam: true },
       scale: 'lin', kep: 1,
-      ghosts: [], crashed: null, runs: [], vFirstBurn: 0, launchH: null
+      ghosts: [], crashed: null, runs: [], vFirstBurn: 0, launchH: null, launchMode: null, preview: null
     };
     this.H = new History();
     this.done = new Set();
@@ -88,7 +94,10 @@
   P.feat = function (k) { const S = this.S; if (k in S.ovr) return !!S.ovr[k]; return S.level >= (LEVEL_FEATS[k] || 1); };
   P.planetInfo = function () { return PLANETS.find(p => p.id === this.S.planet) || PLANETS[0]; };
   P.say = function (k, p) { this.events.push({ k: k, p: p || null }); };   // chiave di js/strings.js e parametri
-  P.setLevel = function (l) { this.S.level = clamp(l | 0, 1, 3); this.S.ovr = {}; };
+  P.setLevel = function (l) {
+    const S = this.S; S.level = clamp(l | 0, 1, 3); S.ovr = {};
+    if (S.mode === 'program' && !this.feat('program')) { S.mode = 'cannon'; this.resetFlight(false); }
+  };
 
   P.resetFlight = function (keepGhost) {
     const S = this.S, H = this.H;
@@ -96,12 +105,43 @@
     S.phase = 'prep'; S.playing = false; S.cur = 0; S.acc = 0; S.crashed = null; S.vFirstBurn = 0; S.hold = 0;
     this.thr = { down: {}, t0: {}, burning: {} };
     H.clear();
-    H.push(CORE.launchState(S.h, S.v, S.ang), null);
+    H.push(S.mode === 'program' ? CORE.padState(S.h) : CORE.launchState(S.h, S.v, S.ang), null);
+    this.updatePreview();
+  };
+  // anteprima del programma di spinta (fase "prep"): la salita fino allo spegnimento, e lo stato finale
+  P.progRun = function () { const p = this.S.prog; return { burn: p.burn, a: p.a, th: p.th }; };
+  P.updatePreview = function () {
+    const S = this.S;
+    S.preview = S.phase === 'prep' && S.mode === 'program' ? CORE.simProgram(S.h, this.progRun(), TICK) : null; // lo stesso passo del volo: l'anteprima coincide con la salita
+  };
+  // modifica di un punto del programma (key 'a' o 'th'): i limiti in u restano tra i vicini, il primo e l'ultimo restano a 0 e 1
+  P.progSet = function (key, i, u, val) {
+    const S = this.S, pts = S.prog[key], n = pts.length; if (!pts[i]) return;
+    const lo = i === 0 ? 0 : pts[i - 1][0] + 0.01, hi = i === n - 1 ? 1 : pts[i + 1][0] - 0.01;
+    pts[i] = [i === 0 ? 0 : i === n - 1 ? 1 : clamp(u, lo, hi), clamp(val, PROG_LIM[key][0], PROG_LIM[key][1])];
+    this.launchChanged();
+  };
+  P.progAdd = function (key, u) {
+    const pts = this.S.prog[key]; u = clamp(u, 0.02, 0.98);
+    if (pts.length >= 8 || pts.some(p => Math.abs(p[0] - u) < 0.03)) return -1;
+    const i = pts.findIndex(p => p[0] > u);
+    pts.splice(i, 0, [u, CORE.interp(pts, u)]); this.launchChanged(); return i;
+  };
+  P.progDel = function (key, i) {
+    const pts = this.S.prog[key];
+    if (i <= 0 || i >= pts.length - 1 || pts.length <= 2) return false;
+    pts.splice(i, 1); this.launchChanged(); return true;
+  };
+  P.setMode = function (m) {
+    const S = this.S;
+    if (m === 'program' && !this.feat('program')) { this.say('ev.program'); return; }
+    if (m === S.mode) return;
+    S.mode = m; this.resetFlight(S.phase === 'flying');
   };
   // istantanea del volo (storia, cursore, fase, scie fantasma) per annullare un "Azzera" (menu del palmo, 5 s)
   P.snapshot = function () {
     const S = this.S, H = this.H;
-    return { buf: H.buf.slice(0, H.n * HS), n: H.n, S: { phase: S.phase, playing: S.playing, cur: S.cur, acc: S.acc, crashed: S.crashed, vFirstBurn: S.vFirstBurn, hold: S.hold, h: S.h, v: S.v, ang: S.ang }, ghosts: S.ghosts.slice() };
+    return { buf: H.buf.slice(0, H.n * HS), n: H.n, S: { phase: S.phase, playing: S.playing, cur: S.cur, acc: S.acc, crashed: S.crashed, vFirstBurn: S.vFirstBurn, hold: S.hold, h: S.h, v: S.v, ang: S.ang, mode: S.mode, launchMode: S.launchMode, launchH: S.launchH, prog: JSON.parse(JSON.stringify(S.prog)) }, ghosts: S.ghosts.slice() };
   };
   P.restore = function (snap) {
     const S = this.S, H = this.H;
@@ -109,6 +149,7 @@
     H.buf.set(snap.buf); H.n = snap.n;
     Object.assign(S, snap.S); S.ghosts = snap.ghosts.slice();
     this.thr = { down: {}, t0: {}, burning: {} };
+    this.updatePreview();
   };
   P.archiveTrail = function () {
     const S = this.S, H = this.H, pts = [], n = H.n, stride = Math.max(1, Math.floor(n / 400));
@@ -120,15 +161,21 @@
   P.launchChanged = function () {
     const S = this.S;
     S.h = clamp(+S.h || 0, 0, 1.5); S.v = clamp(+S.v || 0, 0, 1.6); S.ang = clamp(+S.ang || 0, -10, 90);
+    S.prog.burn = clamp(+S.prog.burn || 4, PROG_LIM.burn[0], PROG_LIM.burn[1]);
     this.resetFlight(S.phase === 'flying');
   };
-  P.launchInfoNow = function () { const q = this.H.get(0); return CORE.info(q.x, q.y, q.vx, q.vy, false); };
+  P.launchInfoNow = function () {
+    const S = this.S;
+    if (S.mode === 'program' && S.preview) { const e = S.preview.end; return CORE.info(e.x, e.y, e.vx, e.vy, e.pad); }
+    const q = this.H.get(0); return CORE.info(q.x, q.y, q.vx, q.vy, false);
+  };
   P.launch = function () {
     const S = this.S;
     if (S.phase !== 'prep') this.resetFlight();
     const li = this.launchInfoNow();
-    S.runs.push({ h: S.h, v: S.v, ang: S.ang, mode: 'cannon', rp: li.rp, e: li.e, eps: li.eps, type: li.type, crash: li.crash });
-    S.phase = 'flying'; S.playing = true; S.launchH = S.h; S.acc = 0;
+    const prog = S.mode === 'program';
+    S.runs.push({ h: S.h, v: prog ? -1 : S.v, ang: prog ? -1 : S.ang, mode: S.mode, rp: li.rp, e: li.e, eps: li.eps, type: li.type, crash: li.crash });
+    S.phase = 'flying'; S.playing = true; S.launchH = S.h; S.launchMode = S.mode; S.acc = 0; S.preview = null;
   };
   P.viewState = function () { return this.H.get(this.S.cur); };
   P.atEnd = function () { return this.S.cur >= this.H.n - 1; };
@@ -136,6 +183,8 @@
 
   P.activeCmd = function (st) {
     const S = this.S;
+    // durante la salita comanda il programma; i propulsori tornano a rispondere allo spegnimento
+    if (S.launchMode === 'program' && st.t < S.prog.burn - 1e-12) return CORE.progCmd(this.progRun(), st.t);
     if (S.hold) {
       const budgetOn = S.budget < 2 && this.feat('budget');
       if (!(budgetOn && st.dv >= S.budget - 1e-9)) return { k: S.hold, a: S.tl, ang: 0 };
@@ -194,9 +243,12 @@
   };
 
   // ---- propulsori: premuto a lungo = accensione continua, clic breve = un passo di Δv ----
+  // il programma di spinta sta ancora comandando (fino allo spegnimento i propulsori non rispondono)
+  P.progBurning = function () { const S = this.S; return S.phase === 'flying' && S.launchMode === 'program' && this.H.get(this.H.n - 1).t < S.prog.burn - 1e-12; };
   P.thrDown = function (name, now) {
     const S = this.S, t = this.thr;
     if (t.down[name]) return;
+    if (this.progBurning()) { this.say('ev.progOn'); return; }
     if ((name === 'out' || name === 'in') && !this.feat('radial')) { this.say('ev.radial'); return; }
     if (S.phase !== 'flying') { this.say('ev.thrFirst'); return; }
     if (S.crashed && this.atEnd()) return;
@@ -228,13 +280,14 @@
   // ---- missioni ----
   P.missionCtx = function () {
     const S = this.S, q = this.viewState(), inf = CORE.info(q.x, q.y, q.vx, q.vy, q.pad);
-    return { runs: S.runs, info: inf, vc: CORE.vc(S.h), sim: { t: q.t, dv: q.dv, h: S.h, vFirstBurn: S.vFirstBurn, crashed: S.crashed, launchH: S.launchH, mode: 'cannon' } };
+    return { runs: S.runs, info: inf, vc: CORE.vc(S.h), sim: { t: q.t, dv: q.dv, h: S.h, vFirstBurn: S.vFirstBurn, crashed: S.crashed, launchH: S.launchH, mode: S.launchMode || S.mode } };
   };
   P.applySetup = function (m) {
     const S = this.S, su = m.setup;
     if (m.level > S.level) { this.setLevel(m.level); this.say('ev.level', { n: m.level }); }
-    S.h = su.h; S.v = su.v === 'vc' ? Math.min(1.6, Math.round(CORE.vc(su.h) * 100) / 100) : su.v; S.ang = su.ang || 0;
-    if (su.v === 'vc') S.v = Math.min(1.6, CORE.vc(su.h));
+    S.h = su.h; S.mode = su.mode || 'cannon';
+    if (S.mode === 'program') S.prog = PROG0();
+    else { S.v = su.v === 'vc' ? Math.min(1.6, CORE.vc(su.h)) : su.v; S.ang = su.ang || 0; }
     S.runs = []; S.ghosts = [];
     this.resetFlight(false);
     if (su.launch) { this.launch(); S.speed = 1; }
@@ -255,6 +308,6 @@
   // la chiave del tipo di orbita (ty.<tipo>) e se finisce a terra; il testo lo compone l'interfaccia
   function typeKey(I) { return { k: 'ty.' + I.type, crash: I.type !== 'stay' && !!I.crash }; }
 
-  const api = { Sim: Sim, MISSIONS: MISSIONS, PLANETS: PLANETS, LEVEL_FEATS: LEVEL_FEATS, KEYS: KEYS, TICK: TICK, HOLD_MS: HOLD_MS, typeKey: typeKey };
+  const api = { Sim: Sim, MISSIONS: MISSIONS, PLANETS: PLANETS, LEVEL_FEATS: LEVEL_FEATS, KEYS: KEYS, TICK: TICK, HOLD_MS: HOLD_MS, PROG0: PROG0, PROG_LIM: PROG_LIM, typeKey: typeKey };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OrbitSim = api;
 })(typeof window !== 'undefined' ? window : globalThis);
