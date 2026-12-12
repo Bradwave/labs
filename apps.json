@@ -1,6 +1,6 @@
 {
   "$comment": "Registry of the labs: names, slugs, palettes, ports, test commands (run from the lab folder by tools/test-all.mjs; surface-lab-xr needs npm install in tests/ and is left out). Read by tools/*.mjs and, later, by the landing page. Palettes: current brand tokens; 'proposed' only where two apps clash today (DESIGN.md §2). 'kit' becomes true once an app has been migrated to the kit.",
-  "kitVersion": "0.6.3",
+  "kitVersion": "0.6.4",
   "apps": [
     {
       "slug": "attractor-lab",
@@ -536,12 +536,12 @@
     },
     {
       "slug": "orbit-lab-xr",
-      "test": "node tests/test-core.js && node tests/test-panel.js && node tests/test-sim.js",
+      "test": "node tests/core.test.js && node tests/sim.test.js && node --test tests/strings.test.mjs",
       "name": "Orbit Lab XR",
       "kind": "xr",
       "subject": "physics",
       "port": 8109,
-      "kit": false,
+      "kit": true,
       "sharesPaletteWith": "orbit-lab",
       "description": {
         "it": "Orbit Lab in realtà virtuale, per Meta Quest.",

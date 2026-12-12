@@ -1,6 +1,7 @@
+// Orbit Lab XR · tests/sim.test.js
 // Test dello stato di simulazione: lancio, riavvolgimento, propulsori (clic breve / pressione lunga), livelli, missioni.
-const { CORE } = require('../core.js');
-const { Sim, MISSIONS } = require('../sim.js');
+const { CORE } = require('../js/core.js');
+const { Sim, MISSIONS } = require('../js/sim.js');
 let fail = 0;
 const t = (name, ok, info) => { if (!ok) fail++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (info ? '  ' + info : '')); };
 const run = (sim, seconds, dt = 1 / 60, t0 = 0) => { let now = t0; for (let i = 0; i < seconds / dt; i++) { now += dt * 1000; sim.update(dt, now); } return now; };
@@ -69,6 +70,34 @@ s = new Sim(); s.missionOpen(6); s.missionPick(1);
 t('missione 6: il livello sale a 2', s.S.level === 2);
 let now2 = run(s, 1); s.thrDown('pro', now2); s.thrUp('pro');
 t('missione 6: dopo un passo non è ancora risolta (serve scendere di velocità)', !s.missionCheck());
-t('tutte le missioni hanno setup, domanda, 3 opzioni e check', MISSIONS.every(m => m.setup && m.q && m.opts.length === 3 && typeof m.check === 'function'));
+t('tutte le missioni hanno setup, 3 opzioni, la risposta giusta e check', MISSIONS.every(m => m.setup && m.opts === 3 && m.correct >= 0 && m.correct < 3 && typeof m.check === 'function'));
+// i messaggi sono chiavi delle stringhe, non testo
+s = new Sim(); s.thrDown('pro', 0); t('messaggi: chiave e parametri', s.events[0].k === 'ev.thrFirst');
+// annulla un azzeramento: storia, fase e fantasmi tornano come prima
+s = new Sim(); s.S.v = 0.9; s.launchChanged(); s.launch(); run(s, 2);
+const snap = s.snapshot(), n0 = s.H.n, cur0 = s.S.cur, x0 = s.viewState().x;
+s.resetFlight(true);
+t('azzera: torna alla torre, un fantasma in più', s.S.phase === 'prep' && s.H.n === 1 && s.S.ghosts.length === 1);
+s.restore(snap);
+t('annulla: stessa storia, stesso cursore, stessa posizione, niente fantasma', s.S.phase === 'flying' && s.H.n === n0 && s.S.cur === cur0 && s.viewState().x === x0 && s.S.ghosts.length === 0);
+run(s, 1); t('annulla: la simulazione riprende', s.H.n > n0);
+// programma di spinta (modalità del 2D): bloccato al livello 1, al livello 2 parte dalla rampa e segue a(t), θ(t)
+s = new Sim(); s.setMode('program');
+t('programma: bloccato al livello 1', s.S.mode === 'cannon' && s.events.some(e => e.k === 'ev.program'));
+s.setLevel(2); s.S.h = 0; s.setMode('program');
+t('programma: dalla rampa, con anteprima della salita', s.S.mode === 'program' && s.viewState().pad && s.S.preview && s.S.preview.pts.length > 10);
+const pe = s.S.preview.end; s.launch();
+t('programma: lancio registrato come programma', s.S.launchMode === 'program' && s.S.runs[0].mode === 'program');
+s.thrDown('pro', 0); t('programma: i propulsori non rispondono durante la salita', s.events.some(e => e.k === 'ev.progOn'));
+run(s, 4.2);
+const q7 = s.H.get(Math.round(4 / 0.01));
+t('programma: allo spegnimento coincide con l\'anteprima', Math.hypot(q7.x - pe.x, q7.y - pe.y) < 1e-3 && !s.progBurning());
+t('programma: la nave ha lasciato la rampa', !s.viewState().pad && Math.hypot(s.viewState().x, s.viewState().y) > 1.05);
+const i2 = s.progAdd('a', 0.5); t('programma: aggiunge un punto (e torna in prep)', i2 > 0 && s.S.prog.a.length === 5 && s.S.phase === 'prep');
+s.progSet('a', i2, 0.5, 9); t('programma: i valori restano nei limiti', s.S.prog.a[i2][1] === 3.2);
+t('programma: toglie un punto, non il primo', s.progDel('a', i2) && !s.progDel('a', 0) && s.S.prog.a.length === 4);
+s.setLevel(1); t('programma: tornando al livello 1 si torna al cannone', s.S.mode === 'cannon' && !s.viewState().pad);
+s = new Sim(); s.missionOpen(7); s.missionPick(1);
+t('missione 7: livello 3, programma da h = 0', s.S.level === 3 && s.S.mode === 'program' && s.S.h === 0);
 console.log(fail ? fail + ' FALLITI' : 'tutti i test di sim superati');
 process.exit(fail ? 1 : 0);

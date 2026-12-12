@@ -1,12 +1,16 @@
 # Changelog
 
-## 0.6.3 · 2026-12-12
+## 0.6.4 · 2026-12-12
 
 - `kit/kit.css`: shared `.word .xr` badge and `body.inxr` page hiding moved into the kit instead of copied into every XR lab's `app.css` and `template/xr`.
-- `tools/sync-kit.mjs`: `manifest.webmanifest` now resolves `sharesPaletteWith`, fixing Attractor Lab XR's `#ffffff` manifest theme/background colour (now `#E39BE6`).
+- `tools/sync-kit.mjs`: `manifest.webmanifest` now resolves `sharesPaletteWith`, fixing Attractor Lab XR (`#E39BE6`) and Orbit Lab XR (`#6554D4`) manifests that previously fell back to `#ffffff`.
 - `tools/check-app.mjs`: now runs the kit CSS, header and component conformance checks on XR labs too (previously skipped with `!xr`).
-- Design unification cleanup across kit labs, `demo.html`, `template/`, and `apps.json`: synced `apps.json` `kitVersion` and fixed duplicate port `8122`; rebuilt `template/single-file.html` to 0.6.3 and switched `template/` + `demo.html` to `initTabs()`; updated `demo.html` to the louder dark theme and light/dark palette boards; removed `.primary` from Surface XR's VR button; unified `headsetBtn` to `kit.xr.headset` across all kit XR labs; replaced Force XR's custom `.x-toast` with kit `toast()` and cleaned up leftover `x-` prototype classes in Force XR and Fourier XR; added `aria-selected` on Pendulum Lab and Impulse Lab tabs.
+- Design unification cleanup across kit labs, `demo.html`, `template/`, and `apps.json`: synced `apps.json` `kitVersion` and fixed duplicate port `8122`; rebuilt `template/single-file.html` to 0.6.4 and switched `template/` + `demo.html` to `initTabs()`; updated `demo.html` to the louder dark theme and light/dark palette boards; removed `.primary` from Surface XR's VR button; unified `headsetBtn` to `kit.xr.headset` across all kit XR labs; replaced Force XR's custom `.x-toast` with kit `toast()` and cleaned up leftover `x-` prototype classes in Force XR and Fourier XR; added `aria-selected` on Pendulum Lab and Impulse Lab tabs.
 - `tests/kit.test.mjs`: added checks for `VERSION` / `KIT_VERSION` / `apps.json` parity, unique slugs and ports, manifest palette resolution, and `kit/` import isolation.
+
+## 0.6.3 · 2026-12-12
+
+- Closed tabs readable on every palette: a 25 % veil of the card over the page colour and the words at 65 % ink (were 55 % ink straight on the page colour, 2:1 on Orbit Lab's indigo). At least 3:1 on every lab in both themes, and still clearly behind the open tab. The same in the XR window's tabs (`kit/xr/window.js`).
 
 ## 0.6.2 · 2026-12-12
 

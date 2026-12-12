@@ -38,7 +38,7 @@ By [matephis.com](https://matephis.com). Vibecoded with Claude, with <3.
 </tr>
 <tr>
 <td width="50%" valign="top"><a href="apps/orbit-lab/"><img src="apps/orbit-lab/docs/screenshot.png" alt="Orbit Lab" width="400"></a><br><b><a href="https://labs.matephis.com/orbit-lab/">Orbit Lab</a></b> · <a href="apps/orbit-lab/">code</a><br>Launch a ship around a planet and discover what an orbit is.<br><i>Lancia una navicella attorno a un pianeta e scopri che cos'è un'orbita.</i><br><sub>physics · <i>being updated</i></sub></td>
-<td width="50%" valign="top"><a href="apps/orbit-lab-xr/"><img src="apps/orbit-lab-xr/docs/screenshot.png" alt="Orbit Lab XR" width="400"></a><br><b><a href="https://labs.matephis.com/orbit-lab-xr/">Orbit Lab XR</a></b> · <a href="apps/orbit-lab-xr/">code</a><br>Orbit Lab in WebXR, for Meta Quest.<br><i>Orbit Lab in realtà virtuale, per Meta Quest.</i><br><sub>physics · XR · <i>being updated</i></sub></td>
+<td width="50%" valign="top"><a href="apps/orbit-lab-xr/"><img src="apps/orbit-lab-xr/docs/screenshot.png" alt="Orbit Lab XR" width="400"></a><br><b><a href="https://labs.matephis.com/orbit-lab-xr/">Orbit Lab XR</a></b> · <a href="apps/orbit-lab-xr/">code</a><br>Orbit Lab in WebXR, for Meta Quest.<br><i>Orbit Lab in realtà virtuale, per Meta Quest.</i><br><sub>physics · XR</sub></td>
 </tr>
 <tr>
 <td width="50%" valign="top"><a href="apps/pendulum-lab/"><img src="apps/pendulum-lab/docs/screenshot.png" alt="Pendulum Lab" width="400"></a><br><b><a href="https://labs.matephis.com/pendulum-lab/">Pendulum Lab</a></b> · <a href="apps/pendulum-lab/">code</a><br>Swing a pendulum, watch every force and its third-law partner.<br><i>Fai oscillare un pendolo, guarda ogni forza e la sua coppia del terzo principio.</i><br><sub>physics</sub></td>

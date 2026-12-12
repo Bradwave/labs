@@ -1,39 +1,35 @@
-# Orbit Lab XR (draft)
+# Orbit Lab XR
 
 ![Orbit Lab XR](docs/screenshot.png)
 
-WebXR version of **Orbit Lab** (the 2D app in `../orbit-lab`), built the way `surface-lab-xr` is: static site, no build step,
-Three.js r128 bundled, everything offline (the Quest is not on the network).
+**Italiano.** Orbit Lab in realtà virtuale e aumentata, per Meta Quest: lancia una navicella da una torre, pilotala dalla cabina (VR) o guarda l'orbita dall'esterno sul tavolo (AR). La stessa fisica di Orbit Lab.
 
-- **VR (`immersive-vr`) → ship view.** You sit in a cockpit. Up = away from the planet, forward = direction of motion. The planet and stars turn around you as you orbit.
-  Green circle = prograde, red cross = retrograde. Loose objects float while you coast and drift backward when you burn.
-- **AR (`immersive-ar`) → outside view.** The planet, tower, ship, predicted orbit, trail and vectors float on your table. Grab it to move, turn, scale. A "Ship cam" inset shows the cockpit view.
-- **Screen (desktop / phone).** Same scene, drag to orbit, wheel to zoom; Planet / Ship toggle; the same control panel as in the headset, drawn in the page.
+**English.** Orbit Lab in WebXR, for Meta Quest: launch a ship from a tower, fly it from the cockpit (VR) or watch the orbit from outside on your table (AR). Same physics as Orbit Lab.
 
-## Run
+## Features
+- **VR → ship view.** You sit in a cockpit (hoops, a nose cone, a dashboard): up = away from the planet, forward = direction of motion. Green circle = prograde, red cross = retrograde. Loose objects float while you coast and drift backward when you burn. A thruster pad on the dashboard: press its keys with a fingertip, a controller or a ray.
+- **AR → outside view.** Planet, tower, ship, predicted orbit, trail and vectors float in front of you; pinch near the planet to move, turn and scale it. Grab the yellow handle (top of the tower) for the height and the green one (arrow tip) for speed and angle. The thruster pad floats by your right hand; the instrument panel and the ship cam float on your right.
+- **Screen.** The same scene: drag to orbit, wheel to zoom, drag the yellow and green handles to set the launch; Planet / Ship; the same tabs as the headset window (Launch, Fly, Show, More), plus the missions. Thrusters on a cross pad (W A S D), also as a small pad over the scene while you fly.
+- **Thrust program** (level 2+, as in Orbit Lab): launch from the pad with an engine following a(t) and θ(t), two curves you edit by dragging points (double-click adds, drag off removes); the ascent is previewed before launch. Mission 7 asks for an orbit this way.
+- From Orbit Lab: tower height, launch speed (circular and escape speed buttons) and angle · Launch / Play / Step / speed ¼×…32× / time scrubber (branching history) · prograde, retrograde and radial thrusters (hold = burn, tap = one Δv step) · predicted conic with closest and farthest points · velocity, gravity, thrust, net-acceleration arrows · trail, ghost trails, grid, Kepler strobe · energy bars K, U, E · levels 1–3 · missions 1–7 (predict → observe → explain) · real-planet units.
+- In the headset: the shared palm menu (left palm up, or B/Y held): Launch/Play, Reset (Undo for 5 s), Window, Recentre, XR labs, Exit. A/X = Launch/Play, B/Y = Reset, stick ↕ = launch speed, then prograde/retrograde in flight, ↔ = simulation speed.
+- Italian and English, light and dark theme on the page, works offline once opened (PWA).
+
+## Run locally
 ```bash
-python3 -m http.server 8000      # in this folder, then open http://localhost:8000
+node tools/dev-server.mjs
 ```
-Quest over USB: `adb reverse tcp:8000 tcp:8000`, open `http://localhost:8000` in the Quest Browser (same as Superfici 3D).
-Tests (plain Node, no install): `cd tests && npm test`.
+in the repository root, then open http://localhost:8100/orbit-lab-xr/. On a Quest, open the deployed page in the Quest Browser (or the "Open on a headset" QR code).
 
-## What is in (from Orbit Lab)
-Tower height, launch speed (with `vc(h)` / `vesc(h)` snaps) and angle · Play / Pause / Step / speed ¼×…32× / rewind scrubber (branching history) ·
-prograde / retrograde / radial thrusters (hold = burn, tap = fixed Δv step) · predicted conic (circle, ellipse, ≈parabola, hyperbola, impact) with
-closest / farthest points · velocity, gravity, thrust, net-acceleration arrows · trail, ghost trails, grid, Kepler strobe · energy bars K, U, E ·
-readouts · levels 1–3 · missions 1–6 (predict → observe → explain) · real-planet units (display only).
+## Structure
+`index.html`, `css/app.css`, `js/main.js` (kit setup), `js/strings.js`, `js/app.js` (scene, window, page), `js/core.js` and `js/sim.js` (pure physics and state), `js/hud.js` (instrument panel), `js/three.min.js` (Three.js r128). Shared code in `../kit/` and `../kit/xr/`.
 
-## Left out of this draft
-Thrust-program mode (and mission 7), plots tab (r(t), v(t), V_eff), CSV export, teacher feature switches, share link, equal-area wedges, no-gravity ghost, numbers on arrows.
+Tests: `node tests/core.test.js && node tests/sim.test.js && node --test tests/strings.test.mjs`.
 
-## Controls in the headset
-Trigger or hand-ray pinch presses panel buttons (hold a thruster button to burn; a tap = one Δv step). Fingertip poke also works. Grip or pinch near the planet (AR view),
-near a panel edge, or on the readout card to move it; two hands scale. Controllers: **A / B** = prograde / retrograde, **X / Y** = radial out / in (held), **stick press** = hide / show the panel.
+## Not verified on the headset
+The headset controls, ship scale and comfort, the cockpit, the thruster pad (fingertip presses), the launch handles, AR legibility and frame rate (procedural planet and cloud textures, atmosphere shader) have not been tried on a Quest yet; only the page, the pure logic and a simulated controller were checked.
 
-## NOT verified on the headset
-Nothing XR was run on a Quest; only the desktop view, the pure logic and simulated rays / pokes were checked here.
-- Gamepad indices (A/B/X/Y = 4/5 per hand, stick press = 3) and the left/right mapping.
-- Hand ray pose, pinch thresholds, poke feel, panel size and distances (`HOME`, `POSES` in `app.js`).
-- Ship scale (`SHIP_SCALE = 300` m per unit), depth precision of the planet at hundreds of metres, comfort of the rotating sky (no vection mitigation).
-- AR passthrough transparency and light palette legibility in a real room; panel readability of the 21 px text.
-- Frame rate with the trail ribbon (up to 2500 points) and the panel texture refresh (~12 Hz).
+## Licence
+MIT, see `LICENSE`.
+
+Vibecoded with Claude, with <3.

@@ -1146,9 +1146,12 @@ input.field[aria-invalid="true"] {
   min-height: 44px;
   white-space: nowrap;
 }
-/* the closed tabs are the pages behind: faded words, the border stays ink */
+/* the closed tabs are the pages behind: a light veil of the card over the page colour and faded words, the border stays ink.
+   Veil 25 % and ink 65 % keep at least 3:1 on every lab palette (on a saturated page, such as Orbit Lab's indigo, the
+   old ink 55 % straight on the page colour fell to 2:1) while staying clearly behind the open tab */
 .tab:not(.on, [aria-selected="true"]) {
-  color: color-mix(in srgb, var(--ink) 55%, var(--bg));
+  background: color-mix(in srgb, var(--surface) 25%, var(--bg));
+  color: color-mix(in srgb, var(--ink) 65%, color-mix(in srgb, var(--surface) 25%, var(--bg)));
 }
 /* the open tab: 2 px taller, so its top stays in line and its foot covers the panel's edge (it joins the page);
    its top corner is folded down like the hint's, a dog-ear that marks the page you are on */
@@ -1828,8 +1831,8 @@ html.kit-comp[data-comp="watch"] .tab {
 html.kit-comp[data-comp="watch"] .tab.on,
 html.kit-comp[data-comp="watch"] .tab[aria-selected="true"] {
   /* no page is open in Watch: every tab is one of the pages behind (.tab:not(.on) in kit.css) */
-  color: color-mix(in srgb, var(--ink) 55%, var(--bg));
-  background: var(--bg);
+  color: color-mix(in srgb, var(--ink) 65%, color-mix(in srgb, var(--surface) 25%, var(--bg)));
+  background: color-mix(in srgb, var(--surface) 25%, var(--bg));
   margin-bottom: 0;
   padding-bottom: 7px;
   padding-right: 12px;
@@ -2012,7 +2015,7 @@ html.kit-comp-instant .kit-comp-stage {
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-const KIT_VERSION = "0.6.3";
+const KIT_VERSION = "0.6.4";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
