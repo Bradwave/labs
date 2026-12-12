@@ -31,7 +31,7 @@
       <span class="grow"></span>
       <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="kit.xr.ar">Entra in AR</span></button>
       <button class="btn" type="button" id="vrBtn" hidden><span class="lbl" data-i18n="kit.xr.vr">Entra in VR</span></button>
-      <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="headset">Apri nel visore</span></button>
+      <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="kit.xr.headset">Apri nel visore</span></button>
     </div>
     <div class="canvas-wrap card" id="view">
       <canvas id="cv" tabindex="0" data-i18n-aria="stage">Scena 3D</canvas>
@@ -56,7 +56,7 @@
     <div class="tabpane card" id="pane-signal" role="tabpanel" hidden>
       <canvas id="sigcv" class="mini" role="img" data-i18n-aria="sig.canvas"></canvas>
       <h3 class="grp" data-i18n="p.preset">Esempio</h3>
-      <div class="seg full x-presets" id="presetSeg" role="group" data-i18n-aria="p.preset">
+      <div class="seg full presets-grid" id="presetSeg" role="group" data-i18n-aria="p.preset">
         <button type="button" data-v="one" class="on" data-i18n="preset.one">Una sinusoide</button>
         <button type="button" data-v="two" data-i18n="preset.two">Due sinusoidi</button>
         <button type="button" data-v="mean" data-i18n="preset.mean">Con valore medio</button>
@@ -66,7 +66,7 @@
     <div class="tabpane card" id="pane-input" role="tabpanel" hidden>
       <h3 class="grp" data-i18n="in.label">Ingresso</h3>
       <div class="seg full" id="inSeg" role="group" data-i18n-aria="in.label"><button type="button" data-v="direct" class="on" data-i18n="in.direct">Diretto</button><button type="button" data-v="wheel" data-i18n="in.wheel">Ruota</button><button type="button" data-v="radio" data-i18n="in.radio">Radio</button></div>
-      <div class="row x-wheelctl" id="wheelCtl" hidden>
+      <div class="row wheelctl" id="wheelCtl" hidden>
         <span class="note" data-i18n="w.k">Rapporto κ</span>
         <div class="seg small" id="kSeg" role="group" data-i18n-aria="w.k"><button type="button" data-v="1">×1</button><button type="button" data-v="2" class="on">×2</button><button type="button" data-v="4">×4</button><button type="button" data-v="8">×8</button></div>
         <button class="btn" id="brakeBtn" type="button" data-ic="pause"><span class="lbl" data-i18n="w.brake">Frena</span></button>
@@ -80,7 +80,7 @@
       <button class="tg" type="button" id="tgGhost" aria-pressed="false"><span class="txt"><span data-i18n="tg.ghost">Curva intera</span></span><span class="box"></span></button>
       <button class="tg" type="button" id="tgPlane" aria-pressed="true"><span class="txt"><span data-i18n="tg.plane">Piano di avvolgimento</span></span><span class="box"></span></button>
       <button class="tg" type="button" id="tgRing" aria-pressed="true"><span class="txt"><span data-i18n="tg.ring">Manopola</span></span><span class="box"></span></button>
-      <div class="x-adv" id="adv">
+      <div class="adv" id="adv">
         <h3 class="grp" data-i18n="adv.title">Avanzate</h3>
         <p class="note" data-i18n="adv.note">Altri modi di vedere l'integrale.</p>
         <button class="tg" type="button" id="tgWalk" aria-pressed="false"><span class="txt"><span data-i18n="adv.walk">Cammino</span><small data-i18n="adv.walkHint">l'integrale parziale, passo dopo passo</small></span><span class="box"></span></button>

@@ -1,6 +1,6 @@
 // __NAME__ · main.js
 // Entry point: kit setup, tabs, a minimal simulation loop to replace with the real one.
-import { initKit, t, icon, readColors, onTheme, onLang, fmtNum, parseNum, store, toast, markDefaults } from "../../kit/kit.js";
+import { initKit, initTabs, t, icon, readColors, onTheme, onLang, fmtNum, parseNum, store, toast, markDefaults } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 
@@ -19,14 +19,7 @@ initKit({
 
 // ---------- icons and tabs ----------
 for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
-const tabs = [...document.querySelectorAll(".tab")];
-function showTab(i) {
-  tabs.forEach((b, j) => {
-    b.setAttribute("aria-selected", String(i === j));
-    document.getElementById(b.getAttribute("aria-controls")).hidden = i !== j;
-  });
-}
-tabs.forEach((b, i) => b.addEventListener("click", () => showTab(i)));
+initTabs();
 
 // ---------- state ----------
 const S = { x: 0, v: 2, t: 0, running: false, vectors: true };

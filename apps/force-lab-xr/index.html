@@ -31,13 +31,12 @@
       <span class="grow"></span>
       <button class="btn" type="button" id="vrBtn" hidden><span class="lbl" data-i18n="kit.xr.vr">Entra in VR</span></button>
       <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="kit.xr.ar">Entra in AR</span></button>
-      <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="headset">Apri nel visore</span></button>
+      <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="kit.xr.headset">Apri nel visore</span></button>
     </div>
     <div class="canvas-wrap card" id="view">
       <canvas id="cv" data-i18n-aria="stage">Scena 3D</canvas>
       <div class="hint" id="hint" aria-live="polite"></div>
-      <canvas class="x-hud" id="hudcv" aria-hidden="true"></canvas>
-      <div class="x-toast" id="toast" aria-live="polite"></div>
+      <canvas class="stage-hud" id="hudcv" aria-hidden="true"></canvas>
     </div>
     <p class="note" id="xrnote"></p>
   </section>
@@ -49,11 +48,11 @@
     </div>
     <div class="tabpane card" id="pane-tracks" role="tabpanel">
       <h3 class="grp" data-i18n="tracks">Piste</h3>
-      <div class="x-tracks" id="trackList"></div>
+      <div class="tracks" id="trackList"></div>
     </div>
     <div class="tabpane card" id="pane-options" role="tabpanel" hidden>
       <h3 class="grp" data-i18n="options">Opzioni</h3>
-      <canvas id="optcv" class="x-optcv"></canvas>
+      <canvas id="optcv" class="optcv"></canvas>
     </div>
   </section>
 </main>

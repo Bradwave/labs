@@ -83,8 +83,8 @@ export function renderTemplate(app, dest) {
     __SLUG__: app.slug, __NAME__: app.name, __PORT__: String(app.port || 8000),
     __DESC_IT__: app.description.it, __DESC_EN__: app.description.en,
     __TILES__: tiles, __LETTER__: topic[0].toUpperCase(),
-    __BG_DARK__: p.dark.bg, __SURFACE_DARK__: p.dark.surface, __INK_DARK__: p.dark.ink, __ACCENT_DARK__: p.dark.accent, __TILE2_DARK__: p.dark.tile2,
-    __BG__: p.light.bg, __SURFACE__: p.light.surface, __INK__: p.light.ink, __ACCENT__: p.light.accent, __TILE2__: p.light.tile2,
+    __BG_DARK__: p.dark.bg, __SURFACE_DARK__: p.dark.surface, __INK_DARK__: p.dark.ink, __ACCENT_DARK__: p.dark.accent, __ONACCENT_DARK__: p.dark.onaccent || p.dark.bg, __TILE2_DARK__: p.dark.tile2,
+    __BG__: p.light.bg, __SURFACE__: p.light.surface, __INK__: p.light.ink, __ACCENT__: p.light.accent, __ONACCENT__: p.light.onaccent || p.light.ink, __TILE2__: p.light.tile2,
   };
   const fill = (s) => Object.entries(vars).reduce((acc, [k, v]) => acc.replaceAll(k, v), s);
   const copyDir = (src, dst) => {

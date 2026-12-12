@@ -595,9 +595,8 @@ export function startApp(kit) {
 
   // ---------- messaggi ----------
   // quiet: solo nel quadro (eventi di routine: via, porta passata), senza avviso sopra la scena
-  function say(s, ms, quiet) { ui.msg = s; ui.msgUntil = performance.now() + (ms || 2200); if (!quiet) toast(s); }
-  let toastT = 0;
-  function toast(s) { if (ui.xr) return; const el = $("toast"); el.textContent = s; el.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("show"), 2000); }
+  function say(s, ms, quiet) { ui.msg = s; ui.msgUntil = performance.now() + (ms || 2200); if (!quiet) toast(s, ms); }
+  function toast(s, ms) { if (!ui.xr && kit.toast) kit.toast(s, ms || 2000); }
   function handleEvents() {
     while (run.events.length) {
       const e = run.events.shift();

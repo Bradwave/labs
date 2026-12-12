@@ -7,7 +7,7 @@
   --ink: __INK__;
   --muted: color-mix(in srgb, __INK__ 65%, __SURFACE__);
   --accent: __ACCENT__;
-  --onaccent: __INK__;
+  --onaccent: __ONACCENT__;
   --tile2: __TILE2__;
   --gridline: color-mix(in srgb, __INK__ 16%, transparent);
 }
@@ -19,7 +19,7 @@
     --ink: __INK_DARK__;
     --muted: color-mix(in srgb, __INK_DARK__ 65%, __SURFACE_DARK__);
     --accent: __ACCENT_DARK__;
-    --onaccent: __BG_DARK__;
+    --onaccent: __ONACCENT_DARK__;
     --tile2: __TILE2_DARK__;
     --gridline: color-mix(in srgb, __INK_DARK__ 14%, transparent);
   }
@@ -31,7 +31,7 @@
   --ink: __INK_DARK__;
   --muted: color-mix(in srgb, __INK_DARK__ 65%, __SURFACE_DARK__);
   --accent: __ACCENT_DARK__;
-  --onaccent: __BG_DARK__;
+  --onaccent: __ONACCENT_DARK__;
   --tile2: __TILE2_DARK__;
   --gridline: color-mix(in srgb, __INK_DARK__ 14%, transparent);
 }

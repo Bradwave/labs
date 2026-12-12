@@ -335,6 +335,19 @@ html {
 .word .lab + .lab {
   margin-left: 4px;
 }
+.word .xr {
+  width: auto;
+  padding: 0 0.25em;
+  margin-left: 6px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.6em;
+  height: 1.6em;
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+}
 .icon-btn {
   border: 2px solid var(--ink);
   background: var(--surface);
@@ -798,18 +811,18 @@ input[type="range"]::-moz-range-thumb {
   position: relative;
   isolation: isolate;
 }
-/* the default: an arrow under the ruler pointing up at it; while the cap stands on it (back at the default) it sinks
-   away, and it pops back up when the cap leaves */
+/* the default: an arrow standing on the groove, pointing down at it, in front of everything but the cap; where the cap
+   would touch it (back at the default, or close) it sinks into the groove, and it pops back up when the cap leaves */
 .kit-def {
   position: absolute;
-  z-index: -1;
-  top: calc(var(--vt, 0px) + 32px);
+  z-index: 2;
+  top: calc(var(--vt, 0px) + 5px);
   left: calc(8px + var(--d) * (100% - 16px));
   width: 12px;
-  height: 9px;
+  height: 10px;
   transform: translateX(-50%);
   background: var(--ink);
-  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
   pointer-events: none;
   transform-origin: 50% 100%;
   transition:
@@ -836,7 +849,7 @@ input[type="range"]::-moz-range-thumb {
   white-space: nowrap;
   pointer-events: none;
   opacity: 0;
-  transform: translate(-50%, calc(-100% + 8px)) rotate(-4deg) scale(0.6);
+  transform: translate(calc(-50% + var(--sx, 0px)), calc(-100% + 8px)) rotate(-4deg) scale(0.6);
   transition:
     opacity 0.1s,
     transform 0.22s cubic-bezier(0.34, 1.7, 0.64, 1);
@@ -849,11 +862,12 @@ input[type="range"]::-moz-range-thumb {
   inset: 0 0 -5px;
   z-index: -1;
   background: var(--tile2);
-  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(50% + 5px) calc(100% - 5px), 50% 100%, calc(50% - 5px) calc(100% - 5px), 0 calc(100% - 5px));
+  /* the point stays over the cap when the label slides inwards at the ends (--sx) */
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 5px), calc(50% - var(--sx, 0px) + 5px) calc(100% - 5px), calc(50% - var(--sx, 0px)) 100%, calc(50% - var(--sx, 0px) - 5px) calc(100% - 5px), 0 calc(100% - 5px));
 }
 .ctl.held .kit-val {
   opacity: 1;
-  transform: translate(-50%, -100%) rotate(-4deg) scale(1);
+  transform: translate(calc(-50% + var(--sx, 0px)), -100%) rotate(-4deg) scale(1);
 }
 .ctl.kit-sl label b {
   transition: opacity 0.15s;
@@ -1076,7 +1090,7 @@ input.field[aria-invalid="true"] {
   gap: 10px;
   width: 100%;
   min-height: 44px;
-  margin-top: 22px; /* a section break, like the space before a group title */
+  margin-top: 28px; /* a section break, like the space before a group title */
   padding: 8px 0;
   border: 0;
   border-top: 2px solid var(--ink);
@@ -1185,15 +1199,23 @@ input.field[aria-invalid="true"] {
   height: 38px;
   --lift: 2px;
 }
+/* a group title opens a section: a little more room above it than between the controls inside one */
 h3.grp {
   font-size: 14px;
   line-height: 1.15;
-  margin: 18px 0 8px;
+  margin: 28px 0 10px;
   color: var(--accent);
   text-transform: uppercase;
 }
-h3.grp:first-child {
+/* only at the very top of a pane or card (directly, or first in its first box) does a title sit up close; a box that
+   starts with a title further down (a section shown for one method) keeps the section break. Right under More, the
+   folded box's first title follows More's own line */
+:is(.tabpane, .card, dialog) > h3.grp:first-child,
+:is(.tabpane, .card, dialog) > :first-child > h3.grp:first-child {
   margin-top: 2px;
+}
+.more + * > h3.grp:first-child {
+  margin-top: 10px;
 }
 .note {
   font-size: 11.5px;
@@ -1604,24 +1626,18 @@ kbd {
   }
 }
 
-/* ---------- narrow: every tab keeps its label and drops its icon, so the row keeps its shape when you switch.
-   If the labels do not fit (kit.js sets .tight), icons come back and only the open tab is labelled ---------- */
+/* ---------- tab rows that do not fit (kit.js sets .tight, at any width): icons only, and the open tab keeps its label.
+   Icons never go away; on narrow screens the tabs only get tighter padding ---------- */
+.tabs.tight .tab .t {
+  display: none;
+}
+.tabs.tight .tab.on .t,
+.tabs.tight .tab[aria-selected="true"] .t {
+  display: inline;
+}
 @media (max-width: 540px) {
-  .tab:has(.t) .ki {
-    display: none;
-  }
   .tab {
     padding: 7px 10px;
-  }
-  .tabs.tight .tab .t {
-    display: none;
-  }
-  .tabs.tight .tab .ki {
-    display: inline-block;
-  }
-  .tabs.tight .tab.on .t,
-  .tabs.tight .tab[aria-selected="true"] .t {
-    display: inline;
   }
 }
 
@@ -1692,6 +1708,12 @@ html.kit-enter :is(.top, .layout > *) {
   45% {
     opacity: 1;
   }
+}
+
+/* ---------- XR: while presenting in the headset, hide the 2D page behind it ---------- */
+body.inxr .top,
+body.inxr .layout {
+  visibility: hidden;
 }
 
 /* ---------- reduced motion ---------- */
@@ -1956,8 +1978,8 @@ html.kit-comp-instant .kit-comp-stage {
 
   <section class="panel">
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" type="button" aria-selected="true" aria-controls="pane-setup" data-ic="sliders"><span class="t" data-i18n="tab.setup">Impostazioni</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" aria-controls="pane-graphs" data-ic="chart"><span class="t" data-i18n="tab.graphs">Grafici</span></button>
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="tab.setup">Impostazioni</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="graphs" data-ic="chart"><span class="t" data-i18n="tab.graphs">Grafici</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <h3 class="grp" data-i18n="g.params">Parametri</h3>
@@ -1990,7 +2012,7 @@ html.kit-comp-instant .kit-comp-stage {
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-const KIT_VERSION = "0.3.0";
+const KIT_VERSION = "0.6.3";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -2018,6 +2040,11 @@ const KIT_STRINGS = {
     "kit.license": "Licenza MIT",
     "kit.more": "Altri laboratori",
     "kit.home": "Tutti i laboratori",
+    "kit.xr.menu": "Menu", "kit.xr.play": "Avvia", "kit.xr.pause": "Pausa", "kit.xr.reset": "Azzera", "kit.xr.undo": "Annulla",
+    "kit.xr.window": "Finestra", "kit.xr.recentre": "Centra", "kit.xr.labs": "Laboratori", "kit.xr.exit": "Esci", "kit.xr.hold": "tieni",
+    "kit.xr.labsXR": "Laboratori XR", "kit.xr.allLabs": "Tutti i lab", "kit.xr.here": "sei qui", "kit.xr.ar": "Entra in AR", "kit.xr.vr": "Entra in VR",
+    "kit.xr.leave": "Esci da XR", "kit.xr.headset": "Apri nel visore", "kit.xr.fail": "Non è stato possibile avviare la sessione: {msg}",
+    "kit.xr.resume": "Continua nel visore", "kit.xr.stay": "Resta sulla pagina",
     "kit.qr": "Mostra il QR",
     "kit.qrNote": "Inquadra il codice per aprire questa pagina così com'è adesso.",
     "kit.qrFail": "Non riesco a creare il QR di questo link",
@@ -2046,6 +2073,11 @@ const KIT_STRINGS = {
     "kit.license": "MIT licence",
     "kit.more": "More labs",
     "kit.home": "All labs",
+    "kit.xr.menu": "Menu", "kit.xr.play": "Play", "kit.xr.pause": "Pause", "kit.xr.reset": "Reset", "kit.xr.undo": "Undo",
+    "kit.xr.window": "Window", "kit.xr.recentre": "Recentre", "kit.xr.labs": "Labs", "kit.xr.exit": "Exit", "kit.xr.hold": "hold",
+    "kit.xr.labsXR": "XR labs", "kit.xr.allLabs": "All labs", "kit.xr.here": "you are here", "kit.xr.ar": "Enter AR", "kit.xr.vr": "Enter VR",
+    "kit.xr.leave": "Exit XR", "kit.xr.headset": "Open on a headset", "kit.xr.fail": "Could not start the session: {msg}",
+    "kit.xr.resume": "Continue in the headset", "kit.xr.stay": "Stay on the page",
     "kit.qr": "Show QR code",
     "kit.qrNote": "Scan the code to open this page as it is now.",
     "kit.qrFail": "Cannot make a QR code of this link",
@@ -2172,6 +2204,46 @@ function t(key, params) {
   if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
   return s;
 }
+// ---------- tabs (DESIGN.md §5: .tabs > button.tab[role=tab][data-tab] over .tabpane#pane-<id>) ----------
+// Wires the panel's folder tabs: click, arrow keys / Home / End (focus follows the selection), aria-selected and
+// aria-controls, one pane shown. onChange(id) after every change. Returns { set(id), get() }.
+function initTabs(root = document, onChange) {
+  const tabs = [...root.querySelectorAll('.tabs [role="tab"][data-tab]')];
+  const pane = (id) => document.getElementById("pane-" + id);
+  let cur = (tabs.find((b) => b.getAttribute("aria-selected") === "true") || tabs[0] || {}).dataset?.tab;
+  function set(id, focus) {
+    if (!tabs.some((b) => b.dataset.tab === id)) return;
+    cur = id;
+    for (const b of tabs) {
+      const on = b.dataset.tab === id;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      const p = pane(b.dataset.tab);
+      if (p) p.hidden = !on;
+      if (on && focus) b.focus();
+    }
+    if (onChange) onChange(id);
+  }
+  tabs.forEach((b, i) => {
+    const p = pane(b.dataset.tab);
+    if (p) {
+      b.setAttribute("aria-controls", p.id);
+      p.setAttribute("role", "tabpanel");
+    }
+    b.addEventListener("click", () => set(b.dataset.tab));
+    b.addEventListener("keydown", (e) => {
+      const n = tabs.length,
+        k = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: n - 1 }[e.key];
+      if (k === undefined) return;
+      e.preventDefault();
+      set(tabs[(k + n) % n].dataset.tab, true);
+    });
+  });
+  if (cur) set(cur);
+  return { set: (id) => set(id), get: () => cur };
+}
+
 function applyI18n(root = document) {
   if (root === document) document.documentElement.lang = lang;
   for (const el of root.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
@@ -2928,8 +3000,8 @@ function syncSlider(el) {
   if (el.dataset.default == null) return;
   const d = rangeAt(el, el.dataset.default);
   ctl.style.setProperty("--d", d);
-  // the arrow sinks away while the cap stands on it (the cap is 16 px wide, its centre runs over the width − 16 px)
-  ctl.classList.toggle("at-def", Math.abs(p - d) * (el.clientWidth - 16) < 8);
+  // the arrow sinks away wherever the cap would touch it (cap 16 px + arrow 12 px wide; the centre runs over width − 16 px)
+  ctl.classList.toggle("at-def", Math.abs(p - d) * (el.clientWidth - 16) < 15);
 }
 // the sticker shows what the label shows (the lab's own formatting and unit), read once the lab's handler has run
 function syncSticker(el) {
@@ -2938,6 +3010,11 @@ function syncSticker(el) {
   if (!tag) return;
   const b = ctl.querySelector("label b");
   tag.textContent = b && b.textContent.trim() ? b.textContent : RANGE_VALUE.get.call(el);
+  // at either end the label slides inwards so it stays inside the .ctl (no sideways scrollbar), its point still on the cap
+  const x = el.offsetLeft + 8 + rangeAt(el, RANGE_VALUE.get.call(el)) * (el.clientWidth - 16),
+    half = tag.offsetWidth / 2 + 5,
+    w = ctl.clientWidth;
+  tag.style.setProperty("--sx", Math.round(x - half < 0 ? half - x : x + half > w ? w - half - x : 0) + "px");
 }
 // initKit wires the sliders in the page; call it for sliders a lab adds later
 function sliders(root = document) {
@@ -3487,14 +3564,7 @@ initKit({ sw: false,
 
 // ---------- icons and tabs ----------
 for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
-const tabs = [...document.querySelectorAll(".tab")];
-function showTab(i) {
-  tabs.forEach((b, j) => {
-    b.setAttribute("aria-selected", String(i === j));
-    document.getElementById(b.getAttribute("aria-controls")).hidden = i !== j;
-  });
-}
-tabs.forEach((b, i) => b.addEventListener("click", () => showTab(i)));
+initTabs();
 
 // ---------- state ----------
 const S = { x: 0, v: 2, t: 0, running: false, vectors: true };

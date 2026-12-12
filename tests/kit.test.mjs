@@ -2,8 +2,11 @@
 // Number parsing and formatting, ticks, strings parity, mathtext. Run: node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseNum, fmtNum, fmtSci, niceTicks, _test } from "../kit/kit.js";
+import { parseNum, fmtNum, fmtSci, niceTicks, KIT_VERSION, _test } from "../kit/kit.js";
 import { toHTML, plain } from "../kit/mathtext.js";
+import { readFileSync, readdirSync, statSync } from "node:fs";
+import { dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 test("parseNum accepts Italian and English input", () => {
   assert.equal(parseNum("0,5"), 0.5);
@@ -86,4 +89,50 @@ test("phone compositions: stage height per composition", async () => {
   assert.equal(stageHeight(3, 586, 0.5, 96), 96);
   assert.equal(stageHeight(3, 60, 0.5, 96), 60);
   assert.equal(stageHeight(2, -10, 0.5, 96), 0);
+});
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+test("kit version matches VERSION and apps.json", () => {
+  const versionFile = readFileSync(join(ROOT, "VERSION"), "utf8").trim();
+  const appsJson = JSON.parse(readFileSync(join(ROOT, "apps.json"), "utf8"));
+  assert.equal(KIT_VERSION, versionFile);
+  assert.equal(appsJson.kitVersion, versionFile);
+});
+
+test("apps.json has unique slugs and ports, and migrated manifests match resolved palettes", () => {
+  const { apps } = JSON.parse(readFileSync(join(ROOT, "apps.json"), "utf8"));
+  const slugs = new Set(), ports = new Set();
+  const bySlug = Object.fromEntries(apps.map((a) => [a.slug, a]));
+  for (const a of apps) {
+    assert.ok(!slugs.has(a.slug), `duplicate slug: ${a.slug}`);
+    slugs.add(a.slug);
+    assert.ok(!ports.has(a.port), `duplicate port ${a.port} on ${a.slug}`);
+    ports.add(a.port);
+    if (a.kit) {
+      const pal = a.palette || bySlug[a.sharesPaletteWith]?.palette;
+      const man = JSON.parse(readFileSync(join(ROOT, "apps", a.slug, "manifest.webmanifest"), "utf8"));
+      assert.equal(man.background_color.toLowerCase(), pal.light.bg.toLowerCase(), `${a.slug} manifest background_color`);
+      assert.equal(man.theme_color.toLowerCase(), pal.light.bg.toLowerCase(), `${a.slug} manifest theme_color`);
+    }
+  }
+});
+
+test("kit/ never imports anything outside kit/", () => {
+  const kitDir = join(ROOT, "kit");
+  const walk = (dir, out = []) => {
+    for (const name of readdirSync(dir)) {
+      const p = join(dir, name);
+      if (statSync(p).isDirectory()) walk(p, out);
+      else if (/\.(js|mjs|css)$/.test(name)) out.push(p);
+    }
+    return out;
+  };
+  for (const file of walk(kitDir)) {
+    const src = readFileSync(file, "utf8");
+    for (const m of src.matchAll(/(?:from|import\()\s*["']([^"']+)["']/g)) {
+      const target = resolve(dirname(file), m[1]);
+      assert.ok(target.startsWith(kitDir + sep), `${file} imports outside kit/: ${m[1]}`);
+    }
+  }
 });

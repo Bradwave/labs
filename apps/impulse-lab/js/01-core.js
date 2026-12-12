@@ -368,6 +368,6 @@ function setMode(id){
   markDirty(); try{ history.replaceState(null,'','#'+id); }catch(e){}
 }
 function setTab(t){
-  S.tab=t; $$('.tab').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  S.tab=t; $$('.tab').forEach(b=>{ const on=b.dataset.tab===t; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); });
   ['graphs','show','setup'].forEach(k=>{ $('#pane-'+k).hidden=k!==t; }); markDirty();
 }

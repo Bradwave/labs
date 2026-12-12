@@ -84,7 +84,7 @@ async function check(app) {
     kv = has("kit/VERSION") ? readFileSync(join(dir, "kit/VERSION"), "utf8").trim() : null;
     ok(kv === app.kitCopy, `frozen kit copy should be ${app.kitCopy} (found ${kv ?? "none"})`);
     ok(/href="kit\/kit\.css"/.test(html), "a lab with a frozen kit loads kit/kit.css");
-  } else if (!xr) {
+  } else {
     kv = /href="\.\.\/kit\/kit\.css"/.test(html) ? KIT_VERSION : null;
     ok(kv, "load the shared kit: <link rel=\"stylesheet\" href=\"../kit/kit.css\">");
     ok(!has("kit"), "kit/ copy inside the lab: delete it (or declare \"kitCopy\" in apps.json)", "warn");
@@ -102,22 +102,20 @@ async function check(app) {
   }
   ok(!ext.length, `external resources in ${ext.join(", ")}`);
 
-  if (!xr) {
-    // header (§5)
-    const header = (html.match(/<header[\s\S]*?<\/header>/) || [""])[0];
-    ok(/id="infoBtn"/.test(html) && /id="settingsBtn"/.test(html), "header needs #infoBtn and #settingsBtn");
-    ok(!/class="tag-line"/.test(html), "remove the tagline under the wordmark (.tag-line)");
-    ok(count(header, /<button/g) <= 2, `header has ${count(header, /<button/g)} buttons; only info and settings belong there`);
-    // components (§6)
-    ok(!/type=["']number["']/.test(all), 'type="number" found: use type="text" inputmode="decimal" in .num');
-    const selects = count(all, /<select/g),
-      selWraps = count(all, /class="sel[" ]/g) + count(all, /className\s*=\s*["']sel["']/g);
-    ok(selects <= selWraps, `${selects} <select>, ${selWraps} .sel wrappers: wrap every select in label.sel`);
-    const checks = count(all, /type=["']checkbox["']/g),
-      chkWraps = count(all, /class="chk[" ]/g);
-    ok(checks <= chkWraps, `${checks} checkboxes, ${chkWraps} .chk wrappers: use .tg switches or label.chk`);
-    ok(!/class="[^"]*\bx-|\.x-[a-z]/.test(all), "leftover x- classes (prototype proposals)", "warn");
-  }
+  // header (§5)
+  const header = (html.match(/<header[\s\S]*?<\/header>/) || [""])[0];
+  ok(/id="infoBtn"/.test(html) && /id="settingsBtn"/.test(html), "header needs #infoBtn and #settingsBtn");
+  ok(!/class="tag-line"/.test(html), "remove the tagline under the wordmark (.tag-line)");
+  ok(count(header, /<button/g) <= 2, `header has ${count(header, /<button/g)} buttons; only info and settings belong there`);
+  // components (§6)
+  ok(!/type=["']number["']/.test(all), 'type="number" found: use type="text" inputmode="decimal" in .num');
+  const selects = count(all, /<select/g),
+    selWraps = count(all, /class="sel[" ]/g) + count(all, /className\s*=\s*["']sel["']/g);
+  ok(selects <= selWraps, `${selects} <select>, ${selWraps} .sel wrappers: wrap every select in label.sel`);
+  const checks = count(all, /type=["']checkbox["']/g),
+    chkWraps = count(all, /class="chk[" ]/g);
+  ok(checks <= chkWraps, `${checks} checkboxes, ${chkWraps} .chk wrappers: use .tg switches or label.chk`);
+  ok(!/class="[^"]*\bx-|\.x-[a-z]/.test(all), "leftover x- classes (prototype proposals)", "warn");
 
   // language (§7)
   if (has("js/strings.js")) {
