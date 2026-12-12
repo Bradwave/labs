@@ -5,6 +5,7 @@
   "description": "Math and physics labs for the classroom, with their shared design standard and kit",
   "license": "MIT",
   "scripts": {
+    "dev": "node tools/dev-server.mjs",
     "test": "node tools/test-all.mjs",
     "check": "node tools/check-app.mjs --all",
     "palettes": "node tools/check-palettes.mjs",

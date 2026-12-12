@@ -9,7 +9,7 @@ import { HandJoints, JOINTS } from "../kit/xr/hands.js";
 import { rendererOptions, startSession, setFoveation } from "../kit/xr/renderer.js";
 
 const require = createRequire(import.meta.url);
-const THREE = require("../attractor-lab-xr/js/three.min.js");
+const THREE = require("../apps/attractor-lab-xr/js/three.min.js");
 const Old = require("./fixtures/grab-legacy.js"); // the copy the XR labs used before the kit (identical in all eight), frozen here
 
 // a repeatable generator

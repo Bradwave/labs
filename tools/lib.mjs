@@ -1,13 +1,13 @@
 // Labs · tools/lib.mjs
 // Shared helpers for the tools: paths, the app registry, colour maths.
-// Paths: REPO root = this repository (kit/, apps.json, VERSION, template/); each lab is a folder of the root.
+// Paths: REPO root = this repository (kit/, apps.json, VERSION, template/, apps/); each lab is a folder in apps/.
 // LABS_ROOT (env) points the tools at another folder of labs, e.g. a scratch copy for tests.
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, copyFileSync, existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const KIT_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-export const LABS_ROOT = process.env.LABS_ROOT ? resolve(process.env.LABS_ROOT) : KIT_ROOT;
+export const LABS_ROOT = process.env.LABS_ROOT ? resolve(process.env.LABS_ROOT) : join(KIT_ROOT, "apps");
 export const KIT_VERSION = readFileSync(join(KIT_ROOT, "VERSION"), "utf8").trim();
 
 export function loadApps() {
@@ -102,7 +102,7 @@ export function renderTemplate(app, dest) {
   const xr = app.kind === "xr";
   copyDir(join(KIT_ROOT, "template", xr ? "xr" : ""), dest);
   if (xr) {
-    const three = readdirSync(KIT_ROOT).map((d) => join(KIT_ROOT, d, "js", "three.min.js")).find((f) => existsSync(f));
+    const three = readdirSync(LABS_ROOT).map((d) => join(LABS_ROOT, d, "js", "three.min.js")).find((f) => existsSync(f));
     if (three) copyFileSync(three, join(dest, "js", "three.min.js"));
   }
   writeFileSync(join(dest, "LICENSE"), readFileSync(join(KIT_ROOT, "LICENSE"), "utf8").replace(/\(c\) \d{4}(-\d{4})?/, `(c) ${new Date().getFullYear()}`));

@@ -12,7 +12,7 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 
 ```bash
 # from the repository root
-python3 -m http.server 8100
+node tools/dev-server.mjs
 ```
 
 Then open <http://localhost:8100/__SLUG__/>. Tests: `node --test tests/`.
@@ -28,7 +28,7 @@ sw.js, manifest.webmanifest   offline and install (generated)
 tests/                node --test
 ```
 
-The look and behaviour follow the shared [lab design standard](https://github.com/Bradwave/labs/blob/main/DESIGN.md).
+The look and behaviour follow the shared [lab design standard](https://github.com/Bradwave/labs/blob/main/docs/DESIGN.md).
 
 ## Licence
 

@@ -38,12 +38,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build the site folder (everything that is served; tools, templates and tests stay out)
+      - name: Build the site folder (everything that is served; labs flattened to /<slug>/; tools, docs, templates and tests stay out)
         run: |
           mkdir _site
           rsync -a ./ _site/ \
             --exclude '.git' --exclude '.github' --exclude '.claude' --exclude '_site' \
-            --exclude 'tools' --exclude 'template' --exclude 'tests' --exclude 'node_modules' --exclude '*.md' --exclude '.DS_Store'
+            --exclude 'apps' --exclude 'docs' --exclude 'tools' --exclude 'template' --exclude 'tests' --exclude 'node_modules' --exclude '*.md' --exclude '.DS_Store'
+          # flatten apps/<slug>/ into _site/<slug>/ so live URLs stay at labs.matephis.com/<slug>/
+          for dir in apps/*/; do
+            slug="$(basename "$dir")"
+            rsync -a "$dir" "_site/$slug/" \
+              --exclude '.git' --exclude '.github' --exclude '.claude' --exclude 'tools' --exclude 'tests' --exclude 'node_modules' --exclude '*.md' --exclude '.DS_Store'
+          done
           # the one-file starter for prototyping stays downloadable
           mkdir -p _site/template && cp template/single-file.html _site/template/
           # stamp landing-page assets with the commit short SHA so browsers never mix cached JS/CSS across deploys

@@ -46,7 +46,7 @@ async function check(app) {
   const lic = has("LICENSE") ? readFileSync(join(dir, "LICENSE"), "utf8") : "";
   ok(/MIT License/.test(lic) && /Matteo Bramardi/.test(lic), "LICENSE must be MIT, Matteo Bramardi");
   ok(!has("test"), "rename test/ to tests/");
-  ok(has("CLAUDE.md") && /\.\.\/DESIGN\.md/.test(readFileSync(join(dir, "CLAUDE.md"), "utf8")), "CLAUDE.md should point to ../DESIGN.md", "warn");
+  ok(has("CLAUDE.md") && /\.\.\/\.\.\/docs\/DESIGN\.md/.test(readFileSync(join(dir, "CLAUDE.md"), "utf8")), "CLAUDE.md should point to ../../docs/DESIGN.md", "warn");
   ok(!has(".git") && !has(".github") && !has(".gitignore"), "repository files inside the lab (.git, .github, .gitignore): the repository root owns them", "warn");
 
   // ---- identity and PWA (§2, §15)

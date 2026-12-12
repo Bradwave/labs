@@ -23,5 +23,4 @@ _site/
 docs/kit-v1/
 
 # Claude's scratch work and private planning notes: local only, never committed
-Claude outputs/
 docs/plan-*.md

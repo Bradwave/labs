@@ -6,14 +6,14 @@
 // Usage: node tools/readme.mjs
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { KIT_ROOT, loadApps } from "./lib.mjs";
+import { KIT_ROOT, appDir, loadApps } from "./lib.mjs";
 
 const SITE = "https://labs.matephis.com";
 const apps = loadApps();
 const cell = (a) => {
-  const shot = existsSync(join(KIT_ROOT, a.slug, "docs", "screenshot.png")) ? `<a href="${a.slug}/"><img src="${a.slug}/docs/screenshot.png" alt="${a.name}" width="400"></a><br>` : "";
+  const shot = existsSync(join(appDir(a.slug), "docs", "screenshot.png")) ? `<a href="apps/${a.slug}/"><img src="apps/${a.slug}/docs/screenshot.png" alt="${a.name}" width="400"></a><br>` : "";
   const tags = [a.subject, a.kind === "xr" ? "XR" : null, a.kit === true ? null : "<i>being updated</i>"].filter(Boolean).join(" · ");
-  return `${shot}<b><a href="${SITE}/${a.slug}/">${a.name}</a></b> · <a href="${a.slug}/">code</a><br>${a.description.en}<br><i>${a.description.it}</i><br><sub>${tags}</sub>`;
+  return `${shot}<b><a href="${SITE}/${a.slug}/">${a.name}</a></b> · <a href="apps/${a.slug}/">code</a><br>${a.description.en}<br><i>${a.description.it}</i><br><sub>${tags}</sub>`;
 };
 const rows = [];
 for (let i = 0; i < apps.length; i += 2) rows.push(`<tr>\n<td width="50%" valign="top">${cell(apps[i])}</td>\n<td width="50%" valign="top">${apps[i + 1] ? cell(apps[i + 1]) : ""}</td>\n</tr>`);

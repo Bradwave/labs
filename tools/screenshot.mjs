@@ -22,7 +22,7 @@ const PORT = 8177, DEBUG = 9277, WAIT = +(process.env.WAIT || 4500);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const apps = pickApps(process.argv.slice(2));
 
-const server = spawn("python3", ["-m", "http.server", String(PORT), "--bind", "127.0.0.1"], { cwd: KIT_ROOT, stdio: "ignore" });
+const server = spawn(process.execPath, [join(KIT_ROOT, "tools", "dev-server.mjs"), String(PORT), "--bind", "127.0.0.1"], { cwd: KIT_ROOT, stdio: "ignore" });
 const profile = mkdtempSync(join(tmpdir(), "labs-shots-"));
 const chrome = spawn(CHROME, ["--headless=new", "--hide-scrollbars", "--no-first-run", "--no-default-browser-check", `--user-data-dir=${profile}`,
   "--lang=en-US", `--remote-debugging-port=${DEBUG}`, "about:blank"], { stdio: "ignore" });
