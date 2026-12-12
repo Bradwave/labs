@@ -55,9 +55,33 @@ body.inxr .top, body.inxr .layout { visibility: hidden; }
 .sl output { min-width: 6ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .row > .btn { flex: 1 1 0; justify-content: center; }
-.thr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.thr .btn { min-height: 52px; justify-content: center; touch-action: none; user-select: none; -webkit-user-select: none; }
-.thr .btn.on { background: var(--ink); color: var(--surface); }
+/* i propulsori come una croce direzionale da videogioco: su = progrado (W), giù = retrogrado (S),
+   sinistra = radiale dentro (A), destra = radiale fuori (D); al centro il Δv usato */
+.pad { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-areas: ". up ." "left hub right" ". down ."; gap: 6px; max-width: 330px; margin: 4px auto 0; }
+.pad .pk { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 6px 4px;
+  border: 2px solid var(--ink); background: var(--surface); color: var(--ink); box-shadow: 3px 3px 0 var(--ink); font: inherit; font-weight: 700; font-size: 11.5px;
+  cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform 60ms, box-shadow 60ms; }
+.pad .pk .ki { width: 22px; height: 22px; }
+.pad .pk .lbl { line-height: 1.1; text-align: center; }
+.pad .pk kbd { position: absolute; top: 3px; right: 4px; font: 700 10px/1 ui-monospace, monospace; padding: 2px 3px; border: 1.5px solid currentColor; opacity: 0.7; }
+.pad .pk.on { background: var(--acc); border-color: var(--ink); color: var(--surface); transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.pad .pk:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+.pad .pk[data-thr="pro"] { grid-area: up; } .pad .pk[data-thr="retro"] { grid-area: down; }
+.pad .pk[data-thr="in"] { grid-area: left; } .pad .pk[data-thr="out"] { grid-area: right; }
+.pad .hub { grid-area: hub; display: grid; place-items: center; align-self: center; justify-self: center; width: 76px; height: 76px; border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--ink) 45%, transparent); text-align: center; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.pad .hub.burn { border-style: solid; border-color: var(--acc); color: var(--acc); }
+.pad.off .pk { opacity: 0.45; }
+/* la croce piccola sulla scena: solo frecce e tasti, in basso a destra (in volo) */
+.pad.mini { position: absolute; right: 10px; bottom: 10px; margin: 0; gap: 4px; grid-template-columns: 48px 48px 48px; max-width: none;
+  padding: 6px; background: color-mix(in srgb, var(--surface) 82%, transparent); border: 2px solid var(--ink); }
+.pad.mini .pk { min-height: 48px; padding: 2px; box-shadow: 2px 2px 0 var(--ink); }
+.pad.mini .pk .lbl { display: none; }
+.pad.mini .pk kbd { font-size: 9px; top: 2px; right: 2px; padding: 1px 2px; }
+.pad.mini .hub { width: 44px; height: 44px; font-size: 9.5px; }
+.pad.mini .pk.on { transform: translate(2px, 2px); }
+/* l'editor del programma di spinta */
+canvas.prog { display: block; width: 100%; height: 132px; border: 2px solid var(--ink); background: var(--surface); touch-action: none; cursor: crosshair; }
 .tg + .tg { margin-top: 4px; }
 .orbit-type { font-weight: 700; font-size: 15px; margin: 4px 0 2px; }
 .note.q { font-style: italic; color: var(--ink); }
@@ -67,3 +91,7 @@ body.inxr .top, body.inxr .layout { visibility: hidden; }
 .missions .opt { white-space: normal; justify-content: flex-start; text-align: left; min-height: 44px; }
 .missions .done::after { content: " ✓"; }
 .mission-box p { margin: 6px 0; font-size: 12.5px; }
+/* l'icona di Lancia / Avvia / Pausa: lo span non deve contare, così l'svg si centra come nei pulsanti del kit */
+#playIcon { display: contents; }
+.pad .hub span { white-space: pre; }
+#cv.hot { cursor: move; }

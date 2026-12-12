@@ -93,8 +93,8 @@ html.kit-comp[data-comp="watch"] .tab {
 html.kit-comp[data-comp="watch"] .tab.on,
 html.kit-comp[data-comp="watch"] .tab[aria-selected="true"] {
   /* no page is open in Watch: every tab is one of the pages behind (.tab:not(.on) in kit.css) */
-  color: color-mix(in srgb, var(--ink) 55%, var(--bg));
-  background: var(--bg);
+  color: color-mix(in srgb, var(--ink) 65%, color-mix(in srgb, var(--surface) 25%, var(--bg)));
+  background: color-mix(in srgb, var(--surface) 25%, var(--bg));
   margin-bottom: 0;
   padding-bottom: 7px;
   padding-right: 12px;

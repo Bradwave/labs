@@ -2,7 +2,7 @@
 // The floating window of an XR lab (DESIGN.md §17; mock-up in docs/kit-v1/claude_mockups.html, XR section), first
 // built in Attractor Lab XR. A canvas texture on a plane, with:
 //   header   the lab's tile wordmark on the left, a live value and a sub-line on the right (grab it to move the window)
-//   tabs     up to 4, drawn like the kit tabs (closed ones on the page colour, the open one joined to the body with a
+//   tabs     up to 4, drawn like the kit tabs (closed ones on a veil of the card over the page colour, the open one joined to the body with a
 //            folded corner)
 //   body     a 4-column grid of buttons, segmented pairs, labels, kit sliders (one accent button at most) and areas
 //            the lab draws itself (plots); an area with onTouch is pressed and dragged like a slider
@@ -315,7 +315,7 @@ export class XRWindow {
     c.restore();
   }
 
-  // a tab like the kit's: closed ones on the page colour with faded words; the open one is card, with no bottom
+  // a tab like the kit's: closed ones on a light veil of the card over the page colour, with faded words; the open one is card, with no bottom
   // border (it joins the body) and the top right corner folded (the kit's dog-ear)
   drawTab(c, it, on) {
     const { C } = this.o.palette(),
@@ -358,7 +358,7 @@ export class XRWindow {
       c.lineTo(x + w - 1, y + FOLD);
       c.stroke();
     } else {
-      c.fillStyle = C.bg || C.scene;
+      c.fillStyle = Slider.mix(C.card, C.bg || C.scene, 0.25); // the same veil as the page's closed tabs (kit.css)
       c.fillRect(x, y + 6, w, h - 10);
       // the bottom border is the body's top border
       const lw = hov ? 8 : 4;
@@ -366,7 +366,7 @@ export class XRWindow {
       c.lineWidth = lw;
       c.strokeRect(x + lw / 2, y + 6 + lw / 2, w - lw, h - 6 - lw);
     }
-    const fg = on ? C.ink : Slider.mix(C.ink, C.bg || C.scene, 0.55);
+    const fg = on ? C.ink : Slider.mix(C.ink, Slider.mix(C.card, C.bg || C.scene, 0.25), 0.65);
     c.font = pfont(26);
     c.textBaseline = "middle";
     c.textAlign = "left";
