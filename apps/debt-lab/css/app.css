@@ -1,0 +1,153 @@
+/* Debt Lab · app.css
+   Brand tokens (from apps.json) and compact app-specific layout. Shared components live in ../kit/kit.css. */
+:root {
+  --bg: #CFD4D9;
+  --bgline: rgba(17, 28, 41, 0.12);
+  --surface: #F7F9FB;
+  --ink: #111C29;
+  --muted: #4B5C70;
+  --accent: #1B5E9E;
+  --onaccent: #FFFFFF;
+  --tile2: #F2C12E;
+  --gridline: color-mix(in srgb, #111C29 15%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #2D3D4F;
+    --bgline: #B8CCE026;
+    --surface: #182330;
+    --ink: #EEF4FA;
+    --muted: #A4B6C9;
+    --accent: #58B4FF;
+    --onaccent: #0E1A26;
+    --tile2: #E9B92A;
+    --gridline: color-mix(in srgb, #EEF4FA 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #2D3D4F;
+  --bgline: #B8CCE026;
+  --surface: #182330;
+  --ink: #EEF4FA;
+  --muted: #A4B6C9;
+  --accent: #58B4FF;
+  --onaccent: #0E1A26;
+  --tile2: #E9B92A;
+  --gridline: color-mix(in srgb, #EEF4FA 14%, transparent);
+}
+
+/* ---------- app-specific styles ---------- */
+
+.quick {
+  display: flex;
+  gap: 8px;
+  padding: 8px var(--stage-pad, 10px);
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  max-width: calc(100% - 20px);
+  font-size: 12px;
+}
+
+.readout .badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.readout .badge.ok {
+  background: var(--vel);
+  color: #ffffff;
+}
+.readout .badge.mid {
+  background: var(--pos);
+  color: #ffffff;
+}
+.readout .badge.bad {
+  background: var(--force);
+  color: #ffffff;
+}
+
+.dyn-box {
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dyn-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  border-bottom: 1px dotted var(--gridline);
+  padding-bottom: 5px;
+}
+.dyn-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.dyn-row span {
+  color: var(--muted);
+}
+.dyn-row b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.dyn-row b.ok {
+  color: var(--vel);
+}
+.dyn-row b.bad {
+  color: var(--force);
+}
+
+.tbl-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.ptable td.pos {
+  color: var(--force);
+  font-weight: 700;
+}
+.ptable td.neg {
+  color: var(--vel);
+  font-weight: 700;
+}
+
+.keys {
+  font-size: 12.5px;
+}
+
+.canvas-wrap .hint {
+  bottom: 52px;
+  left: 64px;
+}
+
+#cv.dragging {
+  cursor: grabbing;
+}
+#cv.grabbable {
+  cursor: grab;
+}
+
+@media (max-width: 540px), (max-height: 600px) and (orientation: landscape) {
+  .toolbar .num-t {
+    display: none;
+  }
+  .readout {
+    font-size: 10.5px;
+    gap: 4px 10px;
+  }
+}

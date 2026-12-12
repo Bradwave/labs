@@ -56,6 +56,10 @@ By [matephis.com](https://matephis.com). Vibecoded with Claude, with <3.
 <td width="50%" valign="top"><a href="apps/zeta-lab/"><img src="apps/zeta-lab/docs/screenshot.png" alt="Zeta Lab" width="400"></a><br><b><a href="https://labs.matephis.com/zeta-lab/">Zeta Lab</a></b> · <a href="apps/zeta-lab/">code</a><br>Explore the Riemann zeta function in the complex plane: the colour map, the critical strip and the zeros on the line Re s = ½.<br><i>Esplora la funzione zeta di Riemann nel piano complesso: la mappa a colori, la striscia critica e gli zeri sulla retta Re s = ½.</i><br><sub>mathematics</sub></td>
 <td width="50%" valign="top"><a href="apps/sequence-lab/"><img src="apps/sequence-lab/docs/screenshot.png" alt="Sequence Lab" width="400"></a><br><b><a href="https://labs.matephis.com/sequence-lab/">Sequence Lab</a></b> · <a href="apps/sequence-lab/">code</a><br>Sequences and iterations in the complex plane: explore orbits, fixed points, cycles, Mandelbrot and Julia sets.<br><i>Successioni e iterazioni nel piano complesso: esplora orbite, punti fissi, cicli, insiemi di Mandelbrot e di Julia.</i><br><sub>mathematics</sub></td>
 </tr>
+<tr>
+<td width="50%" valign="top"><a href="apps/debt-lab/"><img src="apps/debt-lab/docs/screenshot.png" alt="Debt Lab" width="400"></a><br><b><a href="https://labs.matephis.com/debt-lab/">Debt Lab</a></b> · <a href="apps/debt-lab/">code</a><br>Public debt sustainability as an iterated function: austerity, investment, fixed points and cobweb diagrams.<br><i>Sostenibilità del debito pubblico come funzione iterata: austerità, investimenti, punti fissi e diagramma a ragnatela.</i><br><sub>mathematics</sub></td>
+<td width="50%" valign="top"></td>
+</tr>
 </table>
 <!-- labs:end -->
 

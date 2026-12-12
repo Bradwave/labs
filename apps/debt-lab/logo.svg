@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Debt Lab">
+<title>Debt Lab</title>
+<style>
+/* cobweb path stepping smoothly toward the attracting fixed point on the diagonal */
+.cob { stroke-dasharray: 120; animation: step 3.4s ease-in-out infinite; }
+.fp { animation: glow 3.4s ease-in-out infinite; }
+@keyframes step { 0% { stroke-dashoffset: 120; } 68%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0.2; } }
+@keyframes glow { 0%, 100% { transform: scale(1); } 65% { transform: scale(1.18); } }
+.fp { transform-origin: 48px 72px; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#CFD4D9" stroke="#111C29" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#F7F9FB" stroke="#111C29" stroke-width="3.5"/>
+<line x1="20" y1="100" x2="100" y2="20" stroke="#4B5C70" stroke-width="3" stroke-dasharray="6 5"/>
+<line x1="20" y1="84" x2="100" y2="48" stroke="#111C29" stroke-width="4" stroke-linecap="round"/>
+<polyline class="cob" pathLength="120" points="88,32 88,53 67,53 67,63 57,63 57,68 48,68 48,72" fill="none" stroke="#1B5E9E" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="82" y="26" width="12" height="12" fill="#F2C12E" stroke="#111C29" stroke-width="3"/>
+<circle class="fp" cx="48" cy="72" r="8" fill="#1B5E9E" stroke="#111C29" stroke-width="3.5"/>
+</svg>
