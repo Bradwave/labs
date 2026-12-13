@@ -1776,9 +1776,8 @@ html:not(.kit-ready):has(.top ~ .layout)::before,
 html:not(.kit-ready):has(.top ~ .layout)::after,
 html:not(.kit-ready) body:has(.top ~ .layout)::before {
   animation:
-    kit-load-in 0.25s ease-out 0.35s both,
-    kit-load-hop 1.05s ease-in-out calc(0.35s + var(--kit-load-i) * 0.13s) infinite,
-    kit-load-gone 0.2s 8s forwards;
+    kit-load-life 8.2s linear both,
+    kit-load-hop 1.05s ease-in-out calc(0.35s + var(--kit-load-i) * 0.13s) infinite;
 }
 /* going: the same first two animations, so they carry on where they are (mid-hop, or still coming up), and a fade
    from whatever opacity the tiles have reached */
@@ -1786,17 +1785,24 @@ html.kit-unload:has(.top ~ .layout)::before,
 html.kit-unload:has(.top ~ .layout)::after,
 html.kit-unload body:has(.top ~ .layout)::before {
   animation:
-    kit-load-in 0.25s ease-out 0.35s both,
+    kit-load-life 8.2s linear both,
     kit-load-hop 1.05s ease-in-out calc(0.35s + var(--kit-load-i) * 0.13s) infinite,
     kit-load-out 0.15s ease-in both;
 }
-@keyframes kit-load-in {
-  to {
+/* one animation for the whole life of the tiles on opacity: up at 0.35 s (0.25 s fade), gone at 8 s (0.2 s). A second
+   animation on the same property (a separate fade-in and fade-out) takes them off the compositor, and they would then
+   freeze, unseen, while the lab's scripts keep the main thread busy: exactly when they are needed */
+@keyframes kit-load-life {
+  0%,
+  4.27% {
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  7.32%,
+  97.56% {
     opacity: 1;
   }
-}
-@keyframes kit-load-gone {
-  to {
+  100% {
     opacity: 0;
   }
 }
@@ -1927,7 +1933,7 @@ body.inxr .layout {
   html:not(.kit-ready):has(.top ~ .layout)::before,
   html:not(.kit-ready):has(.top ~ .layout)::after,
   html:not(.kit-ready) body:has(.top ~ .layout)::before {
-    animation: kit-load-in 0.25s ease-out 0.35s both, kit-load-gone 0.2s 8s forwards !important;
+    animation: kit-load-life 8.2s linear both !important;
   }
   html.kit-enter :is(.top, .layout > *) {
     animation: kit-wait 0.2s both !important;

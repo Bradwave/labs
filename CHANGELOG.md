@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.5 · 2026-12-13
+
+- Loading tiles (`kit/kit.css`): they waited for the lab's scripts instead of showing while those ran. Their fade-in and their 8 s fallback fade-out were two animations on opacity, which Chrome cannot run on the compositor, so the tiles were left to the main thread: on a cached lab whose scripts keep it busy (Orbit Lab XR on a phone-class CPU: no frame at all for 1 s after the paper), they came up only when the lab was already ready, for an instant. Both fades are now one animation (`kit-load-life`, 8.2 s), so the tiles come up 0.35 s after the paper and hop through the whole start-up (checked frame by frame in headless Chrome with the CPU slowed 6×).
+
 ## 0.9.4 · 2026-12-13
 
 - XR badge (`kit/kit.css`, every XR lab's `index.html`, `template/xr`): the XR mark is no longer a second, larger ink tag beside the lab badge but an accent cell joined to it, inside its frame: `<b class="lab">lab<i class="xr">xr</i></b>`. The window in the headset draws the same single badge (`kit/xr/window.js`). The old `<span class="xr">XR</span>` still renders as before until 1.0. DESIGN.md §2 (Wordmark).
