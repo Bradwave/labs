@@ -110,7 +110,10 @@
       </div>
       <p class="note" data-i18n="sounds.note">Tocca per sentire ogni suono del kit; sui telefoni vibrano anche on, off, pick e stop.</p>
       <h3 class="grp" data-i18n="g.enter">Ingresso</h3>
-      <button class="btn" type="button" id="replay" data-ic="reset"><span class="lbl" data-i18n="enter.replay">Rivedi l'ingresso</span></button>
+      <div class="demo-row">
+        <button class="btn" type="button" id="replay" data-ic="reset"><span class="lbl" data-i18n="enter.replay">Rivedi l'ingresso</span></button>
+        <button class="btn" type="button" id="replayLoad" data-ic="reset"><span class="lbl" data-i18n="enter.loading">Con un caricamento lento</span></button>
+      </div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-palettes" hidden>
       <h3 class="grp" data-i18n="g.light">Tema chiaro</h3>
@@ -144,7 +147,7 @@ const strings = {
     "m.share": "Copia il link", "m.reset": "Ricomincia", "m.level": "Livello", copied: "Link copiato",
     "pre.a": "Semplice", "pre.b": "Smorzato", "pre.c": "Risonanza", "pre.d": "Due corpi", "chg.air": "Aria", "chg.b": "Corpo B", "more.t": "Altre impostazioni", "more.w": "numeri, scelte, interruttori, colori, tabella",
     "tab.feel": "Effetti", "g.toasts": "Avvisi", "g.sounds": "Suoni", "g.enter": "Ingresso", "toast.titled": "con titolo", "toast.panel": "sul pannello",
-    "sounds.note": "Tocca per sentire ogni suono del kit; sui telefoni vibrano anche on, off, pick e stop.", "enter.replay": "Rivedi l'ingresso",
+    "sounds.note": "Tocca per sentire ogni suono del kit; sui telefoni vibrano anche on, off, pick e stop.", "enter.replay": "Rivedi l'ingresso", "enter.loading": "Con un caricamento lento",
     "t.info": "Un avviso qualsiasi", "t.ok": "Fatto: link copiato", "t.warn": "Al massimo 5 grafici", "t.error": "Non riesco a leggere il file", "t.titleT": "Smorzato", "t.titleX": "Aria e attrito: l'ampiezza si spegne", "t.panel": "Riguarda il pannello" },
   en: { play: "Play", step: "Step", reset: "Reset", hint: "Drag on the plot · sliders ignore vertical swipes", "tab.controls": "Controls", "tab.palettes": "Palettes",
     "g.sliders": "Sliders", "g.numbers": "Numbers", "g.choices": "Choices", "g.toggles": "Switches", "g.physics": "Physics colours", "g.table": "Table", "g.light": "Light theme", "g.dark": "Dark theme",
@@ -154,7 +157,7 @@ const strings = {
     "m.share": "Copy link", "m.reset": "Start over", "m.level": "Level", copied: "Link copied",
     "pre.a": "Simple", "pre.b": "Damped", "pre.c": "Resonance", "pre.d": "Two bodies", "chg.air": "Air drag", "chg.b": "Body B", "more.t": "More settings", "more.w": "numbers, choices, switches, colours, table",
     "tab.feel": "Effects", "g.toasts": "Toasts", "g.sounds": "Sounds", "g.enter": "Entrance", "toast.titled": "with title", "toast.panel": "on the panel",
-    "sounds.note": "Tap to hear every kit sound; on phones on, off, pick and stop also buzz.", "enter.replay": "Replay the entrance",
+    "sounds.note": "Tap to hear every kit sound; on phones on, off, pick and stop also buzz.", "enter.replay": "Replay the entrance", "enter.loading": "With a slow load",
     "t.info": "Any notice", "t.ok": "Done: link copied", "t.warn": "At most 5 graphs", "t.error": "Cannot read the file", "t.titleT": "Damped", "t.titleX": "Air and friction: the swing dies out", "t.panel": "About the panel" },
 };
 let level = 1;
@@ -184,6 +187,8 @@ document.getElementById("toasts").addEventListener("click", (e) => { const k = e
 document.getElementById("sounds").addEventListener("click", (e) => { const b = e.target.closest(".btn"); if (!b) return; sound(b.textContent); haptic(b.textContent); });
 // the entrance again (full top → bottom Bayer dither + synced panel pop-up)
 document.getElementById("replay").addEventListener("click", () => replayEntrance());
+// the same, after 2.5 s of waiting, so the loading tiles show
+document.getElementById("replayLoad").addEventListener("click", () => replayEntrance({ loading: 2500 }));
 // the hint goes once its gesture has been used
 document.getElementById("cv").addEventListener("pointerdown", () => document.querySelector(".hint").classList.add("away"), { once: true });
 // tabs

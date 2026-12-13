@@ -1707,8 +1707,9 @@ kbd {
 /* ---------- entrance: nothing pops in while the lab builds itself ----------
    Until kit.js says the lab is ready (fonts loaded, the lab's own start-up done: html.kit-ready), the header and the
    blocks of the layout wait unseen; then they come in together, one after the other, rising onto their places.
-   If the script never says so (an error), they show anyway after 3 s. Only opacity and translate move, so the
-   layout and every measurement the lab makes are already final while they wait. Only a page with a kit layout waits
+   If the script never says so (an error), they show anyway after 8 s (meanwhile the loading tiles below are up).
+   Only opacity and translate move, so the layout and every measurement the lab makes are already final while they
+   wait. Only a page with a kit layout waits
    (a header followed by .layout): a page that only borrows kit.css, like the landing page, shows at once. */
 .top {
   --kit-i: 0;
@@ -1733,7 +1734,83 @@ kbd {
   }
 }
 html:not(.kit-ready) :is(.top:has(~ .layout), .layout > *) {
-  animation: kit-wait 0.3s 3s both;
+  animation: kit-wait 0.3s 8s both;
+}
+
+/* ---------- loading: a lab that takes a moment says so ----------
+   While the blocks wait unseen, three blank tiles of the wordmark (accent, second tile, ink) come up in the middle of
+   the paper after 0.35 s and hop one after the other. A lab that is ready sooner never shows them. They are pseudo-
+   elements of html and body, drawn by this stylesheet alone, so they are on screen with the paper itself, before any
+   script has arrived; they move only by opacity and translate, so they keep hopping while the lab's scripts are busy.
+   When the lab is ready, kit.js lets them go (html.kit-unload) during the moment on the bare paper, before the blocks
+   come in. If the script never says so, they go when the blocks show anyway (8 s). */
+html:is(:not(.kit-ready), .kit-unload):has(.top ~ .layout)::before,
+html:is(:not(.kit-ready), .kit-unload):has(.top ~ .layout)::after,
+html:is(:not(.kit-ready), .kit-unload) body:has(.top ~ .layout)::before {
+  --kit-load-i: 0;
+  content: "";
+  position: fixed;
+  z-index: 60;
+  top: calc(50% - 9px);
+  left: calc(50% - 9px + (var(--kit-load-i) - 1) * 16px);
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--ink);
+  background: var(--accent);
+  pointer-events: none;
+  opacity: 0;
+  will-change: translate, opacity;
+}
+html:is(:not(.kit-ready), .kit-unload):has(.top ~ .layout)::after {
+  --kit-load-i: 1;
+  background: var(--tile2);
+}
+html:is(:not(.kit-ready), .kit-unload) body:has(.top ~ .layout)::before {
+  --kit-load-i: 2;
+  background: var(--ink);
+}
+html:not(.kit-ready):has(.top ~ .layout)::before,
+html:not(.kit-ready):has(.top ~ .layout)::after,
+html:not(.kit-ready) body:has(.top ~ .layout)::before {
+  animation:
+    kit-load-in 0.25s ease-out 0.35s both,
+    kit-load-hop 1.05s ease-in-out calc(0.35s + var(--kit-load-i) * 0.13s) infinite,
+    kit-load-gone 0.2s 8s forwards;
+}
+/* going: the same first two animations, so they carry on where they are (mid-hop, or still coming up), and a fade
+   from whatever opacity the tiles have reached */
+html.kit-unload:has(.top ~ .layout)::before,
+html.kit-unload:has(.top ~ .layout)::after,
+html.kit-unload body:has(.top ~ .layout)::before {
+  animation:
+    kit-load-in 0.25s ease-out 0.35s both,
+    kit-load-hop 1.05s ease-in-out calc(0.35s + var(--kit-load-i) * 0.13s) infinite,
+    kit-load-out 0.15s ease-in both;
+}
+@keyframes kit-load-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes kit-load-gone {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes kit-load-hop {
+  0%,
+  44%,
+  100% {
+    translate: 0 0;
+  }
+  20% {
+    translate: 0 -9px;
+  }
+}
+@keyframes kit-load-out {
+  to {
+    opacity: 0;
+  }
 }
 /* pre-promote layers while the blocks dither in or out (kit.js), so Frame 1 never stutters allocating GPU textures */
 html.kit-dither :is(.top, .layout > *) {
@@ -1841,7 +1918,13 @@ body.inxr .layout {
   }
   /* the entrance still waits unseen, then fades in without moving */
   html:not(.kit-ready) :is(.top:has(~ .layout), .layout > *) {
-    animation: kit-wait 0.3s 3s both !important;
+    animation: kit-wait 0.3s 8s both !important;
+  }
+  /* the loading tiles still come up, without hopping, and go at once when the lab is ready */
+  html:not(.kit-ready):has(.top ~ .layout)::before,
+  html:not(.kit-ready):has(.top ~ .layout)::after,
+  html:not(.kit-ready) body:has(.top ~ .layout)::before {
+    animation: kit-load-in 0.25s ease-out 0.35s both, kit-load-gone 0.2s 8s forwards !important;
   }
   html.kit-enter :is(.top, .layout > *) {
     animation: kit-wait 0.2s both !important;
@@ -2140,7 +2223,7 @@ html.kit-comp-instant .kit-comp-stage {
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-const KIT_VERSION = "0.9.2";
+const KIT_VERSION = "0.9.3";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -3505,8 +3588,13 @@ function playEntrance() {
     blocks = ditherBlocks();
     for (const b of blocks) setDither(b, 0);
   }
+  // the loading tiles (kit.css), if the lab took long enough to show them, fade in the moment on the bare paper; they
+  // go in the same style change that ends the wait, so they fade from where they are
+  const unload = hasKitLayout() && !root.classList.contains("kit-ready");
+  if (unload) root.classList.add("kit-unload");
   root.classList.add("kit-ready");
   holdTimer = setTimeout(() => {
+    root.classList.remove("kit-unload");
     requestAnimationFrame(() => {
       root.classList.add("kit-enter");
       enterTimer = setTimeout(() => {
@@ -3521,12 +3609,21 @@ function playEntrance() {
         releaseToast();
       });
     });
-  }, dither ? HOLD_MS : 0);
+  }, dither || unload ? HOLD_MS : 0);
 }
 
-// Replay the dither + panel entrance (used by demo.html's Effects tab)
-function replayEntrance() {
-  playEntrance();
+// Replay the dither + panel entrance (used by demo.html's Effects tab). With { loading: ms } the page first goes back
+// to waiting, as if the lab took that long to load: the blocks hide and the loading tiles come up (after 0.35 s).
+function replayEntrance({ loading = 0 } = {}) {
+  if (!(loading > 0) || !hasKitLayout()) return playEntrance();
+  const root = document.documentElement;
+  clearTimeout(holdTimer);
+  clearTimeout(enterTimer);
+  cancelAnimationFrame(ditherRaf);
+  for (const b of ditherBlocks()) setDither(b, null);
+  root.classList.remove("kit-ready", "kit-enter", "kit-leave", "kit-dither", "kit-unload");
+  holdToasts();
+  holdTimer = setTimeout(playEntrance, loading);
 }
 
 // Leaving for the home page by the kit's own links (the home button, the menu's "All labs"): the opening in reverse.

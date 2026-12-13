@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.3 · 2026-12-13
+
+- Loading tiles (`kit/kit.css`, `kit/kit.js`): a lab that takes a moment to load (the XR labs and their 1 MB of three.js on a slow connection) no longer sits on bare paper with no sign of life. 0.35 s after the paper appears, three blank tiles of the wordmark (accent, second tile, ink) come up in the middle and hop one after the other; when the lab is ready they fade from wherever they are (mid-hop, or still coming up) during the 0.16 s on the bare paper, and the entrance follows unchanged. CSS only, on pseudo-elements of `html` and `body`, so they show with the paper before any script arrives and keep hopping (compositor-only) while scripts are parsed; no lab needs a change. Labs ready within 0.35 s, almost all of them on a normal connection, never show them.
+- The safety net for a lab whose script fails now shows the page after 8 s instead of 3 s (the tiles say it is coming): on a slow first load the blocks no longer pop in unready at 3 s and then vanish for the entrance.
+- `replayEntrance({ loading: ms })`: replays the entrance after a simulated wait, tiles included (`demo.html`, Effects: "With a slow load").
+- DESIGN.md §6 (Feel: Loading).
+
 ## 0.9.2 · 2026-12-13
 
 - Status bar in the dark theme (`kit/kit.js`, every kit lab's `index.html`, the templates, the home page): the light `<meta name="theme-color">` had no `media`, so it matched first even in the dark theme and installed apps kept a light status bar. Both tags now carry their `media`, and the kit sets both to the `--bg` in use in every mode (Auto included, and again when the system switches). New `kit.setChromeColor(hex)` (a page whose visible background is not `--bg`) and `kit.holdChromeColor(hex)` (hold the bar during a hand-over). Manifests of kit labs and the suite carry `color_scheme_dark` with the dark `--bg`, read where the browser supports it (splash screen, system bars).

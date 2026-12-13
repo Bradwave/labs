@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.9.2";
+export const KIT_VERSION = "0.9.3";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -1368,8 +1368,13 @@ function playEntrance() {
     blocks = ditherBlocks();
     for (const b of blocks) setDither(b, 0);
   }
+  // the loading tiles (kit.css), if the lab took long enough to show them, fade in the moment on the bare paper; they
+  // go in the same style change that ends the wait, so they fade from where they are
+  const unload = hasKitLayout() && !root.classList.contains("kit-ready");
+  if (unload) root.classList.add("kit-unload");
   root.classList.add("kit-ready");
   holdTimer = setTimeout(() => {
+    root.classList.remove("kit-unload");
     requestAnimationFrame(() => {
       root.classList.add("kit-enter");
       enterTimer = setTimeout(() => {
@@ -1384,12 +1389,21 @@ function playEntrance() {
         releaseToast();
       });
     });
-  }, dither ? HOLD_MS : 0);
+  }, dither || unload ? HOLD_MS : 0);
 }
 
-// Replay the dither + panel entrance (used by demo.html's Effects tab)
-export function replayEntrance() {
-  playEntrance();
+// Replay the dither + panel entrance (used by demo.html's Effects tab). With { loading: ms } the page first goes back
+// to waiting, as if the lab took that long to load: the blocks hide and the loading tiles come up (after 0.35 s).
+export function replayEntrance({ loading = 0 } = {}) {
+  if (!(loading > 0) || !hasKitLayout()) return playEntrance();
+  const root = document.documentElement;
+  clearTimeout(holdTimer);
+  clearTimeout(enterTimer);
+  cancelAnimationFrame(ditherRaf);
+  for (const b of ditherBlocks()) setDither(b, null);
+  root.classList.remove("kit-ready", "kit-enter", "kit-leave", "kit-dither", "kit-unload");
+  holdToasts();
+  holdTimer = setTimeout(playEntrance, loading);
 }
 
 // Leaving for the home page by the kit's own links (the home button, the menu's "All labs"): the opening in reverse.
