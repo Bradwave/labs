@@ -30,6 +30,7 @@ Contents: 1 Scope and changes · 2 Identity · 3 Tokens · 4 Layout · 5 Header,
 - Followed by the **lab badge**: `<b class="lab">lab</b>`, identical in every app (small ink box, surface text, sits on the baseline). The badge is the family mark; never draw "lab" as tiles.
 - One tile may animate once on load (Pendulum swings, Crackler pops). The animation must stop under `prefers-reduced-motion`.
 - `aria-label` on the `h1` is the full display name.
+- **The landing page is the one exception** (`index.html`): its wordmark is the site's own name, `labs`, as four tiles with no badge, at the header button height. Its one motion is a Newton's cradle (`home/wordmark.js`): while it swings the tiles hang on threads from the top of the window (the threads drop in first and reel back up once the row is still), the `l` tile swings in and the `s` tile swings out, bringing the next lab's `.a`/`.b` colours. It plays on load and on click; under `prefers-reduced-motion` the colours change without motion. The rest of §2 holds (lowercase tiles, `.a`/`.b` roles).
 
 ### Palette
 - Each app owns one **brand hue**, recorded in `apps.json` (`palette.light` / `palette.dark`). Two apps must not share a hue; a pair like Orbit Lab and Orbit Lab XR shares on purpose (`"sharesPaletteWith"`).
@@ -173,8 +174,8 @@ All classes below are defined in `kit/kit.css`; `demo.html` shows each one in bo
 Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas (the physics is the show there):
 - **Stickers**: toasts, the canvas hint and the preset stamp are stickers with shaped contours, slightly crooked; knobs snap past and back; chips stand up when on; the preset in use wears a stamp until a setting changes.
 - **Presses**: everything raised sinks by the depth of its own shadow (`--lift`, one rule in the kit: a new raised button sets `--lift` and gets it). No hover-only effects: phones never see them.
-- **Entrance**: nothing pops in while a lab builds itself. The kit holds the header and the layout's blocks unseen until the lab is ready (the kit's fonts loaded, the lab's start-up after `initKit()` done), then they rise onto their places one after the other, about half a second in all (`html.kit-ready`, `html.kit-enter`). A lab needs nothing for it beyond calling `initKit()` at start-up; if the script fails, the page shows after 3 s anyway.
-- **Reduced motion**: none of this moves (the entrance only fades); the simulation still runs.
+- **Entrance**: nothing pops in while a lab builds itself. The kit holds the header and the layout's blocks unseen until the lab is ready (the kit's fonts loaded, the lab's start-up after `initKit()` done), then, after a moment on the paper (0.16 s, so plots and canvases paint first), they rise onto their places one after the other with a small overshoot, under a second in all (`html.kit-ready`, `html.kit-enter`), while a cover of the page's own paper over them dissolves in an ordered dither (`.kit-cover`: 4 px cells, the 8×8 Bayer order of the labs home page, 0.52 s), so it is gone before the blocks finish rising and their pop shows. The same entrance plays when the browser brings a lab back from its cache (Back or Forward). Leaving by the kit's home links (the home button, the menu's All labs) plays the entrance in reverse: the blocks drop out, last one first (`html.kit-leave`), while the cover closes over them (0.5 s in all); the lab's paper is left in `sessionStorage` (`kit.leave`) so the home page starts from it, and when the home page is the previous page in the tab's history the browser goes back to it (restored from its cache at once) instead of loading it again. A lab needs nothing for it beyond calling `initKit()` at start-up; if the script fails, the page shows after 3 s anyway.
+- **Reduced motion**: none of this moves (the entrance only fades, no dither cover); the simulation still runs.
 
 ### Sounds and haptics
 - **Sounds** come from the kit (`sound(name)`), synthesised, no files. On by default and quiet: every sound peaks 22 to 27 dB under full scale, about 20 dB under music at the same volume, slider ticks 8 dB lower. The device's volume is the only volume: no volume slider, only Sounds on/off in the menu; on iPhones the silent switch mutes them.
@@ -231,7 +232,7 @@ Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas
 - Transport in the toolbar, left side, always in this order: **Play/Pause** (primary), **Step**, **Reset**, then a speed segmented control (`¼× ½× 1× 2×` or similar), then the time readout `t = 1,25 s`.
 - Keyboard: Space play/pause, → step, R reset (shown as `<kbd>` hints, hidden on touch).
 - Simulation time is separate from screen time (fixed physics step, rendering at display rate); the time shown is simulation time.
-- UI transitions 150 ms (controls) and 250 ms (panels, toasts), `ease-out`; the entrance (§6, Feel) about half a second. Under `prefers-reduced-motion`: no UI transitions, no wordmark animation, the entrance only fades; the simulation itself still runs.
+- UI transitions 150 ms (controls) and 250 ms (panels, toasts), `ease-out`; the entrance (§6, Feel) about a second. Under `prefers-reduced-motion`: no UI transitions, no wordmark animation, the entrance only fades; the simulation itself still runs.
 
 ## 13. Accessibility
 

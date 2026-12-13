@@ -26,6 +26,10 @@ It should feel like walking into a room full of things to try, not like browsing
 | Metric Lab | a city map on the wall | a taxi path, a straight line and a ball in different metrics |
 | Units Lab | a balance and a mountain poster | weights move, a flag climbs |
 | Surface Lab XR | a 3D surface model under a lamp with a slicing plane | the plane moves, the conic section changes |
+| Debt Lab | an upright cobweb board (the debt map against the diagonal) and a stack of coins | a marble steps along the cobweb to the fixed point, the coin stack (the debt) shrinks with each step |
+| Condition Lab XR | the unit cube split into probability blocks (B and not B, A and not A) | conditioning on B: the not-B blocks shrink away and B stretches to fill the cube |
+| Corridor Lab XR | a curve on an upright board, the ε band as two rails, the δ corridor as two posts | the ε band tightens around y₀ and the δ posts close in around x₀ |
+| Frame Lab XR | a gold ellipse fixed to a round table under a cobalt coordinate frame | the frame turns to line up with the ellipse's axes, then turns back |
 
 The station can borrow from the lab's animated logo (see the roadmap), but it is its own drawing: the logo is a square icon, the station is a piece of the room.
 
@@ -33,7 +37,9 @@ The station can borrow from the lab's animated logo (see the roadmap), but it is
 
 - **Desktop:** a wide room, built as a grid of **benches** (zones): Mechanics, Motion, Space, Waves and signals (future), Geometry and numbers, Video and data, XR corner. A bench holds 2–4 stations; adding a lab means adding a station to a bench, never redrawing the room.
 - **Phones:** the same benches stacked vertically (one bench per screen width, stations in a row that may scroll sideways). No zooming and panning around a big picture: it is slow and hard to use with a thumb.
-- **Header:** the site wordmark (`matephis` tiles + `labs` badge) with info and settings, as every lab.
+- **Header:** the site wordmark, `labs` as four tiles that swing as a Newton's cradle, on threads that drop in for the swing and reel back up after it (DESIGN.md §2, landing exception): each swing, on load and on click, brings in the colours of the next lab in the room. Info and settings as every lab.
+- **Opening:** the page first shows one flat colour (the landing's `--bg` in the saved theme, or the lab's own background when coming back from a lab), then the room dithers in evenly over the whole screen in 0.76 s; the wordmark swings once the room is in. Opening a lab dithers the other way, into the lab's background, from the apparatus clicked. Coming back by the lab's home link, the page returns from the browser's cache where it can and the lab's paper retreats into that same apparatus: the opening in reverse.
+- **Bench names** are a section rule, like the kit's More line (`.more`): small uppercase Space Mono on the HUD glass under a 2 px `--ink` rule, at the bench's front edge. A bench is an area, so unlike the apparatus pins its name has no box and no shadow. The rule turns `--accent` on hover and on keyboard focus (a bench you flew to is not marked: its name hides while you are there). No number: only rooms are numbered (the selector, the door pin `→ 02`). Clicking a name flies to the bench.
 - Below the room: a short intro, and an **"all labs" list** (text, filters by subject) for people who want to find a lab quickly or use a screen reader.
 
 ## Rules

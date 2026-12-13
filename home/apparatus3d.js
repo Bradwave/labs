@@ -152,7 +152,7 @@ function paletteMats(app, allApps) {
 }
 
 // ============================================================================
-// 24 BESPOKE 3D ANIMATED APPARATUSES
+// 28 BESPOKE 3D ANIMATED APPARATUSES
 // ============================================================================
 
 const BUILDERS = {
@@ -1491,7 +1491,7 @@ const BUILDERS = {
       const p = (t % 4.2) / 4.2;
       const activeSpan = 0.74;
       const prog = Math.min(1, p / activeSpan) * nSteps;
-      const segIdx = Math.min(nSteps - 1, Math.floor(prog));
+      const segIdx = Math.max(0, Math.min(nSteps - 1, Math.floor(prog)));
       const frac = prog >= nSteps ? 1 : prog - segIdx;
 
       // Reveal orbit segments as the marble lands on each iterate
@@ -1512,6 +1512,267 @@ const BUILDERS = {
       lim.scale.setScalar(settled ? 1.28 + Math.sin(t * 10) * 0.08 : 0.92);
       limMat.emissiveIntensity = settled ? 1.05 : 0.35;
       knob.rotation.y = Math.sin(t * 0.9) * 1.1;
+    };
+  },
+
+  // Debt Lab: an upright cobweb board (d_{n+1} = k d_n - s against the diagonal) where a gold marble steps along the
+  // cobweb to the fixed point, and a stack of coins, the debt, that shrinks with each step
+  "debt-lab": (root, m) => {
+    // Deck and the board's foot
+    addBox(root, 1.2, 0.1, 0.86, m.brand, 0, 0.05, 0);
+    addBox(root, 1.04, 0.03, 0.7, m.surface, 0, 0.115, 0);
+    addBox(root, 0.98, 0.08, 0.16, m.ink, -0.08, 0.17, -0.26);
+
+    // The board leans back a little; its diagram lives in the board's own plane (u across, v up)
+    const board = new THREE.Group();
+    board.position.set(-0.08, 0.21, -0.27);
+    board.rotation.x = -0.14;
+    root.add(board);
+    addBox(board, 0.96, 0.86, 0.06, m.brand, 0, 0.43, 0);
+    const SIZE = 0.74;
+    const U0 = -SIZE / 2;
+    const V0 = 0.06;
+    const K = 0.45; // slope of the debt map, below 1: the fixed point attracts
+    const S = 0.2;
+    const f = (d) => K * d + S;
+    const D_STAR = S / (1 - K);
+    const tex = makeScreenTexture((ctx, w, h) => {
+      ctx.fillStyle = m.surfHex;
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(17, 28, 41, 0.12)";
+      for (let i = 8; i < w; i += 8) {
+        ctx.fillRect(i, 0, 1, h);
+        ctx.fillRect(0, i, w, 1);
+      }
+      ctx.fillStyle = m.inkHex;
+      ctx.fillRect(2, 0, 2, h);
+      ctx.fillRect(0, h - 4, w, 2);
+      // the diagonal d_{n+1} = d_n, dashed
+      for (let i = 0; i < w; i += 6) ctx.fillRect(i, h - 1 - i - 2, 3, 3);
+      // the map, in ink
+      for (let x = 0; x < w; x++) ctx.fillRect(x, Math.round(h - 1 - f(x / w) * h) - 1, 1, 3);
+    }, 64, 64);
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(SIZE, SIZE),
+      toonMat(0xffffff, { map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.12 }),
+    );
+    face.position.set(0, V0 + SIZE / 2, 0.031);
+    board.add(face);
+
+    // Coin stack (the debt) on the deck, front right
+    const coinGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.05, 16);
+    const coins = [];
+    for (let i = 0; i < 8; i++) {
+      const c = new THREE.Mesh(coinGeo, i % 3 === 2 ? m.accent : m.tile2);
+      c.position.set(0.38 + (i % 2) * 0.008, 0.155 + i * 0.052, 0.2);
+      c.castShadow = true;
+      root.add(c);
+      coins.push(c);
+    }
+    mergeDirectMeshes(root, new Set(coins));
+    mergeDirectMeshes(board, new Set([face]));
+
+    // The cobweb, from d_0 on the diagonal: up or down to the map, across to the diagonal, and again
+    const toBoard = (d, y) => new THREE.Vector3(U0 + d * SIZE, V0 + y * SIZE, 0.05);
+    const pts = [];
+    const ds = [0.92];
+    let d = ds[0];
+    pts.push(toBoard(d, d));
+    for (let i = 0; i < 5; i++) {
+      const next = f(d);
+      pts.push(toBoard(d, next), toBoard(next, next));
+      d = next;
+      ds.push(d);
+    }
+    const bars = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const dir = b.clone().sub(a);
+      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, dir.length(), 6), m.accent);
+      bar.position.copy(a).add(b).multiplyScalar(0.5);
+      bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      board.add(bar);
+      bars.push(bar);
+    }
+    const fixedMat = makeMat(hexNum(m.accentHex), { emissive: hexNum(m.accentHex), emissiveIntensity: 0.4 });
+    const fixed = new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), fixedMat);
+    fixed.position.copy(toBoard(D_STAR, D_STAR));
+    board.add(fixed);
+    const marble = addSphere(board, 0.045, m.tile2, pts[0].x, pts[0].y, pts[0].z + 0.02, 12);
+
+    const n = bars.length;
+    const coinsFor = (debt) => Math.max(2, Math.round(debt * coins.length));
+    return (t) => {
+      const p = (t % 5) / 5;
+      const span = 0.76;
+      const prog = Math.min(1, p / span) * n;
+      const seg = Math.min(n - 1, Math.floor(prog));
+      const frac = prog >= n ? 1 : prog - seg;
+      const shown = p < 0.95;
+      for (let i = 0; i < n; i++) bars[i].visible = shown && i < Math.ceil(prog);
+      marble.position.lerpVectors(pts[seg], pts[seg + 1], frac);
+      marble.position.z += 0.02;
+      marble.visible = shown;
+      // the debt after the steps taken so far: one value per trip to the map and back
+      const debt = shown ? ds[Math.min(ds.length - 1, Math.floor((prog + 1) / 2))] : ds[0];
+      const count = coinsFor(debt);
+      for (let i = 0; i < coins.length; i++) coins[i].visible = i < count;
+      const settled = p >= span && shown;
+      fixed.rotation.y = t * 1.6;
+      fixed.scale.setScalar(settled ? 1.3 + Math.sin(t * 9) * 0.08 : 1);
+      fixedMat.emissiveIntensity = settled ? 1 : 0.4;
+    };
+  },
+
+  // Condition Lab XR: the unit cube split into probability blocks (B and not B across, A and not A up). Conditioning on
+  // B renormalises: the not-B blocks shrink away and the B blocks stretch to fill the cube, then the cube springs back
+  "condition-lab-xr": (root, m) => {
+    addBox(root, 1.18, 0.1, 0.86, m.brand, 0, 0.05, 0);
+    addBox(root, 1.02, 0.03, 0.7, m.surface, 0, 0.115, 0);
+    const SIDE = 0.66;
+    const BASE = 0.13;
+    const P_B = 0.42; // P(B): the width of the B blocks
+    const A_IN_B = 0.7; // P(A | B): the height of A inside B
+    const A_OUT = 0.3; // P(A | not B)
+    // cube edges in ink
+    const h = SIDE / 2;
+    for (const [w, ht, d, x, y, z] of [
+      [SIDE, 0.024, 0.024, 0, BASE, -h], [SIDE, 0.024, 0.024, 0, BASE, h], [SIDE, 0.024, 0.024, 0, BASE + SIDE, -h], [SIDE, 0.024, 0.024, 0, BASE + SIDE, h],
+      [0.024, 0.024, SIDE, -h, BASE, 0], [0.024, 0.024, SIDE, h, BASE, 0], [0.024, 0.024, SIDE, -h, BASE + SIDE, 0], [0.024, 0.024, SIDE, h, BASE + SIDE, 0],
+      [0.024, SIDE, 0.024, -h, BASE + h, -h], [0.024, SIDE, 0.024, h, BASE + h, -h], [0.024, SIDE, 0.024, -h, BASE + h, h], [0.024, SIDE, 0.024, h, BASE + h, h],
+    ]) addBox(root, w, ht, d, m.ink, x, y, z);
+    mergeDirectMeshes(root);
+
+    // blocks: unit boxes scaled each frame; [material, inB, isA]
+    const unit = new THREE.BoxGeometry(1, 1, 1);
+    const blocks = [
+      [m.accent, true, true],
+      [m.surface, true, false],
+      [m.tile2, false, true],
+      [m.brand, false, false],
+    ].map(([mat, inB, isA]) => {
+      const b = new THREE.Mesh(unit, mat);
+      b.castShadow = b.receiveShadow = true;
+      root.add(b);
+      return { b, inB, isA };
+    });
+    const D = SIDE - 0.05;
+    const layout = (k) => {
+      // k = 0: the whole cube; k = 1: conditioned on B (B fills the width)
+      const wB = (P_B + (1 - P_B) * k) * D;
+      const wN = (1 - P_B) * (1 - k) * D;
+      const x0 = -D / 2;
+      for (const { b, inB, isA } of blocks) {
+        const w = inB ? wB : wN;
+        const pa = inB ? A_IN_B : A_OUT;
+        const hgt = (isA ? pa : 1 - pa) * D;
+        const y = BASE + 0.025 + (isA ? hgt / 2 : pa * D + hgt / 2);
+        const x = inB ? x0 + wB / 2 : x0 + wB + wN / 2;
+        b.visible = w > 0.004;
+        b.scale.set(Math.max(0.001, w), hgt, D);
+        b.position.set(x, y, 0);
+      }
+    };
+    layout(0);
+    return (t) => {
+      const p = (t % 5.4) / 5.4;
+      // hold, condition on B, hold, spring back
+      const e = p < 0.25 ? 0 : p < 0.45 ? (p - 0.25) / 0.2 : p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2;
+      layout(e * e * (3 - 2 * e));
+    };
+  },
+
+  // Corridor Lab XR: a curve on an upright board through (x0, y0). The ε band (two rails) tightens around y0 and the
+  // δ corridor (two vermilion posts) closes in around x0, keeping the graph inside the band
+  "corridor-lab-xr": (root, m) => {
+    addBox(root, 1.18, 0.1, 0.72, m.brand, 0, 0.05, 0);
+    addBox(root, 1.02, 0.86, 0.05, m.surface, 0, 0.53, -0.24);
+    const X0 = 0;
+    const Y0 = 0.53;
+    const Z = -0.2;
+    const SLOPE = 0.62;
+    const g = (x) => Y0 + SLOPE * (x - X0) + 0.9 * (x - X0) ** 3;
+    const pts = [];
+    for (let i = 0; i <= 24; i++) {
+      const x = -0.46 + (0.92 * i) / 24;
+      pts.push(new THREE.Vector3(x, g(x), Z));
+    }
+    const curve = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.02, 6, false), m.ink);
+    curve.castShadow = true;
+    root.add(curve);
+    mergeDirectMeshes(root);
+
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.014, 6, 16), m.accent);
+    ring.position.set(X0, Y0, Z + 0.01);
+    root.add(ring);
+    // the ε rails, in ink, across the board
+    const rails = [0, 1].map(() => addBox(root, 0.98, 0.022, 0.03, m.ink, 0, Y0, Z - 0.005));
+    // the δ posts, in the accent, standing in front of the board; a gold handle on the right one
+    const posts = [0, 1].map(() => addBox(root, 0.03, 0.8, 0.04, m.accent, X0, 0.53, Z + 0.03));
+    const handle = addBox(root, 0.08, 0.08, 0.08, m.tile2, X0, 0.16, Z + 0.06);
+    return (t) => {
+      const p = (t % 4.8) / 4.8;
+      const e = p < 0.7 ? Math.sin((p / 0.7) * Math.PI * 0.5) : 1 - (p - 0.7) / 0.3;
+      const eps = 0.3 - 0.22 * e;
+      const delta = (eps / SLOPE) * 0.9;
+      rails[0].position.y = Y0 + eps;
+      rails[1].position.y = Y0 - eps;
+      posts[0].position.x = X0 - delta;
+      posts[1].position.x = X0 + delta;
+      handle.position.x = X0 + delta;
+    };
+  },
+
+  // Frame Lab XR: a gold ellipse fixed to the table, tilted at 45°, and a cobalt coordinate frame (two axes and a
+  // dashed square) that turns to line up with the ellipse's main axes, then turns back: the object stays, the frame moves
+  "frame-lab-xr": (root, m) => {
+    addCyl(root, 0.6, 0.62, 0.1, m.brand, 0, 0.05, 0, 20);
+    addCyl(root, 0.54, 0.54, 0.03, m.surface, 0, 0.115, 0, 20);
+    mergeDirectMeshes(root);
+    const ellipse = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.022, 6, 32), m.tile2);
+    ellipse.rotation.x = Math.PI / 2;
+    ellipse.scale.set(1, 0.5, 1);
+    const tilt = new THREE.Group();
+    tilt.position.y = 0.15;
+    tilt.rotation.y = Math.PI / 4;
+    tilt.add(ellipse);
+    ellipse.castShadow = true;
+    root.add(tilt);
+
+    const cage = new THREE.Group();
+    cage.position.y = 0.2;
+    root.add(cage);
+    const axis = (dir) => {
+      const a = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.86, 8), m.accent);
+      shaft.rotation.z = Math.PI / 2;
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 10), m.accent);
+      tip.rotation.z = -Math.PI / 2;
+      tip.position.x = 0.47;
+      shaft.castShadow = tip.castShadow = true;
+      a.add(shaft, tip);
+      a.rotation.y = dir;
+      cage.add(a);
+    };
+    axis(0);
+    axis(Math.PI / 2);
+    addBox(cage, 0.08, 0.08, 0.08, m.accent, 0, 0, 0);
+    // dashed square: three dashes per side
+    const S = 0.34;
+    for (let side = 0; side < 4; side++) {
+      for (let k = -1; k <= 1; k++) {
+        const along = k * 0.24;
+        const dash = addBox(cage, 0.14, 0.016, 0.016, m.accent, 0, 0, 0);
+        const a = (side * Math.PI) / 2;
+        dash.position.set(Math.cos(a) * S - Math.sin(a) * along, 0, Math.sin(a) * S + Math.cos(a) * along);
+        dash.rotation.y = -a + Math.PI / 2;
+      }
+    }
+    return (t) => {
+      const p = (t % 5) / 5;
+      const e = p < 0.2 ? 0 : p < 0.5 ? (p - 0.2) / 0.3 : p < 0.8 ? 1 : 1 - (p - 0.8) / 0.2;
+      cage.rotation.y = (Math.PI / 4) * e * e * (3 - 2 * e);
     };
   },
 };

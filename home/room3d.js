@@ -11,6 +11,7 @@
 
 import {
   toonMat,
+  ditherToonMat,
   setCelTheme,
   markNoPixelEdge,
   registerShared,
@@ -43,6 +44,10 @@ let sharedAOLinearTex = null;
 let sharedAOBlobTex = null;
 let sharedShaftAlphaTex = null;
 let sharedSteamGeo = null;
+let sharedLampCordGeo = null;
+let sharedLampShadeGeo = null;
+let sharedLampBulbGeo = null;
+let sharedLampConeGeo = null;
 const floorCanvasCache = new Map();
 const floorTexCache = new Map();
 const boardTexCache = new Map();
@@ -1198,9 +1203,15 @@ export function buildLabRoom3D(scene, layout, lang) {
     heroPlant.rotation.y = 0.8 + Math.sin(t * 0.45) * 0.05;
   });
 
-  // ── 3D LABORATORY ISLAND WORKBENCHES + OVERHEAD PENDANT LAMPS (batched!) ──
-  const bulbGeos = [];
-  const coneGeos = [];
+  // ── Island benches and their pendant lamps (the lamps dither out when zooming onto a bench) ──
+  if (!sharedLampCordGeo) {
+    sharedLampCordGeo = registerShared(releaseStaticGeo(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6)));
+    sharedLampShadeGeo = registerShared(releaseStaticGeo(new THREE.ConeGeometry(0.56, 0.34, 12)));
+    sharedLampBulbGeo = registerShared(releaseStaticGeo(new THREE.SphereGeometry(0.14, 10, 8)));
+    sharedLampConeGeo = registerShared(releaseStaticGeo(new THREE.ConeGeometry(2.5, 3.6, 14, 1, true)));
+  }
+  const lamps = [];
+  let baseConeOpacity = 0.045;
 
   benches.forEach((tb, idx) => {
     staticBatch.frame(new THREE.Matrix4().makeTranslation(tb.x, 0, tb.z));
@@ -1228,18 +1239,47 @@ export function buildLabRoom3D(scene, layout, lang) {
     // Recessed metal rail on front bench apron
     staticBatch.box(2.3, 0.34, 0.08, steelMat, 0, 0.64, tb.depth / 2 - 0.16);
 
-    // Overhead pendant cord & shade into staticBatch
-    staticBatch.cyl(0.02, 0.02, 1.5, 6, steelMat, 0, 4.95 + 0.75, 0);
-    staticBatch.geo(new THREE.ConeGeometry(0.56, 0.34, 12), shadeMat, 0, 4.95, 0);
+    // Per-bench overhead pendant lamp with 4x4 Bayer screen-door transparency when zooming onto benches
+    const alphaUniform = { value: 1.0 };
+    const cordMat = ditherToonMat(0x3a4958, {}, alphaUniform);
+    const lampShadeMat = ditherToonMat(0x3a4958, {}, alphaUniform);
+    const bulbMat = ditherToonMat(0xfff0b8, { emissive: 0xffd56b, emissiveIntensity: 0.8 }, alphaUniform);
+    const coneMat = new THREE.MeshBasicMaterial({
+      color: TH.lamp.cone,
+      transparent: true,
+      opacity: baseConeOpacity,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
 
-    // Collect pendant bulb & translucent light cone into 1 merged mesh each
-    const bg = new THREE.SphereGeometry(0.14, 10, 8);
-    bg.translate(tb.x, 4.95 - 0.14, tb.z);
-    bulbGeos.push(bg);
+    const lampGroup = new THREE.Group();
+    lampGroup.position.set(tb.x, 0, tb.z);
 
-    const cg = new THREE.ConeGeometry(2.5, 3.6, 14, 1, true);
-    cg.translate(tb.x, 4.95 - 1.96, tb.z);
-    coneGeos.push(cg);
+    const cordMesh = new THREE.Mesh(sharedLampCordGeo, cordMat);
+    cordMesh.position.y = 4.95 + 0.75;
+    const shadeMesh = new THREE.Mesh(sharedLampShadeGeo, lampShadeMat);
+    shadeMesh.position.y = 4.95;
+    const bulbMesh = new THREE.Mesh(sharedLampBulbGeo, bulbMat);
+    bulbMesh.position.y = 4.95 - 0.14;
+    const coneMesh = new THREE.Mesh(sharedLampConeGeo, coneMat);
+    coneMesh.position.y = 4.95 - 1.96;
+    markNoPixelEdge(coneMesh);
+
+    lampGroup.add(cordMesh, shadeMesh, bulbMesh, coneMesh);
+    root.add(lampGroup);
+
+    lamps.push({
+      group: lampGroup,
+      solidMeshes: [cordMesh, shadeMesh, bulbMesh],
+      cordMat,
+      shadeMat: lampShadeMat,
+      bulbMat,
+      coneMat,
+      alphaUniform,
+      alpha: 1.0,
+      layer: 0,
+      worldPos: new THREE.Vector3(tb.x, 4.75, tb.z),
+    });
 
     // Wooden lab stool tucked next to bench (merged into staticBatch!)
     const pulled = idx % 2 === 1 ? 0.35 : 0;
@@ -1258,22 +1298,6 @@ export function buildLabRoom3D(scene, layout, lang) {
       animUpdaters.push(upd);
     }
   });
-
-  const lampBulbMat = mat(0xfff0b8, { emissive: 0xffd56b, emissiveIntensity: 0.8 });
-  if (bulbGeos.length) root.add(new THREE.Mesh(mergeSimpleGeos(bulbGeos), lampBulbMat));
-
-  const lampConeMat = new THREE.MeshBasicMaterial({
-    color: TH.lamp.cone,
-    transparent: true,
-    opacity: 0.06,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  if (coneGeos.length) {
-    const coneMesh = new THREE.Mesh(mergeSimpleGeos(coneGeos), lampConeMat);
-    markNoPixelEdge(coneMesh);
-    root.add(coneMesh);
-  }
 
   // ── GPU-ANIMATED FLOATING AMBIENT DUST MOTES (0 CPU loop, 0 per-frame uploads!) ──
   const looseMotes = 50;
@@ -1445,8 +1469,14 @@ export function buildLabRoom3D(scene, layout, lang) {
     // Sync every flat-colored static room + decor material into the 1D palette texture in one 512-byte upload!
     palette.sync();
 
-    lampConeMat.opacity = dark ? 0.11 : 0.045;
-    lampBulbMat.emissiveIntensity = dark ? 1.5 : 0.75;
+    baseConeOpacity = dark ? 0.11 : 0.045;
+    const shadeHex = tv(TH.shade, dark);
+    const bulbEmissive = dark ? 1.5 : 0.75;
+    for (const lamp of lamps) {
+      lamp.shadeMat.color.setHex(shadeHex);
+      lamp.bulbMat.emissiveIntensity = bulbEmissive;
+      lamp.coneMat.opacity = baseConeOpacity * lamp.alpha;
+    }
     moteMat.uniforms.uOpacity.value = dark ? 0.55 : 0.38;
     if (shaftMat) {
       shaftMat.color.setHex(tv(TH.shaft.color, dark));
@@ -1509,13 +1539,66 @@ export function buildLabRoom3D(scene, layout, lang) {
       brassMat, sashMat, blindMat, curtainMat, shadeMat, doorMat, doorGlassMat,
       darkTrimMat, darkFrameMat, eraserMat, chalkMat, clockFaceMat, redHandMat,
       wbEraserMat, ...wbMarkerMats, glimpseWallMat, glimpseFloorMat, glimpseCeilMat,
-      doorFillMat, lampBulbMat, lampConeMat,
+      doorFillMat,
     ]) {
       m.dispose();
+    }
+    for (const lamp of lamps) {
+      lamp.cordMat.dispose();
+      lamp.shadeMat.dispose();
+      lamp.bulbMat.dispose();
+      lamp.coneMat.dispose();
     }
     disposeObjectTree(root);
     if (root.parent) root.parent.remove(root);
     else scene.remove(root);
+  }
+
+  const lampProj = new THREE.Vector3();
+
+  /**
+   * Smoothly dither-fade overhead pendant lamps when zooming in on benches so they never block
+   * apparatuses while keeping the benches warmly lit.
+   */
+  function updateLamps(camera, zoomRatio, dt, reducedMotion = false) {
+    if (!lamps.length || !camera) return false;
+    let moving = false;
+    const smooth = reducedMotion ? 1 : Math.min(1, dt * 11);
+    for (const lamp of lamps) {
+      lampProj.copy(lamp.worldPos).project(camera);
+      const centerDist = Math.hypot(lampProj.x, lampProj.y);
+      const centerBias = Math.max(0, 1 - centerDist / 0.85);
+      const startZ = 1.22 - centerBias * 0.14;
+      const benchZ = 1.85 - centerBias * 0.2;
+      let target = 1.0;
+      if (zoomRatio > startZ) {
+        const tBench = Math.min(1, (zoomRatio - startZ) / Math.max(0.1, benchZ - startZ));
+        const ghostFloor = 0.22 - centerBias * 0.08;
+        target = 1.0 - tBench * (1.0 - ghostFloor);
+        if (zoomRatio > 2.35) {
+          const tClose = Math.min(1, (zoomRatio - 2.35) / 0.55);
+          target *= 1.0 - tClose;
+        }
+      }
+      if (Math.abs(target - lamp.alpha) > 0.002) {
+        lamp.alpha += (target - lamp.alpha) * smooth;
+        if (Math.abs(target - lamp.alpha) <= 0.002) lamp.alpha = target;
+        else moving = true;
+      }
+      const a = lamp.alpha;
+      lamp.alphaUniform.value = a;
+      lamp.coneMat.opacity = baseConeOpacity * a;
+      const show = a > 0.015;
+      lamp.group.visible = show;
+      if (show) {
+        const wantLayer = a < 0.99 ? NO_PIXEL_EDGE_LAYER : 0;
+        if (lamp.layer !== wantLayer) {
+          lamp.layer = wantLayer;
+          for (const mesh of lamp.solidMeshes) mesh.layers.set(wantLayer);
+        }
+      }
+    }
+    return moving;
   }
 
   return {
@@ -1525,6 +1608,7 @@ export function buildLabRoom3D(scene, layout, lang) {
     applyRoomTheme,
     applyTheme,
     activate,
+    updateLamps,
     updateLanguage() {},
     setView(yaw, pitch) {
       if (!glimpse) return;

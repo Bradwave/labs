@@ -8,36 +8,10 @@
 //   Bayer DataTexture, then upscales to the display canvas via a 1-tap NearestFilter blit (3x-23x less
 //   fragment shader work with bit-for-bit identical pixels).
 
-import { NO_PIXEL_EDGE_LAYER } from "./cel.js";
+import { NO_PIXEL_EDGE_LAYER, sharedBayerTex } from "./cel.js";
 
 const MIN_PIXEL_SIZE = 1.35;
 const DEFAULT_ALLOC_PIXEL_SIZE = 1.65;
-
-function createBayerTexture() {
-  // 4x4 ordered Bayer threshold matrix encoded in [0..255]
-  const m = [
-    0, 8, 2, 10,
-    12, 4, 14, 6,
-    3, 11, 1, 9,
-    15, 7, 13, 5,
-  ];
-  const data = new Uint8Array(16 * 4);
-  for (let i = 0; i < 16; i++) {
-    const v = Math.round(((m[i] + 0.5) / 16) * 255);
-    data[i * 4 + 0] = v;
-    data[i * 4 + 1] = v;
-    data[i * 4 + 2] = v;
-    data[i * 4 + 3] = 255;
-  }
-  const tex = new THREE.DataTexture(data, 4, 4, THREE.RGBAFormat);
-  tex.minFilter = THREE.NearestFilter;
-  tex.magFilter = THREE.NearestFilter;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  return tex;
-}
 
 export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
   const hasDepthTex = !!(
@@ -77,7 +51,7 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
   let outTarget = null;
 
   const normalOverrideMat = new THREE.MeshNormalMaterial();
-  const bayerTex = createBayerTexture();
+  const bayerTex = sharedBayerTex;
 
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const quadGeo = new THREE.PlaneGeometry(2, 2);
@@ -95,6 +69,11 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     uHighlightStrength: { value: 0.25 },
     uCreaseStrength: { value: 0.32 },
     uDitherStrength: { value: 0.032 },
+    uRoomFade: { value: 0.0 },
+    uBgMix: { value: 0.0 },
+    uBgDir: { value: 1.0 },
+    uBgFrom: { value: new THREE.Color(0xc9d3dd) },
+    uBgTo: { value: new THREE.Color(0xc9d3dd) },
   };
 
   const edgeMat = new THREE.ShaderMaterial({
@@ -119,6 +98,11 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
       uniform float uHighlightStrength;
       uniform float uCreaseStrength;
       uniform float uDitherStrength;
+      uniform float uRoomFade;
+      uniform float uBgMix;
+      uniform float uBgDir;
+      uniform vec3 uBgFrom;
+      uniform vec3 uBgTo;
 
       vec3 getNormal(vec2 uv) {
         return normalize(texture2D(tNormal, uv).rgb * 2.0 - 1.0);
@@ -134,10 +118,28 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
 
         vec4 base = texture2D(tColor, cUv);
         float d0 = texture2D(tDepth, cUv).r;
+        float bayerT = texture2D(tBayer, (pix + 0.5) * 0.25).r;
 
-        // Background void: pass through cleanly without edge artifacts
+        // Directional 4x4 Bayer dither blend for the background void during room swaps
+        vec3 voidCol = base.rgb;
+        if (uBgMix > 0.001 && uBgMix < 0.999) {
+          float nx = pix.x / max(1.0, uActiveRes.x);
+          float sweepPos = uBgDir >= 0.0 ? (1.0 - nx) : nx;
+          float localMix = clamp(uBgMix * 1.45 - sweepPos * 0.45, 0.0, 1.0);
+          voidCol = localMix > bayerT ? uBgTo : uBgFrom;
+        } else if (uBgMix >= 0.999) {
+          voidCol = uBgTo;
+        }
+
+        // Background void: pass through cleanly (or directional Bayer-blended during room swap)
         if (d0 >= 0.9992) {
-          gl_FragColor = vec4(base.rgb, 1.0);
+          gl_FragColor = vec4(voidCol, 1.0);
+          return;
+        }
+
+        // Subtle Bayer dither dissolve on the sliding 3D room at exit/entry edges
+        if (uRoomFade > 0.001 && uRoomFade > bayerT) {
+          gl_FragColor = vec4(voidCol, 1.0);
           return;
         }
 
@@ -205,6 +207,13 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
         float b = texture2D(tBayer, (pix + 0.5) * 0.25).r - 0.5;
         vec3 col = base.rgb + b * uDitherStrength;
         col = floor(col * 24.0 + 0.5) / 24.0;
+
+        // Dither-transparent meshes (e.g. overhead lamps) encode opacity in base.a < 0.99:
+        // fade silhouette & creases so dither holes don't turn every remaining pixel solid ink.
+        float edgeWeight = smoothstep(0.65, 0.99, base.a);
+        isSilhouette *= edgeWeight;
+        convex *= edgeWeight;
+        concave *= edgeWeight;
 
         if (convex > 0.0 && isSilhouette < 0.5) {
           vec3 hi = min(vec3(1.0), col * 1.24 + vec3(0.065));
@@ -365,6 +374,14 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     updateActiveViewport();
   }
 
+  function setRoomTransition(roomFade, bgMix = 0, fromHex = null, toHex = null, dir = 1) {
+    edgeUniforms.uRoomFade.value = Math.max(0, Math.min(1, roomFade));
+    edgeUniforms.uBgMix.value = Math.max(0, Math.min(1, bgMix));
+    edgeUniforms.uBgDir.value = dir;
+    if (fromHex != null) edgeUniforms.uBgFrom.value.setHex(fromHex);
+    if (toHex != null) edgeUniforms.uBgTo.value.setHex(toHex);
+  }
+
   function setTheme(dark) {
     edgeUniforms.uInkColor.value.setHex(dark ? 0x070d14 : 0x14202b);
     edgeUniforms.uOutlineStrength.value = dark ? 0.94 : 0.9;
@@ -436,7 +453,6 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     edgeMat.dispose();
     blitMat.dispose();
     normalOverrideMat.dispose();
-    bayerTex.dispose();
   }
 
   return {
@@ -445,6 +461,7 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     getPixelSize: () => pixelSize,
     getResolution: () => (hasDepthTex ? { width: curW, height: curH } : { width: viewW, height: viewH }),
     setTheme,
+    setRoomTransition,
     precompile,
     render,
     dispose,

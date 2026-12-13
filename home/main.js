@@ -7,12 +7,15 @@
 // - World-locked zoom-scaled pixelation, anti-shimmer texel snapping, sprite-stacked props,
 //   and automatic pixel-CRT fallback consoles for future apps.
 
-import { initKit, t, getLang, onLang, isDark, onTheme } from "../kit/kit.js";
+import { initKit, t, getLang, onLang, isDark, onTheme, sound, haptic } from "../kit/kit.js";
 import { ROOMS, createLabPlan } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
 import { buildLabRoom3D, refreshRoomTextTextures } from "./room3d.js";
 import { preloadDecorTheme, preloadAllDecorThemes } from "./decor3d.js";
 import { createPixelPipeline } from "./pixelpass.js";
+import { createLabTransition, prefetchLab } from "./transition.js";
+import { getTheme, tv } from "./themes.js";
+import { createWordmark } from "./wordmark.js";
 
 const strings = {
   it: {
@@ -22,7 +25,7 @@ const strings = {
     roomSelector: "Selettore sala",
     prevRoom: "Sala precedente",
     nextRoom: "Sala successiva",
-    overviewBtn: "↩ Vista sala",
+    overviewBtn: "Vista sala",
     rotateLeft: "Ruota a sinistra",
     rotateRight: "Ruota a destra",
     pixelScale: "Dimensione pixel",
@@ -34,7 +37,7 @@ const strings = {
     webglFallback: "Il laboratorio 3D richiede WebGL. Scegli un laboratorio qui sotto:",
     title: "Laboratori di matematica e fisica",
     about:
-      "Ogni laboratorio è una piccola app che si apre nel browser e si può installare. Tutto avviene sul dispositivo: nessun dato viene inviato.",
+      "Ogni laboratorio è una piccola app che si apre nel browser e si può installare.",
     aboutRoom:
       "Il laboratorio è organizzato in sale tematiche. Usa il selettore in basso per cambiare sala, clicca un banco o scorri per avvicinarti e vedere i titoli degli apparati, usa la ricerca globale per volare in qualsiasi sala, e clicca qualsiasi apparato colorato per aprirlo.",
     foot: "Codice libero (MIT) su",
@@ -46,7 +49,7 @@ const strings = {
     roomSelector: "Room selector",
     prevRoom: "Previous room",
     nextRoom: "Next room",
-    overviewBtn: "↩ Room view",
+    overviewBtn: "Room view",
     rotateLeft: "Rotate left",
     rotateRight: "Rotate right",
     pixelScale: "Pixel scale",
@@ -58,7 +61,7 @@ const strings = {
     webglFallback: "The 3D laboratory requires WebGL. Choose a lab below:",
     title: "Math and physics labs",
     about:
-      "Each lab is a small app that opens in the browser and can be installed. Everything runs on the device: no data is sent anywhere.",
+      "Each lab is a small app that opens in the browser and can be installed.",
     aboutRoom:
       "The laboratory is organized into themed rooms. Use the bottom selector to switch rooms, click a bench or zoom in to reveal apparatus titles, use global search to jump to any room, and click any coloured apparatus to open it.",
     foot: "Open source (MIT) at",
@@ -66,14 +69,15 @@ const strings = {
 };
 
 const PIXEL_PRESETS = [
-  { label: "PX", mult: 1.0 },
-  { label: "PX+", mult: 1.32 },
-  { label: "PX−", mult: 0.78 },
+  { label: "1×", mult: 1.0 },
+  { label: "1.3×", mult: 1.32 },
+  { label: "0.8×", mult: 0.78 },
 ];
 let pixelPresetIdx = 0;
 
 function cyclePixelPreset() {
   pixelPresetIdx = (pixelPresetIdx + 1) % PIXEL_PRESETS.length;
+  sound("tick", pixelPresetIdx / Math.max(1, PIXEL_PRESETS.length - 1));
   if (pixelPass) pixelPass.setPixelSize(computePixelSize(camState.zoom));
   markDirty();
 }
@@ -84,17 +88,24 @@ initKit({
   version: "0.5.0",
   strings,
   sw: false,
-  landing: "https://matephis.com",
+  landing: "",
   menu: [
     {
       icon: "palette",
       label: "pixelScale",
-      value: () => PIXEL_PRESETS[pixelPresetIdx].label,
+      // Italian writes decimals with a comma
+      value: () => {
+        const label = PIXEL_PRESETS[pixelPresetIdx].label;
+        return getLang() === "it" ? label.replace(".", ",") : label;
+      },
       keepOpen: true,
       onClick: cyclePixelPreset,
     },
   ],
 });
+
+// The opening cover comes right after the kit, so it is drawn in the saved theme's colours
+const labTransition = createLabTransition();
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -135,16 +146,102 @@ const MAX_CACHED_ROOMS =
 const roomCache = new Map();
 let activeRoomEntry = null;
 
+const ROOM_STORAGE_KEY = "labs.room";
+
+function saveRoom(roomId) {
+  if (!roomId) return;
+  try {
+    sessionStorage.setItem(ROOM_STORAGE_KEY, roomId);
+  } catch (e) {
+    /* ignore storage errors */
+  }
+}
+
+function resolveInitialRoomId(allApps) {
+  // 1. If returning from a lab (e.g. via its ⌂ home button), land in that lab's room
+  try {
+    if (document.referrer) {
+      const ref = new URL(document.referrer);
+      if (ref.origin === location.origin) {
+        const slug = ref.pathname.split("/").filter(Boolean)[0];
+        const app = allApps.find((a) => a.slug === slug);
+        if (app) return plan.locate(app).roomId;
+      }
+    }
+  } catch (e) {
+    /* ignore malformed referrer */
+  }
+  // 2. Otherwise restore the last visited room from this session
+  try {
+    const saved = sessionStorage.getItem(ROOM_STORAGE_KEY);
+    if (saved && plan.rooms.some((r) => r.id === saved)) return saved;
+  } catch (e) {
+    /* ignore storage errors */
+  }
+  return plan.rooms[0].id;
+}
+
+function roomBgHex(roomId) {
+  const room = plan.rooms.find((r) => r.id === roomId);
+  const th = getTheme(room?.theme || "physics", room?.variant || 0);
+  return tv(th.bg, isDark());
+}
+
+// The `labs` wordmark is a Newton's cradle (home/wordmark.js). Each swing brings in the colours of the next lab
+// in the room, as that lab's own wordmark wears them (.a accent, .b tile2). Once on load, then on click.
+const wordmark = createWordmark(
+  document.getElementById("homeWord"),
+  document.querySelector(".top-chrome"),
+  () => isReducedMotion(),
+);
+let wordLab = null;
+
+function readableOn(hex) {
+  const h = String(hex).replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16) || 0;
+  const g = parseInt(h.slice(2, 4), 16) || 0;
+  const b = parseInt(h.slice(4, 6), 16) || 0;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? "#14202b" : "#ffffff";
+}
+
+function labTilePair(app) {
+  const src = app?.palette ? app : apps.find((b) => b.slug === app?.sharesPaletteWith) || {};
+  const pal = src.palette || {};
+  const p = (isDark() && pal.dark) || pal.light || {};
+  const a = p.accent || "#e8553d";
+  const b = p.tile2 || "#ffd23f";
+  return { a: { bg: a, fg: p.onaccent || readableOn(a) }, b: { bg: b, fg: readableOn(b) } };
+}
+
+function swingWordmark(withSound) {
+  const pool = plan.appsInRoom(activeRoomId);
+  if (!pool.length) return;
+  const app = pool[(pool.indexOf(wordLab) + 1) % pool.length];
+  // the clack of the first strike, only when someone clicked (on load there is no sound to play)
+  const clack = withSound ? (k) => k === 0 && sound("tap") : null;
+  if (wordmark.swing(labTilePair(app), clack)) wordLab = app;
+}
+
 // Cached DOM refs & viewport metrics (avoid per-frame layout reads & DOM queries)
 const dom = {
   overviewBtn: null,
   hudCount: null,
+  searchWrap: null,
+  homeHint: null,
   searchResults: null,
   roomMenu: null,
+  roomTrigger: null,
   rtCode: null,
   rtName: null,
   rtCnt: null,
 };
+let hintDismissed = false;
+function dismissHint() {
+  if (hintDismissed) return;
+  hintDismissed = true;
+  const el = dom.homeHint || document.getElementById("homeHint");
+  el?.classList.add("away");
+}
 let viewW = window.innerWidth || 960;
 let viewH = window.innerHeight || 600;
 let canvasRect = { left: 0, top: 0, width: viewW, height: viewH };
@@ -224,7 +321,8 @@ function computePixelSize(zoom) {
   return Math.max(1.35, Math.min(4.8, raw));
 }
 
-function flyToOverview(snapImmediate = false) {
+function flyToOverview(snapImmediate = false, playAudio = false) {
+  if (playAudio && activeBenchId !== "overview") sound("close");
   activeBenchId = "overview";
   camState.goalTarget.set(0, 0.85, -0.25);
   camState.goalYaw = ISO_YAW;
@@ -241,6 +339,8 @@ function flyToOverview(snapImmediate = false) {
 }
 
 function flyToBench(bench) {
+  dismissHint();
+  sound("open");
   activeBenchId = bench.tableId;
   camState.goalTarget.set(bench.x, 1.3, bench.z);
   camState.goalYaw = 0.22;
@@ -249,6 +349,41 @@ function flyToBench(bench) {
   camState.goalZoom = Math.max(getOverviewZoom() * 1.65, aspect < 0.85 ? 1.55 : 2.15);
   markDirty();
   updateZoneButtons();
+}
+
+const openProjVec = new THREE.Vector3();
+function openLab(slug, originX, originY) {
+  if (!slug || labTransition.isActive()) return;
+  const app = apps.find((a) => a.slug === slug);
+  if (app) saveRoom(plan.locate(app).roomId);
+  const url = `${slug}/`;
+  sound("open");
+  haptic("on");
+
+  const st = stations.find((s) => s.slug === slug);
+  if (st) {
+    // Subtle step-in camera nudge toward the clicked apparatus while the Bayer dither blooms
+    const p = st.group.position;
+    camState.goalTarget.lerp(new THREE.Vector3(p.x, p.y + 0.5, p.z), 0.25);
+    camState.goalZoom = Math.min(4.2, camState.goalZoom * 1.08);
+    markDirty();
+    if (!Number.isFinite(originX) || !Number.isFinite(originY)) {
+      if (cameraRef) {
+        openProjVec.set(p.x, p.y + 0.5, p.z).project(cameraRef);
+        originX = (openProjVec.x * 0.5 + 0.5) * viewW;
+        originY = (-openProjVec.y * 0.5 + 0.5) * viewH;
+      }
+    }
+  }
+
+  labTransition.navigateToLab({
+    app,
+    allApps: apps,
+    url,
+    originX,
+    originY,
+    pixelSize: pixelPass ? pixelPass.getPixelSize() : 2,
+  });
 }
 
 function flyToStation(st) {
@@ -287,11 +422,16 @@ function flyToMatches(matched) {
   updateZoneButtons();
 }
 
+let prefetchTimer = 0;
 function setHovered(slug) {
   if (hoveredSlug === slug) return;
   hoveredSlug = slug;
   markDirty();
   if (canvasRef) canvasRef.style.cursor = slug ? "pointer" : "grab";
+  clearTimeout(prefetchTimer);
+  if (slug && !slug.startsWith("room:")) {
+    prefetchTimer = setTimeout(() => prefetchLab(slug), 100);
+  }
   for (const st of stations) {
     const h = st.slug === slug || st.slug === focusedSlug;
     st.setHovered(h);
@@ -352,19 +492,18 @@ function renderZoneBar() {
 function updateHudCount(globalMatchedCount = null) {
   const el = dom.hudCount || document.getElementById("hudCount");
   if (!el) return;
+  const wrap = dom.searchWrap || el.closest(".search-wrap");
   const q = query.trim().toLowerCase();
+  wrap?.classList.toggle("has-query", !!q);
   if (!q) {
-    el.textContent = t("countAll", { n: apps.length });
+    el.textContent = String(apps.length);
+    el.title = t("countAll", { n: apps.length });
     el.classList.remove("empty");
-    return;
-  }
-  const n = globalMatchedCount ?? apps.filter((a) => matchesQuery(a, q)).length;
-  if (!n) {
-    el.textContent = t("noResults");
-    el.classList.add("empty");
   } else {
-    el.textContent = t("countFiltered", { shown: n, total: apps.length });
-    el.classList.remove("empty");
+    const n = globalMatchedCount ?? apps.filter((a) => matchesQuery(a, q)).length;
+    el.textContent = n ? `${n}/${apps.length}` : "0";
+    el.title = n ? t("countFiltered", { shown: n, total: apps.length }) : t("noResults");
+    el.classList.toggle("empty", !n);
   }
 }
 
@@ -409,7 +548,12 @@ function syncEntryLang(entry, lang) {
   entry.lang = lang;
   for (const bp of entry.benchPins) {
     const bTitle = bp.bench.title?.[lang] || bp.bench.title?.en || bp.bench.id;
-    bp.el.innerHTML = `<b>${esc(bp.bench.displayCode)}</b><span>${esc(bTitle)}</span>`;
+    bp.el.innerHTML =
+      bp.bench.id === "door"
+        ? `<b>${esc(bp.bench.displayCode)}</b><span>${esc(bTitle)}</span>`
+        : `<span>${esc(bTitle)}</span>`;
+    bp.ui.halfW = 0;
+    bp.ui.w = 0;
   }
   for (const st of entry.stations) {
     const desc = st.app.description?.[lang] || st.app.description?.en || "";
@@ -450,14 +594,14 @@ function getOrBuildRoomEntry(roomId) {
     bPin.type = "button";
     bPin.className = "bench-pin hidden-lod";
     const bTitle = bench.title?.[lang] || bench.title?.en || bench.id;
-    bPin.innerHTML = `<b>${esc(bench.displayCode)}</b><span>${esc(bTitle)}</span>`;
+    bPin.innerHTML = `<span>${esc(bTitle)}</span>`;
     bPin.addEventListener("click", () => flyToBench(bench));
     pinWrap.append(bPin);
     entryBenchPins.push({
       bench,
       el: bPin,
       anchor: new THREE.Vector3(bench.x, 0.56, bench.z + bench.depth / 2 + 0.04),
-      ui: { visible: false, sx: NaN, sy: NaN, z: "", active: false },
+      ui: { visible: false, sx: NaN, sy: NaN, z: "" },
     });
 
     for (const slot of bench.slots) {
@@ -474,10 +618,16 @@ function getOrBuildRoomEntry(roomId) {
       pin.style.setProperty("--pin-ink", st.inkHex);
       const desc = slot.app.description?.[lang] || slot.app.description?.en || "";
       pin.setAttribute("aria-label", `${slot.app.name} — ${desc}`);
-      pin.innerHTML = `<span class="pin-pip" aria-hidden="true"></span><span class="pin-txt">${esc(slot.app.name)}</span><span class="pin-go" aria-hidden="true">↗</span>`;
+      pin.innerHTML = `<span class="pin-txt">${esc(slot.app.name)}</span><span class="pin-go" aria-hidden="true">↗</span>`;
 
       pin.addEventListener("mouseenter", () => setHovered(st.slug));
       pin.addEventListener("mouseleave", () => setHovered(null));
+      pin.addEventListener("click", (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        const r = pin.getBoundingClientRect();
+        openLab(st.slug, e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+      });
       pin.addEventListener("focus", () => {
         focusedSlug = st.slug;
         setHovered(st.slug);
@@ -511,7 +661,7 @@ function getOrBuildRoomEntry(roomId) {
       bench: doorBench,
       el: dPin,
       anchor: builtRoom.doorAnchor,
-      ui: { visible: false, sx: NaN, sy: NaN, z: "", active: false },
+      ui: { visible: false, sx: NaN, sy: NaN, z: "" },
     });
   }
 
@@ -548,6 +698,7 @@ function getOrBuildRoomEntry(roomId) {
 function loadRoom(roomId, snapCamera = false) {
   if (!sceneRef || !roomStage || !pinLayerRef) return;
   activeRoomId = roomId;
+  saveRoom(roomId);
   hoveredSlug = null;
   focusedSlug = null;
 
@@ -576,12 +727,10 @@ function loadRoom(roomId, snapCamera = false) {
 
   for (const bp of benchPins) {
     bp.el.classList.add("hidden-lod");
-    bp.el.classList.remove("active");
     bp.ui.visible = false;
     bp.ui.sx = NaN;
     bp.ui.sy = NaN;
     bp.ui.z = "";
-    bp.ui.active = false;
   }
   for (const st of stations) {
     st.setHovered(false);
@@ -614,6 +763,8 @@ function switchRoom(targetRoomId, afterSwap = null) {
     afterSwap?.();
     return;
   }
+  dismissHint();
+  sound("page");
   const targetRoom = plan.rooms.find((r) => r.id === targetRoomId);
   const targetTheme = targetRoom?.theme || "generic";
   kitReadyPromise = preloadDecorTheme(targetTheme);
@@ -630,6 +781,8 @@ function switchRoom(targetRoomId, afterSwap = null) {
   roomAnim.dir = nextIdx >= curIdx ? 1 : -1;
   roomAnim.nextRoomId = targetRoomId;
   roomAnim.afterSwap = afterSwap;
+  roomAnim.bgFrom = roomBgHex(activeRoomId);
+  roomAnim.bgTo = roomBgHex(targetRoomId);
   renderRoomTabs(targetRoomId);
   pinLayerRef?.classList.add("swapping");
   markDirty();
@@ -684,6 +837,7 @@ function applySearch(shouldFly = true) {
 }
 
 function renderFallbackLinks(allApps) {
+  labTransition.resetImmediate();
   const stage = document.getElementById("sceneWrap");
   stage.innerHTML = `<div class="webgl-fallback card">
     <p>${esc(t("webglFallback"))}</p>
@@ -693,15 +847,37 @@ function renderFallbackLinks(allApps) {
   </div>`;
 }
 
-function bootScene(allApps) {
+/**
+ * Pins sit on whole pixels: a pin at a fractional position anti-aliases its border and its hard shadow separately,
+ * and the scene shows through the seam as a hairline. measurePin fixes the pin's size to whole pixels (run it when
+ * the pin's content or state changes its size); pinTransform puts its anchor point (ax, ay as fractions of the size)
+ * on (sx, sy), rounded.
+ */
+function measurePin(el, ui) {
+  el.style.width = "";
+  el.style.height = "";
+  const r = el.getBoundingClientRect();
+  ui.w = Math.ceil(r.width);
+  ui.h = Math.ceil(r.height);
+  el.style.width = `${ui.w}px`;
+  el.style.height = `${ui.h}px`;
+}
+function pinTransform(ui, sx, sy, ax, ay) {
+  return `translate3d(${Math.round(sx - ui.w * ax)}px, ${Math.round(sy - ui.h * ay)}px, 0)`;
+}
+
+function bootScene(allApps, initialRoomId) {
   const wrap = document.getElementById("sceneWrap");
   wrapRef = wrap;
   canvasRef = document.getElementById("labCanvas");
   pinLayerRef = document.getElementById("pinLayer");
   dom.overviewBtn = document.getElementById("overviewBtn");
   dom.hudCount = document.getElementById("hudCount");
+  dom.searchWrap = document.querySelector(".search-wrap");
+  dom.homeHint = document.getElementById("homeHint");
   dom.searchResults = document.getElementById("searchResults");
   dom.roomMenu = document.getElementById("roomMenu");
+  dom.roomTrigger = document.getElementById("roomTrigger");
   dom.rtCode = document.getElementById("rtCode");
   dom.rtName = document.getElementById("rtName");
   dom.rtCnt = document.getElementById("rtCnt");
@@ -764,9 +940,16 @@ function bootScene(allApps) {
     markDirty();
   }
   resize();
-  loadRoom(plan.rooms[0].id, true);
+  loadRoom(initialRoomId || plan.rooms[0].id, true);
   updateHudCount();
   window.addEventListener("resize", resize);
+
+  // Bayer dither reveal once the first 3D frame is queued (from referring lab --bg or room --bg)
+  const openBg = `#${roomBgHex(activeRoomId).toString(16).padStart(6, "0")}`;
+  // the wordmark's one motion on load comes once the reveal has finished
+  requestAnimationFrame(() => {
+    labTransition.revealOnOpen(allApps, openBg, pixelPass.getPixelSize(), () => swingWordmark(false));
+  });
 
   // Refresh text-bearing canvas textures once Space Mono finishes loading
   if (document.fonts && document.fonts.ready) {
@@ -831,6 +1014,7 @@ function bootScene(allApps) {
   };
   const openRoomMenu = () => {
     if (!roomMenu) return;
+    dismissHint();
     roomMenu.hidden = false;
     roomTrigger?.setAttribute("aria-expanded", "true");
     const activeOpt = roomMenu.querySelector('[aria-selected="true"]') || roomMenu.querySelector(".rm-opt");
@@ -858,6 +1042,8 @@ function bootScene(allApps) {
   roomMenu?.addEventListener("click", (e) => {
     const opt = e.target.closest(".rm-opt[data-room]");
     if (!opt) return;
+    sound("pick");
+    haptic("pick");
     // Refocus trigger for keyboard activation (detail === 0), not mouse/touch tap
     closeRoomMenu(e.detail === 0);
     switchRoom(opt.dataset.room, () => {
@@ -887,15 +1073,31 @@ function bootScene(allApps) {
   document.addEventListener("click", (e) => {
     if (roomMenu && !roomMenu.hidden && !roomPicker?.contains(e.target)) closeRoomMenu(false);
   });
-  document.getElementById("overviewBtn")?.addEventListener("click", () => flyToOverview());
+  document.getElementById("overviewBtn")?.addEventListener("click", () => flyToOverview(false, true));
 
-  // Search tray hover preview (if match is in active room, spotlight it!)
-  document.getElementById("searchResults")?.addEventListener("mouseover", (e) => {
+  // Clicking the wordmark swings the cradle again and goes back to the room view
+  document.getElementById("homeWord")?.addEventListener("click", () => {
+    swingWordmark(true);
+    if (activeBenchId !== "overview") flyToOverview(false, false);
+  });
+
+  // Search tray hover preview & dithered lab launch
+  const searchTrayEl = document.getElementById("searchResults");
+  searchTrayEl?.addEventListener("mouseover", (e) => {
     const item = e.target.closest(".sr-item");
     if (!item) return;
+    prefetchLab(item.dataset.slug);
     if (item.dataset.room === activeRoomId) setHovered(item.dataset.slug);
   });
-  document.getElementById("searchResults")?.addEventListener("mouseout", () => setHovered(null));
+  searchTrayEl?.addEventListener("mouseout", () => setHovered(null));
+  searchTrayEl?.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    const item = e.target.closest(".sr-item");
+    if (!item) return;
+    e.preventDefault();
+    const r = item.getBoundingClientRect();
+    openLab(item.dataset.slug, e.clientX || r.left + r.width / 2, e.clientY || r.top + r.height / 2);
+  });
 
   // ── CAMERA CONTROLS ──
   const raycaster = new THREE.Raycaster();
@@ -1031,6 +1233,7 @@ function bootScene(allApps) {
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       dragMoved += Math.hypot(dx, dy);
+      if (dragMoved > 16) dismissHint();
       panByPixels(dx, dy);
       lastX = e.clientX;
       lastY = e.clientY;
@@ -1078,7 +1281,7 @@ function bootScene(allApps) {
     if (wasTap) {
       const slug = pickAtClient(e.clientX, e.clientY);
       if (slug?.startsWith("room:")) switchRoom(slug.slice(5));
-      else if (slug) window.location.href = `${slug}/`;
+      else if (slug) openLab(slug, e.clientX, e.clientY);
     }
   }
   canvasRef.addEventListener("pointerup", endPointer);
@@ -1088,6 +1291,7 @@ function bootScene(allApps) {
     "wheel",
     (e) => {
       e.preventDefault();
+      dismissHint();
       camState.goalZoom *= 1 - Math.sign(e.deltaY) * Math.min(0.15, Math.abs(e.deltaY) * 0.0014);
       clampCamera();
       markDirty();
@@ -1103,7 +1307,7 @@ function bootScene(allApps) {
       keys.add(k);
       markDirty();
     } else if (k === "r" || k === "escape") {
-      flyToOverview();
+      flyToOverview(false, true);
     } else if (k === "q") {
       camState.goalYaw -= Math.PI / 4;
       markDirty();
@@ -1126,6 +1330,7 @@ function bootScene(allApps) {
   onTheme((dark) => {
     room3d?.applyTheme(dark);
     pixelPass.setTheme(dark);
+    if (wordLab) wordmark.set(labTilePair(wordLab));
     markDirty();
   });
   onLang((newLang) => {
@@ -1167,7 +1372,7 @@ function bootScene(allApps) {
       setHovered(pickAtClient(hoverClientX, hoverClientY));
     }
 
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
     lastTime = now;
     const reduced = isReducedMotion();
 
@@ -1252,6 +1457,8 @@ function bootScene(allApps) {
     }
 
     room3d?.setView(camState.yaw, camState.pitch);
+    const zoomRatio = camState.zoom / Math.max(0.45, cachedOverviewZoom);
+    const lampsMoving = room3d?.updateLamps(camera, zoomRatio, dt, reduced) || false;
     room3d?.update(elapsed, reduced);
     for (const st of stations) st.update(elapsed, dt, reduced);
 
@@ -1260,28 +1467,30 @@ function bootScene(allApps) {
       cb?.();
       roomAnim.phase = "in";
       roomAnim.t = 0;
-      const enterDist = roomAnim.dir * 14.5;
-      roomStage.position.set(camRight.x * enterDist, -1.15, camRight.z * enterDist);
-      roomStage.rotation.y = roomAnim.dir * 0.1;
-      roomStage.scale.setScalar(0.92);
+      const enterDist = roomAnim.dir * 13.5;
+      roomStage.position.set(camRight.x * enterDist, -0.9, camRight.z * enterDist);
+      roomStage.rotation.y = roomAnim.dir * 0.08;
+      roomStage.scale.setScalar(0.94);
+      pixelPass.setRoomTransition(0.85, 0.5, roomAnim.bgFrom, roomAnim.bgTo, roomAnim.dir);
       markDirty();
     };
 
-    // ── 3D DIORAMA ROOM SWAP ANIMATION ──
+    // ── 3D DIORAMA SLIDE + DIRECTIONAL BAYER DITHER ROOM SWAP ──
     if (roomAnim.phase === "out") {
       roomAnim.t += dt;
-      const u = Math.min(1, roomAnim.t / 0.19);
+      const u = Math.min(1, roomAnim.t / 0.2);
       const easeIn = u * u * u;
-      const slideDist = -roomAnim.dir * easeIn * 14.5;
-      roomStage.position.set(camRight.x * slideDist, -easeIn * 1.25, camRight.z * slideDist);
-      roomStage.rotation.y = -roomAnim.dir * easeIn * 0.11;
-      roomStage.scale.setScalar(1 - easeIn * 0.08);
+      const slideDist = -roomAnim.dir * easeIn * 13.5;
+      roomStage.position.set(camRight.x * slideDist, -easeIn * 0.95, camRight.z * slideDist);
+      roomStage.rotation.y = -roomAnim.dir * easeIn * 0.08;
+      roomStage.scale.setScalar(1 - easeIn * 0.06);
+      // Directional Bayer wipe across the background (0 -> 0.5) + subtle dither dissolve as room exits
+      pixelPass.setRoomTransition(easeIn * 0.85, u * 0.5, roomAnim.bgFrom, roomAnim.bgTo, roomAnim.dir);
       if (u >= 1 && !swappingAwait) {
         const nextId = roomAnim.nextRoomId;
         const cb = roomAnim.afterSwap;
         roomAnim.afterSwap = null;
         if (roomCache.has(nextId)) {
-          // Cached room swaps synchronously in <0.5ms with zero dropped frame!
           completeRoomSwap(nextId, cb);
         } else {
           swappingAwait = true;
@@ -1293,33 +1502,28 @@ function bootScene(allApps) {
       }
     } else if (roomAnim.phase === "in") {
       roomAnim.t += dt;
-      const u = Math.min(1, roomAnim.t / 0.34);
+      const u = Math.min(1, roomAnim.t / 0.32);
       const inv = 1 - u;
       const easeOut = 1 - inv * inv * inv;
-      const slideDist = roomAnim.dir * (1 - easeOut) * 14.5;
-      roomStage.position.set(camRight.x * slideDist, -(1 - easeOut) * 1.15, camRight.z * slideDist);
-      roomStage.rotation.y = roomAnim.dir * (1 - easeOut) * 0.1;
-      roomStage.scale.setScalar(0.92 + 0.08 * easeOut);
-
-      for (let i = 0; i < stations.length; i++) {
-        const delay = Math.min(0.32, i * 0.032);
-        const pu = Math.max(0, Math.min(1, (u - delay) / Math.max(0.25, 1 - delay)));
-        const pop = 0.55 + 0.45 * (1 - Math.pow(1 - pu, 3)) + Math.sin(pu * Math.PI) * 0.09 * (1 - pu);
-        stations[i].group.scale.setScalar(pop);
-      }
+      const slideDist = roomAnim.dir * (1 - easeOut) * 13.5;
+      roomStage.position.set(camRight.x * slideDist, -(1 - easeOut) * 0.9, camRight.z * slideDist);
+      roomStage.rotation.y = roomAnim.dir * (1 - easeOut) * 0.08;
+      roomStage.scale.setScalar(0.94 + 0.06 * easeOut);
+      // Finish directional Bayer background sweep (0.5 -> 1.0) + dither incoming room crisp into view
+      pixelPass.setRoomTransition(Math.pow(1 - u, 2) * 0.85, 0.5 + u * 0.5, roomAnim.bgFrom, roomAnim.bgTo, roomAnim.dir);
 
       if (u >= 1) {
         roomStage.position.set(0, 0, 0);
         roomStage.rotation.set(0, 0, 0);
         roomStage.scale.setScalar(1);
-        for (const st of stations) st.group.scale.setScalar(1);
+        pixelPass.setRoomTransition(0, 0);
         roomAnim.phase = "idle";
         pinLayerRef?.classList.remove("swapping");
       }
     }
 
     pixelPass.render(sceneRef, camera, true);
-    needsRender = false;
+    needsRender = lampsMoving;
 
     // ── SEMANTIC ZOOM LABEL VISIBILITY (dirty-checked: 0 DOM writes when camera is stationary!) ──
     const w = viewW;
@@ -1348,22 +1552,26 @@ function bootScene(allApps) {
         }
         continue;
       }
-      const sx = Math.round((proj.x * 0.5 + 0.5) * w * 2) / 2;
+      let sx = Math.round((proj.x * 0.5 + 0.5) * w * 2) / 2;
       const sy = Math.round((-proj.y * 0.5 + 0.5) * h * 2) / 2;
       const z = String(Math.max(1, Math.round((1 - proj.z) * 10)));
-      const active = activeBenchId === bp.bench.tableId;
       if (!ui.visible) {
         bp.el.classList.remove("hidden-lod");
         ui.visible = true;
       }
+      if (!ui.w) {
+        measurePin(bp.el, ui);
+        ui.halfW = ui.w * 0.5 + 10;
+        ui.sx = NaN;
+      }
+      // Keep edge-adjacent pins (like the back-wall door sign) cleanly inside the viewport
+      if (bp.bench.id === "door" && ui.halfW) {
+        sx = Math.max(ui.halfW, Math.min(w - ui.halfW, sx));
+      }
       if (sx !== ui.sx || sy !== ui.sy) {
-        bp.el.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -50%)`;
+        bp.el.style.transform = pinTransform(ui, sx, sy, 0.5, 0.5);
         ui.sx = sx;
         ui.sy = sy;
-      }
-      if (active !== ui.active) {
-        bp.el.classList.toggle("active", active);
-        ui.active = active;
       }
       if (z !== ui.z) {
         bp.el.style.zIndex = z;
@@ -1406,8 +1614,14 @@ function bootScene(allApps) {
         st.pinEl.classList.remove("hidden-lod");
         ui.visible = true;
       }
+      const look = `${isHot}|${st.isMatch}`;
+      if (!ui.w || look !== ui.look) {
+        ui.look = look;
+        measurePin(st.pinEl, ui);
+        ui.sx = NaN;
+      }
       if (sx !== ui.sx || sy !== ui.sy) {
-        st.pinEl.style.transform = `translate3d(${sx}px, ${sy}px, 0) translate(-50%, -18%)`;
+        st.pinEl.style.transform = pinTransform(ui, sx, sy, 0.5, 0.18);
         ui.sx = sx;
         ui.sy = sy;
       }
@@ -1435,7 +1649,7 @@ searchInput.addEventListener("keydown", (e) => {
     const q = query.trim().toLowerCase();
     const matched = apps.filter((a) => matchesQuery(a, q));
     if (matched.length === 1) {
-      window.location.href = `${matched[0].slug}/`;
+      openLab(matched[0].slug);
     } else if (matched.length > 1) {
       applySearch(true);
     }
@@ -1457,8 +1671,20 @@ searchClear.addEventListener("click", () => {
 
 fetch("apps.json")
   .then((r) => r.json())
-  .then((data) => {
+  .then(async (data) => {
     apps = data.apps || [];
     plan = createLabPlan(apps);
-    bootScene(apps);
-  });
+    const initialRoomId = resolveInitialRoomId(apps);
+    const initialRoom = plan.rooms.find((r) => r.id === initialRoomId);
+    if (initialRoom?.theme && initialRoom.theme !== "physics") {
+      await preloadDecorTheme(initialRoom.theme).catch(() => {});
+    }
+    try {
+      bootScene(apps, initialRoomId);
+    } catch (err) {
+      // never leave the opening veil over a page that failed to start
+      labTransition.resetImmediate();
+      throw err;
+    }
+  })
+  .catch(() => labTransition.resetImmediate());

@@ -1684,7 +1684,17 @@ html:not(.kit-ready) :is(.top:has(~ .layout), .layout > *) {
   animation: kit-wait 0.3s 3s both;
 }
 html.kit-enter :is(.top, .layout > *) {
-  animation: kit-in 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.12) calc(var(--kit-i, 0) * 75ms) both;
+  animation: kit-in 0.66s cubic-bezier(0.2, 0.9, 0.25, 1.12) calc(var(--kit-i, 0) * 100ms) both;
+}
+/* leaving for the home page (kit.js): the entrance in reverse, the last block first, while the dither cover closes */
+html.kit-leave :is(.top, .layout > *) {
+  animation: kit-out 0.34s cubic-bezier(0.5, 0, 0.75, 0) calc((3 - var(--kit-i, 0)) * 60ms) both;
+}
+@keyframes kit-out {
+  to {
+    opacity: 0;
+    translate: var(--kit-from, 0 18px);
+  }
 }
 @keyframes kit-wait {
   from {
@@ -1699,6 +1709,23 @@ html.kit-enter :is(.top, .layout > *) {
   45% {
     opacity: 1;
   }
+}
+
+/* ---------- dither cover (kit.js): the page's own paper over everything, dissolving in an ordered dither ----------
+   As a lab comes in, and again when it comes back from the browser's cache, the cover dissolves cell by cell (4 px
+   cells, the 8x8 Bayer order of the labs home page); leaving by the home button it closes again. The paper is the
+   body's, at the same place, so the cover shows nothing until it starts to dissolve. */
+.kit-cover {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background-color: var(--bg);
+  background-image: linear-gradient(var(--bgline) 1.5px, transparent 1.5px),
+    linear-gradient(90deg, var(--bgline) 1.5px, transparent 1.5px);
+  background-size: 28px 28px;
+  mask-size: 32px 32px;
+  -webkit-mask-size: 32px 32px;
 }
 
 /* ---------- XR: while presenting in the headset, hide the 2D page behind it ---------- */

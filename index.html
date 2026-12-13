@@ -9,6 +9,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F171F">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="kit/fonts/space-mono-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="kit/fonts/unbounded-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="apps.json" as="fetch" crossorigin>
 <link rel="modulepreload" href="home/main.js">
 <link rel="modulepreload" href="home/room3d.js">
@@ -17,6 +18,8 @@
 <link rel="modulepreload" href="home/decor-common.js">
 <link rel="modulepreload" href="home/decor-physics.js">
 <link rel="modulepreload" href="home/pixelpass.js">
+<link rel="modulepreload" href="home/transition.js">
+<link rel="modulepreload" href="home/wordmark.js">
 <link rel="modulepreload" href="home/benches.js">
 <link rel="modulepreload" href="home/cel.js">
 <link rel="stylesheet" href="kit/kit.css">
@@ -30,7 +33,7 @@
 
 <div class="top-chrome">
   <header class="top">
-    <h1 class="word" aria-label="Labs"><span class="k">m</span><span>a</span><span class="a">t</span><span>e</span><span class="b">p</span><span>h</span><span class="a">i</span><span>s</span><b class="lab">labs</b></h1>
+    <h1 class="word home-word" id="homeWord" aria-label="Labs" title="Labs"><span class="a w-l">l</span><span class="w-a">a</span><span class="b w-b">b</span><span class="w-s">s</span></h1>
     <div class="top-actions">
       <button class="icon-btn" id="infoBtn" type="button"></button>
       <button class="icon-btn" id="settingsBtn" type="button"></button>
@@ -40,21 +43,25 @@
     <div class="search-col">
       <div class="search-wrap">
         <input class="field" id="searchInput" type="search" autocomplete="off" spellcheck="false" data-i18n-placeholder="searchPlaceholder" data-i18n-aria="searchLabel" placeholder="Cerca in tutto il lab… (es. urti, orbita, XR, frattali)">
-        <button class="search-clear" id="searchClear" type="button" hidden data-i18n-aria="searchClear" aria-label="Cancella ricerca">✕</button>
+        <span class="search-count" id="hudCount" aria-live="polite"></span>
+        <button class="search-clear" id="searchClear" type="button" hidden data-i18n-aria="searchClear" aria-label="Cancella ricerca"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
       </div>
       <div class="search-results" id="searchResults" hidden></div>
     </div>
-    <span class="hud-pill" id="hudCount"></span>
   </div>
 </div>
 
 <div class="bottom-hud">
   <div class="overview-float">
-    <button class="btn reset-view-btn" id="overviewBtn" type="button" hidden data-i18n="overviewBtn">↩ Vista sala</button>
+    <button class="btn reset-view-btn" id="overviewBtn" type="button" hidden data-i18n-aria="overviewBtn" aria-label="Vista sala"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="lbl" data-i18n="overviewBtn">Vista sala</span></button>
+    <div class="hint home-hint" id="homeHint">
+      <span class="controls-hint desktop" data-i18n="controlsHint">Trascina per esplorare · Scorri per zoom · Clicca un banco o un apparato</span>
+      <span class="controls-hint touch" data-i18n="controlsTouch">Trascina per esplorare · Pizzica per zoom · Tocca un banco o un apparato</span>
+    </div>
   </div>
   <div class="bottom-row">
     <div class="room-stepper" role="region" data-i18n-aria="roomSelector" aria-label="Selettore sala">
-      <button class="orbit-btn" id="prevRoomBtn" type="button" data-i18n-aria="prevRoom" data-i18n-title="prevRoom" aria-label="Sala precedente" title="Sala precedente">◀</button>
+      <button class="orbit-btn" id="prevRoomBtn" type="button" data-i18n-aria="prevRoom" data-i18n-title="prevRoom" aria-label="Sala precedente" title="Sala precedente"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>
       <div class="room-picker" id="roomPicker">
         <button class="room-trigger" id="roomTrigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="roomMenu" data-i18n-aria="roomSelector" aria-label="Selettore sala">
           <b class="rt-code" id="rtCode">01</b>
@@ -64,18 +71,21 @@
         </button>
         <div class="room-menu card" id="roomMenu" role="listbox" data-i18n-aria="roomSelector" aria-label="Selettore sala" hidden></div>
       </div>
-      <button class="orbit-btn" id="nextRoomBtn" type="button" data-i18n-aria="nextRoom" data-i18n-title="nextRoom" aria-label="Sala successiva" title="Sala successiva">▶</button>
+      <button class="orbit-btn" id="nextRoomBtn" type="button" data-i18n-aria="nextRoom" data-i18n-title="nextRoom" aria-label="Sala successiva" title="Sala successiva"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>
     </div>
-    <div class="cam-actions">
-      <button class="orbit-btn rot-left" id="rotLeftBtn" type="button" data-i18n-aria="rotateLeft" data-i18n-title="rotateLeft" aria-label="Ruota a sinistra" title="Ruota a sinistra">⟲</button>
-      <button class="orbit-btn" id="rotRightBtn" type="button" data-i18n-aria="rotateRight" data-i18n-title="rotateRight" aria-label="Ruota a destra" title="Ruota a destra">⟳</button>
+    <div class="bottom-right">
+      <span class="mini-foot"><a class="gh-link" href="https://github.com/Bradwave/labs" target="_blank" rel="noopener"><svg class="ki gh-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.5 1.4-4.5-2.5-6-3m12 6v-3.8c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V22"/></svg><span>github.com/Bradwave/labs</span></a><span class="lic">MIT</span></span>
+      <div class="cam-actions">
+        <button class="orbit-btn rot-left" id="rotLeftBtn" type="button" data-i18n-aria="rotateLeft" data-i18n-title="rotateLeft" aria-label="Ruota a sinistra" title="Ruota a sinistra"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 6v5h5"/><path d="M7.5 11a6.5 6.5 0 1 1 1.6 5.4"/></svg></button>
+        <button class="orbit-btn" id="rotRightBtn" type="button" data-i18n-aria="rotateRight" data-i18n-title="rotateRight" aria-label="Ruota a destra" title="Ruota a destra"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 6v5h-5"/><path d="M16.5 11a6.5 6.5 0 1 0-1.6 5.4"/></svg></button>
+      </div>
     </div>
   </div>
-  <div class="controls-bar">
-    <span class="controls-hint desktop" data-i18n="controlsHint">Trascina per esplorare · Scorri per zoom · Clicca un banco o un apparato</span>
-    <span class="controls-hint touch" data-i18n="controlsTouch">Trascina per esplorare · Pizzica per zoom · Tocca un banco o un apparato</span>
-    <span class="mini-foot"><span data-i18n="foot">Codice libero (MIT) su</span> <a href="https://github.com/Bradwave/labs">github.com/Bradwave/labs</a> · <a href="https://matephis.com">matephis.com</a></span>
-  </div>
+</div>
+
+<div class="lab-transition" id="labTransition" hidden aria-hidden="true">
+  <canvas id="labTransitionCanvas"></canvas>
+  <div class="lab-transition-grid" id="labTransitionGrid"></div>
 </div>
 
 <dialog id="info">
@@ -83,6 +93,7 @@
   <h2 data-i18n="title">Laboratori di matematica e fisica</h2>
   <p data-i18n="about">Ogni laboratorio è una piccola app che si apre nel browser e si può installare. Tutto avviene sul dispositivo: nessun dato viene inviato.</p>
   <p data-i18n="aboutRoom">Il laboratorio è organizzato in sale tematiche. Usa il selettore in basso per cambiare sala, clicca un banco o scorri per avvicinarti e vedere i titoli degli apparati, usa la ricerca globale per volare in qualsiasi sala, e clicca qualsiasi apparato colorato per aprirlo.</p>
+  <p><span data-i18n="foot">Codice libero (MIT) su</span> <a href="https://github.com/Bradwave/labs" target="_blank" rel="noopener">github.com/Bradwave/labs</a></p>
   <p class="meta kit-meta"></p>
 </dialog>
 <script src="home/three.min.js"></script>

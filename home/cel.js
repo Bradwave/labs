@@ -52,6 +52,34 @@ function createToonGradient() {
 
 export const sharedToonGradient = createToonGradient();
 
+function createSharedBayerTex() {
+  // 4x4 ordered Bayer threshold matrix encoded in [0..255]
+  const m = [
+    0, 8, 2, 10,
+    12, 4, 14, 6,
+    3, 11, 1, 9,
+    15, 7, 13, 5,
+  ];
+  const data = new Uint8Array(16 * 4);
+  for (let i = 0; i < 16; i++) {
+    const v = Math.round(((m[i] + 0.5) / 16) * 255);
+    data[i * 4 + 0] = v;
+    data[i * 4 + 1] = v;
+    data[i * 4 + 2] = v;
+    data[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, 4, 4, THREE.RGBAFormat);
+  tex.minFilter = THREE.NearestFilter;
+  tex.magFilter = THREE.NearestFilter;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return registerShared(tex);
+}
+
+export const sharedBayerTex = createSharedBayerTex();
+
 export function toonMat(color, opts = {}) {
   const m = new THREE.MeshToonMaterial({
     color,
@@ -66,6 +94,41 @@ export function toonMat(color, opts = {}) {
     vertexColors: opts.vertexColors ?? false,
     alphaTest: opts.alphaTest ?? 0,
   });
+  return m;
+}
+
+/**
+ * MeshToonMaterial extended with virtual-pixel-aligned 4x4 Bayer screen-door transparency.
+ * Writes uDitherAlpha into gl_FragColor.a so pixelpass.js softens outlines while fading
+ * (preventing dither holes from turning solid ink black).
+ */
+export function ditherToonMat(color, opts = {}, alphaUniform = null) {
+  const m = toonMat(color, opts);
+  const uDitherAlpha = alphaUniform || { value: 1.0 };
+  m.userData.ditherUniform = uDitherAlpha;
+  m.customProgramCacheKey = () => "dither-toon-v1";
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.tBayer = { value: sharedBayerTex };
+    shader.uniforms.uDitherAlpha = uDitherAlpha;
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform sampler2D tBayer;\nuniform float uDitherAlpha;",
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>
+        if (uDitherAlpha < 0.995) {
+          float bayerT = texture2D(tBayer, (floor(gl_FragCoord.xy) + 0.5) * 0.25).r;
+          if (uDitherAlpha <= bayerT) discard;
+        }`,
+      )
+      .replace(
+        "#include <dithering_fragment>",
+        `#include <dithering_fragment>
+        gl_FragColor.a = uDitherAlpha;`,
+      );
+  };
   return m;
 }
 

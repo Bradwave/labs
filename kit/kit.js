@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.6.4";
+export const KIT_VERSION = "0.6.5";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -516,7 +516,7 @@ function openInfo() {
   if (!dlg) return;
   const meta = dlg.querySelector(".kit-meta");
   if (meta)
-    meta.innerHTML = `${t("kit.privacy")}<br>${cfg.name} v${cfg.version} · kit ${KIT_VERSION} · ${t("kit.license")} · <a href="${cfg.landing}" target="_blank" rel="noopener">${t("kit.more")}</a>`;
+    meta.innerHTML = `${t("kit.privacy")}<br>${cfg.name} v${cfg.version} · kit ${KIT_VERSION} · ${t("kit.license")}${cfg.landing ? ` · <a href="${cfg.landing}" target="_blank" rel="noopener">${t("kit.more")}</a>` : ""}`;
   dlg.showModal();
 }
 
@@ -1088,6 +1088,155 @@ export function markDefaults(root = document) {
   }
 }
 
+// ---------- dither cover ----------
+// A cover of the page's own paper (--bg and its grid) over everything, dissolving in an ordered 8x8 Bayer dither, the
+// same pattern and cell size as the labs home page. It dissolves when a lab comes in and closes again when someone
+// goes back to the home page, so the two pages hand over on the same flat paper. The mask steps through threshold
+// images (cells whose Bayer value is below the threshold are covered); nothing runs once the cover is gone.
+const BAYER8 = [
+  0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+  3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
+];
+const DITHER_CELL = 4; // px, as the home page
+const DITHER_STEPS = 16;
+const COVER_IN_MS = 520; // the lab coming in: the paper is gone before the panels finish their pop
+const COVER_HOLD_MS = 160; // the paper stays a moment, so the lab's plots and canvases paint underneath first
+const ENTER_MS = 1400; // html.kit-enter, long enough for the last block's rise (kit.css)
+const COVER_OUT_MS = 380; // leaving for the home page
+const LEAVE_KEY = "kit.leave"; // sessionStorage: the paper a lab left on, read by the home page
+let ditherMasks = null;
+function ditherMask(k) {
+  if (k >= 64) return "none";
+  const s = 8 * DITHER_CELL;
+  let rects = "";
+  for (let i = 0; i < 64; i++) {
+    if (BAYER8[i] < k) rects += `<rect x="${(i % 8) * DITHER_CELL}" y="${(i >> 3) * DITHER_CELL}" width="${DITHER_CELL}" height="${DITHER_CELL}"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" shape-rendering="crispEdges">${rects}</svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+function setCover(el, step) {
+  ditherMasks ||= Array.from({ length: DITHER_STEPS + 1 }, (_, i) => ditherMask(Math.round((i * 64) / DITHER_STEPS)));
+  const m = ditherMasks[Math.max(0, Math.min(DITHER_STEPS, step))];
+  el.style.maskImage = m;
+  el.style.webkitMaskImage = m;
+}
+// run the cover from shown (1) to gone (0) or back; done() once it is there. Opening, it eases out (most of the paper
+// clears early, while the panels rise); closing, it eases in and out
+function runCover(el, from, to, ms, done) {
+  const start = performance.now();
+  const step = (now) => {
+    const raw = Math.min(1, (now - start) / ms);
+    const e = to < from ? 1 - (1 - raw) * (1 - raw) : 0.5 - 0.5 * Math.cos(raw * Math.PI);
+    setCover(el, Math.round((from + (to - from) * e) * DITHER_STEPS));
+    if (raw < 1) requestAnimationFrame(step);
+    else done?.();
+  };
+  requestAnimationFrame(step);
+}
+function makeCover() {
+  const el = document.createElement("div");
+  el.className = "kit-cover";
+  el.setAttribute("aria-hidden", "true");
+  setCover(el, DITHER_STEPS);
+  document.body.append(el);
+  return el;
+}
+const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+// only a lab page (a header followed by the kit layout) comes in and leaves this way, as with the entrance
+const hasKitLayout = () => !!document.querySelector(".top ~ .layout");
+
+// Leaving for the home page by the kit's own links (the home button, the menu's "All labs"): the opening in reverse.
+// The panels drop out, last one first, while the cover closes over them; the lab's paper is left for the home page
+// to start from; then the page goes. If the home page is the page just before this one in the tab's history (the lab
+// was opened from it), the browser goes back to it, which restores it from its cache at once, with no start-up wait.
+// The listener runs in the capture phase: the settings menu stops its clicks from reaching the document.
+// Modified clicks open a tab as usual.
+const LEAVE_LEAD_MS = 120; // the panels start to drop before the cover starts to close
+function leaveDithered() {
+  if (!cfg.landing) return;
+  let leaving = false;
+  document.addEventListener(
+    "click",
+    (e) => {
+      const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
+      if (!a || leaving || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (a.target && a.target !== "_self") return;
+      const url = new URL(a.getAttribute("href"), location.href);
+      if (url.href !== new URL(cfg.landing, location.href).href || url.origin !== location.origin) return;
+      if (reducedMotion() || !hasKitLayout()) return;
+      e.preventDefault();
+      e.stopPropagation();
+      leaving = true;
+      try {
+        const cs = getComputedStyle(document.body);
+        const rgb = (cs.backgroundColor.match(/\d+/g) || []).slice(0, 3).map(Number);
+        sessionStorage.setItem(
+          LEAVE_KEY,
+          JSON.stringify({
+            slug: location.pathname.split("/").filter(Boolean)[0] || "",
+            bg: cs.backgroundColor,
+            grid: getComputedStyle(document.documentElement).getPropertyValue("--bgline").trim(),
+            rgb,
+            t: Date.now(),
+          }),
+        );
+      } catch (err) {
+        /* no storage: the home page falls back to the lab's palette */
+      }
+      closeMenu(false);
+      const root = document.documentElement;
+      root.classList.remove("kit-enter");
+      root.classList.add("kit-leave");
+      const cover = makeCover();
+      setCover(cover, 0);
+      const go = () => {
+        leaving = false;
+        const nav = window.navigation;
+        const strip = (u) => {
+          const x = new URL(u);
+          x.hash = "";
+          return x.href;
+        };
+        const prev = nav?.currentEntry ? nav.entries()[nav.currentEntry.index - 1] : null;
+        if (prev?.url && strip(prev.url) === strip(url.href)) {
+          nav.traverseTo(prev.key).finished.catch(() => location.assign(url.href));
+        } else location.assign(url.href);
+      };
+      setTimeout(() => runCover(cover, 0, 1, COVER_OUT_MS, go), LEAVE_LEAD_MS);
+    },
+    true,
+  );
+}
+
+// Back on a lab from the browser's cache (Forward from the home page, or Back to it): the page comes back exactly as it
+// was left, so the entrance would not play. It plays again: the cover (still closed if the lab was left by its home
+// button, a new one otherwise) dissolves and the blocks rise, as on a first visit.
+function reenterFromCache() {
+  // going into the cache, the lab lays its paper over itself, so it comes back covered with no flash of the old view
+  window.addEventListener("pagehide", (e) => {
+    if (e.persisted && hasKitLayout() && !reducedMotion() && !document.querySelector(".kit-cover")) makeCover();
+  });
+  window.addEventListener("pageshow", (e) => {
+    if (!e.persisted || !hasKitLayout()) return;
+    const root = document.documentElement;
+    const covers = [...document.querySelectorAll(".kit-cover")];
+    if (reducedMotion()) {
+      covers.forEach((c) => c.remove());
+      return;
+    }
+    const cover = covers.pop() || makeCover();
+    covers.forEach((c) => c.remove());
+    setCover(cover, DITHER_STEPS);
+    root.classList.remove("kit-enter", "kit-leave");
+    setTimeout(() => {
+      root.classList.add("kit-enter"); // restarts the entrance animation
+      setTimeout(() => root.classList.remove("kit-enter"), ENTER_MS);
+      runCover(cover, 1, 0, COVER_IN_MS, () => cover.remove());
+    }, COVER_HOLD_MS);
+  });
+}
+
 // the entrance (kit.css): once the kit's fonts are in (at most 1.5 s) and the lab's own start-up after initKit() has run
 // (two frames), html.kit-ready shows the lab and html.kit-enter plays its entrance once. The fonts are asked for by name:
 // fonts.ready alone can resolve before the browser has even started on them, and the swap would then show
@@ -1100,8 +1249,15 @@ function enter() {
   Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() =>
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        root.classList.add("kit-ready", "kit-enter");
-        setTimeout(() => root.classList.remove("kit-enter"), 1000);
+        // the cover goes on in the same frame as the lab shows, so it is the paper that was already there; the lab
+        // draws itself under it, and after a moment the cover dissolves as the blocks rise
+        const cover = !reducedMotion() && hasKitLayout() ? makeCover() : null;
+        root.classList.add("kit-ready");
+        setTimeout(() => {
+          root.classList.add("kit-enter");
+          setTimeout(() => root.classList.remove("kit-enter"), ENTER_MS);
+          if (cover) runCover(cover, 1, 0, COVER_IN_MS, () => cover.remove());
+        }, cover ? COVER_HOLD_MS : 0);
       }),
     ),
   );
@@ -1130,6 +1286,8 @@ export function initKit(options = {}) {
   document.querySelectorAll(".tabs").forEach(fitTabs);
   setupPWA();
   enter();
+  leaveDithered();
+  reenterFromCache();
   return { t, getLang, setLang, onLang, getTheme, setTheme, onTheme, isDark, readColors, toast, store };
 }
 export { enhanceNumbers };
