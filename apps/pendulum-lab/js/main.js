@@ -15,44 +15,65 @@ import { TAU, clamp } from './util.js';
 import { initView, readColors, resize, setOnResized } from './view.js';
 
 // ---------- main loop ----------
-let last=performance.now(),uiAcc=0;
-function frame(now){
-  const dt=Math.min(.05,(now-last)/1000);last=now;
+let last = performance.now(), uiAcc = 0, rafId = 0, settledFrames = 0;
+function wake() {
+  settledFrames = 0;
+  if (!rafId && !document.hidden) {
+    last = performance.now();
+    rafId = requestAnimationFrame(frame);
+  }
+}
+function frame(now) {
+  rafId = 0;
+  if (document.hidden) return;
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
   let A;
-  if(S.playing&&S.held<0){
-    const simT=dt*S.speed,hmax=LY.drive?Math.min(.0005,.06/(TAU*P.dF)):.0005,n=Math.min(4000,Math.max(1,Math.ceil(simT/hmax))),h=simT/n;
-    for(let i=0;i<n;i++){
-      A=step(h);
-      if(P.liquid==='simple'&&LY.fluid)fluidStep(h,A[0].geff);
-      if(P.model!=='elastic')for(const o of A)periodTrack(o,h);
-      S.samp+=h;if(S.samp>=.01){S.samp=0;sample(A);}
+  const active = S.playing || S.held >= 0;
+  if (S.playing && S.held < 0) {
+    const simT = dt * S.speed, hmax = LY.drive ? Math.min(0.0005, 0.06 / (TAU * P.dF)) : 0.0005, n = Math.min(4000, Math.max(1, Math.ceil(simT / hmax))), h = simT / n;
+    for (let i = 0; i < n; i++) {
+      A = step(h);
+      if (P.liquid === "simple" && LY.fluid) fluidStep(h, A[0].geff);
+      if (P.model !== "elastic") for (const o of A) periodTrack(o, h);
+      S.samp += h; if (S.samp >= 0.01) { S.samp = 0; sample(A); }
     }
-    if(P.liquid==='particles')liquidAdvance(simT,A[0].geff);
-    S.flash=S.flash.map(f=>Math.max(0,f-dt*3));
-    if(LY.trail)for(const o of A){o.p.trail.push([o.x,o.y]);if(o.p.trail.length>240)o.p.trail.shift();}
-  }else if(S.held>=0)liquidAdvance(dt,[0,-P.g]);
-  A=cur();
-  const vtT=S.view==='ball'?1:0;S.vt+=clamp(vtT-S.vt,-dt/.7,dt/.7);
-  const rkT=S.view==='ball'&&LY.rotate?1:0;S.rotK+=clamp(rkT-S.rotK,-dt/.6,dt/.6);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){S.vt=vtT;S.rotK=rkT;}
-  draw(A);
-  uiAcc+=dt;if(uiAcc>.07){uiAcc=0;updateReadout(A);updatePeriod();}
-  drawGraph();
-  requestAnimationFrame(frame);
+    if (P.liquid === "particles") liquidAdvance(simT, A[0].geff);
+    S.flash = S.flash.map((f) => Math.max(0, f - dt * 3));
+    if (LY.trail) for (const o of A) { o.p.trail.push([o.x, o.y]); if (o.p.trail.length > 240) o.p.trail.shift(); }
+  } else if (S.held >= 0) liquidAdvance(dt, [0, -P.g]);
+  A = cur();
+  const vtT = S.view === "ball" ? 1 : 0, prevVt = S.vt;
+  S.vt += clamp(vtT - S.vt, -dt / 0.7, dt / 0.7);
+  const rkT = S.view === "ball" && LY.rotate ? 1 : 0, prevRk = S.rotK;
+  S.rotK += clamp(rkT - S.rotK, -dt / 0.6, dt / 0.6);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { S.vt = vtT; S.rotK = rkT; }
+  const animating = active || S.vt !== prevVt || S.rotK !== prevRk || S.flash.some((f) => f > 0);
+  if (animating || settledFrames < 2) {
+    draw(A);
+    uiAcc += dt; if (uiAcc > 0.07 || !animating) { uiAcc = 0; updateReadout(A); updatePeriod(); }
+    drawGraph();
+    settledFrames = animating ? 0 : settledFrames + 1;
+  }
+  if (animating || settledFrames < 2) rafId = requestAnimationFrame(frame);
 }
 
 // ---------- start ----------
-export const VERSION='2.0.0';
-initKit({slug:'pendulum-lab',name:'Pendulum Lab',version:VERSION,strings:STRINGS});
-onLang(()=>{relabel();updatePeriod();updateReadout(cur());});
-setOnResized(()=>{draw(cur());drawGraph();});
-initView();initInteraction();initUI();
-readColors();resize();setModel('rod');syncLayers();syncG();syncSetup();updateHint();
-document.fonts&&document.fonts.ready.then(()=>{resize();});
-releaseAngle(40,0,0);
+export const VERSION = "2.0.0";
+initKit({ slug: "pendulum-lab", name: "Pendulum Lab", version: VERSION, strings: STRINGS });
+onLang(() => { relabel(); updatePeriod(); updateReadout(cur()); wake(); });
+setOnResized(() => { draw(cur()); drawGraph(); wake(); });
+initView(); initInteraction(); initUI();
+readColors(); resize(); setModel("rod"); syncLayers(); syncG(); syncSetup(); updateHint();
+document.fonts && document.fonts.ready.then(() => { resize(); wake(); });
+releaseAngle(40, 0, 0);
 // the starting values are the defaults: an arrow under each slider marks them
 markDefaults();
 // phones in portrait: Watch, Work, Edit; the pendulum needs a little more room than the graph
-initCompositions({rest:'watch',split:.5});
-{const A=cur();S.psi=Math.atan2(A[0].geff[1],A[0].geff[0]);}
-requestAnimationFrame(t=>{last=t;frame(t);});
+initCompositions({ rest: "watch", split: 0.5 });
+{ const A = cur(); S.psi = Math.atan2(A[0].geff[1], A[0].geff[0]); }
+for (const ev of ["pointerdown", "pointerup", "input", "change", "click", "keydown", "wheel"]) {
+  document.addEventListener(ev, wake, { passive: true, capture: true });
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+wake();

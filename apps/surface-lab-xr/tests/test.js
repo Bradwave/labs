@@ -1,4 +1,4 @@
-const THREE = require('../js/three.min.js');
+const THREE = require('../../../kit/three.min.js');
 const Core = require('../js/core.js');
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log('FAIL', m); } else console.log('ok  ', m); };

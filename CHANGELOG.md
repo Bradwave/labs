@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.0 · 2026-12-13
+
+- **100% offline across all 28 labs & root Labs suite PWA**:
+  - Deduplicated 12 identical copies of `three.min.js` (6.6 MB → 603 kB) into `kit/three.min.js` and unified duplicate `Space Mono` fonts across legacy labs into `kit/fonts/`.
+  - Removed all remaining external CDN dependencies from the 6 legacy labs (`attractor-lab`, `crackler`, `detach-lab`, `orbit-lab`, `quadrature`, `relative-motion-lab`): local `kit/legacy-fonts.css`, crisp inline SVG `kit/legacy-icons.js` replacing Google Material Symbols, and a compact ~3 kB local TeX → native MathML renderer (`apps/detach-lab/js/tex.js`) replacing 1.2 MB MathJax CDN.
+  - Hardened `kit/sw.template.js` with shared origin-wide `labs-kit-<hash>` cache, atomic precaching, 2.5 s network timeout for captive portals/lie-fi, non-2xx cache fallback, and scoped cache lookup (eliminating cross-lab kit cache collisions).
+  - Added root suite PWA (`/manifest.webmanifest`, `/sw.js` from `kit/sw-root.template.js`, `/offline-manifest.json`, root PNG icons) with two-tier caching (instant landing page precache + incremental background lab sync sharing the exact `<slug>-<hash>` caches with singular lab PWAs) and an offline readiness control in the landing page settings menu.
+  - Extended `tools/sync-kit.mjs` to generate manifests and service workers for all 28 labs + root (plus `--check` for CI) and added offline/PWA verification tests (`tests/offline-pwa.test.mjs`).
+- **RAM, CPU, GPU & battery optimizations**:
+  - `home/main.js`: true 0 Hz rAF pause when `document.hidden` or settled under `prefers-reduced-motion`, adaptive 30 fps idle / 60 fps active diorama pacing, and tighter LRU `roomCache` bounds (2 rooms on mobile/≤ 4 GB RAM, 3 on desktop) without eager mobile WebGL pre-building.
+  - `pendulum-lab`, `collision-lab`, and high-DPR 2D labs: paused rAF redraws when hidden or settled and capped `devicePixelRatio` at 2.
+
 ## 0.7.0 · 2026-12-13
 
 - `kit/xr/adb.js`: zero-dependency WebUSB ADB host + RFC 6455 WebSocket server over an ADB reverse tunnel (`tcp:8765 → localabstract:labs-xr`), with persistent RSA-2048 ADB auth (`CRT`-accelerated `BigInt`) and zero-copy WebSocket frame unmasking. Loaded lazily on the PC only when clicking "Follow headset" (zero RAM/CPU/parse overhead on the Quest).

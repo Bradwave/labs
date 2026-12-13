@@ -6,7 +6,7 @@ import { drawMath, toHTML } from "../../kit/mathtext.js";
 import { arrow, arrowLabel, lineOf, fillOf } from "./render.js";
 
 function prep(canvas) {
-  const r = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
   const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
   if (canvas.width !== W || canvas.height !== H) {
     canvas.width = W;

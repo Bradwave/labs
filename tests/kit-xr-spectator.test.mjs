@@ -20,7 +20,7 @@ import { JOINTS } from "../kit/xr/hands.js";
 import { arrivalSpectate } from "../kit/xr/app.js";
 
 const require = createRequire(import.meta.url);
-const THREE = require("../apps/attractor-lab-xr/js/three.min.js");
+const THREE = require("../kit/three.min.js");
 
 // ---------- 1. ADB RSA-2048 Auth & Packet Framing ----------
 

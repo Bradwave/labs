@@ -6,6 +6,11 @@
 <title>Metric Lab</title>
 <meta name="description" content="Explore and compare distances: Euclidean, Manhattan, Chebyshev, Minkowski, discrete, railway and polygonal metrics.">
 <link rel="stylesheet" href="css/style.css">
+<meta name="theme-color" content="#FF8C7A">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2A0E09">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 
@@ -207,5 +212,6 @@
 <script src="js/axioms.js"></script>
 <script src="js/modes.js"></script>
 <script src="js/main.js"></script>
+<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>

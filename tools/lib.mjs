@@ -98,12 +98,8 @@ export function renderTemplate(app, dest) {
       else copyFileSync(s, d);
     }
   };
-  // XR labs ("kind": "xr") start from template/xr: the kit's XR shell, a stage, a window, Three.js r128
+  // XR labs ("kind": "xr") start from template/xr: the kit's XR shell, a stage, a window, shared ../kit/three.min.js
   const xr = app.kind === "xr";
   copyDir(join(KIT_ROOT, "template", xr ? "xr" : ""), dest);
-  if (xr) {
-    const three = readdirSync(LABS_ROOT).map((d) => join(LABS_ROOT, d, "js", "three.min.js")).find((f) => existsSync(f));
-    if (three) copyFileSync(three, join(dest, "js", "three.min.js"));
-  }
   writeFileSync(join(dest, "LICENSE"), readFileSync(join(KIT_ROOT, "LICENSE"), "utf8").replace(/\(c\) \d{4}(-\d{4})?/, `(c) ${new Date().getFullYear()}`));
 }

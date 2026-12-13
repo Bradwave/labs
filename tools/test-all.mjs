@@ -22,6 +22,7 @@ const apps = loadApps();
 for (const a of apps) if (a.test) run(`${a.slug} tests`, a.test, appDir(a.slug));
 const migrated = apps.filter((a) => a.kit === true).map((a) => a.slug);
 if (migrated.length) run(`check-app ${migrated.join(" ")}`, `node tools/check-app.mjs ${migrated.join(" ")}`, KIT_ROOT);
+run("sync-kit --check", "node tools/sync-kit.mjs --check", KIT_ROOT);
 
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exitCode = failed ? 1 : 0;

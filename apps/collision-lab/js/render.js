@@ -42,7 +42,7 @@ export function arrowLabel(ctx, C, src, x0, y0, x1, y1, color, size = 12) {
 export function createStage(canvas) {
   const view = { k: 100, ox: 0, oy: 0, w: 0, h: 0, sx: 0, sy: 0 };
   function resize() {
-    const r = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+    const r = canvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     canvas.width = Math.max(1, Math.round(r.width * dpr));
     canvas.height = Math.max(1, Math.round(r.height * dpr));
     view.w = r.width;

@@ -4,7 +4,7 @@
 import { createRequire } from "node:module";
 import { GrabController } from "../../../kit/xr/grab.js";
 const require = createRequire(import.meta.url);
-const THREE = require("../js/three.min.js");
+const THREE = require("../../../kit/three.min.js");
 const Grab = { GrabController };
 let fails = 0;
 const ok = (c, m) => { if (!c) { fails++; console.log("FAIL", m); } else console.log("ok  ", m); };
