@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 · 2026-12-13
+
+- `kit/xr/adb.js`: zero-dependency WebUSB ADB host + RFC 6455 WebSocket server over an ADB reverse tunnel (`tcp:8765 → localabstract:labs-xr`), with persistent RSA-2048 ADB auth (`CRT`-accelerated `BigInt`) and zero-copy WebSocket frame unmasking. Loaded lazily on the PC only when clicking "Follow headset" (zero RAM/CPU/parse overhead on the Quest).
+- `kit/xr/spectator.js`: low-overhead binary pose codec (`encodePose`/`decodePose`, zero per-frame allocations, `int16`-quantized 0.5 mm hand joints omitted when using controllers, 156–476 B/frame), adaptive Quest `XRSender` (30 Hz while moving, 2 Hz heartbeat while still, WebSocket backpressure guard, dirty-checked state sync, auto-backoff reconnect), and PC `XRSpectator` with 1st-person (smoothed POV) and 3rd-person (free orbit with low-draw-call visor/frustum + instanced hands + controller rays + floating `XRWindow`) views plus automatic lab-switch following (`?spectate=1`).
+- `kit/xr/app.js`, `kit/kit.js`, `kit/kit.css`: integrated `xr.frameSync(now, dt, frameN)`, automatic "Follow headset" (`Segui visore`) toolbar button on WebUSB desktop browsers, floating 1st/3rd-person spectator bar (Italian and English strings `kit.xr.*`, `usb` icon), and automatic sender lifecycle on XR session start/end.
+- All eleven XR labs (`attractor-lab-xr`, `composition-lab-xr`, `condition-lab-xr`, `corridor-lab-xr`, `dynagraph-xr`, `force-lab-xr`, `fourier-lab-xr`, `frame-lab-xr`, `orbit-lab-xr`, `parameter-lab-xr`, `surface-lab-xr`) and `template/xr` wired with `sync` hooks and `xr.frameSync()`. Unit tests in `tests/kit-xr-spectator.test.mjs`.
+
 ## 0.6.5 · 2026-12-13
 
 - `kit/kit.js`: the info dialog leaves out the "more" link when a page passes an empty `landing` (the landing page itself, which would otherwise link to matephis.com from its own About).

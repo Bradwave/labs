@@ -538,6 +538,27 @@ export function startApp(kit) {
     move: (s) => { if (s.eng === "f" || s.eng === "g") setX(s.eng, valAtX(localOf(s.pos).x - s.off), s); },
     near: (p) => nearest(p),
     after: (near) => { for (const k of KEYS) K[k].handle.scale.setScalar(near[k] ? 0.4 : 0.3); baseBox.scale.setScalar(near.base ? 1.15 : 0.9); },
+    sync: {
+      sig: () => [S.src.f, S.src.g, S.src.h, S.x.f.toFixed(3), S.x.g.toFixed(3), S.vis.f, S.vis.g, S.hOn, S.link, S.cart, S.full, S.pulse, S.trace.f, S.trace.g, S.samp.f, S.samp.g, S.conn, S.d12, S.d23, JSON.stringify(S.col), JSON.stringify(S.view)].join("|"),
+      get: () => ({ f: S.src.f, g: S.src.g, h: S.src.h, xf: S.x.f, xg: S.x.g, vis: S.vis, hOn: S.hOn, link: S.link, cart: S.cart, full: S.full, pulse: S.pulse, trace: S.trace, samp: S.samp, conn: S.conn, d12: S.d12, d23: S.d23, col: S.col, view: S.view }),
+      apply: (st) => {
+        const struct = st.f !== S.src.f || st.g !== S.src.g || st.h !== S.src.h || !!st.hOn !== S.hOn || !!st.cart !== S.cart || st.d12 !== S.d12 || st.d23 !== S.d23 || JSON.stringify(st.view) !== JSON.stringify(S.view) || JSON.stringify(st.col) !== JSON.stringify(S.col);
+        if (st.vis) Object.assign(S.vis, st.vis);
+        if (st.trace) Object.assign(S.trace, st.trace);
+        if (st.samp) Object.assign(S.samp, st.samp);
+        S.link = !!st.link; S.full = st.full !== false; S.pulse = !!st.pulse; if (st.conn) S.conn = st.conn;
+        if (Number.isFinite(st.d12)) S.d12 = st.d12;
+        if (Number.isFinite(st.d23)) S.d23 = st.d23;
+        if (struct) {
+          applyState(st);
+        } else {
+          if (Number.isFinite(st.xf)) S.x.f = st.xf;
+          if (Number.isFinite(st.xg)) S.x.g = st.xg;
+          markTraces(); update(); sync();
+        }
+      },
+      placeCamera: () => camPlace(),
+    },
   });
   const SRC = xr.SRC, menu = xr.menu, hands = xr.hands, ctrls = xr.ctrls, grips = xr.grips;
   function monLines() { return SRC.map((s) => `${s.handed || s.i}: ${s.kind ? s.raw || s.kind : "—"} ${s.eng || ""}`); }
@@ -554,6 +575,7 @@ export function startApp(kit) {
     floorGrid.visible = vr;
     labels.forEach((l) => l.redraw()); update();
     winPal.C = C; winPal.name = name; win.paint();
+    if (xr) xr.repaintSpectator();
   }
 
   // ---------- schermo: camera orbitale, trascinamento delle maniglie e degli assi, tastiera ----------
@@ -692,7 +714,7 @@ export function startApp(kit) {
     const now = performance.now(), dt = Math.min(0.1, (now - tPrev) / 1000); tPrev = now; frameN++;
     const presenting = renderer.xr.isPresenting;
     if (presenting) { scene.updateMatrixWorld(true); safe("input", () => xrInput(now, dt)); }
-    if (S.playing) {
+    if (S.playing && !xr.spectating) {
       const [lo, hi] = Dyna.range(S.view.in), v = (hi - lo) * 0.2 * dt * dir, k = S.vis.f ? "f" : "g";
       let x = S.x[k] + v;
       if (x >= hi) { x = hi; dir = -1; } if (x <= lo) { x = lo; dir = 1; }
@@ -701,6 +723,7 @@ export function startApp(kit) {
     safe("draw", flush);
     if (presenting) safe("panel", () => win.frame(now, frameN));
     animateBeads(now);
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

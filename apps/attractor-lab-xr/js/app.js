@@ -959,6 +959,33 @@ export function startApp(kit) {
         mapsChanged(false);
       }
     },
+    sync: {
+      sig: () => [S.preset, S.method, S.colorMode, S.playing, S.rate, S.level, S.seed, S.showBoxes, S.showGlyphs, S.showFrame, S.spin, S.sel, S.ptSize,
+        S.maps.map((m) => [m.x, m.y, m.z, m.rx, m.ry, m.rz, m.sx, m.sy, m.sz, m.w, m.mirror ? 1 : 0].map((v) => Math.round((v || 0) * 1000)).join(",")).join(";")].join("|"),
+      get: () => ({ preset: S.preset, maps: S.maps, sel: S.sel, method: S.method, playing: S.playing, rate: S.rate, level: S.level, seed: S.seed, colorMode: S.colorMode, ptSize: S.ptSize, showBoxes: S.showBoxes, showGlyphs: S.showGlyphs, showFrame: S.showFrame, spin: S.spin }),
+      apply: (st) => {
+        const mapsKey = (a) => JSON.stringify(a);
+        const mapsDiff = Array.isArray(st.maps) && mapsKey(st.maps) !== mapsKey(S.maps);
+        const structDiff = mapsDiff || st.method !== S.method || st.colorMode !== S.colorMode || st.seed !== S.seed || st.level !== S.level;
+        if (st.preset !== undefined) S.preset = st.preset;
+        if (mapsDiff) S.maps = st.maps.map((m) => Object.assign({}, m));
+        if (Number.isFinite(st.sel)) S.sel = clamp(st.sel, 0, Math.max(0, S.maps.length - 1));
+        if (st.method === "chaos" || st.method === "levels") S.method = st.method;
+        S.playing = !!st.playing;
+        if (st.rate) S.rate = st.rate;
+        if (Number.isFinite(st.level)) S.level = st.level;
+        if (st.seed) S.seed = st.seed;
+        if (st.colorMode) S.colorMode = st.colorMode;
+        if (Number.isFinite(st.ptSize)) S.ptSize = st.ptSize;
+        S.showBoxes = st.showBoxes !== false;
+        S.showGlyphs = st.showGlyphs !== false;
+        S.showFrame = st.showFrame !== false;
+        S.spin = !!st.spin;
+        if (structDiff) mapsChanged(false);
+        else { syncMapBoxes(); syncDom(true); }
+      },
+      placeCamera: () => camPlace(),
+    },
   });
   const SRC = xr.SRC, menu = xr.menu, hands = xr.hands, ctrls = xr.ctrls, grips = xr.grips;
   const xrInput = (now, dt) => xr.input(now, dt);
@@ -994,6 +1021,7 @@ export function startApp(kit) {
       markAllPts();
     }
     win.paint(); // colori della barra e delle manopole, e ridisegno
+    if (xr) xr.repaintSpectator();
   }
 
   // ---------- schermo: camera orbitale, trascinamento scatole, tastiera ----------
@@ -1481,6 +1509,7 @@ export function startApp(kit) {
       // la finestra si ridisegna quando cambia (un frame su tre, uno su due mentre un cursore è tenuto)
       win.frame(performance.now(), frameN);
     }
+    xr.frameSync(now, dt, frameN);
     renderer.render(scene, camera);
   });
 

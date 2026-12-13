@@ -631,6 +631,22 @@ export function startApp(kit) {
     },
     near: (p) => nearest(p),
     after: (near) => { wRim.scale.setScalar(near.wheel ? 1.25 : 1); knob.scale.setScalar(near.radio ? 1.2 : 1); handle.scale.setScalar(near.handle ? 1.3 : 1); bead.scale.setScalar(near.bead ? 0.11 : 0.085); baseBox.scale.setScalar(near.base ? 1.3 : 1); },
+    sync: {
+      sig: () => [S.f.toFixed(3), S.playing, S.ghost, S.plane, S.ring, S.preset, S.input, S.wind, S.u.toFixed(2), JSON.stringify(S.adv)].join("|"),
+      get: () => ({ f: S.f, playing: S.playing, ghost: S.ghost, plane: S.plane, ring: S.ring, preset: S.preset, input: S.input, wind: S.wind, u: S.u, adv: S.adv }),
+      apply: (st) => {
+        if (st.preset && st.preset !== S.preset) applyPreset(st.preset);
+        if (st.input && st.input !== S.input) setInput(st.input);
+        S.playing = !!st.playing;
+        S.ghost = !!st.ghost; S.plane = st.plane !== false; S.ring = st.ring !== false;
+        if (Number.isFinite(st.wind)) S.wind = st.wind;
+        if (Number.isFinite(st.u)) S.u = st.u;
+        if (st.adv) Object.assign(S.adv, st.adv);
+        if (Number.isFinite(st.f)) setF(st.f);
+        dirty = traceDirty = true; syncDom();
+      },
+      placeCamera: () => camPlace(),
+    },
   });
   const SRC = xr.SRC, menu = xr.menu, hands = xr.hands, ctrls = xr.ctrls, grips = xr.grips;
   function monLines() { return SRC.map((s) => `${s.handed || s.i}: ${s.kind ? s.raw || s.kind : "—"} ${s.eng || ""}`); }
@@ -648,6 +664,7 @@ export function startApp(kit) {
     floor.visible = vr;
     labels.forEach((l) => l.redraw()); paintWound(); traceDirty = true; dSig = "";
     winPal.C = C; winPal.name = name; win.paint();
+    if (xr) xr.repaintSpectator();
   }
 
   // ---------- schermo: camera orbitale, trascinamento della maniglia, tastiera ----------
@@ -822,8 +839,8 @@ export function startApp(kit) {
     if (presenting) { scene.updateMatrixWorld(true); safe("input", () => xrInput(now, dt)); }
     if (Math.abs(S.u - S.wind) > 1e-4) { const du = dt / (reduceMotion ? 0.01 : WIND_T); S.u = S.wind > S.u ? Math.min(S.wind, S.u + du) : Math.max(S.wind, S.u - du); dirty = true; }
     if (S.input === "radio") { refT += dt * S.f * 0.25; refRot.rotation.z = -TAU * refT; }   // l'oscillatore di riferimento gira a f/4 giri al secondo
-    if (S.input === "wheel") { setF(wheel.step(dt)); wSpin.rotation.x = wheel.phi; }
-    else if (S.playing) { setF(S.f + 0.6 * S.speed * dt); if (S.f >= FMAX) setPlaying(false); }
+    if (S.input === "wheel" && !xr.spectating) { setF(wheel.step(dt)); wSpin.rotation.x = wheel.phi; }
+    else if (S.playing && !xr.spectating) { setF(S.f + 0.6 * S.speed * dt); if (S.f >= FMAX) setPlaying(false); }
     if (Math.abs(M.R - Rcur) > 1e-3) { Rcur += (M.R - Rcur) * (reduceMotion ? 1 : 0.25); dirty = true; } else if (Rcur !== M.R) { Rcur = M.R; dirty = true; }
     if (traceDirty) { buildTrace(); traceDirty = false; }
     if (dirty) safe("stage", updateStage);
@@ -833,6 +850,7 @@ export function startApp(kit) {
       safe("panel", () => win.frame(now, frameN));
     }
     if (!presenting) safe("desk", drawDesk);
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

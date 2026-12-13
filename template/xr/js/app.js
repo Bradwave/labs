@@ -202,6 +202,19 @@ export function startApp(kit) {
     move: (s) => { if (s.eng === "x") setX(localOf(s.pos).x - s.off, s); },
     near: (p) => nearest(p),
     after: (near) => { handle.scale.setScalar(near.x ? 0.4 : 0.3); baseBox.scale.setScalar(near.base ? 1.15 : 0.9); },
+    sync: {
+      get: () => ({ preset: S.preset, a: S.a, x: S.x, playing: S.playing }),
+      apply: (st) => {
+        const ch = st.preset !== S.preset || st.a !== S.a;
+        if (PRESETS.some((p) => p.id === st.preset)) S.preset = st.preset;
+        if (Number.isFinite(st.a)) S.a = clamp(st.a, 0.5, 3);
+        if (Number.isFinite(st.x)) S.x = clamp(st.x, -R, R);
+        S.playing = !!st.playing;
+        if (ch) buildCurve();
+        update();
+      },
+      placeCamera: () => camPlace(),
+    },
   });
 
   // ---------- palette ----------
@@ -210,6 +223,7 @@ export function startApp(kit) {
     scene.background = ui.xr === "immersive-ar" ? null : new THREE.Color(C.scene);
     D.repaint();
     winPal.C = C; winPal.name = name; win.paint();
+    if (xr) xr.repaintSpectator();
   }
   onTheme((dark) => { if (!ui.xr) applyPalette(dark ? "dark" : "light"); });
 
@@ -292,12 +306,13 @@ export function startApp(kit) {
     const now = performance.now(), dt = Math.min(0.1, (now - tPrev) / 1000); tPrev = now; frameN++;
     const presenting = renderer.xr.isPresenting;
     if (presenting) { scene.updateMatrixWorld(true); safe("input", () => xr.input(now, dt)); }
-    if (S.playing) {
+    if (S.playing && !xr.spectating) {
       let x = S.x + dir * dt * 1.6;
       if (x >= R) { x = R; dir = -1; } if (x <= -R) { x = -R; dir = 1; }
       S.x = x; update();
     }
     if (presenting) safe("window", () => win.frame(now, frameN));
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

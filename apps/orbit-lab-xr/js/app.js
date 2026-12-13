@@ -570,6 +570,7 @@ export function startApp(kit) {
     hudSig = ""; camSig = ""; oKey = ""; lastSigO = "";
     winPal.C = C; winPal.name = name; win.paint();
     updateBackground();
+    if (xr) xr.repaintSpectator();
   }
 
   // ---------- fotogramma: stato fisico -> scena ----------
@@ -1062,6 +1063,45 @@ export function startApp(kit) {
       if (stick.name && !stick.seen) { holdEnd(stick.name); stick.name = null; }
       stick.seen = false;
     },
+    sync: {
+      sig: () => {
+        const q = F && F.q;
+        return [ui.view, S.phase, S.playing, S.level, S.scale, S.planet, S.mode, S.speed, S.h.toFixed(3), S.v.toFixed(3), S.ang.toFixed(1),
+          S.cur, JSON.stringify(S.show), q ? `${q.x.toFixed(3)},${q.y.toFixed(3)},${q.t.toFixed(2)}` : ""].join("|");
+      },
+      get: () => {
+        const snap = sim.snapshot();
+        // Keep payload small by sending the current point + downsampled trail (at most 120 points) when flying
+        const n = sim.H.n, stride = Math.max(1, Math.floor(n / 120)), pts = [];
+        for (let i = 0; i < n; i += stride) pts.push(sim.H.get(i));
+        if (n > 0 && (n - 1) % stride !== 0) pts.push(sim.H.get(n - 1));
+        return {
+          view: ui.view, level: S.level, scale: S.scale, planet: S.planet, speed: S.speed, show: Object.assign({}, S.show),
+          S: snap.S, pts,
+        };
+      },
+      apply: (st) => {
+        if (st.level !== undefined && st.level !== S.level) sim.setLevel(st.level);
+        if (st.scale && st.scale !== S.scale) S.scale = st.scale;
+        if (st.planet && st.planet !== S.planet) S.planet = st.planet;
+        if (Number.isFinite(st.speed)) S.speed = st.speed;
+        if (st.show) Object.assign(S.show, st.show);
+        if (st.view && st.view !== ui.view) setView(st.view);
+        if (st.S) {
+          Object.assign(S, st.S);
+          if (Array.isArray(st.pts) && st.pts.length) {
+            const H = sim.H;
+            H.n = 0;
+            for (const q of st.pts) H.push(q.t, q.x, q.y, q.vx, q.vy, q.dv, q.W, q.cmd ? 1 : 0);
+            S.cur = Math.min(S.cur, Math.max(0, H.n - 1));
+          }
+          sim.updatePreview();
+          resetCaches();
+        }
+        syncDom();
+      },
+      placeCamera: () => desktopCamera(),
+    },
   });
 
   onTheme((dark) => { if (!ui.xr) applyPalette(dark ? "dark" : "light"); });
@@ -1331,18 +1371,18 @@ export function startApp(kit) {
     const now = performance.now(), dt = Math.min(0.1, (now - tPrev) / 1000);
     tPrev = now; frameN++;
     const presenting = renderer.xr.isPresenting;
-    safe("simulazione", () => { sim.update(dt, now); F = frameState(); });
+    safe("simulazione", () => { if (!xr.spectating) sim.update(dt, now); F = frameState(); });
     if (!F) return;
     safe("mondo", () => updateWorld(dt));
     while (sim.events.length) say(evText(sim.events.shift()));
     if (frameN % 8 === 0) safe("missioni", () => { if (sim.missionCheck()) save(); });
-    hudMesh.visible = presenting;
-    pipMesh.visible = presenting && S.show.cam && ui.view === "planet";
+    hudMesh.visible = presenting || xr.spectating;
+    pipMesh.visible = (presenting || xr.spectating) && S.show.cam && ui.view === "planet";
     if (presenting) {
       scene.updateMatrixWorld(true);
       safe("input", () => xr.input(now, dt));
       safe("finestra", () => win.frame(now, frameN));
-    } else safe("camera", desktopCamera);
+    } else if (!xr.spectatingPov) safe("camera", desktopCamera);
     // quadro e camera di bordo: ridisegnati (e, nel visore, caricati come texture) solo se lo stato mostrato è cambiato
     const qs = F.q, qSig = [qs.t, qs.x, qs.y, qs.vx, qs.vy, qs.dv, qs.W, F.atEnd, !!F.cmd, palName, t("launch")].join("|");
     if (frameN % 4 === 0) safe("quadro", () => {
@@ -1354,6 +1394,7 @@ export function startApp(kit) {
     });
     if (frameN % 10 === 0) syncDom();
     else if (frameN % 3 === 0 && !ui.xr) syncPad();
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

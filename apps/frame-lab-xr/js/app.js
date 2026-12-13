@@ -1530,6 +1530,20 @@ export function startApp(kit) {
       hEigenV.scale.setScalar(near.ev ? 0.25 : 0.19);
       baseBox.scale.setScalar(near.base ? 1.16 : 1.0);
     },
+    sync: {
+      sig: () => [S.mode, S.preset, S.ox.toFixed(3), S.oy.toFixed(3), S.oz.toFixed(3), S.theta.toFixed(3), S.sx.toFixed(3), S.sy.toFixed(3), S.shear.toFixed(3),
+        S.yaw.toFixed(2), S.tilt.toFixed(2), S.ez.toFixed(3), S.tendaMode, S.alpha.toFixed(2), S.b3.toFixed(3), S.tendaView, S.phi.toFixed(2), S.psi.toFixed(2),
+        S.eigenHint, S.eigenFound.join(""), S.predict, S.revealed, S.playing].join("|"),
+      get: () => Object.assign({}, S, { eigenFound: S.eigenFound.slice() }),
+      apply: (st) => {
+        const modeDiff = st.mode && st.mode !== S.mode;
+        Object.assign(S, st);
+        if (Array.isArray(st.eigenFound)) S.eigenFound = st.eigenFound.slice();
+        if (modeDiff) setCameraForMode(S.mode);
+        update();
+      },
+      placeCamera: () => camPlace(),
+    },
   });
 
   // ============================================================================
@@ -1544,6 +1558,7 @@ export function startApp(kit) {
     winPal.C = C;
     winPal.name = name;
     win.paint();
+    if (xr) xr.repaintSpectator();
   }
   onTheme((dark) => {
     if (!ui.xr) applyPalette(dark ? "dark" : "light");
@@ -1917,8 +1932,9 @@ export function startApp(kit) {
       scene.updateMatrixWorld(true);
       safe("input", () => xr.input(now, dt));
     }
-    if (S.playing) stepTour(dt);
+    if (S.playing && !xr.spectating) stepTour(dt);
     if (presenting) safe("window", () => win.frame(now, frameN));
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

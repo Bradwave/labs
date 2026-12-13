@@ -1734,6 +1734,60 @@ body.inxr .layout {
   visibility: hidden;
 }
 
+/* ---------- XR spectator bar (PC following a headset over USB-C) ---------- */
+.kit-xr-spec {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  pointer-events: auto;
+}
+.kit-xr-spec[hidden] {
+  display: none;
+}
+.kit-xr-spec .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid var(--ink);
+  background: var(--tile2);
+  flex: none;
+}
+.kit-xr-spec[data-st="live"] .dot {
+  background: var(--vel);
+}
+.kit-xr-spec[data-st="waiting"] .dot,
+.kit-xr-spec[data-st="connecting"] .dot,
+.kit-xr-spec[data-st="allow"] .dot {
+  animation: kit-spec-pulse 1.2s ease-in-out infinite;
+}
+@keyframes kit-spec-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+.kit-xr-spec .st {
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kit-xr-spec .btn {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   *,

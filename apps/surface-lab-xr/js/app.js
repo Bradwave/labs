@@ -1135,6 +1135,57 @@ export function startApp(kit) {
       if (pinned && !surfaces.find((q) => q.id === pinned.sid)) pinned = null;
       showProbe(pinVis, pinned);
     },
+    sync: {
+      sig: () => [planeOn, clipOn, clipSide, snapOn, surfaces.indexOf(selected),
+        planeG.position.toArray().map((v) => Math.round(v * 500)).join(","),
+        [planeG.quaternion.x, planeG.quaternion.y, planeG.quaternion.z, planeG.quaternion.w].map((v) => Math.round(v * 500)).join(","),
+        surfaces.map((q) => [q.kind, q.presetId, q.eq, q.fx, q.fy, q.fz, q.N, q.visible, q.pal,
+          q.group.position.toArray().map((v) => Math.round(v * 500)).join(","),
+          Math.round(q.group.scale.x * 500),
+          [q.group.quaternion.x, q.group.quaternion.y, q.group.quaternion.z, q.group.quaternion.w].map((v) => Math.round(v * 500)).join(","),
+          JSON.stringify(parVals(q))].join(":")).join(";")].join("|"),
+      get: (() => {
+        let lastSentKey = "";
+        return (isKeyframe) => {
+          const sKey = surfaces.map((q) => [q.kind, q.presetId, q.eq, q.fx, q.fy, q.fz, q.u0, q.u1, q.v0, q.v1, q.N, q.R, q.bounds.join(","), q.pal, JSON.stringify(parVals(q))].join(":")).join(";");
+          const needScene = isKeyframe || sKey !== lastSentKey;
+          lastSentKey = sKey;
+          const out = {
+            sKey,
+            planeOn, clipOn, clipSide, snapOn, sel: Math.max(0, surfaces.indexOf(selected)),
+            plane: { p: planeG.position.toArray(), q: [planeG.quaternion.x, planeG.quaternion.y, planeG.quaternion.z, planeG.quaternion.w] },
+            poses: surfaces.map((q) => Object.assign({ vis: q.visible }, poseOf(q.group))),
+          };
+          if (needScene) out.scene = snapScene("");
+          return out;
+        };
+      })(),
+      apply: (st) => {
+        const curKey = surfaces.map((q) => [q.kind, q.presetId, q.eq, q.fx, q.fy, q.fz, q.u0, q.u1, q.v0, q.v1, q.N, q.R, q.bounds.join(","), q.pal, JSON.stringify(parVals(q))].join(":")).join(";");
+        if (st.sKey !== curKey && st.scene) {
+          applyScene(st.scene);
+          return;
+        }
+        // Fast path: only poses and toggles changed (zero mesh rebuilds while grabbing in XR)
+        if (st.plane) {
+          planeG.position.fromArray(st.plane.p);
+          planeG.quaternion.set(st.plane.q[0], st.plane.q[1], st.plane.q[2], st.plane.q[3]);
+          planeG.updateMatrix();
+        }
+        if (Array.isArray(st.poses) && st.poses.length === surfaces.length) {
+          for (let i = 0; i < surfaces.length; i++) {
+            applyPose(surfaces[i].group, st.poses[i]);
+            surfaces[i].visible = st.poses[i].vis !== false;
+            surfaces[i].group.visible = surfaces[i].visible;
+          }
+        }
+        clipOn = !!st.clipOn; clipSide = st.clipSide || 1; snapOn = !!st.snapOn;
+        applyClipFlag(); setPlaneOn(!!st.planeOn);
+        if (Number.isInteger(st.sel) && surfaces[st.sel] && surfaces[st.sel] !== selected) select(surfaces[st.sel]);
+        dirty = true;
+      },
+      placeCamera: () => desktopCamera(),
+    },
   });
 
   // ---------- palette e tema ----------
@@ -1146,6 +1197,7 @@ export function startApp(kit) {
     buildFloor(); buildAxes(); buildUV();
     winPal.C = C; winPal.name = name; win.paint();
     refreshPanels(true);
+    if (xr) xr.repaintSpectator();
   }
   onTheme((dark) => { if (!ui.xr) applyPalette(dark ? "dark" : "light"); });
 
@@ -1274,7 +1326,7 @@ export function startApp(kit) {
     const presenting = renderer.xr.isPresenting;
     scene.updateMatrixWorld(true);
     if (presenting) safe("input", () => xr.input(now, dt));
-    else desktopCamera();
+    else if (!xr.spectatingPov) desktopCamera();
     // una posa cambiata (mani o campi) → si ricalcolano le sezioni
     planeG.updateMatrix(); if (!planeG.matrix.equals(recompute.lp)) { recompute.lp.copy(planeG.matrix); dirty = true; }
     surfaces.forEach((s) => { s.group.updateMatrix(); if (!s.group.matrix.equals(s.lastM)) { s.lastM.copy(s.group.matrix); dirty = true; } });
@@ -1284,6 +1336,7 @@ export function startApp(kit) {
     if (presenting) safe("window", () => win.frame(now, frameN));
     if (!(presenting && objGrab.target)) pumpThumbs(now, presenting ? 250 : 40); // niente anteprime durante una presa nel visore
     if (!presenting && now - lastSync > 200) { lastSync = now; syncTransform(); syncPlaneControls(); }
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

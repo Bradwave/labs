@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.6.5";
+export const KIT_VERSION = "0.7.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -36,6 +36,10 @@ const KIT_STRINGS = {
     "kit.xr.labsXR": "Laboratori XR", "kit.xr.allLabs": "Tutti i lab", "kit.xr.here": "sei qui", "kit.xr.ar": "Entra in AR", "kit.xr.vr": "Entra in VR",
     "kit.xr.leave": "Esci da XR", "kit.xr.headset": "Apri nel visore", "kit.xr.fail": "Non è stato possibile avviare la sessione: {msg}",
     "kit.xr.resume": "Continua nel visore", "kit.xr.stay": "Resta sulla pagina",
+    "kit.xr.follow": "Segui visore", "kit.xr.unfollow": "Scollega", "kit.xr.pov": "1ª persona", "kit.xr.third": "3ª persona",
+    "kit.xr.connecting": "Connessione USB…", "kit.xr.allow": "Conferma «Consenti debug USB» nel visore",
+    "kit.xr.waiting": "In attesa del visore in AR/VR…", "kit.xr.live": "In diretta dal visore",
+    "kit.xr.usbFail": "Connessione USB non riuscita: {msg}", "kit.xr.usbBusy": "Porta USB occupata: chiudi Meta Quest Developer Hub o adb",
     "kit.qr": "Mostra il QR",
     "kit.qrNote": "Inquadra il codice per aprire questa pagina così com'è adesso.",
     "kit.qrFail": "Non riesco a creare il QR di questo link",
@@ -69,6 +73,10 @@ const KIT_STRINGS = {
     "kit.xr.labsXR": "XR labs", "kit.xr.allLabs": "All labs", "kit.xr.here": "you are here", "kit.xr.ar": "Enter AR", "kit.xr.vr": "Enter VR",
     "kit.xr.leave": "Exit XR", "kit.xr.headset": "Open on a headset", "kit.xr.fail": "Could not start the session: {msg}",
     "kit.xr.resume": "Continue in the headset", "kit.xr.stay": "Stay on the page",
+    "kit.xr.follow": "Follow headset", "kit.xr.unfollow": "Disconnect", "kit.xr.pov": "1st person", "kit.xr.third": "3rd person",
+    "kit.xr.connecting": "Connecting USB…", "kit.xr.allow": "Accept “Allow USB debugging” in the headset",
+    "kit.xr.waiting": "Waiting for headset in AR/VR…", "kit.xr.live": "Live from headset",
+    "kit.xr.usbFail": "USB connection failed: {msg}", "kit.xr.usbBusy": "USB busy: close Meta Quest Developer Hub or adb",
     "kit.qr": "Show QR code",
     "kit.qrNote": "Scan the code to open this page as it is now.",
     "kit.qrFail": "Cannot make a QR code of this link",
@@ -77,6 +85,7 @@ const KIT_STRINGS = {
 
 // ---------- icons (inline SVG, 24 × 24 grid) ----------
 const ICONS = {
+  usb: '<path d="M12 20V5M9 8l3-3 3 3"/><path d="M12 16l-5-3v-2M12 14l5-2.5V9"/><rect class="f" x="5.5" y="9" width="3" height="3"/><circle class="f" cx="17" cy="8" r="1.8"/><circle class="f" cx="12" cy="20" r="2"/>',
   qr: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect class="f" x="5.5" y="5.5" width="2" height="2"/><rect class="f" x="16.5" y="5.5" width="2" height="2"/><rect class="f" x="5.5" y="16.5" width="2" height="2"/><path d="M14 14h3v3M21 14v7h-4M14 18v3"/>',
   home: '<path d="M3 11.5L12 3.5l9 8"/><path d="M5.5 9.5V20.5h13V9.5"/><rect class="f" x="10" y="14" width="4" height="6.5"/>',
   info: '<rect x="3" y="3" width="18" height="18"/><path d="M12 10.5v7"/><rect class="f" x="10.75" y="6" width="2.5" height="2.5"/>',

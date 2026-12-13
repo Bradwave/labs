@@ -683,6 +683,24 @@ export function startApp(kit) {
     move: (s) => { if (s.eng === "handle") setKSnap(kOfY(localOf(s.pos).y - s.off), s); },
     near: (p) => nearest(p),
     after: (near) => { handle.scale.setScalar(near.handle ? 1.3 : 1); baseBox.scale.setScalar(near.base ? 1.3 : 1); },
+    sync: {
+      sig: () => [S.preset, S.a, S.b, S.k0, S.k1, S.W, S.k.toFixed(3), S.p, S.playing, S.focus, S.layers, S.disc].join("|"),
+      get: () => ({ preset: S.preset, a: S.a, b: S.b, k0: S.k0, k1: S.k1, W: S.W, k: S.k, p: S.p, playing: S.playing, focus: S.focus, layers: S.layers, disc: S.disc }),
+      apply: (st) => {
+        const struct = st.a !== S.a || st.b !== S.b || st.k0 !== S.k0 || st.k1 !== S.k1 || st.W !== S.W || st.preset !== S.preset;
+        S.playing = !!st.playing;
+        if (st.focus !== undefined) S.focus = st.focus;
+        if (st.layers !== undefined) S.layers = st.layers;
+        if (st.disc !== undefined) S.disc = !!st.disc;
+        if (struct) {
+          applyState(st);
+        } else {
+          if (Number.isFinite(st.k)) setK(st.k, true);
+          applyVisibility(); syncDom();
+        }
+      },
+      placeCamera: () => camPlace(),
+    },
   });
   const SRC = xr.SRC, menu = xr.menu, hands = xr.hands, ctrls = xr.ctrls, grips = xr.grips;
   function monLines() { return SRC.map((s) => `${s.handed || s.i}: ${s.kind ? s.raw || s.kind : "—"} ${s.eng || ""}`); }
@@ -702,6 +720,7 @@ export function startApp(kit) {
     composite(plateData, slice && slice.mA, slice && slice.mB, MR, false, 1.6); plateTex.needsUpdate = true;
     applyVisibility();
     winPal.C = C; winPal.name = name; win.paint();
+    if (xr) xr.repaintSpectator();
   }
 
   // ---------- schermo: camera orbitale, trascinamento della maniglia, tastiera ----------
@@ -857,8 +876,9 @@ export function startApp(kit) {
     const now = performance.now(), dt = Math.min(0.1, (now - tPrev) / 1000); tPrev = now; frameN++;
     const presenting = renderer.xr.isPresenting;
     if (presenting) { scene.updateMatrixWorld(true); safe("input", () => xrInput(now, dt)); }
-    if (S.playing) { setK(S.k + ((S.k1 - S.k0) / 8) * dt, true); if (S.k >= S.k1) setPlaying(false); }
+    if (S.playing && !xr.spectating) { setK(S.k + ((S.k1 - S.k0) / 8) * dt, true); if (S.k >= S.k1) setPlaying(false); }
     if (presenting) safe("panel", () => win.frame(now, frameN));
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

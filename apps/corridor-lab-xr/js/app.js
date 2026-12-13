@@ -1341,6 +1341,22 @@ export function startApp(kit) {
       holeDotGroup.scale.setScalar(near.hole ? 1.25 : 1);
       baseBox.scale.setScalar(near.base ? 1.2 : 1);
     },
+    sync: {
+      sig: () => [S.preset, S.x0.toFixed(3), S.L.toFixed(3), S.eps.toFixed(3), S.delta.toFixed(3), S.holeVal.toFixed(3), S.zoom.toFixed(2), S.reveal, S.showWedge, S.showHole, S.playing].join("|"),
+      get: () => ({ preset: S.preset, x0: S.x0, L: S.L, eps: S.eps, delta: S.delta, holeVal: S.holeVal, zoom: S.zoom, reveal: S.reveal, showWedge: S.showWedge, showHole: S.showHole, playing: S.playing }),
+      apply: (st) => {
+        if (st.preset && st.preset !== S.preset && PRESETS.some((p) => p.id === st.preset)) loadPreset(st.preset, true);
+        if (Number.isFinite(st.x0)) S.x0 = st.x0;
+        if (Number.isFinite(st.L)) S.L = st.L;
+        if (Number.isFinite(st.eps)) S.eps = st.eps;
+        if (Number.isFinite(st.delta)) S.delta = st.delta;
+        if (Number.isFinite(st.holeVal)) S.holeVal = st.holeVal;
+        if (Number.isFinite(st.zoom)) S.zoom = st.zoom;
+        S.reveal = st.reveal !== false; S.showWedge = st.showWedge !== false; S.showHole = st.showHole !== false; S.playing = !!st.playing;
+        updateScene(false);
+      },
+      placeCamera: () => camPlace(),
+    },
   });
 
   // ---------- palette ----------
@@ -1356,6 +1372,7 @@ export function startApp(kit) {
     winPal.name = name;
     win.paint();
     updateScene(false);
+    if (xr) xr.repaintSpectator();
   }
   onTheme((dark) => {
     if (!ui.xr) applyPalette(dark ? "dark" : "light");
@@ -1662,7 +1679,7 @@ export function startApp(kit) {
     }
 
     // duello automatico: Mr. ε stringe lentamente la fascia verso 0
-    if (S.playing) {
+    if (S.playing && !xr.spectating) {
       const next = S.eps - dt * 0.14;
       if (next <= EPS_MIN) {
         S.eps = EPS_MIN;
@@ -1681,6 +1698,7 @@ export function startApp(kit) {
     }
 
     if (presenting) safe("window", () => win.frame(now, frameN));
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

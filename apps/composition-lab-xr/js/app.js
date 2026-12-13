@@ -561,6 +561,25 @@ export function startApp(kit) {
       stringLine.visible = SRC.some((s) => s.eng === "x0" || s.eng === "x1"); // il filo tratteggiato tra mano e sfera
       ch0.handle.scale.setScalar(near.x0 ? 0.4 : 0.3); ch1.handle.scale.setScalar(near.x1 ? 0.4 : 0.3); baseBox.scale.setScalar(near.base ? 1.15 : 0.9);
     },
+    sync: {
+      sig: () => [S.preset, S.fsrc, S.gsrc, S.x0.toFixed(3), S.x1.toFixed(3), S.level, S.mode, S.order, S.playing, S.traceFG, S.space, S.ball].join("|"),
+      get: () => ({ preset: S.preset, fsrc: S.fsrc, gsrc: S.gsrc, x0: S.x0, x1: S.x1, level: S.level, mode: S.mode, order: S.order, playing: S.playing, traceFG: S.traceFG, space: S.space, ball: S.ball }),
+      apply: (st) => {
+        const fnChanged = st.fsrc !== S.fsrc || st.gsrc !== S.gsrc;
+        if (fnChanged) {
+          const rf = Expr.tryFn(st.fsrc, "x"), rg = Expr.tryFn(st.gsrc, "y");
+          if (rf.ok && rg.ok) { f = rf.fn; g = rg.fn; S.fsrc = st.fsrc; S.gsrc = st.gsrc; $("fx").value = S.fsrc; $("gy").value = S.gsrc; showErr("f", null); showErr("g", null); }
+        }
+        if (st.preset !== undefined) S.preset = st.preset;
+        if (Number.isFinite(st.level)) S.level = st.level;
+        if (st.mode) S.mode = st.mode;
+        S.order = !!st.order; S.playing = !!st.playing; S.traceFG = !!st.traceFG; S.space = !!st.space; S.ball = !!st.ball;
+        if (Number.isFinite(st.x0)) { S.x0 = st.x0; markTrail("x0", S.x0); }
+        if (Number.isFinite(st.x1)) { S.x1 = st.x1; if (S.order) markTrail("x1", S.x1); }
+        if (fnChanged) refresh(); else update();
+      },
+      placeCamera: () => camPlace(),
+    },
   });
   const SRC = xr.SRC, menu = xr.menu, hands = xr.hands, ctrls = xr.ctrls, grips = xr.grips;
   function monLines() { return SRC.map((s) => `${s.handed || s.i}: ${s.kind ? s.raw || s.kind : "—"} ${s.eng || ""}`); }
@@ -577,6 +596,7 @@ export function startApp(kit) {
     floorGrid.visible = vr;
     labels.forEach((l) => l.redraw()); update();
     winPal.C = C; winPal.name = name; win.paint();
+    if (xr) xr.repaintSpectator();
   }
 
   // ---------- schermo: camera orbitale, trascinamento della sfera, tastiera ----------
@@ -694,13 +714,14 @@ export function startApp(kit) {
     const now = performance.now(), dt = Math.min(0.1, (now - tPrev) / 1000); tPrev = now; frameN++;
     const presenting = renderer.xr.isPresenting;
     if (presenting) { scene.updateMatrixWorld(true); safe("input", () => xrInput(now, dt)); }
-    if (S.playing) {
+    if (S.playing && !xr.spectating) {
       let x = S.x0 + dir * dt * 1.6;
       if (x >= R) { x = R; dir = -1; } if (x <= -R) { x = -R; dir = 1; }
       S.x0 = x; markTrail("x0", x); update();
     }
     if (presenting) safe("panel", () => win.frame(now, frameN));
     animateBall(now);
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

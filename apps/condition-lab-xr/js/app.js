@@ -1010,6 +1010,27 @@ export function startApp(kit) {
       hSquash.scale.setScalar(near.zSquash ? 1.28 : 1);
       baseBox.scale.setScalar(near.base ? 1.25 : 1);
     },
+    sync: {
+      sig: () => [S.preset, S.condMode, S.morphT.toFixed(3), S.zSquash.toFixed(3), S.playing, S.showParticles, S.showLabels, S.showGhost, S.predict, S.revealed, JSON.stringify(S.params)].join("|"),
+      get: () => ({
+        preset: S.preset, params: Object.assign({}, S.params), condMode: S.condMode, morphT: S.morphT, targetMorph: S.targetMorph,
+        zSquash: S.zSquash, playing: S.playing, showParticles: S.showParticles, showLabels: S.showLabels, showGhost: S.showGhost, predict: S.predict, revealed: S.revealed,
+      }),
+      apply: (st) => {
+        const pDiff = st.params && JSON.stringify(st.params) !== JSON.stringify(S.params);
+        if (st.preset && st.preset !== S.preset) S.preset = st.preset;
+        if (pDiff) S.params = Object.assign({}, st.params);
+        if (st.condMode) S.condMode = st.condMode;
+        if (Number.isFinite(st.morphT)) S.morphT = st.morphT;
+        if (Number.isFinite(st.targetMorph)) S.targetMorph = st.targetMorph;
+        if (Number.isFinite(st.zSquash)) S.zSquash = st.zSquash;
+        S.playing = !!st.playing; S.showParticles = st.showParticles !== false; S.showLabels = st.showLabels !== false;
+        S.showGhost = st.showGhost !== false; S.predict = !!st.predict; S.revealed = !!st.revealed;
+        if (pDiff) rebuildModel(true);
+        else { updateScene(); syncDom(); }
+      },
+      placeCamera: () => camPlace(),
+    },
   });
 
   // ---------- palette ----------
@@ -1024,6 +1045,7 @@ export function startApp(kit) {
     winPal.name = name;
     win.paint();
     draw2DCanvases();
+    if (xr) xr.repaintSpectator();
   }
   onTheme((dark) => {
     if (!ui.xr) applyPalette(dark ? "dark" : "light");
@@ -1379,7 +1401,7 @@ export function startApp(kit) {
     }
 
     let dirty = false;
-    if (S.playing) {
+    if (S.playing && !xr.spectating) {
       if (S.playKind === "squash" && model.mode === "3d") {
         S.zSquash += S.playPhase * dt * 0.48;
         if (S.zSquash >= 1) {
@@ -1405,7 +1427,7 @@ export function startApp(kit) {
         }
         dirty = true;
       }
-    } else if (Math.abs(S.morphT - S.targetMorph) > 1e-3) {
+    } else if (!xr.spectating && Math.abs(S.morphT - S.targetMorph) > 1e-3) {
       const step = reduceMotion ? 1 : Math.min(1, dt * 3.4);
       S.morphT = lerp(S.morphT, S.targetMorph, step);
       if (Math.abs(S.morphT - S.targetMorph) <= 2e-3) {
@@ -1423,6 +1445,7 @@ export function startApp(kit) {
       if (!presenting && frameN % 2 === 0) syncDom();
     }
     if (presenting) safe("window", () => win.frame(now, frameN));
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 

@@ -80,6 +80,7 @@ export function startApp(kit) {
     panels.forEach((p) => (p.sig = ""));
     winPal.C = Object.assign({}, C, { card: C.surface }); winPal.name = name; win.invalidate();
     drawOptCanvas();
+    if (xr) xr.repaintSpectator();
   }
 
   const floor = new THREE.GridHelper(10, 20, 0x888888, 0x888888);
@@ -817,6 +818,40 @@ export function startApp(kit) {
       zoneP.mesh.visible = false; miniPivot.visible = false; SRC.forEach((s) => (s.down = s.prevDown = false));
       applyPalette(isDark() ? "dark" : "light"); placeCamera(); resize();
     },
+    sync: {
+      sig: () => [trackIdx, run.state, run.next, run.passed.join(""), run.ball.p.map((v) => Math.round(v * 200)).join(","),
+        band ? band.anchor.map((v) => Math.round(v * 200)).join(",") : "",
+        userZones.map((z) => [z.min, z.max, z.F].flat().map((v) => Math.round(v * 100)).join(",")).join(";"),
+        opt.each, opt.split, opt.strobe, opt.slow, opt.g, opt.mass, opt.vec.v, opt.vec.a, opt.vec.F].join("|"),
+      get: () => ({
+        trackIdx,
+        ball: { p: run.ball.p.slice(), v: run.ball.v.slice(), m: run.ball.m },
+        run: { state: run.state, next: run.next, passed: run.passed.slice(), time: run.time },
+        zones: userZones.map((z) => ({ id: z.id, min: z.min.slice(), max: z.max.slice(), F: z.F.slice(), locked: !!z.locked })),
+        band: band ? { anchor: band.anchor.slice(), rest: band.rest, k: band.k } : null,
+        opt: { vec: Object.assign({}, opt.vec), each: opt.each, split: opt.split, strobe: opt.strobe, slow: opt.slow, g: opt.g, mass: opt.mass },
+      }),
+      apply: (st) => {
+        if (Number.isInteger(st.trackIdx) && st.trackIdx !== trackIdx) loadTrack(st.trackIdx);
+        if (st.opt) {
+          if (st.opt.vec) Object.assign(opt.vec, st.opt.vec);
+          for (const k of ["each", "split", "strobe", "slow", "g", "mass"]) if (st.opt[k] !== undefined) opt[k] = st.opt[k];
+        }
+        if (Array.isArray(st.zones)) {
+          const zKey = (a) => JSON.stringify(a.map((z) => [z.min, z.max, z.F]));
+          if (zKey(st.zones) !== zKey(userZones)) {
+            userZones.length = 0;
+            for (const z of st.zones) userZones.push({ id: z.id, min: z.min.slice(), max: z.max.slice(), F: z.F.slice(), locked: !!z.locked });
+            syncZoneViews();
+          }
+        }
+        if (st.ball) { run.ball.p = st.ball.p.slice(); run.ball.v = st.ball.v.slice(); if (Number.isFinite(st.ball.m)) run.ball.m = st.ball.m; }
+        if (st.run) { run.state = st.run.state; run.next = st.run.next; run.passed = st.run.passed.slice(); run.time = st.run.time; }
+        band = st.band ? { anchor: st.band.anchor.slice(), rest: st.band.rest, k: st.band.k, src: null } : null;
+        updateScene();
+      },
+      placeCamera: () => placeCamera(),
+    },
   });
   const menu = xr.menu;
   const head = () => xr.head();
@@ -1216,7 +1251,7 @@ export function startApp(kit) {
       for (const v of zoneViews.values()) v.update(null);
       if (spaceDown && band && band.src === desk) { const p = bandToPointer(); if (p) band.anchor = p; }
     }
-    safe("physics", () => physics(dt));
+    if (!xr.spectating) safe("physics", () => physics(dt));
     safe("scene", updateScene);
     animShock(now);
     safe("hud", () => {
@@ -1232,6 +1267,7 @@ export function startApp(kit) {
       if (monP && frameN % 6 === 0) monP.render(monitorLayout(), String(frameN));
     });
     if (!presenting && frameN % 15 === 0) { $("delZoneBtn").hidden = !selZone || selZone.locked; syncHint(); }
+    safe("sync", () => xr.frameSync(now, dt, frameN));
     renderer.render(scene, camera);
   });
 
