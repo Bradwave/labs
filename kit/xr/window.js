@@ -258,15 +258,27 @@ export class XRWindow {
     });
     let bx = x + word.length * (s - 4) + 10;
     c.font = pfont(Math.round(s * 0.42));
-    for (const tag of this.o.tags || ["lab", "xr"]) {
-      const tw = c.measureText(tag).width + 16,
-        th = Math.round(s * 0.6);
-      c.fillStyle = C.ink;
-      c.fillRect(bx, y + s - th, tw, th);
-      c.fillStyle = C.card;
-      c.fillText(tag, bx + tw / 2, y + s - th / 2 + 1);
-      bx += tw + 8;
-    }
+    // one badge, as on the page: the first tag on ink, the next ones ("xr") in accent cells inside the ink frame,
+    // with the badge's accent shadow
+    const tags = this.o.tags || ["lab", "xr"],
+      th = Math.round(s * 0.6),
+      ty = y + s - th,
+      ws = tags.map((tag) => c.measureText(tag).width + 16),
+      bw = ws.reduce((a, b) => a + b, 0);
+    c.fillStyle = C.accent;
+    c.fillRect(bx + 4, ty + 4, bw, th);
+    c.fillStyle = C.ink;
+    c.fillRect(bx, ty, bw, th);
+    tags.forEach((tag, i) => {
+      const tw = ws[i];
+      if (i) {
+        c.fillStyle = C.accent;
+        c.fillRect(bx, ty + 4, tw - 4, th - 8);
+      }
+      c.fillStyle = i ? C.onaccent : C.card;
+      c.fillText(tag, bx + tw / 2 - (i ? 2 : 0), ty + th / 2 + 1);
+      bx += tw;
+    });
   }
 
   // a button: o = { label, ic (a kit icon), on (ink), focal (accent with a shadow), off (dimmed), tri (◀ −1, ▶ 1),

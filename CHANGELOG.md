@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.4 · 2026-12-13
+
+- XR badge (`kit/kit.css`, every XR lab's `index.html`, `template/xr`): the XR mark is no longer a second, larger ink tag beside the lab badge but an accent cell joined to it, inside its frame: `<b class="lab">lab<i class="xr">xr</i></b>`. The window in the headset draws the same single badge (`kit/xr/window.js`). The old `<span class="xr">XR</span>` still renders as before until 1.0. DESIGN.md §2 (Wordmark).
+- XR labs' stage ends level with the panel: the empty error note at the end of the stage column (`#xrnote`) took 24 px under the last card; `.stage > .note:empty` now takes no room (it shows again as soon as it has text).
+
 ## 0.9.3 · 2026-12-13
 
 - Loading tiles (`kit/kit.css`, `kit/kit.js`): a lab that takes a moment to load (the XR labs and their 1 MB of three.js on a slow connection) no longer sits on bare paper with no sign of life. 0.35 s after the paper appears, three blank tiles of the wordmark (accent, second tile, ink) come up in the middle and hop one after the other; when the lab is ready they fade from wherever they are (mid-hop, or still coming up) during the 0.16 s on the bare paper, and the entrance follows unchanged. CSS only, on pseudo-elements of `html` and `body`, so they show with the paper before any script arrives and keep hopping (compositor-only) while scripts are parsed; no lab needs a change. Labs ready within 0.35 s, almost all of them on a normal connection, never show them.

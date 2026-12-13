@@ -340,7 +340,17 @@ html {
 .word .lab + .lab {
   margin-left: 4px;
 }
-.word .xr {
+/* XR labs: an accent cell joined to the lab badge, inside its frame: <b class="lab">lab<i class="xr">xr</i></b> */
+.word .lab .xr {
+  display: inline-block;
+  margin: -2px -5px -3px 5px;
+  padding: 2px 5px 3px;
+  font-style: normal;
+  background: var(--accent);
+  color: var(--onaccent);
+}
+/* the old separate tag (<span class="xr">XR</span> after the badge), kept until 1.0 for labs not yet updated */
+.word > span.xr {
   width: auto;
   padding: 0 0.25em;
   margin-left: 6px;
@@ -1234,6 +1244,11 @@ h3.grp {
   font-size: 11.5px;
   color: var(--muted);
   margin: 6px 0;
+}
+/* a note that closes the stage column (the XR labs' #xrnote, filled only when XR fails) takes no room while it is
+   empty, so the stage ends level with the panel */
+.stage > .note:empty {
+  display: none;
 }
 
 /* ---------- canvas helpers ---------- */
@@ -2223,7 +2238,7 @@ html.kit-comp-instant .kit-comp-stage {
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-const KIT_VERSION = "0.9.3";
+const KIT_VERSION = "0.9.4";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
