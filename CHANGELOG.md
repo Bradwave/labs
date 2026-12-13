@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.6 · 2026-12-13
+
+- Stickers pop in whenever they appear, the first time included (`kit/kit.css`, `kit/kit.js`). A sticker that had no box the frame before skipped its entrance and was just there: the first toast of a page (made and shown in the same frame: Pendulum's "Released at rest" at start-up), a canvas hint getting its text back (hidden while `:empty`: Pendulum's view switch, Collision, Impulse) and the preset stamp (no entrance at all). One `@starting-style` block at the end of `kit.css` now gives each its from-state, and their own transitions carry them in (toast and hint with the overshoot curve, the stamp slammed down from 1.8×); the hint still falls away on `.away`. The toast is also drawn once hidden before its first show, for browsers without `@starting-style`.
+- DESIGN.md §6 (Feel: Stickers).
+
 ## 0.9.5 · 2026-12-13
 
 - Loading tiles (`kit/kit.css`): they waited for the lab's scripts instead of showing while those ran. Their fade-in and their 8 s fallback fade-out were two animations on opacity, which Chrome cannot run on the compositor, so the tiles were left to the main thread: on a cached lab whose scripts keep it busy (Orbit Lab XR on a phone-class CPU: no frame at all for 1 s after the paper), they came up only when the lab was already ready, for an instant. Both fades are now one animation (`kit-load-life`, 8.2 s), so the tiles come up 0.35 s after the paper and hop through the whole start-up (checked frame by frame in headless Chrome with the CPU slowed 6×).

@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.9.5";
+export const KIT_VERSION = "0.9.6";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -523,6 +523,8 @@ export function toast(msg, ms = 2400, kind = "info") {
     toastEl.setAttribute("role", "status");
     toastEl.setAttribute("aria-live", "polite");
     document.body.append(toastEl);
+    // drawn once hidden before .show, so the first toast pops in too where @starting-style (kit.css) is missing
+    void toastEl.offsetWidth;
   }
   if (title) {
     const tt = document.createElement("b"),
