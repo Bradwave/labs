@@ -1,0 +1,149 @@
+/* Corridor Lab XR · app.css (XR)
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #2CA58D;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #F2FBF9;
+  --ink: #052620;
+  --muted: color-mix(in srgb, #052620 65%, #F2FBF9);
+  --accent: #C43B1B;
+  --onaccent: #FFFFFF;
+  --tile2: #FFD23F;
+  --gridline: color-mix(in srgb, #052620 16%, transparent);
+  --ok: #0F9A63;
+  --fail: #C43B1B;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B4D40;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #0E2E28;
+    --ink: #E6FAF6;
+    --muted: color-mix(in srgb, #E6FAF6 65%, #0E2E28);
+    --accent: #FF886B;
+    --onaccent: #071E1A;
+    --tile2: #E9B92A;
+    --gridline: color-mix(in srgb, #E6FAF6 14%, transparent);
+    --ok: #3DDC97;
+    --fail: #FF7C60;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B4D40;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #0E2E28;
+  --ink: #E6FAF6;
+  --muted: color-mix(in srgb, #E6FAF6 65%, #0E2E28);
+  --accent: #FF886B;
+  --onaccent: #071E1A;
+  --tile2: #E9B92A;
+  --gridline: color-mix(in srgb, #E6FAF6 14%, transparent);
+  --ok: #3DDC97;
+  --fail: #FF7C60;
+}
+
+/* ---------- app-specific styles below ---------- */
+[hidden] { display: none !important; }
+#cv { cursor: grab; touch-action: none; }
+#cv.held { cursor: grabbing; }
+
+.formula {
+  margin: 8px 0 4px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--ink);
+  background: color-mix(in srgb, var(--bg) 12%, var(--surface));
+  font-weight: 700;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.note.q { font-style: italic; color: var(--ink); margin: 4px 0 0; }
+
+.verdict-mini {
+  margin: 12px 0 10px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--ink);
+  font-weight: 700;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.verdict-mini.ok {
+  background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+  border-color: var(--ok);
+  color: var(--ink);
+}
+.verdict-mini.fail {
+  background: color-mix(in srgb, var(--fail) 18%, var(--surface));
+  border-color: var(--fail);
+  color: var(--ink);
+}
+
+#stratPlot {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 36vh;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.verdict {
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.verdict.ok {
+  background: color-mix(in srgb, var(--ok) 18%, var(--surface));
+  border-color: var(--ok);
+}
+.verdict.fail {
+  background: color-mix(in srgb, var(--fail) 18%, var(--surface));
+  border-color: var(--fail);
+}
+.verdict-title {
+  font-weight: 700;
+  font-size: 13.5px;
+  margin-bottom: 3px;
+}
+.verdict-sub {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.metric {
+  padding: 6px 8px;
+  border: 1.5px solid var(--ink);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.metric span {
+  display: block;
+  color: var(--muted);
+}
+.metric b {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.strat-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+
+.tg + .tg { margin-top: 6px; }
+h3.grp.grp-math { text-transform: none; }
+
+

@@ -1,0 +1,117 @@
+/* Condition Lab XR · app.css (XR)
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #FDF6C8;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FFFDF6;
+  --ink: #2B2205;
+  --muted: color-mix(in srgb, #2B2205 65%, #FFFDF6);
+  --accent: #0C638A;
+  --onaccent: #FFFFFF;
+  --tile2: #E86A33;
+  --gridline: color-mix(in srgb, #2B2205 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #5A4809;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #2B240A;
+    --ink: #FDF7DC;
+    --muted: color-mix(in srgb, #FDF7DC 65%, #2B240A);
+    --accent: #5EC4F0;
+    --onaccent: #171202;
+    --tile2: #FF8C5A;
+    --gridline: color-mix(in srgb, #FDF7DC 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #5A4809;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #2B240A;
+  --ink: #FDF7DC;
+  --muted: color-mix(in srgb, #FDF7DC 65%, #2B240A);
+  --accent: #5EC4F0;
+  --onaccent: #171202;
+  --tile2: #FF8C5A;
+  --gridline: color-mix(in srgb, #FDF7DC 14%, transparent);
+}
+
+/* ---------- app-specific styles below ---------- */
+[hidden] { display: none !important; }
+#cv { cursor: grab; touch-action: none; }
+#cv.held { cursor: grabbing; }
+.note.q { font-style: italic; color: var(--ink); margin-top: 8px; }
+.stratum-note { font-weight: 700; color: var(--accent); margin: 0 0 8px; }
+
+.cond-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.cond-row .btn { flex: 1 1 0; min-width: 52px; justify-content: center; padding: 0 8px; }
+.cond-row .btn.on { background: var(--ink); color: var(--surface); }
+
+.reveal-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; padding: 8px 10px; border: 1.5px dashed var(--ink); background: color-mix(in srgb, var(--tile2) 14%, var(--surface)); }
+.reveal-row .note { margin: 0; color: var(--ink); font-weight: 700; }
+
+.status-badge {
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--ink);
+}
+.status-badge.alert { background: var(--tile2); color: #171202; }
+.status-badge.good { background: var(--accent); color: var(--onaccent); }
+
+#eiko {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.35;
+  max-height: 220px;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.metric {
+  padding: 7px 9px;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+}
+.metric span { display: block; font-size: 11px; color: var(--muted); }
+.metric b { display: block; font-size: 16px; margin-top: 2px; color: var(--ink); }
+.metric.hi { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.metric.hi b { color: var(--accent); }
+.metric.wide { grid-column: 1 / -1; }
+
+#freqCv {
+  display: block;
+  width: 100%;
+  height: 146px;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  touch-action: pan-y;
+}
+.freq-summary {
+  margin: 8px 0 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.ptable { width: 100%; margin-top: 4px; }
+.sw-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid var(--ink);
+  margin-right: 6px;
+  vertical-align: -1px;
+}
+.tg + .tg { margin-top: 6px; }

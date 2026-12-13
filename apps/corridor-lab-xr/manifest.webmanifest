@@ -1,0 +1,37 @@
+{
+  "name": "Corridor Lab XR",
+  "short_name": "Corridor XR",
+  "description": "ε–δ limits as a challenge in augmented reality: tighten the δ corridor around x₀ to trap the graph inside the ε band and extrude the 3D strategy wedge.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#2CA58D",
+  "theme_color": "#2CA58D",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

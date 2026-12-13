@@ -48,5 +48,23 @@ export const XR_LABS = [
   "name": "Surface Lab XR",
   "bg": "#8FD3C0",
   "ink": "#0A2A26"
+ },
+ {
+  "slug": "condition-lab-xr",
+  "name": "Condition Lab XR",
+  "bg": "#FDF6C8",
+  "ink": "#2B2205"
+ },
+ {
+  "slug": "corridor-lab-xr",
+  "name": "Corridor Lab XR",
+  "bg": "#2CA58D",
+  "ink": "#052620"
+ },
+ {
+  "slug": "frame-lab-xr",
+  "name": "Frame Lab XR",
+  "bg": "#E0DDD8",
+  "ink": "#1E1B16"
  }
 ];

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Condition Lab XR">
+<title>Condition Lab XR</title>
+<style>
+.ab { transform-origin: 20px 90px; animation: stretchAB 3.8s ease-in-out infinite alternate; }
+.nab { transform-origin: 100px 90px; animation: stretchNAB 3.8s ease-in-out infinite alternate; }
+.tab { animation: slideTab 3.8s ease-in-out infinite alternate; }
+@keyframes stretchAB { 0%, 15% { transform: scale(1, 1); } 70%, 100% { transform: scale(1.38, 1.24); } }
+@keyframes stretchNAB { 0%, 15% { transform: scale(1, 1); } 70%, 100% { transform: scale(0.75, 1.42); } }
+@keyframes slideTab { 0%, 15% { transform: translateX(0px); } 70%, 100% { transform: translateX(12px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#FDF6C8" stroke="#2B2205" stroke-width="6"/>
+<rect x="20" y="18" width="80" height="72" fill="#FFFDF6" stroke="#2B2205" stroke-width="4"/>
+<rect x="20" y="18" width="32" height="16" fill="#78B8D6" stroke="#2B2205" stroke-width="3.5"/>
+<rect class="ab" x="20" y="34" width="32" height="56" fill="#0C638A" stroke="#2B2205" stroke-width="4"/>
+<rect class="nab" x="52" y="62" width="48" height="28" fill="#E86A33" stroke="#2B2205" stroke-width="4"/>
+<rect x="20" y="18" width="80" height="72" fill="none" stroke="#2B2205" stroke-width="4.5"/>
+<line x1="20" y1="102" x2="100" y2="102" stroke="#2B2205" stroke-width="3.5" stroke-linecap="round"/>
+<rect class="tab" x="45" y="95" width="14" height="14" fill="#0C638A" stroke="#2B2205" stroke-width="3.5"/>
+</svg>
