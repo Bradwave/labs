@@ -1,0 +1,37 @@
+{
+  "name": "Derivative Lab",
+  "short_name": "Derivative",
+  "description": "The derivative with your hands, in front of the webcam: close your fingers and the secant becomes the tangent, tilt your hand along a curve, move and watch position and velocity.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#CCF2F3",
+  "theme_color": "#CCF2F3",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

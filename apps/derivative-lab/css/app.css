@@ -1,0 +1,87 @@
+/* Derivative Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #CCF2F3;
+  --bgline: rgba(6, 42, 44, 0.13);
+  --surface: #F3FCFC;
+  --ink: #062A2C;
+  --muted: #3D6466;
+  --accent: #C2410C;
+  --onaccent: #FFFFFF;
+  --tile2: #FFD23F;
+  --gridline: color-mix(in srgb, #062A2C 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0A4C4E;
+    --bgline: rgba(185, 243, 245, 0.15);
+    --surface: #0E2B2B;
+    --ink: #E6FBFA;
+    --muted: #9FCAC7;
+    --accent: #FF8A5C;
+    --onaccent: #1A0A04;
+    --tile2: #E9B92A;
+    --gridline: color-mix(in srgb, #E6FBFA 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0A4C4E;
+  --bgline: rgba(185, 243, 245, 0.15);
+  --surface: #0E2B2B;
+  --ink: #E6FBFA;
+  --muted: #9FCAC7;
+  --accent: #FF8A5C;
+  --onaccent: #1A0A04;
+  --tile2: #E9B92A;
+  --gridline: color-mix(in srgb, #E6FBFA 14%, transparent);
+}
+
+/* ---------- app-specific styles ---------- */
+/* the quick chips under the stage line up with the toolbar */
+.quick {
+  display: flex;
+  gap: 8px;
+  padding: 8px var(--stage-pad, 10px);
+}
+/* the canvas takes the keyboard (arrows) when focused: the kit's focus outline, inside the card */
+#cv:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -4px;
+}
+.canvas-wrap .hint {
+  left: 50px;
+  bottom: 30px;
+}
+.readout span {
+  color: var(--muted);
+}
+.presets .btn .m {
+  font-weight: 700;
+  text-transform: none;
+}
+#status:empty {
+  display: none;
+}
+/* keyboard help only where there is a keyboard */
+@media (pointer: coarse) {
+  .kbd-only {
+    display: none;
+  }
+}
+/* the tilted t of the wordmark: a tangent that settles once on load */
+.word .tilt {
+  animation: tilt 1.4s 0.9s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes tilt {
+  0% {
+    transform: rotate(-24deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+@media (max-width: 540px), (max-height: 600px) and (orientation: landscape) {
+  .readout {
+    font-size: 10.5px;
+  }
+}

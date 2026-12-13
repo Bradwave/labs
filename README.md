@@ -64,6 +64,10 @@ By [matephis.com](https://matephis.com). Vibecoded with Claude, with <3.
 <td width="50%" valign="top"><a href="apps/corridor-lab-xr/"><img src="apps/corridor-lab-xr/docs/screenshot.png" alt="Corridor Lab XR" width="400"></a><br><b><a href="https://labs.matephis.com/corridor-lab-xr/">Corridor Lab XR</a></b> · <a href="apps/corridor-lab-xr/">code</a><br>ε–δ limits as a challenge in augmented reality: tighten the δ corridor around x₀ to trap the graph inside the ε band and extrude the 3D strategy wedge.<br><i>Limiti ε–δ come sfida in realtà aumentata: stringi il corridoio δ attorno a x₀ per intrappolare il grafico nella fascia ε ed estrudi il cuneo di strategia in 3D.</i><br><sub>mathematics · XR</sub></td>
 <td width="50%" valign="top"><a href="apps/frame-lab-xr/"><img src="apps/frame-lab-xr/docs/screenshot.png" alt="Frame Lab XR" width="400"></a><br><b><a href="https://labs.matephis.com/frame-lab-xr/">Frame Lab XR</a></b> · <a href="apps/frame-lab-xr/">code</a><br>Fixed object, moving frame in augmented reality: shift, rotate and shear the axes around curves, conics and 3×3 systems while invariants stay unchanged.<br><i>Oggetto fisso, riferimento mobile in realtà aumentata: sposta, ruota e deforma gli assi attorno a curve, coniche e sistemi 3×3 mentre gli invarianti restano fermi.</i><br><sub>mathematics · XR</sub></td>
 </tr>
+<tr>
+<td width="50%" valign="top"><a href="apps/derivative-lab/"><img src="apps/derivative-lab/docs/screenshot.png" alt="Derivative Lab" width="400"></a><br><b><a href="https://labs.matephis.com/derivative-lab/">Derivative Lab</a></b> · <a href="apps/derivative-lab/">code</a><br>The derivative with your hands, in front of the webcam: close your fingers and the secant becomes the tangent, tilt your hand along a curve, move and watch position and velocity.<br><i>La derivata con le mani, davanti alla webcam: chiudi le dita e la secante diventa tangente, inclina la mano lungo una curva, muoviti e guarda posizione e velocità.</i><br><sub>mathematics</sub></td>
+<td width="50%" valign="top"></td>
+</tr>
 </table>
 <!-- labs:end -->
 

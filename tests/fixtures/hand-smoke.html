@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- Labs · tests/fixtures/hand-smoke.html: opened by tools/hand-smoke.mjs in headless Chrome with a fake webcam.
+     Starts kit/hand's tracker and reports in window.SMOKE whether the model loaded and detection runs. -->
+<meta charset="utf-8">
+<title>hand smoke</title>
+<body>
+<script type="module">
+import { HandTracker } from "../../kit/hand/tracker.js";
+const q = new URLSearchParams(location.search);
+const R = (window.SMOKE = { states: [], done: false });
+const tr = new HandTracker({ numHands: +(q.get("hands") || 1), worker: q.get("worker") !== "0", onStatus: (s) => R.states.push(s.state + (s.state === "loading" ? "" : "")) });
+// where the video is: not in the page (default), in the page but hidden, or shown
+if (q.get("dom")) { document.body.append(tr.video); tr.video.hidden = q.get("dom") === "hidden"; }
+let vfc = 0;
+const count = () => { vfc++; tr.video.requestVideoFrameCallback?.(count); };
+const t0 = performance.now();
+try {
+  await tr.start();
+  R.loadMs = Math.round(performance.now() - t0);
+  R.delegate = tr.usedDelegate;
+  tr.video.requestVideoFrameCallback?.(count);
+  let frames = 0, maxHands = 0, longest = 0, last = performance.now();
+  await new Promise((res) => {
+    const tick = (now) => {
+      longest = Math.max(longest, now - last);
+      last = now;
+      tr.update(now);
+      maxHands = Math.max(maxHands, tr.hands.length);
+      if (tr.fps > 0 && !R.firstMs) R.firstMs = Math.round(now - t0 - R.loadMs);
+      if (++frames < 60 || now - t0 - R.loadMs < 4000) requestAnimationFrame(tick);
+      else res();
+    };
+    requestAnimationFrame(tick);
+  });
+  Object.assign(R, { frames, fps: Math.round(tr.fps), ms: Math.round(tr.ms), maxHands, vfc, longestFrameMs: Math.round(longest), video: `${tr.video.videoWidth}x${tr.video.videoHeight}` });
+  if (performance.memory) R.heapMB = Math.round(performance.memory.usedJSHeapSize / 1e6);
+  tr.stop();
+  R.after = tr.state;
+} catch (e) {
+  R.error = `${e.code || ""} ${e.message} ${e.cause?.message || ""}`;
+}
+R.done = true;
+</script>

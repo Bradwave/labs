@@ -66,8 +66,15 @@ const KIT_XR = [
     .sort()
     .map((f) => "xr/" + f),
 ];
+// labs with hand tracking ("hands": true) also load kit/hand/*.js; its vendor/ folder (MediaPipe, ~17 MB) is never
+// precached: it loads only when the webcam starts, and the service worker keeps it then for offline use
+const KIT_HAND = readdirSync(join(KIT_DIR, "hand"))
+  .filter((f) => f.endsWith(".js"))
+  .sort()
+  .map((f) => "hand/" + f);
 const KIT_LEGACY = ["legacy-fonts.css", "legacy-icons.js"];
-const KIT_ALL = [...new Set([...KIT_CORE, ...KIT_XR, ...KIT_LEGACY])].filter((f) => existsSync(join(KIT_DIR, f))).sort();
+const kitFor = (app) => [...KIT_CORE, ...(app.kind === "xr" ? KIT_XR : []), ...(app.hands ? KIT_HAND : [])];
+const KIT_ALL = [...new Set([...KIT_CORE, ...KIT_XR, ...KIT_HAND, ...KIT_LEGACY])].filter((f) => existsSync(join(KIT_DIR, f))).sort();
 
 // Single origin-wide kit hash so every lab SW and the root SW share labs-kit-<kitHash> with zero duplication
 const kitHashObj = createHash("sha256");
@@ -92,7 +99,7 @@ function walk(dir, root, out = []) {
 
 function labKitFiles(app, dir) {
   if (app.kitCopy) return [];
-  if (app.kit === true) return app.kind === "xr" ? [...KIT_CORE, ...KIT_XR] : KIT_CORE;
+  if (app.kit === true) return kitFor(app);
   // Legacy lab: precache only the shared kit files it actually references
   const html = existsSync(join(dir, "index.html")) ? readFileSync(join(dir, "index.html"), "utf8") : "";
   const out = [...SPACE_MONO_FONTS];
@@ -145,9 +152,10 @@ for (const app of apps) {
   const frozen = app.kitCopy || null;
   if (frozen) {
     if (frozen === KIT_VERSION) {
-      const own = app.kind === "xr" ? [...KIT_CORE, ...KIT_XR] : KIT_CORE;
+      const own = kitFor(app);
       if (!dry) mkdirSync(join(dir, "kit", "fonts"), { recursive: true });
       if (!dry && app.kind === "xr") mkdirSync(join(dir, "kit", "xr"), { recursive: true });
+      if (!dry && app.hands) mkdirSync(join(dir, "kit", "hand"), { recursive: true });
       for (const f of own) if (write(join(dir, "kit", f), readFileSync(join(KIT_DIR, f)))) changed.push(`kit/${f}`);
       if (write(join(dir, "kit", "VERSION"), KIT_VERSION + "\n")) changed.push("kit/VERSION");
     } else console.log(`${app.slug}: keeps its frozen kit ${frozen} (current kit is ${KIT_VERSION})`);

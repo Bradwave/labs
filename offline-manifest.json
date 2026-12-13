@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-2e2986ad66",
+  "kitCache": "labs-kit-dae163b825",
   "kitFiles": [
     "./kit/fonts/space-mono-latin-400-normal.woff2",
     "./kit/fonts/space-mono-latin-700-normal.woff2",
@@ -7,6 +7,12 @@
     "./kit/fonts/space-mono-latin-ext-700-normal.woff2",
     "./kit/fonts/unbounded-latin-900-normal.woff2",
     "./kit/fonts/unbounded-latin-ext-900-normal.woff2",
+    "./kit/hand/detect.js",
+    "./kit/hand/filters.js",
+    "./kit/hand/pose.js",
+    "./kit/hand/tracker.js",
+    "./kit/hand/ui.js",
+    "./kit/hand/worker.js",
     "./kit/kit.css",
     "./kit/kit.js",
     "./kit/legacy-fonts.css",
@@ -740,6 +746,30 @@
         "./frame-lab-xr/js/main.js",
         "./frame-lab-xr/js/strings.js",
         "./frame-lab-xr/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "derivative-lab",
+      "cache": "derivative-lab-a98ecc01a0",
+      "files": [
+        "./derivative-lab/",
+        "./derivative-lab/apple-touch-icon.png",
+        "./derivative-lab/css/app.css",
+        "./derivative-lab/favicon.svg",
+        "./derivative-lab/icon-192.png",
+        "./derivative-lab/icon-512.png",
+        "./derivative-lab/icon-maskable-512.png",
+        "./derivative-lab/index.html",
+        "./derivative-lab/js/calculus.js",
+        "./derivative-lab/js/functions.js",
+        "./derivative-lab/js/main.js",
+        "./derivative-lab/js/motion.js",
+        "./derivative-lab/js/plot.js",
+        "./derivative-lab/js/secant.js",
+        "./derivative-lab/js/state.js",
+        "./derivative-lab/js/strings.js",
+        "./derivative-lab/js/tangent.js",
+        "./derivative-lab/manifest.webmanifest"
       ]
     }
   ]

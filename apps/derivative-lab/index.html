@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Derivative Lab</title>
+<meta name="description" content="The derivative with your hands, in front of the webcam: close your fingers and the secant becomes the tangent, tilt your hand along a curve, move and watch position and velocity.">
+<meta name="theme-color" content="#CCF2F3">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A4C4E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Derivative Lab"><span class="a">d</span><span>e</span><span>r</span><span class="b">i</span><span>v</span><span>a</span><span class="k tilt">t</span><span>i</span><span>v</span><span>e</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="camBtn"><span class="lbl">Webcam</span></button>
+      <div class="seg small" role="group" id="actSeg" data-i18n-aria="act.aria" aria-label="Attività">
+        <button type="button" data-act="sec" class="on" data-i18n="act.sec">Secante</button><button type="button" data-act="tan" data-i18n="act.tan">Tangente</button><button type="button" data-act="mot" data-i18n="act.mot">Moto</button>
+      </div>
+      <span class="grow"></span>
+      <button class="btn" type="button" id="shrinkBtn" data-only="sec" data-ic="target" data-i18n-title="sec.shrinkTip" data-i18n-aria="sec.shrinkTip"><span class="lbl" data-i18n="sec.shrink">h → 0</span></button>
+      <button class="btn" type="button" id="revealBtn" data-only="tan" data-ic="chart" data-i18n-title="tan.revealTip" data-i18n-aria="tan.revealTip" hidden><span class="lbl" data-i18n="tan.reveal">Mostra f′</span></button>
+      <button class="btn" type="button" id="clearBtn" data-only="tan" data-ic="reset" data-i18n-title="tan.clearTip" data-i18n-aria="tan.clearTip" hidden><span class="lbl" data-i18n="tan.clear">Cancella</span></button>
+      <button class="btn" type="button" id="recBtn" data-only="mot" data-ic="rec" data-i18n-title="mot.recTip" data-i18n-aria="mot.recTip" hidden><span class="lbl" data-i18n="mot.rec">Registra</span></button>
+      <span class="num-t" id="status"></span>
+    </div>
+
+    <div class="canvas-wrap card" id="wrap">
+      <canvas id="cv" tabindex="0" data-i18n-aria="stage" aria-label="Grafici della funzione e della sua derivata"></canvas>
+      <div class="readout" id="readout" aria-live="off"></div>
+      <div class="hint" id="hint"></div>
+    </div>
+
+    <div class="quick card slide" id="quick" role="group" data-i18n-aria="quick.aria" aria-label="Cosa mostrare">
+      <button class="lg" type="button" data-sw="tan" data-only="sec tan" aria-pressed="false"><span class="sw" style="background:var(--ink)"></span><span data-i18n="chip.tan">Tangente vera</span></button>
+      <button class="lg on" type="button" data-sw="legs" data-only="sec" aria-pressed="true"><span class="sw" style="background:var(--vel)"></span><span data-i18n="chip.legs">h e Δy</span></button>
+      <button class="lg on" type="button" data-sw="mh" data-only="sec" aria-pressed="true"><span class="sw" style="background:var(--vel)"></span><span data-i18n="chip.mh">Δy/h al variare di h</span></button>
+      <button class="lg on" type="button" data-sw="v" data-only="mot" aria-pressed="true" hidden><span class="sw" style="background:var(--vel)"></span><span data-i18n="chip.v">Velocità v(t)</span></button>
+      <button class="lg" type="button" data-sw="a" data-only="mot" aria-pressed="false" hidden><span class="sw" style="background:var(--acc)"></span><span data-i18n="chip.a">Accelerazione a(t)</span></button>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="act" data-ic="sliders"><span class="t" data-i18n="tab.act">Attività</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="hands" data-ic="hand"><span class="t" data-i18n="tab.hands">Mani</span></button>
+    </div>
+
+    <div class="tabpane card" role="tabpanel" id="pane-act">
+      <div data-only="sec tan">
+        <h3 class="grp" data-i18n="g.fn">Funzione</h3>
+        <div class="presets slide" id="fnPresets" role="group" data-i18n-aria="g.fn" aria-label="Funzione"></div>
+      </div>
+      <div data-only="sec">
+        <h3 class="grp" data-i18n="g.sec">Secante</h3>
+        <button class="tg" type="button" data-sw="snap" aria-pressed="true"><span class="txt"><span data-i18n="sec.snap">x₀ a passi di 0,25</span><small data-i18n="sec.snapHint">per fermarsi su un punto preciso, come x = 0</small></span><span class="box"></span></button>
+        <p class="note" data-i18n-html="sec.note"></p>
+      </div>
+      <div data-only="tan" hidden>
+        <h3 class="grp" data-i18n="g.tan">Tangente</h3>
+        <div class="ctl">
+          <label><span data-i18n="tan.mode">Grafico di f′</span></label>
+          <div class="seg small" role="group" id="modeSeg" data-i18n-aria="tan.mode" aria-label="Grafico di f′">
+            <button type="button" data-mode="guide" class="on" data-i18n="tan.guide">Guida</button><button type="button" data-mode="test" data-i18n="tan.test">Sfida</button>
+          </div>
+        </div>
+        <p class="note" data-i18n-html="tan.note"></p>
+      </div>
+      <div data-only="mot" hidden>
+        <h3 class="grp" data-i18n="g.mot">Moto</h3>
+        <div class="ctl">
+          <label for="target"><span data-i18n="mot.target">Bersaglio</span></label>
+          <label class="sel"><select id="target"></select></label>
+        </div>
+        <p class="note" data-i18n-html="mot.note"></p>
+      </div>
+    </div>
+
+    <div class="tabpane card" role="tabpanel" id="pane-hands" hidden>
+      <h3 class="grp" data-i18n="g.hands">Mani</h3>
+      <div id="handBox"></div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">d</span><span>e</span><span>r</span><span class="b">i</span><span>v</span><span>a</span><span class="k">t</span><span>i</span><span>v</span><span>e</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">La derivata con le mani, davanti alla webcam: chiudi le dita e la secante diventa tangente, inclina la mano lungo una curva, muoviti e guarda posizione e velocità.</p>
+  <h3 data-i18n="info.how">Come funziona</h3>
+  <ul>
+    <li data-i18n-html="info.cam"></li>
+    <li data-i18n-html="info.sec"></li>
+    <li data-i18n-html="info.tan"></li>
+    <li data-i18n-html="info.mot"></li>
+    <li data-i18n-html="info.mouse"></li>
+  </ul>
+  <h3 class="kbd-only" data-i18n="info.keys">Tastiera</h3>
+  <p class="kbd-only" data-i18n-html="info.keysText"></p>
+  <p class="note" data-i18n-html="info.credits"></p>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

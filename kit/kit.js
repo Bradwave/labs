@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.8.1";
+export const KIT_VERSION = "0.9.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -43,6 +43,20 @@ const KIT_STRINGS = {
     "kit.qr": "Mostra il QR",
     "kit.qrNote": "Inquadra il codice per aprire questa pagina così com'è adesso.",
     "kit.qrFail": "Non riesco a creare il QR di questo link",
+    "kit.hand.cam": "Webcam", "kit.hand.startTip": "Usa le mani davanti alla webcam", "kit.hand.stopTip": "Spegni la webcam",
+    "kit.hand.loading": "Carico {p} %", "kit.hand.ready": "Tieni una mano davanti allo schermo, a mezzo metro dalla webcam.",
+    "kit.hand.none": "nessuna mano", "kit.hand.off": "Webcam spenta: si usa il mouse o il tocco.",
+    "kit.hand.status": "{d} · {f} letture al secondo · {ms} ms",
+    "kit.hand.privacy": "Le immagini della webcam restano su questo dispositivo: nessuna viene salvata o inviata.",
+    "kit.hand.err.insecure": "Il browser permette la webcam solo su https:// o su localhost.",
+    "kit.hand.err.denied": "La webcam non è permessa: consentila dall'icona accanto all'indirizzo e riprova.",
+    "kit.hand.err.nocam": "Non trovo nessuna webcam.",
+    "kit.hand.err.busy": "La webcam è occupata da un'altra app (Meet, Teams, Zoom…): chiudila e riprova.",
+    "kit.hand.err.load": "Non riesco a caricare il modello delle mani: controlla la connessione e riprova.",
+    "kit.hand.preview": "Webcam sullo schermo", "kit.hand.previewHint": "piccola, in un angolo",
+    "kit.hand.skeleton": "Mano disegnata", "kit.hand.skeletonHint": "le dita sopra il grafico",
+    "kit.hand.smooth": "Smorzamento", "kit.hand.smooth.low": "Basso", "kit.hand.smooth.mid": "Medio", "kit.hand.smooth.high": "Alto",
+    "kit.hand.count": "Mani", "kit.hand.one": "Una", "kit.hand.two": "Due",
   },
   en: {
     "kit.info": "About",
@@ -80,6 +94,20 @@ const KIT_STRINGS = {
     "kit.qr": "Show QR code",
     "kit.qrNote": "Scan the code to open this page as it is now.",
     "kit.qrFail": "Cannot make a QR code of this link",
+    "kit.hand.cam": "Webcam", "kit.hand.startTip": "Use your hands in front of the webcam", "kit.hand.stopTip": "Turn the webcam off",
+    "kit.hand.loading": "Loading {p} %", "kit.hand.ready": "Hold a hand up in front of the screen, half a metre from the webcam.",
+    "kit.hand.none": "no hand", "kit.hand.off": "Webcam off: the mouse or touch stands in.",
+    "kit.hand.status": "{d} · {f} reads a second · {ms} ms",
+    "kit.hand.privacy": "The webcam images stay on this device: none is saved or sent.",
+    "kit.hand.err.insecure": "The browser allows the webcam only on https:// or on localhost.",
+    "kit.hand.err.denied": "The webcam is not allowed: allow it from the icon next to the address and try again.",
+    "kit.hand.err.nocam": "No webcam found.",
+    "kit.hand.err.busy": "The webcam is in use by another app (Meet, Teams, Zoom…): close it and try again.",
+    "kit.hand.err.load": "Cannot load the hand model: check the connection and try again.",
+    "kit.hand.preview": "Webcam on screen", "kit.hand.previewHint": "small, in a corner",
+    "kit.hand.skeleton": "Hand drawn", "kit.hand.skeletonHint": "the fingers over the graph",
+    "kit.hand.smooth": "Smoothing", "kit.hand.smooth.low": "Low", "kit.hand.smooth.mid": "Medium", "kit.hand.smooth.high": "High",
+    "kit.hand.count": "Hands", "kit.hand.one": "One", "kit.hand.two": "Two",
   },
 };
 
@@ -126,6 +154,8 @@ const ICONS = {
   mute: '<path class="f" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l5 6M21 9l-5 6"/>',
   haptic: '<rect x="8" y="3" width="8" height="18"/><rect class="f" x="10.5" y="16" width="3" height="2.5"/><path d="M4.5 8v8M1.5 10v4M19.5 8v8M22.5 10v4"/>',
   still: '<rect x="8" y="3" width="8" height="18"/><rect class="f" x="10.5" y="16" width="3" height="2.5"/>',
+  rec: '<rect x="3" y="3" width="18" height="18"/><circle class="f" cx="12" cy="12" r="4.5"/>',
+  hand: '<path d="M8 12.5V4.5h2.5v7M10.5 11V3h3v8M13.5 11V4h3v8M16.5 12V6.5H19v8.5a6 6 0 0 1-6 6h-1.5c-2 0-3.2-.8-4.3-2.4L3.5 13l2-1.5L8 14.5"/>',
   help: '<rect x="3" y="3" width="18" height="18"/><path d="M9 9.5a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V15"/><rect class="f" x="10.75" y="16.5" width="2.5" height="2.5"/>',
 };
 export function icon(name, cls = "ki") {

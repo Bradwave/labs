@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 · 2026-12-13
+
+- New `kit/hand/`: hand tracking with the webcam, shared by any lab that sets `"hands": true` in `apps.json` (DESIGN.md §20). It contains `HandTracker` (`tracker.js`), the pose features (`pose.js`), the filters (`filters.js`), the interface pieces (`ui.js`), the detector (`detect.js`) and its module worker (`worker.js`), plus MediaPipe tasks-vision 0.10.14 and the float16 hand model vendored in `kit/hand/vendor/` (about 17 MB, downloaded only when the camera starts and not precached). Not imported by `kit.js`: labs without hands are unchanged.
+- `kit/kit.js`: `kit.hand.*` strings (it and en) and the `hand` and `rec` icons. `kit/kit.css`: `.kit-cam`, the small mirrored camera preview in a corner of the stage.
+- `tools/sync-kit.mjs`: labs with `hands` precache `kit/hand/*.js` (also listed in the shared kit cache). New `tools/hand-vendor.mjs` updates the vendored files and their sizes. New `tools/hand-smoke.mjs` runs a headless smoke test with a fake camera. New `tests/kit-hand.test.mjs`.
+- New lab: Derivative Lab (`apps/derivative-lab/`), the first lab built on `kit/hand`.
+
 ## 0.8.1 · 2026-12-13
 
 - **Site-wide deploy cache busting & Service Worker hardening**:

@@ -1,6 +1,6 @@
 {
-  "$comment": "Registry of the labs: names, slugs, palettes, ports, test commands (run from the lab folder by tools/test-all.mjs; surface-lab-xr needs npm install in tests/ and is left out). Read by tools/*.mjs and, later, by the landing page. Palettes: current brand tokens; 'proposed' only where two apps clash today (DESIGN.md §2). 'kit' becomes true once an app has been migrated to the kit.",
-  "kitVersion": "0.8.1",
+  "$comment": "Registry of the labs: names, slugs, palettes, ports, test commands (run from the lab folder by tools/test-all.mjs; surface-lab-xr needs npm install in tests/ and is left out). Read by tools/*.mjs and, later, by the landing page. Palettes: current brand tokens; 'proposed' only where two apps clash today (DESIGN.md §2). 'kit' becomes true once an app has been migrated to the kit; 'hands': true for labs that use kit/hand (hand tracking: sync-kit precaches its code).",
+  "kitVersion": "0.9.0",
   "apps": [
     {
       "slug": "attractor-lab",
@@ -965,6 +965,41 @@
           "tile2": "#F0BE3A"
         },
         "note": "warm architectural stone (sat 11% neutral); cobalt blueprint accent, ochre-gold tile2 (2026-12-12, prototype)"
+      }
+    },
+    {
+      "slug": "derivative-lab",
+      "name": "Derivative Lab",
+      "kind": "2d",
+      "subject": "mathematics",
+      "port": 8129,
+      "kit": true,
+      "hands": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "La derivata con le mani, davanti alla webcam: chiudi le dita e la secante diventa tangente, inclina la mano lungo una curva, muoviti e guarda posizione e velocità.",
+        "en": "The derivative with your hands, in front of the webcam: close your fingers and the secant becomes the tangent, tilt your hand along a curve, move and watch position and velocity."
+      },
+      "palette": {
+        "light": {
+          "bg": "#CCF2F3",
+          "surface": "#F3FCFC",
+          "ink": "#062A2C",
+          "muted": "#3D6466",
+          "accent": "#C2410C",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFD23F"
+        },
+        "dark": {
+          "bg": "#0A4C4E",
+          "surface": "#0E2B2B",
+          "ink": "#E6FBFA",
+          "muted": "#9FCAC7",
+          "accent": "#FF8A5C",
+          "onaccent": "#1A0A04",
+          "tile2": "#E9B92A"
+        },
+        "note": "pale aqua graph paper; vermilion accent, away from the blue of f and the green of f′ (2026-12-13, to review)"
       }
     }
   ]
