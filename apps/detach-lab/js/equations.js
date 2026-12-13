@@ -98,15 +98,5 @@ function eqRender(){
     }
     h+=card(_('6 · Il frammento più lontano','6 · The farthest fragment'),b);
   }
-  $('#eq-body').innerHTML=h;
-  typeset($('#eq-body'));
+  $('#eq-body').innerHTML = window.DetachTex ? window.DetachTex.renderTexInHtml(h) : h;
 }
-let tsBusy=false,tsAgain=false;
-function typeset(el){
-  if(!(window.MathJax&&window.MathJax.typesetPromise))return;
-  if(tsBusy){tsAgain=true;return;}
-  tsBusy=true;
-  try{window.MathJax.typesetClear([el]);}catch(e){}
-  window.MathJax.typesetPromise([el]).catch(()=>{}).then(()=>{tsBusy=false;if(tsAgain){tsAgain=false;typeset(el);}});
-}
-window.__mj=function(){if(P.tab==='eq')typeset($('#eq-body'));};

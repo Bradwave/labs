@@ -209,3 +209,5 @@ canvas.tcv{height:240px}
 .pick b{font-weight:700}
 @media (max-width:760px){.canvas-wrap canvas{cursor:pointer}.tab{padding:7px 9px}}
 @media (max-width:760px){.tab .ms{display:none}.tab{padding:7px 8px;font-size:12px;margin-right:-2px}.tabs{overflow-x:auto;scrollbar-width:none}}
+.eqcard math{font-size:1.05em}
+.eqcard math[display="block"]{margin:8px 0;overflow-x:auto;padding:2px 0}

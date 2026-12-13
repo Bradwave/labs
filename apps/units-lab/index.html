@@ -8,6 +8,8 @@
 <meta name="theme-color" content="#A98BFF">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 
@@ -96,5 +98,6 @@
 </dialog>
 
 <script type="module" src="js/main.js"></script>
+<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>

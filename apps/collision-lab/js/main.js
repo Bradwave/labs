@@ -505,8 +505,16 @@ function graph() {
   drawGraph($("gcv"), C, { series, tmax: Math.max(2, Math.ceil(world.t)), cursor: world.t, events, ylabel: axisLabel(gq) });
 }
 
-let last = 0;
+let last = 0, rafId = 0;
+function ensureLoop() {
+  if (!rafId && !document.hidden) rafId = requestAnimationFrame(loop);
+}
 function loop(now) {
+  rafId = 0;
+  if (document.hidden) {
+    last = 0;
+    return;
+  }
   if (playing && !drag) {
     if (last) advance(Math.min(0.05, (now - last) / 1000) * speed);
     last = now;
@@ -515,8 +523,15 @@ function loop(now) {
     dirty = false;
     render(now);
   }
-  requestAnimationFrame(loop);
+  rafId = requestAnimationFrame(loop);
 }
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    last = 0;
+    dirty = true;
+    ensureLoop();
+  }
+});
 
 // ---------- start ----------
 function relabel() {
@@ -607,4 +622,4 @@ function applyAll() {
 }
 applyAll();
 stage.resize();
-requestAnimationFrame(loop);
+ensureLoop();

@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Orbit Lab</title>
 <meta name="description" content="Launch a ship from a tower, watch the free fall around a planet, change the orbit with thrusters, and read the physics from vectors, energy bars and the predicted conic.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,500,0,0&display=block" rel="stylesheet">
+<link rel="stylesheet" href="../kit/legacy-fonts.css">
+<script type="module" src="../kit/legacy-icons.js"></script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/components.css">
 <script type="module" src="js/main.js"></script>
+<meta name="theme-color" content="#6554D4">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0E0C2A">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 <header class="top">
@@ -172,5 +175,6 @@
   <div id="helpBody"></div>
   <div class="row" style="margin-top:14px"><button class="btn primary" id="helpClose">Close</button></div>
 </dialog>
+<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
 </body>
 </html>

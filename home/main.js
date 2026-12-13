@@ -7,7 +7,7 @@
 // - World-locked zoom-scaled pixelation, anti-shimmer texel snapping, sprite-stacked props,
 //   and automatic pixel-CRT fallback consoles for future apps.
 
-import { initKit, t, getLang, onLang, isDark, onTheme, sound, haptic } from "../kit/kit.js";
+import { initKit, t, getLang, onLang, isDark, onTheme, sound, haptic, toast } from "../kit/kit.js";
 import { ROOMS, createLabPlan } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
 import { buildLabRoom3D, refreshRoomTextTextures } from "./room3d.js";
@@ -29,6 +29,9 @@ const strings = {
     rotateLeft: "Ruota a sinistra",
     rotateRight: "Ruota a destra",
     pixelScale: "Dimensione pixel",
+    offlineSuite: "Tutti i lab offline",
+    offlineDone: "Pronti {n}/{total} laboratori anche offline",
+    offlineSyncStart: "Salvataggio offline in corso…",
     countAll: "{n} apparati",
     countFiltered: "{shown} di {total}",
     controlsHint: "Trascina per esplorare · Scorri per zoom · Clicca un banco o un apparato",
@@ -53,6 +56,9 @@ const strings = {
     rotateLeft: "Rotate left",
     rotateRight: "Rotate right",
     pixelScale: "Pixel scale",
+    offlineSuite: "All labs offline",
+    offlineDone: "{n}/{total} labs ready offline",
+    offlineSyncStart: "Saving labs for offline use…",
     countAll: "{n} apparatuses",
     countFiltered: "{shown} of {total}",
     controlsHint: "Drag to pan · Right-drag to orbit · Scroll to zoom · Click a bench or apparatus",
@@ -82,12 +88,56 @@ function cyclePixelPreset() {
   markDirty();
 }
 
+// Offline suite status (synced by root /sw.js Tier 2 background cache)
+const suiteState = { ready: 0, total: 0, syncing: false, failed: 0, userTriggered: false };
+function formatSuiteStatus() {
+  if (!suiteState.total) return "…";
+  const base = `${suiteState.ready}/${suiteState.total}`;
+  return suiteState.syncing ? `${base}…` : suiteState.ready >= suiteState.total ? `${base} ✓` : base;
+}
+function postSuiteMsg(msg) {
+  if (!("serviceWorker" in navigator) || location.protocol === "file:") return;
+  navigator.serviceWorker.ready
+    .then((reg) => {
+      const target = navigator.serviceWorker.controller || reg.active;
+      if (target) target.postMessage(msg);
+    })
+    .catch(() => {});
+}
+function triggerSuiteSync() {
+  suiteState.userTriggered = true;
+  suiteState.syncing = true;
+  toast(t("offlineSyncStart"), { at: "page" });
+  postSuiteMsg({ type: "SUITE_SYNC" });
+}
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    const d = e.data;
+    if (!d || d.type !== "SUITE_STATUS") return;
+    const wasSyncing = suiteState.syncing;
+    suiteState.ready = d.ready || 0;
+    suiteState.total = d.total || 0;
+    suiteState.syncing = !!d.syncing;
+    suiteState.failed = d.failed || 0;
+    const valEl = document.querySelector('#kitMenu [data-kit-item="1"] b');
+    if (valEl) valEl.textContent = formatSuiteStatus();
+    if (wasSyncing && !suiteState.syncing && suiteState.userTriggered && suiteState.total > 0) {
+      suiteState.userTriggered = false;
+      toast(t("offlineDone", { n: suiteState.ready, total: suiteState.total }), {
+        kind: suiteState.failed ? "warn" : "ok",
+        at: "page",
+      });
+    }
+  });
+  navigator.serviceWorker.ready.then(() => postSuiteMsg({ type: "SUITE_GET_STATUS" })).catch(() => {});
+}
+
 initKit({
   slug: "labs",
   name: "Labs",
-  version: "0.5.0",
+  version: "0.6.0",
   strings,
-  sw: false,
+  sw: true,
   landing: "",
   menu: [
     {
@@ -100,6 +150,14 @@ initKit({
       },
       keepOpen: true,
       onClick: cyclePixelPreset,
+    },
+    {
+      icon: "download",
+      label: "offlineSuite",
+      hidden: () => !("serviceWorker" in navigator) || location.protocol === "file:",
+      value: formatSuiteStatus,
+      keepOpen: true,
+      onClick: triggerSuiteSync,
     },
   ],
 });
@@ -139,10 +197,12 @@ let pinLayerRef = null;
 let wrapRef = null;
 
 // LRU cache of built rooms (detaching instead of disposing keeps WebGL shader programs,
-// geometries, and procedural textures warm so room switches stay 60fps with zero recompile).
-// On low-memory devices (<= 2 GB RAM), cap at 2 cached rooms to keep VRAM/RAM minimal.
-const MAX_CACHED_ROOMS =
-  typeof navigator !== "undefined" && navigator.deviceMemory && navigator.deviceMemory <= 2 ? 2 : 6;
+// geometries, and procedural textures warm while keeping VRAM/RAM bounded).
+const isConstrainedDevice =
+  (typeof navigator !== "undefined" &&
+    ((navigator.deviceMemory && navigator.deviceMemory <= 4) || !!navigator.connection?.saveData)) ||
+  (typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches);
+const MAX_CACHED_ROOMS = isConstrainedDevice ? 2 : 3;
 const roomCache = new Map();
 let activeRoomEntry = null;
 
@@ -247,8 +307,10 @@ let viewH = window.innerHeight || 600;
 let canvasRect = { left: 0, top: 0, width: viewW, height: viewH };
 let cachedOverviewZoom = 1.0;
 let needsRender = true;
+let wakeLoop = null;
 function markDirty() {
   needsRender = true;
+  if (wakeLoop) wakeLoop();
 }
 
 // Tactile 3D diorama room-switch animation state
@@ -959,15 +1021,19 @@ function bootScene(allApps, initialRoomId) {
     });
   }
 
-  // Silently prefetch non-initial theme kits, then build & pre-compile remaining rooms one by one
-  // during idle time so every room switch — including the very first visit — is instant and hitch-free.
+  // Silently prefetch non-initial theme kits; on desktop with headroom, warm at most MAX_CACHED_ROOMS - 1
+  // adjacent rooms during idle time so switches stay instant without bloating WebGL RAM/VRAM on mobile.
   const scheduleIdle = (fn, timeout = 2500) => {
     if (typeof requestIdleCallback === "function") requestIdleCallback(fn, { timeout });
     else setTimeout(fn, 250);
   };
-  const warmQueue = plan.rooms.map((r) => r.id).filter((id) => id !== activeRoomId);
+  const warmLimit = isConstrainedDevice ? 0 : Math.max(0, MAX_CACHED_ROOMS - 1);
+  const warmQueue = plan.rooms
+    .map((r) => r.id)
+    .filter((id) => id !== activeRoomId)
+    .slice(0, warmLimit);
   function warmNextRoom() {
-    if (!warmQueue.length) return;
+    if (!warmQueue.length || roomCache.size >= MAX_CACHED_ROOMS) return;
     if (document.hidden || contextLost || roomAnim.phase !== "idle" || pointerMode !== null) {
       setTimeout(() => scheduleIdle(warmNextRoom, 2000), 350);
       return;
@@ -980,7 +1046,7 @@ function bootScene(allApps, initialRoomId) {
     const targetRoom = plan.rooms.find((r) => r.id === nextId);
     preloadDecorTheme(targetRoom?.theme || "generic")
       .then(() => {
-        if (document.hidden || contextLost) return;
+        if (document.hidden || contextLost || roomCache.size >= MAX_CACHED_ROOMS) return;
         const entry = getOrBuildRoomEntry(nextId);
         if (!entry.compiled && cameraRef) {
           // Temporarily attach to sceneRef solely for renderer.compile() (no draw calls, zero flicker)
@@ -993,7 +1059,7 @@ function bootScene(allApps, initialRoomId) {
       })
       .catch(() => {})
       .finally(() => {
-        if (warmQueue.length) setTimeout(() => scheduleIdle(warmNextRoom, 2000), 120);
+        if (warmQueue.length && roomCache.size < MAX_CACHED_ROOMS) setTimeout(() => scheduleIdle(warmNextRoom, 2000), 120);
       });
   }
   scheduleIdle(() => {
@@ -1343,28 +1409,65 @@ function bootScene(allApps, initialRoomId) {
     markDirty();
   });
 
-  // ── MAIN RENDER LOOP (60fps paced on 120Hz displays, idle-paused on reduced-motion, dirty-checked pins) ──
+  // ── MAIN RENDER LOOP (60fps active, 30fps idle diorama, 0 Hz when hidden/reduced-motion settled) ──
   const proj = new THREE.Vector3();
   const camRight = new THREE.Vector3();
   const camUp = new THREE.Vector3();
   const camFwd = new THREE.Vector3();
   const snappedTarget = new THREE.Vector3();
 
-  const MIN_FRAME_MS = 15.5; // Caps 120Hz mobile displays to 60fps while never dropping frames at 60Hz
+  const ACTIVE_FRAME_MS = 15.5; // Caps 120Hz/144Hz displays to 60fps during interaction
+  const IDLE_FRAME_MS = 32.5;   // Drops to 30fps when camera & pointer are idle (~50% less GPU/battery)
   let lastRender = 0;
   let lastTime = performance.now();
   let elapsed = 0;
   let swappingAwait = false;
+  let rafId = 0;
+
+  function ensureLoop() {
+    if (!rafId && !document.hidden && !contextLost) {
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(tick);
+    }
+  }
+  wakeLoop = ensureLoop;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    } else {
+      needsRender = true;
+      ensureLoop();
+    }
+  });
 
   function tick(now) {
-    requestAnimationFrame(tick);
+    rafId = 0;
     if (document.hidden || contextLost) {
       lastTime = now;
       return;
     }
 
-    // Pace to 60fps on 120Hz/144Hz screens
-    if (now - lastRender < MIN_FRAME_MS) return;
+    const reduced = isReducedMotion();
+    const camMoving =
+      keys.size > 0 ||
+      roomAnim.phase !== "idle" ||
+      camState.target.distanceToSquared(camState.goalTarget) > 1e-6 ||
+      Math.abs(camState.goalZoom - camState.zoom) > 1e-4 ||
+      Math.abs(camState.goalYaw - camState.yaw) > 1e-4 ||
+      Math.abs(camState.goalPitch - camState.pitch) > 1e-4;
+    const active = camMoving || needsRender || pointerMode !== null || hoverPending;
+
+    // Under prefers-reduced-motion, stop rAF completely once settled (markDirty wakes it on interaction)
+    if (reduced && !active) return;
+
+    rafId = requestAnimationFrame(tick);
+
+    // Adaptive frame pacing: 60fps when interacting, 30fps while idling
+    const minMs = active ? ACTIVE_FRAME_MS : IDLE_FRAME_MS;
+    if (now - lastRender < minMs) return;
     lastRender = now;
 
     if (hoverPending) {
@@ -1374,18 +1477,6 @@ function bootScene(allApps, initialRoomId) {
 
     const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
     lastTime = now;
-    const reduced = isReducedMotion();
-
-    const camMoving =
-      keys.size > 0 ||
-      roomAnim.phase !== "idle" ||
-      camState.target.distanceToSquared(camState.goalTarget) > 1e-6 ||
-      Math.abs(camState.goalZoom - camState.zoom) > 1e-4 ||
-      Math.abs(camState.goalYaw - camState.yaw) > 1e-4 ||
-      Math.abs(camState.goalPitch - camState.pitch) > 1e-4;
-
-    // Under prefers-reduced-motion, pause WebGL & DOM work completely when settled
-    if (reduced && !camMoving && !needsRender) return;
 
     if (!reduced) elapsed += dt;
 
@@ -1632,7 +1723,7 @@ function bootScene(allApps, initialRoomId) {
     }
   }
 
-  requestAnimationFrame(tick);
+  ensureLoop();
 }
 
 // ── WIRE GLOBAL CROSS-ROOM SEARCH ──

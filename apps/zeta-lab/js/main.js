@@ -151,7 +151,7 @@ function ring(ctx, x, y, r) {
 }
 function drawMap() {
   const r = cv.getBoundingClientRect(),
-    dpr = devicePixelRatio || 1;
+    dpr = Math.min(devicePixelRatio || 1, 2);
   W = r.width; H = r.height;
   cv.width = W * dpr; cv.height = H * dpr;
   const ctx = cv.getContext("2d");
@@ -221,7 +221,7 @@ function getCurve() {
   return curve;
 }
 function drawImage() {
-  const r = img.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const r = img.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
   img.width = r.width * dpr; img.height = r.height * dpr;
   const ctx = img.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
