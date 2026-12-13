@@ -283,7 +283,7 @@ export function createLabTransition() {
     }
 
     // Warm the target document in HTTP cache right as the transition begins
-    fetch(url, { credentials: "same-origin" }).catch(() => {});
+    fetch(url, { credentials: "same-origin", cache: "no-cache" }).catch(() => {});
 
     if (!overlay || !canvas || !ctx) {
       window.location.href = url;

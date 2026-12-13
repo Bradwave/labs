@@ -5,13 +5,19 @@ const KIT_CACHE = "__KIT_CACHE__";
 const SLUG_PREFIX = "__SLUG__-";
 const APP_FILES = __APP_FILES__;
 const KIT_FILES = __KIT_FILES__;
-const NET_TIMEOUT_MS = 2500;
+const NAV_TIMEOUT_MS = 3500;
+const ASSET_TIMEOUT_MS = 8000;
 
 function cleanKey(url) {
   const u = new URL(url, self.location.href);
   u.search = "";
   u.hash = "";
   return u.href;
+}
+
+function unredirect(res) {
+  if (!res.redirected) return res;
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers });
 }
 
 async function precacheMissing(cacheName, files) {
@@ -27,7 +33,7 @@ async function precacheMissing(cacheName, files) {
       missing.slice(i, i + BATCH).map(async (f) => {
         const res = await fetch(new Request(f, { cache: "reload" }));
         if (!res.ok) throw new Error(`precache ${f}: HTTP ${res.status}`);
-        await cache.put(cleanKey(f), res);
+        await cache.put(cleanKey(f), unredirect(res));
       }),
     );
   }
@@ -84,15 +90,19 @@ async function matchScoped(req) {
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== location.origin) return;
+  const timeout = req.mode === "navigate" ? NAV_TIMEOUT_MS : ASSET_TIMEOUT_MS;
   e.respondWith(
     (async () => {
       try {
-        const res = await fetchWithTimeout(req, NET_TIMEOUT_MS);
+        const res = await fetchWithTimeout(req, timeout);
+        if (res.type === "opaqueredirect") return res;
         if (res.ok) {
-          const url = new URL(req.url);
-          const target = url.pathname.startsWith("/kit/") || url.pathname.includes("/kit/") ? KIT_CACHE : APP_CACHE;
-          const copy = res.clone();
-          caches.open(target).then((c) => c.put(cleanKey(req.url), copy)).catch(() => {});
+          if (!res.redirected) {
+            const url = new URL(req.url);
+            const target = url.pathname.startsWith("/kit/") || url.pathname.includes("/kit/") ? KIT_CACHE : APP_CACHE;
+            const copy = res.clone();
+            caches.open(target).then((c) => c.put(cleanKey(req.url), copy)).catch(() => {});
+          }
           return res;
         }
         const cached = await matchScoped(req);

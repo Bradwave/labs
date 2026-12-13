@@ -789,6 +789,6 @@ body.pdc-on{overflow:hidden}
 </dialog>
 
 <script type="module" src="js/main.js"></script>
-<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});</script>
 </body>
 </html>

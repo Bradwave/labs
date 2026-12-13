@@ -212,6 +212,6 @@
 <script src="js/axioms.js"></script>
 <script src="js/modes.js"></script>
 <script src="js/main.js"></script>
-<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});</script>
 </body>
 </html>

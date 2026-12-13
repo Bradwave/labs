@@ -1669,31 +1669,49 @@ kbd {
    (a header followed by .layout): a page that only borrows kit.css, like the landing page, shows at once. */
 .top {
   --kit-i: 0;
-  --kit-from: 0 -10px;
+  --kit-delay: 40ms;
+  --kit-from: translate3d(0, -10px, 0);
 }
 .layout > :nth-child(1) {
   --kit-i: 1;
+  --kit-delay: 80ms;
 }
 .layout > :nth-child(2) {
   --kit-i: 2;
+  --kit-delay: 120ms;
 }
 .layout > :nth-child(n + 3) {
   --kit-i: 3;
+  --kit-delay: 160ms;
+}
+@media (max-width: 920px) and (orientation: portrait) {
+  .layout > :nth-child(2) {
+    --kit-delay: 190ms;
+  }
 }
 html:not(.kit-ready) :is(.top:has(~ .layout), .layout > *) {
   animation: kit-wait 0.3s 3s both;
 }
-html.kit-enter :is(.top, .layout > *) {
-  animation: kit-in 0.66s cubic-bezier(0.2, 0.9, 0.25, 1.12) calc(var(--kit-i, 0) * 100ms) both;
+/* pre-promote layers while the static cover holds, so Frame 1 never stutters allocating GPU textures */
+body:has(> .kit-cover) :is(.top, .layout > *) {
+  will-change: transform;
 }
-/* leaving for the home page (kit.js): the entrance in reverse, the last block first, while the dither cover closes */
+html.kit-enter :is(.top, .layout > *) {
+  will-change: transform;
+  animation: kit-in 0.72s cubic-bezier(0.16, 1, 0.3, 1) var(--kit-delay, 80ms) both;
+}
+/* leaving for the home page (kit.js): the entrance in reverse, bottom → top, while the dither curtain sweeps up */
 html.kit-leave :is(.top, .layout > *) {
-  animation: kit-out 0.34s cubic-bezier(0.5, 0, 0.75, 0) calc((3 - var(--kit-i, 0)) * 60ms) both;
+  will-change: transform, opacity;
+  animation: kit-out 0.38s cubic-bezier(0.4, 0, 1, 1) calc(max(0, 2 - var(--kit-i, 0)) * 55ms) both;
 }
 @keyframes kit-out {
+  85% {
+    opacity: 1;
+  }
   to {
     opacity: 0;
-    translate: var(--kit-from, 0 18px);
+    transform: var(--kit-from, translate3d(0, 16px, 0));
   }
 }
 @keyframes kit-wait {
@@ -1703,29 +1721,56 @@ html.kit-leave :is(.top, .layout > *) {
 }
 @keyframes kit-in {
   from {
-    opacity: 0;
-    translate: var(--kit-from, 0 18px);
+    transform: var(--kit-from, translate3d(0, 16px, 0));
   }
-  45% {
-    opacity: 1;
+  to {
+    transform: translate3d(0, 0, 0);
   }
 }
 
-/* ---------- dither cover (kit.js): the page's own paper over everything, dissolving in an ordered dither ----------
-   As a lab comes in, and again when it comes back from the browser's cache, the cover dissolves cell by cell (4 px
-   cells, the 8x8 Bayer order of the labs home page); leaving by the home button it closes again. The paper is the
-   body's, at the same place, so the cover shows nothing until it starts to dissolve. */
+/* ---------- dither cover (kit.js): GPU-composited 8x8 Bayer curtain over the page's own paper ----------
+   A single 32 × 256 px Bayer PNG fringe sits above a 100vh solid fill and translates smoothly on the GPU compositor
+   (top → bottom on enter, bottom → top on exit) while the stationary grid fades opacity-only. Zero per-frame canvas
+   uploads or repaints, so the sweep stays locked at 60/120 fps even on cold first load. */
 .kit-cover {
   position: fixed;
   inset: 0;
   z-index: 2147483000;
   pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.kit-cover-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100vh + 256px);
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+.kit-cover-fringe {
+  flex: none;
+  height: 256px;
+  background-repeat: repeat-x;
+  background-size: 32px 256px;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+.kit-cover-fill {
+  flex: 1;
   background-color: var(--bg);
+}
+.kit-cover-grid {
+  position: absolute;
+  inset: 0;
   background-image: linear-gradient(var(--bgline) 1.5px, transparent 1.5px),
     linear-gradient(90deg, var(--bgline) 1.5px, transparent 1.5px);
   background-size: 28px 28px;
-  mask-size: 32px 32px;
-  -webkit-mask-size: 32px 32px;
+  background-position: 0 env(safe-area-inset-top, 0px);
+  will-change: opacity;
 }
 
 /* ---------- XR: while presenting in the headset, hide the 2D page behind it ---------- */

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.1 · 2026-12-13
+
+- **Site-wide deploy cache busting & Service Worker hardening**:
+  - Added `tools/stamp-site.mjs` and wired it into `.github/workflows/pages.yml` so every deployed HTML, CSS, ES module (including static, side-effect, and dynamic imports), and `apps.json` across the landing page, shared `kit/`, and all 28 labs is stamped with `?v=<sha>` (with `kit/three.min.js` stamped by its own content hash so it stays cached across unrelated deploys), preventing mixed-version HTTP cache failures on GitHub Pages (`max-age=600`).
+  - Passed `{ updateViaCache: "none" }` on every Service Worker registration (`kit/kit.js` and all 10 legacy labs) plus foreground update rechecks after 5 min in `kit/kit.js`, and added `cache: "no-cache"` on `home/transition.js`'s pre-navigation warmup fetch.
+  - Hardened `kit/sw.template.js` and `kit/sw-root.template.js`: pass through `opaqueredirect` responses untouched (so `/<slug>` → `/<slug>/` redirects are never hijacked), strip `.redirected` before caching precached entries, and split network timeouts (`3.5 s` navigations / `8 s` subresources) so large files like `three.min.js` are not aborted mid-download on slower links.
+- **GPU-composited directional lab dither transition synced with panel entrance (`kit/kit.js`, `kit/kit.css`)**:
+  - Replaced the flat repeating 32×32 SVG mask in `.kit-cover` with a cached 32×256 px 64-level 8×8 Bayer PNG fringe (4 px crisp cells) above a `100vh` solid fill, animated purely on the GPU compositor via Web Animations API `translate3d` (`0 ms/frame` main-thread work, opacity-only grid fade, pre-promoted GPU layers during the `160 ms` paint settle) to eliminate first-load stutter.
+  - Entering a lab (and returning from bfcache) sweeps **top → bottom** (`680 ms`) while the header, stage, and panel glide smoothly into place (`0.72 s` expo-out, `16 px` lift, no bounce lurch, tight `40 / 80 / 120 ms` desktop stagger and `190 ms` portrait stack stagger); leaving to the home page glides blocks **bottom → top** as the Bayer curtain sweeps up from the bottom (`500 ms`). Exported `replayEntrance()` for `demo.html`.
+
 ## 0.8.0 · 2026-12-13
 
 - **100% offline across all 28 labs & root Labs suite PWA**:

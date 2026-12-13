@@ -1681,31 +1681,49 @@ kbd {
    (a header followed by .layout): a page that only borrows kit.css, like the landing page, shows at once. */
 .top {
   --kit-i: 0;
-  --kit-from: 0 -10px;
+  --kit-delay: 40ms;
+  --kit-from: translate3d(0, -10px, 0);
 }
 .layout > :nth-child(1) {
   --kit-i: 1;
+  --kit-delay: 80ms;
 }
 .layout > :nth-child(2) {
   --kit-i: 2;
+  --kit-delay: 120ms;
 }
 .layout > :nth-child(n + 3) {
   --kit-i: 3;
+  --kit-delay: 160ms;
+}
+@media (max-width: 920px) and (orientation: portrait) {
+  .layout > :nth-child(2) {
+    --kit-delay: 190ms;
+  }
 }
 html:not(.kit-ready) :is(.top:has(~ .layout), .layout > *) {
   animation: kit-wait 0.3s 3s both;
 }
-html.kit-enter :is(.top, .layout > *) {
-  animation: kit-in 0.66s cubic-bezier(0.2, 0.9, 0.25, 1.12) calc(var(--kit-i, 0) * 100ms) both;
+/* pre-promote layers while the static cover holds, so Frame 1 never stutters allocating GPU textures */
+body:has(> .kit-cover) :is(.top, .layout > *) {
+  will-change: transform;
 }
-/* leaving for the home page (kit.js): the entrance in reverse, the last block first, while the dither cover closes */
+html.kit-enter :is(.top, .layout > *) {
+  will-change: transform;
+  animation: kit-in 0.72s cubic-bezier(0.16, 1, 0.3, 1) var(--kit-delay, 80ms) both;
+}
+/* leaving for the home page (kit.js): the entrance in reverse, bottom → top, while the dither curtain sweeps up */
 html.kit-leave :is(.top, .layout > *) {
-  animation: kit-out 0.34s cubic-bezier(0.5, 0, 0.75, 0) calc((3 - var(--kit-i, 0)) * 60ms) both;
+  will-change: transform, opacity;
+  animation: kit-out 0.38s cubic-bezier(0.4, 0, 1, 1) calc(max(0, 2 - var(--kit-i, 0)) * 55ms) both;
 }
 @keyframes kit-out {
+  85% {
+    opacity: 1;
+  }
   to {
     opacity: 0;
-    translate: var(--kit-from, 0 18px);
+    transform: var(--kit-from, translate3d(0, 16px, 0));
   }
 }
 @keyframes kit-wait {
@@ -1715,29 +1733,56 @@ html.kit-leave :is(.top, .layout > *) {
 }
 @keyframes kit-in {
   from {
-    opacity: 0;
-    translate: var(--kit-from, 0 18px);
+    transform: var(--kit-from, translate3d(0, 16px, 0));
   }
-  45% {
-    opacity: 1;
+  to {
+    transform: translate3d(0, 0, 0);
   }
 }
 
-/* ---------- dither cover (kit.js): the page's own paper over everything, dissolving in an ordered dither ----------
-   As a lab comes in, and again when it comes back from the browser's cache, the cover dissolves cell by cell (4 px
-   cells, the 8x8 Bayer order of the labs home page); leaving by the home button it closes again. The paper is the
-   body's, at the same place, so the cover shows nothing until it starts to dissolve. */
+/* ---------- dither cover (kit.js): GPU-composited 8x8 Bayer curtain over the page's own paper ----------
+   A single 32 × 256 px Bayer PNG fringe sits above a 100vh solid fill and translates smoothly on the GPU compositor
+   (top → bottom on enter, bottom → top on exit) while the stationary grid fades opacity-only. Zero per-frame canvas
+   uploads or repaints, so the sweep stays locked at 60/120 fps even on cold first load. */
 .kit-cover {
   position: fixed;
   inset: 0;
   z-index: 2147483000;
   pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+.kit-cover-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: calc(100vh + 256px);
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+.kit-cover-fringe {
+  flex: none;
+  height: 256px;
+  background-repeat: repeat-x;
+  background-size: 32px 256px;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+.kit-cover-fill {
+  flex: 1;
   background-color: var(--bg);
+}
+.kit-cover-grid {
+  position: absolute;
+  inset: 0;
   background-image: linear-gradient(var(--bgline) 1.5px, transparent 1.5px),
     linear-gradient(90deg, var(--bgline) 1.5px, transparent 1.5px);
   background-size: 28px 28px;
-  mask-size: 32px 32px;
-  -webkit-mask-size: 32px 32px;
+  background-position: 0 env(safe-area-inset-top, 0px);
+  will-change: opacity;
 }
 
 /* ---------- XR: while presenting in the headset, hide the 2D page behind it ---------- */
@@ -2096,7 +2141,7 @@ html.kit-comp-instant .kit-comp-stage {
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-const KIT_VERSION = "0.7.0";
+const KIT_VERSION = "0.8.1";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -2821,7 +2866,17 @@ function setupPWA() {
   });
   if (!cfg.sw || !("serviceWorker" in navigator) || location.protocol === "file:") return;
   const hadController = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.register("sw.js").catch(() => {});
+  navigator.serviceWorker
+    .register("sw.js", { updateViaCache: "none" })
+    .then((reg) => {
+      let lastCheck = Date.now();
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible" || Date.now() - lastCheck < 300000) return;
+        lastCheck = Date.now();
+        reg.update().catch(() => {});
+      });
+    })
+    .catch(() => {});
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (hadController) toast(t("kit.updated"), { ms: 6000, kind: "ok", at: "page" });
   });
@@ -3191,70 +3246,204 @@ function markDefaults(root = document) {
 }
 
 // ---------- dither cover ----------
-// A cover of the page's own paper (--bg and its grid) over everything, dissolving in an ordered 8x8 Bayer dither, the
-// same pattern and cell size as the labs home page. It dissolves when a lab comes in and closes again when someone
-// goes back to the home page, so the two pages hand over on the same flat paper. The mask steps through threshold
-// images (cells whose Bayer value is below the threshold are covered); nothing runs once the cover is gone.
-const BAYER8 = [
-  0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
-  3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
-];
-const DITHER_CELL = 4; // px, as the home page
-const DITHER_STEPS = 16;
-const COVER_IN_MS = 520; // the lab coming in: the paper is gone before the panels finish their pop
-const COVER_HOLD_MS = 160; // the paper stays a moment, so the lab's plots and canvases paint underneath first
-const ENTER_MS = 1400; // html.kit-enter, long enough for the last block's rise (kit.css)
-const COVER_OUT_MS = 380; // leaving for the home page
+// A cover of the page's own paper (--bg and its 28 px grid) over everything, sweeping in an ordered 8x8 Bayer dither
+// (64 levels, 4 px crisp cells — matching the labs home page).
+// Rendered once per theme colour into a tiny 32 × 256 px PNG fringe (8 Bayer columns × 64 four-pixel rows, tiled
+// horizontally) attached above a 100vh solid fill, then animated purely on the GPU compositor via Web Animations API
+// `translate3d` (0 ms/frame main-thread work, no per-frame putImageData or maskImage repaint, zero first-load stutter).
+// Enter & bfcache restore sweep top → bottom while the header, stage and panel glide smoothly into place; exit via the
+// home button or All labs plays the exact reverse bottom → top to hand off on flat paper to the home page.
+const BAYER8 = new Float32Array(64);
+{
+  const m = [
+    0, 32, 8, 40, 2, 34, 10, 42,
+    48, 16, 56, 24, 50, 18, 58, 26,
+    12, 44, 4, 36, 14, 46, 6, 38,
+    60, 28, 52, 20, 62, 30, 54, 22,
+    3, 35, 11, 43, 1, 33, 9, 41,
+    51, 19, 59, 27, 49, 17, 57, 25,
+    15, 47, 7, 39, 13, 45, 5, 37,
+    63, 31, 55, 23, 61, 29, 53, 21,
+  ];
+  for (let i = 0; i < 64; i++) BAYER8[i] = (m[i] + 0.5) / 64;
+}
+const IS_LE = (() => {
+  const b = new ArrayBuffer(4);
+  new Uint32Array(b)[0] = 0x0a0b0c0d;
+  return new Uint8Array(b)[0] === 0x0d;
+})();
+const packRGBA = (r, g, b, a) =>
+  (IS_LE ? (a << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | a) >>> 0;
+
+const DITHER_CELL = 4; // px, matching home/transition.js
+const FRINGE_W = 8 * DITHER_CELL; // 32 px repeating horizontal tile
+const FRINGE_H = 64 * DITHER_CELL; // 256 px vertical Bayer ramp (one 4 px row per threshold level 0..63)
+const COVER_HOLD_MS = 160; // static flat paper hold so initial paint, fonts & canvases finish before GPU sweep starts
+const COVER_IN_MS = 680; // top → bottom GPU Bayer wipe, harmonized with kit-in (0.72 s expo-out, 40/80/120 ms)
+const ENTER_MS = 1050; // html.kit-enter lifetime, long enough for the last block's glide (kit.css)
+const LEAVE_LEAD_MS = 40; // panels start sinking just before the Bayer curtain sweeps up from the bottom
+const COVER_OUT_MS = 500; // bottom → top GPU Bayer wipe when returning to the home page
+const SWEEP_EASE = "cubic-bezier(0.45, 0, 0.55, 1)";
 const LEAVE_KEY = "kit.leave"; // sessionStorage: the paper a lab left on, read by the home page
-let ditherMasks = null;
-function ditherMask(k) {
-  if (k >= 64) return "none";
-  const s = 8 * DITHER_CELL;
-  let rects = "";
-  for (let i = 0; i < 64; i++) {
-    if (BAYER8[i] < k) rects += `<rect x="${(i % 8) * DITHER_CELL}" y="${(i >> 3) * DITHER_CELL}" width="${DITHER_CELL}" height="${DITHER_CELL}"/>`;
+
+const fringeCache = new Map();
+let enterTimer = 0;
+let coverHoldTimer = 0;
+
+function readPaperRGB() {
+  const nums = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || []).slice(0, 3).map(Number);
+  return nums.length === 3 ? nums : [201, 211, 221];
+}
+
+function bayerFringeUrl(rgb) {
+  const key = rgb.join(",");
+  const hit = fringeCache.get(key);
+  if (hit) return hit;
+  const cv = document.createElement("canvas");
+  cv.width = FRINGE_W;
+  cv.height = FRINGE_H;
+  const ctx = cv.getContext("2d", { alpha: true });
+  if (!ctx) return "";
+  const img = ctx.createImageData(FRINGE_W, FRINGE_H);
+  const u32 = new Uint32Array(img.data.buffer);
+  const fill = packRGBA(rgb[0], rgb[1], rgb[2], 255);
+  for (let row = 0; row < 64; row++) {
+    const t = (row + 1) / 64;
+    const bRow = (row & 7) << 3;
+    const y0 = row * DITHER_CELL;
+    for (let col = 0; col < 8; col++) {
+      if (BAYER8[bRow + col] >= t) continue;
+      const x0 = col * DITHER_CELL;
+      for (let dy = 0; dy < DITHER_CELL; dy++) {
+        const off = (y0 + dy) * FRINGE_W + x0;
+        u32[off] = u32[off + 1] = u32[off + 2] = u32[off + 3] = fill;
+      }
+    }
   }
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" shape-rendering="crispEdges">${rects}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  ctx.putImageData(img, 0, 0);
+  const url = cv.toDataURL("image/png");
+  if (fringeCache.size > 4) fringeCache.clear();
+  fringeCache.set(key, url);
+  return url;
 }
-function setCover(el, step) {
-  ditherMasks ||= Array.from({ length: DITHER_STEPS + 1 }, (_, i) => ditherMask(Math.round((i * 64) / DITHER_STEPS)));
-  const m = ditherMasks[Math.max(0, Math.min(DITHER_STEPS, step))];
-  el.style.maskImage = m;
-  el.style.webkitMaskImage = m;
-}
-// run the cover from shown (1) to gone (0) or back; done() once it is there. Opening, it eases out (most of the paper
-// clears early, while the panels rise); closing, it eases in and out
-function runCover(el, from, to, ms, done) {
-  const start = performance.now();
-  const step = (now) => {
-    const raw = Math.min(1, (now - start) / ms);
-    const e = to < from ? 1 - (1 - raw) * (1 - raw) : 0.5 - 0.5 * Math.cos(raw * Math.PI);
-    setCover(el, Math.round((from + (to - from) * e) * DITHER_STEPS));
-    if (raw < 1) requestAnimationFrame(step);
-    else done?.();
-  };
-  requestAnimationFrame(step);
-}
-function makeCover() {
+
+function makeCover(covered = true) {
   const el = document.createElement("div");
   el.className = "kit-cover";
   el.setAttribute("aria-hidden", "true");
-  setCover(el, DITHER_STEPS);
+  const sheet = document.createElement("div");
+  sheet.className = "kit-cover-sheet";
+  const fringe = document.createElement("div");
+  fringe.className = "kit-cover-fringe";
+  const url = bayerFringeUrl(readPaperRGB());
+  if (url) fringe.style.backgroundImage = `url("${url}")`;
+  const fill = document.createElement("div");
+  fill.className = "kit-cover-fill";
+  sheet.append(fringe, fill);
+  const grid = document.createElement("div");
+  grid.className = "kit-cover-grid";
+  sheet.style.transform = covered ? `translate3d(0, -${FRINGE_H}px, 0)` : "translate3d(0, 100vh, 0)";
+  grid.style.opacity = covered ? "1" : "0";
+  el.append(sheet, grid);
   document.body.append(el);
+  el._cv = { sheet, fringe, grid, anims: [] };
   return el;
+}
+
+function cancelCoverAnims(el) {
+  const anims = el?._cv?.anims;
+  if (!anims) return;
+  for (const a of anims) {
+    try {
+      a.cancel();
+    } catch (e) {}
+  }
+  anims.length = 0;
+}
+
+function removeCovers() {
+  for (const c of document.querySelectorAll(".kit-cover")) {
+    cancelCoverAnims(c);
+    c.remove();
+  }
+}
+
+function runCover(el, dir, ms, done) {
+  const st = el?._cv;
+  if (!st || typeof st.sheet.animate !== "function") return void done?.();
+  cancelCoverAnims(el);
+  const url = bayerFringeUrl(readPaperRGB());
+  if (url) st.fringe.style.backgroundImage = `url("${url}")`;
+  const closed = `translate3d(0, -${FRINGE_H}px, 0)`;
+  const open = "translate3d(0, 100vh, 0)";
+  const reveal = dir === "in";
+  const sheetAnim = st.sheet.animate([{ transform: reveal ? closed : open }, { transform: reveal ? open : closed }], {
+    duration: ms,
+    easing: SWEEP_EASE,
+    fill: "forwards",
+  });
+  const gridAnim = reveal
+    ? st.grid.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.round(ms * 0.45), easing: "ease-out", fill: "forwards" })
+    : st.grid.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: ms, easing: "ease-in", fill: "forwards" });
+  st.anims.push(sheetAnim, gridAnim);
+  sheetAnim.finished.then(
+    () => done?.(),
+    () => {},
+  );
 }
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 // only a lab page (a header followed by the kit layout) comes in and leaves this way, as with the entrance
 const hasKitLayout = () => !!document.querySelector(".top ~ .layout");
 
+function playEntrance(existingCover = null) {
+  const root = document.documentElement;
+  clearTimeout(coverHoldTimer);
+  clearTimeout(enterTimer);
+  const useCover = !reducedMotion() && hasKitLayout();
+  let cover = null;
+  if (useCover) {
+    if (existingCover && existingCover._cv) {
+      for (const c of document.querySelectorAll(".kit-cover")) {
+        if (c !== existingCover) {
+          cancelCoverAnims(c);
+          c.remove();
+        }
+      }
+      cover = existingCover;
+      cancelCoverAnims(cover);
+      const url = bayerFringeUrl(readPaperRGB());
+      if (url) cover._cv.fringe.style.backgroundImage = `url("${url}")`;
+      cover._cv.sheet.style.transform = `translate3d(0, -${FRINGE_H}px, 0)`;
+      cover._cv.grid.style.opacity = "1";
+    } else {
+      removeCovers();
+      cover = makeCover(true);
+    }
+  } else {
+    removeCovers();
+  }
+  root.classList.remove("kit-enter", "kit-leave");
+  root.classList.add("kit-ready");
+  coverHoldTimer = setTimeout(() => {
+    requestAnimationFrame(() => {
+      root.classList.add("kit-enter");
+      enterTimer = setTimeout(() => root.classList.remove("kit-enter"), ENTER_MS);
+      if (cover) runCover(cover, "in", COVER_IN_MS, () => cover.remove());
+    });
+  }, cover ? COVER_HOLD_MS : 0);
+}
+
+// Replay the full top → bottom dither + panel entrance (used by demo.html's Effects tab)
+function replayEntrance() {
+  playEntrance();
+}
+
 // Leaving for the home page by the kit's own links (the home button, the menu's "All labs"): the opening in reverse.
-// The panels drop out, last one first, while the cover closes over them; the lab's paper is left for the home page
-// to start from; then the page goes. If the home page is the page just before this one in the tab's history (the lab
+// The panels glide out bottom → top while the cover sweeps back up from the bottom; the lab's paper is left for the home
+// page to start from; then the page goes. If the home page is the page just before this one in the tab's history (the lab
 // was opened from it), the browser goes back to it, which restores it from its cache at once, with no start-up wait.
 // The listener runs in the capture phase: the settings menu stops its clicks from reaching the document.
 // Modified clicks open a tab as usual.
-const LEAVE_LEAD_MS = 120; // the panels start to drop before the cover starts to close
 function leaveDithered() {
   if (!cfg.landing) return;
   let leaving = false;
@@ -3287,11 +3476,13 @@ function leaveDithered() {
         /* no storage: the home page falls back to the lab's palette */
       }
       closeMenu(false);
+      clearTimeout(coverHoldTimer);
+      clearTimeout(enterTimer);
+      removeCovers();
       const root = document.documentElement;
       root.classList.remove("kit-enter");
       root.classList.add("kit-leave");
-      const cover = makeCover();
-      setCover(cover, 0);
+      const cover = makeCover(false);
       const go = () => {
         leaving = false;
         const nav = window.navigation;
@@ -3305,7 +3496,7 @@ function leaveDithered() {
           nav.traverseTo(prev.key).finished.catch(() => location.assign(url.href));
         } else location.assign(url.href);
       };
-      setTimeout(() => runCover(cover, 0, 1, COVER_OUT_MS, go), LEAVE_LEAD_MS);
+      setTimeout(() => runCover(cover, "out", COVER_OUT_MS, go), LEAVE_LEAD_MS);
     },
     true,
   );
@@ -3313,29 +3504,20 @@ function leaveDithered() {
 
 // Back on a lab from the browser's cache (Forward from the home page, or Back to it): the page comes back exactly as it
 // was left, so the entrance would not play. It plays again: the cover (still closed if the lab was left by its home
-// button, a new one otherwise) dissolves and the blocks rise, as on a first visit.
+// button, a new one otherwise) sweeps top → bottom and the blocks glide in, as on a first visit.
 function reenterFromCache() {
   // going into the cache, the lab lays its paper over itself, so it comes back covered with no flash of the old view
   window.addEventListener("pagehide", (e) => {
-    if (e.persisted && hasKitLayout() && !reducedMotion() && !document.querySelector(".kit-cover")) makeCover();
+    if (e.persisted && hasKitLayout() && !reducedMotion() && !document.querySelector(".kit-cover")) makeCover(true);
   });
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted || !hasKitLayout()) return;
-    const root = document.documentElement;
     const covers = [...document.querySelectorAll(".kit-cover")];
     if (reducedMotion()) {
-      covers.forEach((c) => c.remove());
+      removeCovers();
       return;
     }
-    const cover = covers.pop() || makeCover();
-    covers.forEach((c) => c.remove());
-    setCover(cover, DITHER_STEPS);
-    root.classList.remove("kit-enter", "kit-leave");
-    setTimeout(() => {
-      root.classList.add("kit-enter"); // restarts the entrance animation
-      setTimeout(() => root.classList.remove("kit-enter"), ENTER_MS);
-      runCover(cover, 1, 0, COVER_IN_MS, () => cover.remove());
-    }, COVER_HOLD_MS);
+    playEntrance(covers.pop() || null);
   });
 }
 
@@ -3349,19 +3531,7 @@ function enter() {
     ? Promise.all(['400 1em "Space Mono"', '700 1em "Space Mono"', '900 1em "Unbounded"'].map((f) => document.fonts.load(f).catch(() => {})))
     : Promise.resolve();
   Promise.race([fonts, new Promise((r) => setTimeout(r, 1500))]).then(() =>
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        // the cover goes on in the same frame as the lab shows, so it is the paper that was already there; the lab
-        // draws itself under it, and after a moment the cover dissolves as the blocks rise
-        const cover = !reducedMotion() && hasKitLayout() ? makeCover() : null;
-        root.classList.add("kit-ready");
-        setTimeout(() => {
-          root.classList.add("kit-enter");
-          setTimeout(() => root.classList.remove("kit-enter"), ENTER_MS);
-          if (cover) runCover(cover, 1, 0, COVER_IN_MS, () => cover.remove());
-        }, cover ? COVER_HOLD_MS : 0);
-      }),
-    ),
+    requestAnimationFrame(() => requestAnimationFrame(() => playEntrance())),
   );
 }
 

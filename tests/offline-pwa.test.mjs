@@ -2,11 +2,13 @@
 // root + singular SW coherence, legacy inline SVG icon coverage, and detach-lab TeX→MathML.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, existsSync, mkdtempSync, cpSync, rmSync, mkdirSync } from "node:fs";
 import { join, extname } from "node:path";
+import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { KIT_ROOT, appDir, loadApps } from "../tools/lib.mjs";
 import { LEGACY_ICONS, renderLegacyIcon } from "../kit/legacy-icons.js";
+import { stampHtml, stampJs, stampSite } from "../tools/stamp-site.mjs";
 
 const require = createRequire(import.meta.url);
 const DetachTex = require(join(KIT_ROOT, "apps/detach-lab/js/tex.js"));
@@ -106,5 +108,91 @@ test("root suite PWA and all 28 singular lab PWAs share matching kit and per-lab
       const local = rel.replace(new RegExp(`^\\./${app.slug}/`), "");
       assert.ok(existsSync(join(dir, local)), `${app.slug}: offline-manifest references missing file ${local}`);
     }
+    assert.ok(sw.includes('res.type === "opaqueredirect"'), `${app.slug}: sw.js must pass through opaqueredirect`);
+    assert.ok(sw.includes("unredirect("), `${app.slug}: sw.js must unredirect precached responses`);
+  }
+  assert.ok(rootSw.includes('res.type === "opaqueredirect"'), "root sw.js must pass through opaqueredirect");
+  assert.ok(rootSw.includes("unredirect("), "root sw.js must unredirect precached responses");
+});
+
+test("every service worker registration uses updateViaCache: none", () => {
+  const kitSrc = readFileSync(join(KIT_ROOT, "kit/kit.js"), "utf8");
+  assert.match(kitSrc, /register\("sw\.js",\s*\{\s*updateViaCache:\s*"none"\s*\}\)/);
+  for (const app of loadApps()) {
+    if (app.kit === true) continue;
+    const html = readFileSync(join(appDir(app.slug), "index.html"), "utf8");
+    assert.match(html, /register\("sw\.js",\s*\{\s*updateViaCache:\s*"none"\s*\}\)/, `${app.slug}: missing updateViaCache: none`);
+  }
+});
+
+test("tools/stamp-site.mjs stamps HTML, static/side-effect/dynamic JS imports, apps.json, and three.min.js without touching sw.js", () => {
+  const html = [
+    '<link rel="manifest" href="manifest.webmanifest">',
+    '<link rel="icon" href="favicon.svg">',
+    '<link rel="preload" href="apps.json" as="fetch">',
+    '<link rel="stylesheet" href="../kit/kit.css">',
+    '<script src="../kit/three.min.js"></script>',
+    '<script type="module" src="js/main.js"></script>',
+    '<script type="module">import { initKit } from "./kit/kit.js"; fetch("apps.json");</script>',
+    '<script>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});</script>',
+  ].join("\n");
+  const outHtml = stampHtml(html, "abc1234", "3333aaaa");
+  assert.ok(outHtml.includes('href="manifest.webmanifest"'));
+  assert.ok(outHtml.includes('href="favicon.svg"'));
+  assert.ok(outHtml.includes('href="apps.json?v=abc1234"'));
+  assert.ok(outHtml.includes('href="../kit/kit.css?v=abc1234"'));
+  assert.ok(outHtml.includes('src="../kit/three.min.js?v=3333aaaa"'));
+  assert.ok(outHtml.includes('src="js/main.js?v=abc1234"'));
+  assert.ok(outHtml.includes('from "./kit/kit.js?v=abc1234"'));
+  assert.ok(outHtml.includes('fetch("apps.json?v=abc1234")'));
+  assert.ok(outHtml.includes('register("sw.js"'));
+
+  const js = [
+    'import { initKit } from "../../kit/kit.js";',
+    'import "./constants.js";',
+    'export { foo } from "./bar.mjs";',
+    'const mod = await import("./adb.js");',
+    'fetch("apps.json");',
+    'navigator.serviceWorker.register("sw.js");',
+  ].join("\n");
+  const outJs = stampJs(js, "abc1234");
+  assert.ok(outJs.includes('from "../../kit/kit.js?v=abc1234"'));
+  assert.ok(outJs.includes('import "./constants.js?v=abc1234"'));
+  assert.ok(outJs.includes('from "./bar.mjs?v=abc1234"'));
+  assert.ok(outJs.includes('import("./adb.js?v=abc1234")'));
+  assert.ok(outJs.includes('fetch("apps.json?v=abc1234")'));
+  assert.ok(outJs.includes('register("sw.js")'));
+
+  // End-to-end check on a flattened copy of landing + kit + representative labs (kit, XR, legacy, side-effect imports)
+  const tmp = mkdtempSync(join(tmpdir(), "labs-stamp-"));
+  try {
+    for (const f of ["index.html", "demo.html", "logos.html", "sw.js", "offline-manifest.json"]) {
+      cpSync(join(KIT_ROOT, f), join(tmp, f));
+    }
+    cpSync(join(KIT_ROOT, "home"), join(tmp, "home"), { recursive: true });
+    cpSync(join(KIT_ROOT, "kit"), join(tmp, "kit"), { recursive: true });
+    for (const slug of ["pendulum-lab", "orbit-lab-xr", "quadrature", "detach-lab", "units-lab"]) {
+      mkdirSync(join(tmp, slug), { recursive: true });
+      cpSync(join(appDir(slug)), join(tmp, slug), { recursive: true });
+    }
+    const swBefore = readFileSync(join(tmp, "sw.js"), "utf8");
+    const appSwBefore = readFileSync(join(tmp, "pendulum-lab/sw.js"), "utf8");
+    const res = stampSite(tmp, "deadbee");
+    assert.ok(res.htmlCount >= 8);
+    assert.ok(res.jsCount >= 30);
+    assert.equal(readFileSync(join(tmp, "sw.js"), "utf8"), swBefore, "root sw.js must not be modified");
+    assert.equal(readFileSync(join(tmp, "pendulum-lab/sw.js"), "utf8"), appSwBefore, "lab sw.js must not be modified");
+    assert.ok(readFileSync(join(tmp, "index.html"), "utf8").includes('src="home/main.js?v=deadbee"'));
+    assert.ok(readFileSync(join(tmp, "index.html"), "utf8").includes(`src="kit/three.min.js?v=${res.threeHash}"`));
+    assert.ok(readFileSync(join(tmp, "pendulum-lab/index.html"), "utf8").includes('href="../kit/kit.css?v=deadbee"'));
+    assert.match(readFileSync(join(tmp, "pendulum-lab/js/main.js"), "utf8"), /from ['"]\.\.\/\.\.\/kit\/kit\.js\?v=deadbee['"]/);
+    assert.ok(readFileSync(join(tmp, "orbit-lab-xr/index.html"), "utf8").includes(`src="../kit/three.min.js?v=${res.threeHash}"`));
+    assert.ok(readFileSync(join(tmp, "kit/kit.js"), "utf8").includes('import("./qr.js?v=deadbee")'));
+    assert.ok(readFileSync(join(tmp, "kit/xr/spectator.js"), "utf8").includes('import("./adb.js?v=deadbee")'));
+    assert.ok(readFileSync(join(tmp, "quadrature/js/main.js"), "utf8").includes('import "./constants.js?v=deadbee"'));
+    assert.ok(readFileSync(join(tmp, "units-lab/js/generator.js"), "utf8").includes('from "../data/contexts.js?v=deadbee"'));
+    assert.ok(readFileSync(join(tmp, "detach-lab/index.html"), "utf8").includes('src="js/tex.js?v=deadbee"'));
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
   }
 });

@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-5296ad34e0",
+  "kitCache": "labs-kit-2e2986ad66",
   "kitFiles": [
     "./kit/fonts/space-mono-latin-400-normal.woff2",
     "./kit/fonts/space-mono-latin-700-normal.woff2",
@@ -31,7 +31,7 @@
   "labs": [
     {
       "slug": "attractor-lab",
-      "cache": "attractor-lab-07fd30a021",
+      "cache": "attractor-lab-a7f97e040d",
       "files": [
         "./attractor-lab/",
         "./attractor-lab/apple-touch-icon.png",
@@ -72,7 +72,7 @@
     },
     {
       "slug": "carts-lab",
-      "cache": "carts-lab-f443a654b5",
+      "cache": "carts-lab-737222d18d",
       "files": [
         "./carts-lab/",
         "./carts-lab/apple-touch-icon.png",
@@ -119,7 +119,7 @@
     },
     {
       "slug": "crackler",
-      "cache": "crackler-6859f8581b",
+      "cache": "crackler-45e54348c7",
       "files": [
         "./crackler/",
         "./crackler/apple-touch-icon.png",
@@ -191,7 +191,7 @@
     },
     {
       "slug": "detach-lab",
-      "cache": "detach-lab-6ff7c6d573",
+      "cache": "detach-lab-299cbc597b",
       "files": [
         "./detach-lab/",
         "./detach-lab/apple-touch-icon.png",
@@ -346,7 +346,7 @@
     },
     {
       "slug": "metric-lab",
-      "cache": "metric-lab-ae941d0014",
+      "cache": "metric-lab-50af34eb00",
       "files": [
         "./metric-lab/",
         "./metric-lab/apple-touch-icon.png",
@@ -369,7 +369,7 @@
     },
     {
       "slug": "motus1d-lab",
-      "cache": "motus1d-lab-aea364d18a",
+      "cache": "motus1d-lab-4f9bc350b1",
       "files": [
         "./motus1d-lab/",
         "./motus1d-lab/apple-touch-icon.png",
@@ -400,7 +400,7 @@
     },
     {
       "slug": "orbit-lab",
-      "cache": "orbit-lab-7dae2c534b",
+      "cache": "orbit-lab-5716b40956",
       "files": [
         "./orbit-lab/",
         "./orbit-lab/apple-touch-icon.png",
@@ -491,7 +491,7 @@
     },
     {
       "slug": "quadrature",
-      "cache": "quadrature-6f6962f530",
+      "cache": "quadrature-18e5ca6194",
       "files": [
         "./quadrature/",
         "./quadrature/apple-touch-icon.png",
@@ -521,7 +521,7 @@
     },
     {
       "slug": "relative-motion-lab",
-      "cache": "relative-motion-lab-d74814738d",
+      "cache": "relative-motion-lab-d76905f62b",
       "files": [
         "./relative-motion-lab/",
         "./relative-motion-lab/apple-touch-icon.png",
@@ -573,7 +573,7 @@
     },
     {
       "slug": "units-lab",
-      "cache": "units-lab-66e704cd7a",
+      "cache": "units-lab-e0761b52fe",
       "files": [
         "./units-lab/",
         "./units-lab/apple-touch-icon.png",

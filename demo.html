@@ -131,7 +131,7 @@
 </dialog>
 
 <script type="module">
-import { initKit, initTabs, KIT_VERSION, t, readColors, onTheme, onLang, fmtNum, niceTicks, toast, icon, showQR, markDefaults, sound, haptic } from "./kit/kit.js";
+import { initKit, initTabs, KIT_VERSION, t, readColors, onTheme, onLang, fmtNum, niceTicks, toast, icon, showQR, markDefaults, sound, haptic, replayEntrance } from "./kit/kit.js";
 import { initCompositions } from "./kit/phone.js";
 import { drawMath } from "./kit/mathtext.js";
 
@@ -182,8 +182,8 @@ document.getElementById("toasts").addEventListener("click", (e) => { const k = e
   else toast(t("t." + k), { kind: k }); });
 // sounds: each one on its own (the row is data-kit-sound, so the kit's own clack stays out)
 document.getElementById("sounds").addEventListener("click", (e) => { const b = e.target.closest(".btn"); if (!b) return; sound(b.textContent); haptic(b.textContent); });
-// the entrance again
-document.getElementById("replay").addEventListener("click", () => { const r = document.documentElement; r.classList.remove("kit-enter"); void r.offsetHeight; r.classList.add("kit-enter"); setTimeout(() => r.classList.remove("kit-enter"), 1000); });
+// the entrance again (full top → bottom Bayer dither + synced panel pop-up)
+document.getElementById("replay").addEventListener("click", () => replayEntrance());
 // the hint goes once its gesture has been used
 document.getElementById("cv").addEventListener("pointerdown", () => document.querySelector(".hint").classList.add("away"), { once: true });
 // tabs

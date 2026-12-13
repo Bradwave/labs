@@ -175,6 +175,6 @@
   <div id="helpBody"></div>
   <div class="row" style="margin-top:14px"><button class="btn primary" id="helpClose">Close</button></div>
 </dialog>
-<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});</script>
+<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});</script>
 </body>
 </html>
