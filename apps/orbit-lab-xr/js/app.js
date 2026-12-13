@@ -15,6 +15,7 @@ import * as XRW from "../../kit/xr/window.js";
 import { XRApp } from "../../kit/xr/app.js";
 import { rendererOptions } from "../../kit/xr/renderer.js";
 import { drawIcon } from "../../kit/xr/slider.js";
+import { toHTML as mathHTML } from "../../kit/mathtext.js";
 
 export function startApp(kit) {
   const { t, onLang, onTheme, isDark, toast, fmtNum, store } = kit;
@@ -334,66 +335,139 @@ export function startApp(kit) {
     return world.worldToLocal(_ph);
   }
 
-  // ---------- cabina (vista dalla nave): un abitacolo fermo attorno a chi guarda (cabinRoot, sul pavimento) ----------
-  // colori fissi (la vista dalla nave è sempre nello spazio scuro): scafo, rifiniture, plancia
-  const COCK = { hull: "#2B3252", hull2: "#3A4470", skin: "#8E97B4", panel: "#131729", trim: "#FF9A55", glow: "#3DDC97" };
+  // ---------- cabina (vista dalla nave): l'abitacolo di una nave, ferma attorno a chi guarda (cabinRoot, sul pavimento) ----------
+  // Si vede solo da dentro: l'interno conta, l'esterno è ridotto al minimo (lo scafo è fatto dei pannelli stessi, due alette).
+  // Uno scafo lungo nel verso del moto (−z), a sezione ottagonale, fatto di ordinate (anelli) e correnti (travi lungo z);
+  // tra le travi i pannelli: vetro ai lati, negli smussi in alto e in basso, nella pancia (la finestra lungo il pavimento,
+  // sotto i piedi e davanti) e in tutto il muso, che si stringe e scende fino al parabrezza. Opachi: il tetto, la fascia bassa
+  // delle pareti (con il corrimano sopra), le passerelle ai lati della pancia e la paratia dietro (portello con oblò e spie).
+  // Colori fissi (la vista dalla nave è sempre nello spazio scuro).
+  const COCK = { hull: "#2B3252", hull2: "#46518A", panel: "#171B31", trim: "#FF9A55", glow: "#3DDC97", glass: "#9AD6FF", off: "#3A3F55", light: "#BFEFFF", amber: "#FFC23D" };
   const cmat = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
   const cbas = (c, o) => new THREE.MeshBasicMaterial(Object.assign({ color: c }, o || {}));
+  // vetro: trasparente, senza scrittura di profondità (non nasconde il pianeta né le stelle), visto dai due lati
+  const glassMat = (a) => cbas(COCK.glass, { transparent: true, opacity: a, depthWrite: false, side: THREE.DoubleSide });
+  const CM = { // materiali della cabina, creati una volta (la cabina si ricostruisce quando cambia l'altezza degli occhi)
+    hull: cmat(COCK.hull, { side: THREE.DoubleSide }), panel: cmat(COCK.panel, { side: THREE.DoubleSide }), frame: cmat(COCK.hull2),
+    trim: cmat(COCK.trim), light: cbas(COCK.light), amber: cbas(COCK.amber), glass: glassMat(0.06), belly: glassMat(0.09),
+  };
+  const UNIT = new THREE.BoxBufferGeometry(1, 1, 1); // travi e listelli: un cubo unitario scalato
   const cabinRoot = new THREE.Group();
   scene.add(cabinRoot);
   const cabin = new THREE.Group(); // ricostruito da buildCabin() all'altezza degli occhi di chi guarda
   cabinRoot.add(cabin);
   const cabLight = new THREE.HemisphereLight(0xcfd8ff, 0x20243a, 0.9);
   cabin.add(cabLight);
-  const engineLamp = new THREE.Mesh(new THREE.CircleBufferGeometry(0.018, 16), cbas("#3A3F55"));
+  // spia del motore sul leggio e sulla paratia: verdi quando un motore spinge (stepCabin)
+  const engineLamp = new THREE.Mesh(new THREE.CircleBufferGeometry(0.018, 16), cbas(COCK.off));
+  const engineGlow = new THREE.Mesh(new THREE.BoxBufferGeometry(0.07, 0.07, 0.02), cbas(COCK.off));
+  const KEEP = new Set([UNIT, engineLamp.geometry, engineGlow.geometry]);
+  const consoleG = new THREE.Group(); // il leggio (visibile come hudMesh: nel visore e per lo spettatore)
   let CAB = [], BOX = null, cabinHy = -1;
+  const _up = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3();
   function buildCabin(hy) {
     if (Math.abs(hy - cabinHy) < 0.02) return;
     cabinHy = hy;
-    for (const ch of [...cabin.children]) if (ch !== cabLight) { cabin.remove(ch); ch.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
-    const eye = hy, sill = hy - 0.38;
-    // pavimento e sedile alle spalle
-    const floor = new THREE.Mesh(new THREE.CircleBufferGeometry(1.1, 48), cmat(COCK.panel));
-    floor.rotation.x = -Math.PI / 2; floor.position.y = 0.004; cabin.add(floor);
-    const floorRing = new THREE.Mesh(new THREE.RingBufferGeometry(1.06, 1.1, 48), cbas(COCK.trim));
-    floorRing.rotation.x = -Math.PI / 2; floorRing.position.y = 0.006; cabin.add(floorRing);
-    // la carlinga: un anello al davanzale, centine trasversali sopra la testa e una dorsale avanti-indietro
-    const R = 0.98, cy = eye - 0.05;
-    const sillRing = new THREE.Mesh(new THREE.TorusBufferGeometry(R, 0.028, 8, 64), cmat(COCK.hull2));
-    sillRing.rotation.x = Math.PI / 2; sillRing.position.y = sill; cabin.add(sillRing);
-    // la centina davanti in arancio: incornicia il parabrezza; le altre nel colore dello scafo
-    for (const z of [-0.62, -0.1, 0.45]) {
-      const rr = Math.sqrt(R * R - z * z), hoop = new THREE.Mesh(new THREE.TorusBufferGeometry(rr, 0.022, 8, 40, Math.PI), cmat(z < 0 && z < -0.5 ? COCK.trim : COCK.hull));
-      hoop.position.set(0, cy, z); cabin.add(hoop);
+    for (const ch of [...cabin.children]) if (ch !== cabLight) { cabin.remove(ch); ch.traverse((o) => { if (o.geometry && !KEEP.has(o.geometry)) o.geometry.dispose(); }); }
+    for (const ch of [...consoleG.children]) consoleG.remove(ch);
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const add = (m) => { cabin.add(m); return m; };
+    // una trave (o un listello) da a a b, sezione t × t (o t × u)
+    const beam = (a, b, t, m, u) => {
+      _d.subVectors(b, a); const L = _d.length(), o = new THREE.Mesh(UNIT, m);
+      o.scale.set(t, L, u || t); o.position.addVectors(a, b).multiplyScalar(0.5); o.quaternion.setFromUnitVectors(_up, _d.normalize());
+      return add(o);
+    };
+    // pannelli: una geometria per materiale, quadrilateri [a, b, c, d]
+    const Q = { hull: [], panel: [], glass: [], belly: [] };
+    const quad = (k, a, b, c, d) => Q[k].push([a, b, c, d]);
+    // la sezione: ottagono con pavimento largo 2·w0, pareti verticali a ±w1 tra c1 e H − c2, tetto largo 2·w2
+    const H = hy + 0.7, w0 = 0.75, w1 = 1.1, w2 = 0.6, c1 = 0.45, c2 = 0.5, sillY = Math.max(c1 + 0.3, hy - 0.45), g = 0.42;
+    const OCT = [[-w0, 0], [w0, 0], [w1, c1], [w1, H - c2], [w2, H], [-w2, H], [-w1, H - c2], [-w1, c1]];
+    // le ordinate: dalla paratia dietro (z = 1.5) al muso (z = −2.25), che si stringe (sx) e scende (yb, ys)
+    const SEC = [{ z: 1.5 }, { z: 0.75 }, { z: 0 }, { z: -0.75 }, { z: -1.25 }, { z: -2.25, sx: 0.5, yb: 0.3, ys: 0.6 }];
+    const P = (k, x, y) => { const s = SEC[k]; return V(x * (s.sx || 1), (s.yb || 0) + y * (s.ys || 1), s.z); };
+    const pt = (k, i) => P(k, OCT[i][0], OCT[i][1]);
+    const NOSE = SEC.length - 2; // l'ultimo tratto, dal pieno al parabrezza, è tutto vetro (tranne la fronte del tetto)
+    for (let k = 0; k < SEC.length - 1; k++) {
+      const nose = k === NOSE;
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8, a = pt(k, i), b = pt(k, j), c = pt(k + 1, j), d = pt(k + 1, i);
+        if (i === 4) { quad("hull", a, b, c, d); continue; }                       // tetto
+        if (nose) { quad(i === 0 ? "belly" : "glass", a, b, c, d); continue; }
+        if (i === 0) {                                                               // pavimento: passerelle e pancia di vetro
+          quad("panel", a, P(k, -g, 0), P(k + 1, -g, 0), d);
+          quad("belly", P(k, -g, 0), P(k, g, 0), P(k + 1, g, 0), P(k + 1, -g, 0));
+          quad("panel", P(k, g, 0), b, c, P(k + 1, g, 0));
+        } else if (i === 2 || i === 6) {                                             // pareti: fascia bassa opaca, vetro sopra
+          const x = OCT[i][0], lo = i === 2 ? [c1, sillY] : [sillY, c1], hi = i === 2 ? [sillY, H - c2] : [H - c2, sillY];
+          quad("hull", P(k, x, lo[0]), P(k, x, lo[1]), P(k + 1, x, lo[1]), P(k + 1, x, lo[0]));
+          quad("glass", P(k, x, hi[0]), P(k, x, hi[1]), P(k + 1, x, hi[1]), P(k + 1, x, hi[0]));
+        } else quad("glass", a, b, c, d);                                            // smussi: vetro
+      }
     }
-    // montanti dal davanzale al pavimento (la cabina poggia sul pavimento della stanza)
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8, m = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.02, 0.03, sill, 8), cmat(COCK.hull));
-      m.position.set(Math.cos(a) * R, sill / 2, Math.sin(a) * R); cabin.add(m);
+    // paratia dietro (opaca) e parabrezza davanti (vetro): ventagli sull'ottagono
+    const fan = (k, key) => { const ctr = P(k, 0, H / 2); for (let i = 0; i < 8; i++) Q[key].push([ctr, pt(k, i), pt(k, (i + 1) % 8), ctr]); };
+    fan(0, "hull"); fan(SEC.length - 1, "glass");
+    for (const key in Q) {
+      if (!Q[key].length) continue;
+      const pos = [];
+      for (const [a, b, c, d] of Q[key]) pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z);
+      const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.computeVertexNormals();
+      const m = add(new THREE.Mesh(geo, CM[key]));
+      if (key === "glass" || key === "belly") m.renderOrder = 2;
     }
-    // muso della nave, davanti e sotto: si vede oltre la plancia, punta nel verso del moto
-    // (sotto il davanzale: da seduti si vede scendere in avanti, non copre l'orizzonte)
-    const noseY = sill - 0.62;
-    const nose = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.05, 0.5, 2.6, 24), cmat(COCK.skin));
-    nose.rotation.x = -Math.PI / 2; nose.position.set(0, noseY, -2.15); cabin.add(nose);
-    const stripe = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.34, 0.38, 0.14, 24), cmat(COCK.trim));
-    stripe.rotation.x = -Math.PI / 2; stripe.position.set(0, noseY, -1.6); cabin.add(stripe);
-    // ali, indietro e sotto, ai lati
+    // la struttura: un anello a ogni ordinata e un corrente lungo ogni spigolo; la cornice della pancia più larga
+    for (let k = 0; k < SEC.length; k++) for (let i = 0; i < 8; i++) beam(pt(k, i), pt(k, (i + 1) % 8), 0.05, CM.frame);
+    for (let k = 0; k < SEC.length - 1; k++) {
+      for (let i = 0; i < 8; i++) beam(pt(k, i), pt(k + 1, i), 0.04, CM.frame);
+      if (k < NOSE) for (const sx of [-1, 1]) {
+        beam(P(k, sx * g, 0.012), P(k + 1, sx * g, 0.012), 0.07, CM.frame, 0.07);           // cornice della pancia
+        beam(P(k, sx * (g + 0.06), 0.02), P(k + 1, sx * (g + 0.06), 0.02), 0.012, CM.light, 0.02); // luce lungo la cornice
+        beam(P(k, sx * w1, sillY), P(k + 1, sx * w1, sillY), 0.05, CM.frame);                // davanzale
+      }
+    }
+    // corrimano arancio lungo le pareti, sopra la fascia opaca, su piedini
     for (const sx of [-1, 1]) {
-      const w = new THREE.Mesh(new THREE.BoxBufferGeometry(2.2, 0.04, 0.9), cmat(COCK.skin));
-      w.position.set(sx * 1.75, sill - 0.55, 0.35); w.rotation.y = sx * 0.35; w.rotation.z = sx * -0.06; cabin.add(w);
-      const tip = new THREE.Mesh(new THREE.BoxBufferGeometry(0.5, 0.05, 0.92), cmat(COCK.trim));
-      tip.position.set(sx * 2.7, sill - 0.6, 0.68); tip.rotation.y = sx * 0.35; cabin.add(tip);
+      const xr = sx * (w1 - 0.09), yr = sillY + 0.06;
+      beam(V(xr, yr, 1.35), V(xr, yr, -1.15), 0.03, CM.trim);
+      for (const z of [1.2, 0.4, -0.4, -1.0]) beam(V(sx * w1, yr, z), V(xr, yr, z), 0.02, CM.frame);
+      // pannelli incassati nella fascia bassa, ognuno con una spia
+      for (let k = 0; k < NOSE; k++) {
+        const zc = (SEC[k].z + SEC[k + 1].z) / 2, len = Math.abs(SEC[k].z - SEC[k + 1].z) - 0.2, ph = sillY - c1 - 0.16;
+        const p = add(new THREE.Mesh(UNIT, CM.panel)); p.scale.set(0.02, ph, len); p.position.set(sx * (w1 - 0.012), c1 + 0.08 + ph / 2, zc);
+        const l = add(new THREE.Mesh(UNIT, k % 2 ? CM.amber : CM.light)); l.scale.set(0.012, 0.025, 0.06); l.position.set(sx * (w1 - 0.026), c1 + 0.08 + ph - 0.06, zc + len / 2 - 0.1);
+      }
     }
-    // plancia: un leggio davanti, con il quadro strumenti (hudMesh) e la croce dei propulsori (padXR)
-    const desk = new THREE.Mesh(new THREE.BoxBufferGeometry(1.25, 0.05, 0.42), cmat(COCK.hull));
-    desk.position.set(0, eye - 0.5, -0.56); desk.rotation.x = 0.32; cabin.add(desk);
-    const deskEdge = new THREE.Mesh(new THREE.BoxBufferGeometry(1.27, 0.02, 0.03), cbas(COCK.trim));
-    deskEdge.position.set(0, eye - 0.46, -0.36); cabin.add(deskEdge);
-    const skirt = new THREE.Mesh(new THREE.BoxBufferGeometry(1.2, eye - 0.52, 0.06), cmat(COCK.panel));
-    skirt.position.set(0, (eye - 0.52) / 2, -0.72); cabin.add(skirt);
-    // spia del motore: verde quando un motore spinge
-    engineLamp.position.set(-0.45, eye - 0.455, -0.47); engineLamp.rotation.x = -Math.PI / 2 + 0.32; cabin.add(engineLamp);
+    // passerelle: listelli antiscivolo di traverso
+    for (let z = 1.35; z > -1.2; z -= 0.22) for (const sx of [-1, 1]) beam(V(sx * g + sx * 0.12, 0.008, z), V(sx * (w0 - 0.06), 0.008, z), 0.012, CM.frame, 0.03);
+    // luce al centro del tetto
+    beam(V(0, H - 0.015, 1.4), V(0, H - 0.015, -1.2), 0.08, CM.light, 0.01);
+    // paratia: portello con oblò (scuro: dietro c'è la sala macchine) e spie, una è quella del motore
+    const zb = SEC[0].z - 0.015, hh = Math.min(1.9, H - 0.35);
+    for (const [a, b] of [[V(-0.38, 0.02, zb), V(-0.38, hh, zb)], [V(0.38, 0.02, zb), V(0.38, hh, zb)], [V(-0.38, hh, zb), V(0.38, hh, zb)]]) beam(a, b, 0.05, CM.trim, 0.03);
+    const port = add(new THREE.Mesh(new THREE.TorusBufferGeometry(0.13, 0.025, 8, 32), CM.frame)); port.position.set(0, hy, zb - 0.01);
+    const portIn = add(new THREE.Mesh(new THREE.CircleBufferGeometry(0.13, 32), CM.panel)); portIn.position.set(0, hy, zb - 0.005); portIn.rotation.y = Math.PI;
+    engineGlow.position.set(0.62, hy + 0.05, zb - 0.01); add(engineGlow);
+    for (let i = 0; i < 2; i++) { const l = add(new THREE.Mesh(UNIT, i ? CM.amber : CM.light)); l.scale.set(0.07, 0.07, 0.02); l.position.set(0.62, hy - 0.07 - i * 0.12, zb - 0.01); }
+    // fuori, il minimo: due alette a freccia all'altezza del pavimento, visibili dai vetri bassi
+    for (const sx of [-1, 1]) {
+      const sh = new THREE.Shape();
+      sh.moveTo(0, 0); sh.lineTo(1.4, 1.0); sh.lineTo(1.4, 1.45); sh.lineTo(0, 1.8); sh.closePath();
+      const geo = new THREE.ExtrudeBufferGeometry(sh, { depth: 0.04, bevelEnabled: false });
+      geo.rotateX(Math.PI / 2); // la forma giace sul piano orizzontale: x verso l'esterno, y della forma → z (indietro)
+      const fin = add(new THREE.Mesh(geo, CM.hull)); fin.scale.x = sx; fin.position.set(sx * 0.92, 0.22, -0.4);
+      beam(V(sx * 2.32, 0.2, 0.62), V(sx * 2.32, 0.2, 1.03), 0.05, CM.trim);
+    }
+    // plancia: un leggio stretto davanti su un solo stelo, con il quadro strumenti (hudMesh) e la croce dei propulsori (padXR).
+    // Solo nel visore (e per chi lo segue dal PC): sulla pagina letture e propulsori stanno sopra la scena.
+    const eye = hy;
+    const desk = new THREE.Mesh(new THREE.BoxBufferGeometry(1.0, 0.04, 0.36), CM.hull);
+    desk.position.set(0.05, eye - 0.5, -0.56); desk.rotation.x = 0.32; consoleG.add(desk);
+    const edge = new THREE.Mesh(new THREE.BoxBufferGeometry(1.02, 0.02, 0.025), CM.trim); edge.position.set(0.05, eye - 0.46, -0.39); consoleG.add(edge);
+    const stem = new THREE.Mesh(new THREE.CylinderBufferGeometry(0.025, 0.04, eye - 0.52, 10), CM.hull); stem.position.set(0.05, (eye - 0.52) / 2, -0.62); consoleG.add(stem);
+    engineLamp.position.set(-0.4, eye - 0.455, -0.47); engineLamp.rotation.x = -Math.PI / 2 + 0.32; consoleG.add(engineLamp);
+    cabin.add(consoleG);
     // oggetti liberi in cabina: galleggiano in assenza di peso e scivolano indietro quando il motore spinge
     BOX = { x: 0.45, y0: eye - 0.3, y1: eye + 0.25, z0: -0.85, z1: -0.6 };
     CAB = [0xff6a3d, 0xffc23d, 0x6e3fe0, 0x0f9a63].map((col, i) => {
@@ -409,7 +483,7 @@ export function startApp(kit) {
     const tm = Math.hypot(th[0], th[1]);
     let ax = 0, ay = 0, az = 0;
     if (tm > 1e-6) { const d = dirToShipLocal(Fs, th[0] / tm, th[1] / tm), k = Math.min(2, tm * 6); ax = -d[0] * k; ay = -d[1] * k; az = -d[2] * k; }
-    engineLamp.material.color.set(tm > 1e-6 ? COCK.glow : "#3A3F55");
+    engineLamp.material.color.set(tm > 1e-6 ? COCK.glow : COCK.off); engineGlow.material.color.set(tm > 1e-6 ? COCK.glow : COCK.off);
     for (const m of CAB) {
       const v = m.userData.v;
       v.x += ax * dt; v.y += ay * dt; v.z += az * dt; m.position.addScaledVector(v, dt);
@@ -500,8 +574,10 @@ export function startApp(kit) {
   navPro.renderOrder = navRetro.renderOrder = 10;
   cabinRoot.add(navPro, navRetro);
 
-  // ---------- quadro strumenti e camera di bordo nel visore (lo stesso canvas della pagina) ----------
-  const HUD = { W: 640, H: 360, MPP: 0.0006 }, hudCanvas = $("hud");
+  // ---------- quadro strumenti e camera di bordo nel visore ----------
+  // Il quadro del visore è un canvas fuori pagina (letture e barre in 640 × 360); la pagina ha le sue letture
+  // (.readout) e le sue barre (#ebars, drawPage). La camera di bordo invece è lo stesso canvas della pagina.
+  const HUD = { W: 640, H: 360, MPP: 0.0006 }, hudCanvas = document.createElement("canvas");
   hudCanvas.width = HUD.W; hudCanvas.height = HUD.H;
   const hudCtx = hudCanvas.getContext("2d"), hudTex = new THREE.CanvasTexture(hudCanvas);
   const hudMesh = new THREE.Mesh(new THREE.PlaneBufferGeometry(HUD.W * HUD.MPP, HUD.H * HUD.MPP), new THREE.MeshBasicMaterial({ map: hudTex, side: THREE.DoubleSide, transparent: true }));
@@ -567,7 +643,7 @@ export function startApp(kit) {
     outlineMat.color.set(nearPlanet ? C.tile2 : C.ink);
     sun.intensity = LIGHTS[name][0]; ambient.intensity = LIGHTS[name][1];
     atmoMat.uniforms.col.value.set(name === "dark" ? "#7FC4FF" : "#4E9BEA"); atmoMat.uniforms.k.value = name === "dark" ? 1.1 : 0.9;
-    hudSig = ""; camSig = ""; oKey = ""; lastSigO = "";
+    hudSig = ""; camSig = ""; pageSig = ""; oKey = ""; lastSigO = "";
     winPal.C = C; winPal.name = name; win.paint();
     updateBackground();
     if (xr) xr.repaintSpectator();
@@ -1107,7 +1183,7 @@ export function startApp(kit) {
   onTheme((dark) => { if (!ui.xr) applyPalette(dark ? "dark" : "light"); });
 
   // ---------- schermo: camera (dall'esterno orbita attorno al pianeta, dalla nave sguardo libero), tastiera ----------
-  const dcam = { yaw: 0.35, pitch: 0.2, dist: 1.5, lyaw: 0, lpitch: 0 };
+  const dcam = { yaw: 0.35, pitch: 0.2, dist: 1.5, lyaw: 0, lpitch: -0.32 }; // dalla nave: un po' in basso, verso il ponte di vetro e il pianeta
   const cv = $("cv");
   {
     let down = null;
@@ -1271,9 +1347,10 @@ export function startApp(kit) {
       $(box).innerHTML = keys.map((k) => `<button class="tg" type="button" data-show="${k}" aria-pressed="false"><span class="txt"><span>${t("show." + k)}</span>${SUB[k] ? `<small>${t(SUB[k])}</small>` : ""}</span><span class="box"></span></button>`).join("");
     }
   }
-  document.querySelector("#pane-show").addEventListener("click", (e) => {
+  // gli stessi interruttori nella scheda Mostra e nella fila di chip sotto la scena
+  for (const box of [$("pane-show"), $("quick")]) box.addEventListener("click", (e) => {
     const b = e.target.closest("[data-show]");
-    if (b && !b.disabled) { ACT.show(b.dataset.show); syncDom(); }
+    if (b && !b.disabled) { ACT.show(b.dataset.show); pageSig = ""; syncDom(); }
   });
   $("ghostBtn").addEventListener("click", ACT.ghostclear);
   for (const b of document.querySelectorAll("#levelSeg button")) b.addEventListener("click", () => { ACT.level(+b.dataset.l); syncDom(); });
@@ -1356,12 +1433,36 @@ export function startApp(kit) {
     dvIn.value = S.dvStep; $("dvOut").textContent = fmtNum(S.dvStep, 3);
     $("planetBox").hidden = !sim.feat("realUnits");
     planetSel.value = S.planet;
+    // sulla scena: letture sempre, barre e camera di bordo se accese (la camera solo dall'esterno: dalla nave si è già a bordo)
     $("pipbox").hidden = !(S.show.cam && ui.view === "planet");
-    $("hudbox").hidden = false;
+    $("ebars").hidden = !S.show.bars;
+    for (const b of document.querySelectorAll("#quick [data-show]")) b.classList.toggle("na", b.dataset.show === "cam" && ui.view === "ship");
     const ms = [sim.M.id, sim.M.stage, sim.M.choice, [...sim.done].join(), t("launch")].join("|");
     if (ms !== missionSig) renderMissions();
   }
   onLang(() => { pads.forEach(buildPad); drawPadLegend(); fillSelects(); buildShow(); renderMissions(); hudSig = ""; camSig = ""; xr.syncButtons(); win.invalidate(); syncDom(); });
+
+  // ---------- letture e barre dell'energia sulla scena della pagina ----------
+  const readoutEl = $("readout"), ebars = $("ebars"), ebCtx = ebars.getContext("2d");
+  let pageSig = "";
+  function drawPage() {
+    const q = F.q, sg = [q.t, q.x, q.y, q.vx, q.vy, q.dv, q.W, F.atEnd, S.show.bars, S.level, S.planet, S.crashed ? S.crashed.t : "", palName, t("launch")].join("|");
+    if (sg === pageSig) return;
+    pageSig = sg;
+    const esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    let h = `<b class="ty" style="color:${Hud.orbitColor(F.Io, C)}">${esc(typeName(F.Io))}</b>`;
+    for (const [k, v] of Hud.rows(sim, q, F.I, HL)) h += `<span>${mathHTML(k)}</span><b>${esc(v)}</b>`;
+    if (S.crashed && F.atEnd) h += `<b class="ty land">${esc(t("ro.landed", { t: num(S.crashed.t, 2) }))}</b>`;
+    readoutEl.innerHTML = h;
+    if (!S.show.bars) return;
+    // il canvas segue la sua casella (px CSS × densità dello schermo): si ridimensiona solo quando cambia
+    const d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(ebars.clientWidth * d), hh = Math.round(ebars.clientHeight * d);
+    if (!w || !hh) { pageSig = ""; return; }
+    if (ebars.width !== w || ebars.height !== hh) { ebars.width = w; ebars.height = hh; }
+    ebCtx.setTransform(1, 0, 0, 1, 0, 0);
+    Hud.drawBars(ebCtx, 0, 0, w, hh, q, sim, C, HL, { s: d, frame: false });
+  }
+  new ResizeObserver(() => { pageSig = ""; }).observe(ebars);
 
   // ---------- ciclo ----------
   const failed = {};
@@ -1376,7 +1477,7 @@ export function startApp(kit) {
     safe("mondo", () => updateWorld(dt));
     while (sim.events.length) say(evText(sim.events.shift()));
     if (frameN % 8 === 0) safe("missioni", () => { if (sim.missionCheck()) save(); });
-    hudMesh.visible = presenting || xr.spectating;
+    hudMesh.visible = consoleG.visible = presenting || xr.spectating;
     pipMesh.visible = (presenting || xr.spectating) && S.show.cam && ui.view === "planet";
     if (presenting) {
       scene.updateMatrixWorld(true);
@@ -1389,6 +1490,7 @@ export function startApp(kit) {
       const sg = qSig + "|" + [S.show.bars, S.level, S.planet, S.crashed ? S.crashed.t : ""].join("|");
       if (sg !== hudSig) { hudSig = sg; Hud.draw(hudCtx, HUD.W, HUD.H, F, sim, C, HL); hudTex.needsUpdate = true; }
     });
+    if (!presenting && frameN % 4 === 0) safe("letture", drawPage);
     if (S.show.cam && ui.view === "planet" && frameN % 3 === 0) safe("camera di bordo", () => {
       if (qSig !== camSig || !Hud.camSettled()) { camSig = qSig; Hud.drawCam(pipCtx, PIP.W, PIP.H, F, 0.05, C, HL); pipTex.needsUpdate = true; }
     });

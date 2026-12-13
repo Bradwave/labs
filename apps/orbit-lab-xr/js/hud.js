@@ -46,28 +46,38 @@
     c.stroke(); c.restore();
   }
 
-  // barre dell'energia K (piena), U (a tratteggio), E (punteggiata) in [x, y, w, h]
-  function drawBars(c, x, y, w, h, q, sim, C, L) {
-    L = L || L0;
+  // barre dell'energia K (piena), U (a tratteggio), E (punteggiata) in [x, y, w, h].
+  // o.s = scala (1 = misure in px CSS, per la pagina; ~1.8 per la texture del visore), o.frame = cornice disegnata qui.
+  // In alto una riga di legenda: a sinistra la linea E = 0 (fuga), a destra il lavoro dei motori; sotto, le tre barre.
+  function drawBars(c, x, y, w, h, q, sim, C, L, o) {
+    L = L || L0; o = o || {};
+    const s = o.s || 1.8, frame = o.frame !== false;
     c.save(); c.translate(x, y);
-    c.fillStyle = C.surface; c.fillRect(0, 0, w, h); c.strokeStyle = C.ink; c.lineWidth = 3; c.strokeRect(0, 0, w, h);
+    c.fillStyle = C.surface; c.fillRect(0, 0, w, h);
+    if (frame) { c.strokeStyle = C.ink; c.lineWidth = 1.5 * s; c.strokeRect(0, 0, w, h); }
     const en = CORE.energy(q.x, q.y, q.vx, q.vy), Eu = 0.5, K = en.K / Eu, U = en.U / Eu, E = en.E / Eu;
-    const top = 34, bot = h - 30, lo = -2.6, hi = 3.2, Y = v => top + (hi - clamp(v, lo, hi)) / (hi - lo) * (bot - top), y0 = Y(0);
-    c.font = font(17, true); c.fillStyle = C.muted; c.textBaseline = 'alphabetic'; c.fillText(L.t('ro.escLine'), 8, y0 + 18);
-    const bw = Math.min(56, (w - 30) / 3.4), gx = (w - 3 * bw) / 4, xs = [gx, 2 * gx + bw, 3 * gx + 2 * bw];
+    const pad = 8 * s, head = 18 * s, nums = sim.feat('barNumbers') ? 13 * s : 4 * s, foot = 16 * s;
+    const top = head + nums, bot = h - foot - nums, lo = -2.6, hi = 3.2, Y = v => top + (hi - clamp(v, lo, hi)) / (hi - lo) * (bot - top), y0 = Y(0);
+    // legenda: un tratto della linea dello zero e la sua etichetta
+    c.textBaseline = 'middle'; c.textAlign = 'left';
+    c.strokeStyle = C.ink; c.lineWidth = 1.5 * s; c.beginPath(); c.moveTo(pad, head / 2 + 2 * s); c.lineTo(pad + 12 * s, head / 2 + 2 * s); c.stroke();
+    // le due etichette si dividono la riga: ciascuna nella sua metà (fillText stringe il testo che non ci sta)
+    const work = sim.feat('work'), half = w / 2 - pad - 3 * s;
+    c.font = font(10 * s, true); c.fillStyle = C.muted; c.fillText(L.t('ro.escLine'), pad + 16 * s, head / 2 + 2 * s, work ? half - 16 * s : w - 2 * pad - 16 * s);
+    if (work) { c.fillStyle = C.thr; c.textAlign = 'right'; c.fillText('W_T = ' + fmt(q.W / Eu, 2), w - pad, head / 2 + 2 * s, half); c.textAlign = 'left'; }
+    const bw = Math.min(40 * s, (w - 2 * pad) / 4), gx = (w - 3 * bw) / 4, xs = [gx, 2 * gx + bw, 3 * gx + 2 * bw];
     const bar = (i, v, kind) => {
       const bx = xs[i], yv = Y(v), ytop = Math.min(y0, yv), hh = Math.abs(yv - y0);
       if (kind === 'K') { c.fillStyle = C.kin; c.fillRect(bx, ytop, bw, hh); }
-      else if (kind === 'U') { c.fillStyle = C.surface; c.fillRect(bx, ytop, bw, hh); hatch(c, bx, ytop, bw, hh, C.pot, 8); }
+      else if (kind === 'U') { c.fillStyle = C.surface; c.fillRect(bx, ytop, bw, hh); hatch(c, bx, ytop, bw, hh, C.pot, 4.5 * s); }
       else { c.fillStyle = C.tot; c.globalAlpha = 0.14; c.fillRect(bx, ytop, bw, hh); c.globalAlpha = 1; }
-      c.strokeStyle = kind === 'K' ? C.kin : kind === 'U' ? C.pot : C.tot; c.lineWidth = 4; if (kind === 'E') c.setLineDash([5, 5]);
+      c.strokeStyle = kind === 'K' ? C.kin : kind === 'U' ? C.pot : C.tot; c.lineWidth = 2 * s; if (kind === 'E') c.setLineDash([3 * s, 3 * s]);
       c.strokeRect(bx, ytop, bw, hh); c.setLineDash([]);
-      if (sim.feat('barNumbers')) { c.fillStyle = C.ink; c.textAlign = 'center'; c.font = font(16, true); c.fillText(fmt(v, 2), bx + bw / 2, v >= 0 ? ytop - 5 : ytop + hh + 16); c.textAlign = 'left'; }
+      if (sim.feat('barNumbers')) { c.fillStyle = C.ink; c.textAlign = 'center'; c.textBaseline = v >= 0 ? 'bottom' : 'top'; c.font = font(10 * s, true); c.fillText(fmt(v, 2), bx + bw / 2, v >= 0 ? ytop - 2 * s : ytop + hh + 2 * s, gx + bw); c.textAlign = 'left'; }
     };
     bar(0, K, 'K'); bar(1, U, 'U'); bar(2, E, 'E');   // K piena (--ek), U a tratteggio (--ep), E punteggiata (inchiostro)
-    c.strokeStyle = C.ink; c.lineWidth = 3; c.beginPath(); c.moveTo(0, y0); c.lineTo(w, y0); c.stroke();
-    c.fillStyle = C.ink; c.textAlign = 'center'; c.font = font(20, true); ['K', 'U', 'E'].forEach((s, i) => c.fillText(s, xs[i] + bw / 2, h - 8)); c.textAlign = 'left';
-    if (sim.feat('work')) { c.fillStyle = C.thr; c.font = font(16, true); c.fillText('W_T=' + fmt(q.W / Eu, 2), 8, 22); }
+    c.strokeStyle = C.ink; c.lineWidth = 1.5 * s; c.beginPath(); c.moveTo(pad / 2, y0); c.lineTo(w - pad / 2, y0); c.stroke();
+    c.fillStyle = C.ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.font = font(12 * s, true); ['K', 'U', 'E'].forEach((t, i) => c.fillText(t, xs[i] + bw / 2, h - 4 * s)); c.textAlign = 'left';
     c.restore();
   }
 
