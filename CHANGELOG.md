@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1 · 2026-12-13
+
+- Keyboard focus (`kit/kit.css`): a 4 px outline in the new `--focus` token (electric blue `#0050ff` in light, yellow `#ffd60a` in dark) instead of the 3 px ink ring, which merged with the ink borders and hard shadows. On tabs the ring now sits inside the border: the open tab's fold (`clip-path`) used to cut it away entirely.
+- Lab entrance and exit (`kit/kit.js`, `kit/kit.css`): no more full-screen cover hiding the panels' pop. Each block (header, stage, panel) now materialises out of the paper in a Bayer dither while it glides in, with its own CSS delay and length (read from `kit-in`): the dither travels the way the block moves (up through the stage and panel, down through the header), with a wide fade zone (0.75 of the block's height, 160–560 px, smoothstep density). It is a CSS mask per block (a 32 px wide ramp, one PNG per block size, solid part bleeding 24 px so hard shadows are not cut), removed once the block is in; 60 fps at 1280 × 800. The ramp moves only by whole Bayer tiles (32 px), so the pattern stays anchored to the block and each pixel switches once, with no shimmer on small things like the wordmark and the header icons. Leaving plays it backwards in step with `kit-out`: last block first, each dithering away from its far side as it sinks. `html.kit-dither` pre-promotes the blocks meanwhile; `.kit-cover` is gone.
+- `toast()` waits while a lab is coming in: a toast asked for during the entrance (Pendulum Lab's "Released at rest" at start-up) is held and shown once the blocks are in place (the last one asked for wins; after 4 s anyway if the entrance never ends). Pages without the kit layout are unaffected.
+
 ## 0.9.0 · 2026-12-13
 
 - New `kit/hand/`: hand tracking with the webcam, shared by any lab that sets `"hands": true` in `apps.json` (DESIGN.md §20). It contains `HandTracker` (`tracker.js`), the pose features (`pose.js`), the filters (`filters.js`), the interface pieces (`ui.js`), the detector (`detect.js`) and its module worker (`worker.js`), plus MediaPipe tasks-vision 0.10.14 and the float16 hand model vendored in `kit/hand/vendor/` (about 17 MB, downloaded only when the camera starts and not precached). Not imported by `kit.js`: labs without hands are unchanged.

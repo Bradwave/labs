@@ -25,6 +25,8 @@
   --neg: #e2412a;
   --pos-sign: #0f9a63;
   --err: #d0281b;
+  /* keyboard focus ring: one vivid colour that is in no palette, so it never reads as an edge or a shadow */
+  --focus: #0050ff;
   color-scheme: light;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -41,6 +43,7 @@
     --neg: #ff7c60;
     --pos-sign: #3ddc97;
     --err: #ff6b5e;
+    --focus: #ffd60a;
     color-scheme: dark;
   }
 }
@@ -55,6 +58,7 @@
   --neg: #ff7c60;
   --pos-sign: #3ddc97;
   --err: #ff6b5e;
+  --focus: #ffd60a;
   color-scheme: dark;
 }
 
@@ -223,8 +227,9 @@ html {
     transition: none;
   }
 }
+/* keyboard focus: a thick ring in --focus (electric blue in light, yellow in dark), clear of the element */
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 4px solid var(--focus);
   outline-offset: 2px;
 }
 .num-t,
@@ -1156,6 +1161,11 @@ input.field[aria-invalid="true"] {
   min-height: 46px;
   clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
 }
+/* the open tab is cut to its fold (clip-path) and the tabs overlap, so a ring outside would be cut away or covered:
+   on a tab the focus ring sits just inside the border */
+.tab:focus-visible {
+  outline-offset: -6px;
+}
 .tab.on::after,
 .tab[aria-selected="true"]::after {
   content: "";
@@ -1713,15 +1723,15 @@ kbd {
 html:not(.kit-ready) :is(.top:has(~ .layout), .layout > *) {
   animation: kit-wait 0.3s 3s both;
 }
-/* pre-promote layers while the static cover holds, so Frame 1 never stutters allocating GPU textures */
-body:has(> .kit-cover) :is(.top, .layout > *) {
+/* pre-promote layers while the blocks dither in or out (kit.js), so Frame 1 never stutters allocating GPU textures */
+html.kit-dither :is(.top, .layout > *) {
   will-change: transform;
 }
 html.kit-enter :is(.top, .layout > *) {
   will-change: transform;
   animation: kit-in 0.72s cubic-bezier(0.16, 1, 0.3, 1) var(--kit-delay, 80ms) both;
 }
-/* leaving for the home page (kit.js): the entrance in reverse, bottom → top, while the dither curtain sweeps up */
+/* leaving for the home page (kit.js): the entrance in reverse, last block first, while each one dithers away */
 html.kit-leave :is(.top, .layout > *) {
   will-change: transform, opacity;
   animation: kit-out 0.38s cubic-bezier(0.4, 0, 1, 1) calc(max(0, 2 - var(--kit-i, 0)) * 55ms) both;
@@ -1747,51 +1757,6 @@ html.kit-leave :is(.top, .layout > *) {
   to {
     transform: translate3d(0, 0, 0);
   }
-}
-
-/* ---------- dither cover (kit.js): GPU-composited 8x8 Bayer curtain over the page's own paper ----------
-   A single 32 × 256 px Bayer PNG fringe sits above a 100vh solid fill and translates smoothly on the GPU compositor
-   (top → bottom on enter, bottom → top on exit) while the stationary grid fades opacity-only. Zero per-frame canvas
-   uploads or repaints, so the sweep stays locked at 60/120 fps even on cold first load. */
-.kit-cover {
-  position: fixed;
-  inset: 0;
-  z-index: 2147483000;
-  pointer-events: none;
-  overflow: hidden;
-  contain: strict;
-}
-.kit-cover-sheet {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: calc(100vh + 256px);
-  display: flex;
-  flex-direction: column;
-  will-change: transform;
-}
-.kit-cover-fringe {
-  flex: none;
-  height: 256px;
-  background-repeat: repeat-x;
-  background-size: 32px 256px;
-  image-rendering: -moz-crisp-edges;
-  image-rendering: crisp-edges;
-  image-rendering: pixelated;
-}
-.kit-cover-fill {
-  flex: 1;
-  background-color: var(--bg);
-}
-.kit-cover-grid {
-  position: absolute;
-  inset: 0;
-  background-image: linear-gradient(var(--bgline) 1.5px, transparent 1.5px),
-    linear-gradient(90deg, var(--bgline) 1.5px, transparent 1.5px);
-  background-size: 28px 28px;
-  background-position: 0 env(safe-area-inset-top, 0px);
-  will-change: opacity;
 }
 
 /* ---------- XR: while presenting in the headset, hide the 2D page behind it ---------- */

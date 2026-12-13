@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.9.0";
+export const KIT_VERSION = "0.9.1";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -472,12 +472,29 @@ export function guardSliders() {
 // ---------- toast ----------
 let toastEl = null,
   toastTimer = 0;
+// While a lab is still coming in (the entrance, below), a toast waits and shows once the blocks are in place: a lab that
+// says something at start-up (Pendulum Lab's "Released at rest") would otherwise pop it over the bare paper before the
+// rest. Only the last one asked for is kept.
+let toastHeld = false,
+  heldToast = null,
+  toastSafety = 0;
+function releaseToast() {
+  clearTimeout(toastSafety);
+  toastHeld = false;
+  const h = heldToast;
+  heldToast = null;
+  if (h) toast(...h);
+}
 // kind: "info" (default), "ok" (something done), "warn" (a limit or a refusal) or "error" (something failed).
 // ms may also be { ms, kind, title, at }: a title (a preset's name, say) goes on its own line in the display face, msg
 // below it. Where: on a wide screen a toast lands at the top of the experiment (the stage's canvas), where the eye is;
 // at: an element puts it over that one instead (a toast about something done in the panel), at: "page" at the top of the
 // window (about the app: installed, updated). Phones in a composition keep the top of the screen, already the experiment
 export function toast(msg, ms = 2400, kind = "info") {
+  if (toastHeld) {
+    heldToast = [msg, ms, kind];
+    return;
+  }
   let title = "",
     at = null;
   if (ms && typeof ms === "object") ({ ms = 2400, kind = "info", title = "", at = null } = ms);
@@ -1137,14 +1154,15 @@ export function markDefaults(root = document) {
   }
 }
 
-// ---------- dither cover ----------
-// A cover of the page's own paper (--bg and its 28 px grid) over everything, sweeping in an ordered 8x8 Bayer dither
-// (64 levels, 4 px crisp cells — matching the labs home page).
-// Rendered once per theme colour into a tiny 32 × 256 px PNG fringe (8 Bayer columns × 64 four-pixel rows, tiled
-// horizontally) attached above a 100vh solid fill, then animated purely on the GPU compositor via Web Animations API
-// `translate3d` (0 ms/frame main-thread work, no per-frame putImageData or maskImage repaint, zero first-load stutter).
-// Enter & bfcache restore sweep top → bottom while the header, stage and panel glide smoothly into place; exit via the
-// home button or All labs plays the exact reverse bottom → top to hand off on flat paper to the home page.
+// ---------- entrance and exit dither ----------
+// The entrance dither: each block of the lab (the header, then the layout's blocks) materialises out of the page's own
+// paper in an ordered dither (8x8 Bayer, 64 levels, 4 px crisp cells, as on the labs home page) while it glides into
+// place (kit.css, kit-in), with the same delay and length as its glide, so the dither and the pop are one gesture.
+// The dither travels the way the block moves: up through the stage and the panel, which rise from below, down through
+// the header, which drops from above. It is a CSS mask: a 32 px wide Bayer ramp (a wide fade zone, then solid) slid
+// across the block, one image per block size; the mask is removed as soon as the block is in.
+// Leaving by the home button or All labs plays the very same thing backwards: last block first, each one sinking
+// (kit-out) while the dither eats it from the far side, until only the paper is left for the home page to start from.
 const BAYER8 = new Float32Array(64);
 {
   const m = [
@@ -1159,181 +1177,196 @@ const BAYER8 = new Float32Array(64);
   ];
   for (let i = 0; i < 64; i++) BAYER8[i] = (m[i] + 0.5) / 64;
 }
-const IS_LE = (() => {
-  const b = new ArrayBuffer(4);
-  new Uint32Array(b)[0] = 0x0a0b0c0d;
-  return new Uint8Array(b)[0] === 0x0d;
-})();
-const packRGBA = (r, g, b, a) =>
-  (IS_LE ? (a << 24) | (b << 16) | (g << 8) | r : (r << 24) | (g << 16) | (b << 8) | a) >>> 0;
 
 const DITHER_CELL = 4; // px, matching home/transition.js
-const FRINGE_W = 8 * DITHER_CELL; // 32 px repeating horizontal tile
-const FRINGE_H = 64 * DITHER_CELL; // 256 px vertical Bayer ramp (one 4 px row per threshold level 0..63)
-const COVER_HOLD_MS = 160; // static flat paper hold so initial paint, fonts & canvases finish before GPU sweep starts
-const COVER_IN_MS = 680; // top → bottom GPU Bayer wipe, harmonized with kit-in (0.72 s expo-out, 40/80/120 ms)
+const DITHER_TILE = 8 * DITHER_CELL; // 32 px: one Bayer tile across
+const DITHER_FRINGE = 0.75; // height of the fade zone, as a fraction of the block's height...
+const FRINGE_MIN = 160; // ...but never thinner than this
+const FRINGE_MAX = 560; // nor wider than this
+const DITHER_BLEED = 24; // the solid part reaches this far past the block, so its hard shadow is not cut off
+const HOLD_MS = 160; // a moment on the bare paper, so plots and canvases paint before anything moves
 const ENTER_MS = 1050; // html.kit-enter lifetime, long enough for the last block's glide (kit.css)
-const LEAVE_LEAD_MS = 40; // panels start sinking just before the Bayer curtain sweeps up from the bottom
-const COVER_OUT_MS = 500; // bottom → top GPU Bayer wipe when returning to the home page
-const SWEEP_EASE = "cubic-bezier(0.45, 0, 0.55, 1)";
 const LEAVE_KEY = "kit.leave"; // sessionStorage: the paper a lab left on, read by the home page
 
-const fringeCache = new Map();
 let enterTimer = 0;
-let coverHoldTimer = 0;
+let holdTimer = 0;
+let ditherRaf = 0;
 
-function readPaperRGB() {
-  const nums = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) || []).slice(0, 3).map(Number);
-  return nums.length === 3 ? nums : [201, 211, 221];
-}
+// coming in: fast, then easing into place, like the glide; going out: the same curve played backwards
+const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+const smooth = (t) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+const snap = (v) => Math.round(v / DITHER_CELL) * DITHER_CELL;
+// the ramp only ever moves by whole Bayer tiles: the pattern stays put on the block and only its threshold changes, so
+// each pixel turns on once (off once, leaving) instead of flickering as the pattern scrolls past small things like the
+// wordmark and the header's icons
+const snapTile = (v) => Math.round(v / DITHER_TILE) * DITHER_TILE;
 
-function bayerFringeUrl(rgb) {
-  const key = rgb.join(",");
-  const hit = fringeCache.get(key);
+const maskCache = new Map();
+// the ramp for a block of height h: up (the block rises), the fade zone on top and the solid below; down (the
+// header drops), the solid on top and the fade zone below. Alpha only: the mask keeps where it is opaque.
+function rampMask(h, f, down) {
+  const key = `${h},${f},${down}`;
+  const hit = maskCache.get(key);
   if (hit) return hit;
+  const solid = h + DITHER_BLEED * 2;
+  const H = f + solid;
   const cv = document.createElement("canvas");
-  cv.width = FRINGE_W;
-  cv.height = FRINGE_H;
-  const ctx = cv.getContext("2d", { alpha: true });
+  cv.width = DITHER_TILE;
+  cv.height = H;
+  const ctx = cv.getContext("2d");
   if (!ctx) return "";
-  const img = ctx.createImageData(FRINGE_W, FRINGE_H);
-  const u32 = new Uint32Array(img.data.buffer);
-  const fill = packRGBA(rgb[0], rgb[1], rgb[2], 255);
-  for (let row = 0; row < 64; row++) {
-    const t = (row + 1) / 64;
-    const bRow = (row & 7) << 3;
-    const y0 = row * DITHER_CELL;
-    for (let col = 0; col < 8; col++) {
-      if (BAYER8[bRow + col] >= t) continue;
-      const x0 = col * DITHER_CELL;
-      for (let dy = 0; dy < DITHER_CELL; dy++) {
-        const off = (y0 + dy) * FRINGE_W + x0;
-        u32[off] = u32[off + 1] = u32[off + 2] = u32[off + 3] = fill;
-      }
-    }
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, down ? 0 : f, DITHER_TILE, solid);
+  const rows = f / DITHER_CELL;
+  for (let r = 0; r < rows; r++) {
+    // density through the fade zone: 0 at its far edge, 1 where it meets the solid
+    const t = smooth((r + 0.5) / rows);
+    const y = down ? H - (r + 1) * DITHER_CELL : r * DITHER_CELL;
+    const bRow = (r & 7) << 3;
+    for (let c = 0; c < 8; c++) if (BAYER8[bRow + c] < t) ctx.fillRect(c * DITHER_CELL, y, DITHER_CELL, DITHER_CELL);
   }
-  ctx.putImageData(img, 0, 0);
   const url = cv.toDataURL("image/png");
-  if (fringeCache.size > 4) fringeCache.clear();
-  fringeCache.set(key, url);
+  if (maskCache.size > 24) maskCache.clear();
+  maskCache.set(key, url);
   return url;
 }
 
-function makeCover(covered = true) {
-  const el = document.createElement("div");
-  el.className = "kit-cover";
-  el.setAttribute("aria-hidden", "true");
-  const sheet = document.createElement("div");
-  sheet.className = "kit-cover-sheet";
-  const fringe = document.createElement("div");
-  fringe.className = "kit-cover-fringe";
-  const url = bayerFringeUrl(readPaperRGB());
-  if (url) fringe.style.backgroundImage = `url("${url}")`;
-  const fill = document.createElement("div");
-  fill.className = "kit-cover-fill";
-  sheet.append(fringe, fill);
-  const grid = document.createElement("div");
-  grid.className = "kit-cover-grid";
-  sheet.style.transform = covered ? `translate3d(0, -${FRINGE_H}px, 0)` : "translate3d(0, 100vh, 0)";
-  grid.style.opacity = covered ? "1" : "0";
-  el.append(sheet, grid);
-  document.body.append(el);
-  el._cv = { sheet, fringe, grid, anims: [] };
-  return el;
+// a CSS time ("0.12s" or "120ms", the first of a list) in milliseconds
+const cssMs = (v) => {
+  const x = parseFloat(String(v).split(",")[0]);
+  return Number.isFinite(x) ? (/ms\s*$/.test(String(v).split(",")[0]) ? x : x * 1000) : 0;
+};
+
+// the blocks that come in, each with its ramp; delay and length are read later from its CSS animation
+function ditherBlocks() {
+  return [...document.querySelectorAll(".top, .layout > *")]
+    .filter((el) => el.offsetHeight > 0)
+    .map((el) => {
+      const h = snap(el.offsetHeight) || DITHER_CELL;
+      const f = snapTile(Math.min(FRINGE_MAX, Math.max(FRINGE_MIN, h * DITHER_FRINGE)));
+      const down = el.classList.contains("top");
+      return { el, h, f, down, url: rampMask(h, f, down), delay: 0, dur: 600 };
+    });
 }
 
-function cancelCoverAnims(el) {
-  const anims = el?._cv?.anims;
-  if (!anims) return;
-  for (const a of anims) {
-    try {
-      a.cancel();
-    } catch (e) {}
+// p: 0 the block is all paper (hidden), 1 all there. The ramp slides from beyond the far edge to over the block
+function setDither(b, p) {
+  const st = b.el.style;
+  if (p === null) {
+    for (const k of ["mask-image", "mask-repeat", "mask-size", "mask-position", "mask-clip"]) {
+      st.removeProperty(k);
+      st.removeProperty(`-webkit-${k}`);
+    }
+    b.masked = false;
+    b.y = undefined;
+    return;
   }
-  anims.length = 0;
+  const span = b.h + b.f + DITHER_BLEED;
+  const y = b.down ? snapTile(-(b.f + b.h + DITHER_BLEED * 2) + p * span) : snapTile(b.h + DITHER_BLEED - p * span) - DITHER_BLEED;
+  if (y === b.y) return;
+  b.y = y;
+  const pos = `0 ${y}px`;
+  if (!b.masked) {
+    b.masked = true;
+    for (const pre of ["", "-webkit-"]) {
+      st.setProperty(`${pre}mask-image`, `url("${b.url}")`);
+      st.setProperty(`${pre}mask-repeat`, "repeat-x");
+      st.setProperty(`${pre}mask-size`, `${DITHER_TILE}px ${b.f + b.h + DITHER_BLEED * 2}px`);
+      st.setProperty(`${pre}mask-clip`, "no-clip");
+    }
+  }
+  st.setProperty("mask-position", pos);
+  st.setProperty("-webkit-mask-position", pos);
 }
 
-function removeCovers() {
-  for (const c of document.querySelectorAll(".kit-cover")) {
-    cancelCoverAnims(c);
-    c.remove();
+// read each block's own animation (kit-in or kit-out), so the dither keeps exactly its delay and length
+function syncToCSS(blocks) {
+  for (const b of blocks) {
+    const cs = getComputedStyle(b.el);
+    b.delay = cssMs(cs.animationDelay);
+    b.dur = cssMs(cs.animationDuration) || 600;
   }
 }
 
-function runCover(el, dir, ms, done) {
-  const st = el?._cv;
-  if (!st || typeof st.sheet.animate !== "function") return void done?.();
-  cancelCoverAnims(el);
-  const url = bayerFringeUrl(readPaperRGB());
-  if (url) st.fringe.style.backgroundImage = `url("${url}")`;
-  const closed = `translate3d(0, -${FRINGE_H}px, 0)`;
-  const open = "translate3d(0, 100vh, 0)";
-  const reveal = dir === "in";
-  const sheetAnim = st.sheet.animate([{ transform: reveal ? closed : open }, { transform: reveal ? open : closed }], {
-    duration: ms,
-    easing: SWEEP_EASE,
-    fill: "forwards",
-  });
-  const gridAnim = reveal
-    ? st.grid.animate([{ opacity: 1 }, { opacity: 0 }], { duration: Math.round(ms * 0.45), easing: "ease-out", fill: "forwards" })
-    : st.grid.animate([{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }], { duration: ms, easing: "ease-in", fill: "forwards" });
-  st.anims.push(sheetAnim, gridAnim);
-  sheetAnim.finished.then(
-    () => done?.(),
-    () => {},
-  );
+function runDither(blocks, coming, done) {
+  cancelAnimationFrame(ditherRaf);
+  const t0 = performance.now();
+  const step = (now) => {
+    let busy = false;
+    for (const b of blocks) {
+      const t = Math.min(1, Math.max(0, (now - t0 - b.delay) / b.dur));
+      if (t < 1) busy = true;
+      // going out is coming in backwards: p(t) of the way out is p(1 - t) of the way in
+      setDither(b, coming ? easeOut(t) : easeOut(1 - t));
+    }
+    if (busy) ditherRaf = requestAnimationFrame(step);
+    else {
+      ditherRaf = 0;
+      done?.();
+    }
+  };
+  ditherRaf = requestAnimationFrame(step);
 }
+
+function hideBlocks() {
+  for (const b of ditherBlocks()) setDither(b, 0);
+}
+
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 // only a lab page (a header followed by the kit layout) comes in and leaves this way, as with the entrance
 const hasKitLayout = () => !!document.querySelector(".top ~ .layout");
 
-function playEntrance(existingCover = null) {
-  const root = document.documentElement;
-  clearTimeout(coverHoldTimer);
-  clearTimeout(enterTimer);
-  const useCover = !reducedMotion() && hasKitLayout();
-  let cover = null;
-  if (useCover) {
-    if (existingCover && existingCover._cv) {
-      for (const c of document.querySelectorAll(".kit-cover")) {
-        if (c !== existingCover) {
-          cancelCoverAnims(c);
-          c.remove();
-        }
-      }
-      cover = existingCover;
-      cancelCoverAnims(cover);
-      const url = bayerFringeUrl(readPaperRGB());
-      if (url) cover._cv.fringe.style.backgroundImage = `url("${url}")`;
-      cover._cv.sheet.style.transform = `translate3d(0, -${FRINGE_H}px, 0)`;
-      cover._cv.grid.style.opacity = "1";
-    } else {
-      removeCovers();
-      cover = makeCover(true);
-    }
-  } else {
-    removeCovers();
-  }
-  root.classList.remove("kit-enter", "kit-leave");
-  root.classList.add("kit-ready");
-  coverHoldTimer = setTimeout(() => {
-    requestAnimationFrame(() => {
-      root.classList.add("kit-enter");
-      enterTimer = setTimeout(() => root.classList.remove("kit-enter"), ENTER_MS);
-      if (cover) runCover(cover, "in", COVER_IN_MS, () => cover.remove());
-    });
-  }, cover ? COVER_HOLD_MS : 0);
+// toasts wait while a lab page comes in; if the entrance never ends (an error), they show after 4 s anyway
+function holdToasts() {
+  if (!hasKitLayout()) return;
+  toastHeld = true;
+  clearTimeout(toastSafety);
+  toastSafety = setTimeout(releaseToast, 4000);
 }
 
-// Replay the full top → bottom dither + panel entrance (used by demo.html's Effects tab)
+function playEntrance() {
+  const root = document.documentElement;
+  clearTimeout(holdTimer);
+  clearTimeout(enterTimer);
+  cancelAnimationFrame(ditherRaf);
+  const dither = !reducedMotion() && hasKitLayout();
+  holdToasts();
+  root.classList.remove("kit-enter", "kit-leave");
+  let blocks = [];
+  if (dither) {
+    // the blocks start as paper, in the same frame they stop waiting unseen: nothing flashes
+    root.classList.add("kit-dither");
+    blocks = ditherBlocks();
+    for (const b of blocks) setDither(b, 0);
+  }
+  root.classList.add("kit-ready");
+  holdTimer = setTimeout(() => {
+    requestAnimationFrame(() => {
+      root.classList.add("kit-enter");
+      enterTimer = setTimeout(() => {
+        root.classList.remove("kit-enter");
+        releaseToast();
+      }, ENTER_MS);
+      if (!dither) return;
+      syncToCSS(blocks);
+      runDither(blocks, true, () => {
+        for (const b of blocks) setDither(b, null);
+        root.classList.remove("kit-dither");
+        releaseToast();
+      });
+    });
+  }, dither ? HOLD_MS : 0);
+}
+
+// Replay the dither + panel entrance (used by demo.html's Effects tab)
 export function replayEntrance() {
   playEntrance();
 }
 
 // Leaving for the home page by the kit's own links (the home button, the menu's "All labs"): the opening in reverse.
-// The panels glide out bottom → top while the cover sweeps back up from the bottom; the lab's paper is left for the home
-// page to start from; then the page goes. If the home page is the page just before this one in the tab's history (the lab
-// was opened from it), the browser goes back to it, which restores it from its cache at once, with no start-up wait.
+// The blocks sink and dither away, last one first; the lab's paper is left for the home page to start from; then the
+// page goes. If the home page is the page just before this one in the tab's history (the lab was opened from it), the
+// browser goes back to it, which restores it from its cache at once, with no start-up wait.
 // The listener runs in the capture phase: the settings menu stops its clicks from reaching the document.
 // Modified clicks open a tab as usual.
 function leaveDithered() {
@@ -1368,13 +1401,14 @@ function leaveDithered() {
         /* no storage: the home page falls back to the lab's palette */
       }
       closeMenu(false);
-      clearTimeout(coverHoldTimer);
+      clearTimeout(holdTimer);
       clearTimeout(enterTimer);
-      removeCovers();
+      cancelAnimationFrame(ditherRaf);
       const root = document.documentElement;
+      const blocks = ditherBlocks();
       root.classList.remove("kit-enter");
-      root.classList.add("kit-leave");
-      const cover = makeCover(false);
+      root.classList.add("kit-leave", "kit-dither");
+      syncToCSS(blocks);
       const go = () => {
         leaving = false;
         const nav = window.navigation;
@@ -1388,28 +1422,30 @@ function leaveDithered() {
           nav.traverseTo(prev.key).finished.catch(() => location.assign(url.href));
         } else location.assign(url.href);
       };
-      setTimeout(() => runCover(cover, "out", COVER_OUT_MS, go), LEAVE_LEAD_MS);
+      runDither(blocks, false, go);
     },
     true,
   );
 }
 
 // Back on a lab from the browser's cache (Forward from the home page, or Back to it): the page comes back exactly as it
-// was left, so the entrance would not play. It plays again: the cover (still closed if the lab was left by its home
-// button, a new one otherwise) sweeps top → bottom and the blocks glide in, as on a first visit.
+// was left, so the entrance would not play. It plays again: the blocks dither in and glide, as on a first visit.
 function reenterFromCache() {
-  // going into the cache, the lab lays its paper over itself, so it comes back covered with no flash of the old view
+  // going into the cache, the blocks turn to paper (if they have not already gone that way), so the page comes back
+  // with no flash of the old view
   window.addEventListener("pagehide", (e) => {
-    if (e.persisted && hasKitLayout() && !reducedMotion() && !document.querySelector(".kit-cover")) makeCover(true);
+    if (e.persisted && hasKitLayout() && !reducedMotion()) {
+      cancelAnimationFrame(ditherRaf);
+      hideBlocks();
+    }
   });
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted || !hasKitLayout()) return;
-    const covers = [...document.querySelectorAll(".kit-cover")];
     if (reducedMotion()) {
-      removeCovers();
+      for (const b of ditherBlocks()) setDither(b, null);
       return;
     }
-    playEntrance(covers.pop() || null);
+    playEntrance();
   });
 }
 
@@ -1449,6 +1485,7 @@ export function initKit(options = {}) {
   document.querySelectorAll(".slide").forEach(slide);
   document.querySelectorAll(".tabs").forEach(fitTabs);
   setupPWA();
+  holdToasts();
   enter();
   leaveDithered();
   reenterFromCache();
