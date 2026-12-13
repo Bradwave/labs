@@ -864,6 +864,108 @@
         },
         "note": "cool slate (fiscal ledger); royal blue accent, gold tile2 (2026-12-12)"
       }
+    },
+    {
+      "slug": "condition-lab-xr",
+      "name": "Condition Lab XR",
+      "kind": "xr",
+      "subject": "mathematics",
+      "port": 8126,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Probabilità condizionata, teorema di Bayes e paradosso di Simpson in realtà aumentata: rinormalizza il cubo unitario con le mani e osserva le frequenze naturali.",
+        "en": "Conditional probability, Bayes' theorem and Simpson's paradox in augmented reality: renormalise the unit cube with your hands and watch natural frequencies."
+      },
+      "palette": {
+        "light": {
+          "bg": "#FDF6C8",
+          "surface": "#FFFDF6",
+          "ink": "#2B2205",
+          "muted": "#6E5E2A",
+          "accent": "#0C638A",
+          "onaccent": "#FFFFFF",
+          "tile2": "#E86A33"
+        },
+        "dark": {
+          "bg": "#5A4809",
+          "surface": "#2B240A",
+          "ink": "#FDF7DC",
+          "muted": "#D1C18A",
+          "accent": "#5EC4F0",
+          "onaccent": "#171202",
+          "tile2": "#FF8C5A"
+        },
+        "note": "butter-cream (hue 52°, light 89%); ocean-blue accent and coral-orange tile2 (Okabe-Ito A/B pair) (2026-12-12, prototype)"
+      }
+    },
+    {
+      "slug": "corridor-lab-xr",
+      "name": "Corridor Lab XR",
+      "kind": "xr",
+      "subject": "mathematics",
+      "port": 8127,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Limiti ε–δ come sfida in realtà aumentata: stringi il corridoio δ attorno a x₀ per intrappolare il grafico nella fascia ε ed estrudi il cuneo di strategia in 3D.",
+        "en": "ε–δ limits as a challenge in augmented reality: tighten the δ corridor around x₀ to trap the graph inside the ε band and extrude the 3D strategy wedge."
+      },
+      "palette": {
+        "light": {
+          "bg": "#2CA58D",
+          "surface": "#F2FBF9",
+          "ink": "#052620",
+          "muted": "#2F665B",
+          "accent": "#C43B1B",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFD23F"
+        },
+        "dark": {
+          "bg": "#0B4D40",
+          "surface": "#0E2E28",
+          "ink": "#E6FAF6",
+          "muted": "#9AC9BF",
+          "accent": "#FF886B",
+          "onaccent": "#071E1A",
+          "tile2": "#E9B92A"
+        },
+        "note": "jade-emerald (hue 168°, light 41%); vermilion accent (ε band / overflow) and gold tile2 (2026-12-12, prototype)"
+      }
+    },
+    {
+      "slug": "frame-lab-xr",
+      "name": "Frame Lab XR",
+      "kind": "xr",
+      "subject": "mathematics",
+      "port": 8128,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Oggetto fisso, riferimento mobile in realtà aumentata: sposta, ruota e deforma gli assi attorno a curve, coniche e sistemi 3×3 mentre gli invarianti restano fermi.",
+        "en": "Fixed object, moving frame in augmented reality: shift, rotate and shear the axes around curves, conics and 3×3 systems while invariants stay unchanged."
+      },
+      "palette": {
+        "light": {
+          "bg": "#E0DDD8",
+          "surface": "#FAF9F7",
+          "ink": "#1E1B16",
+          "muted": "#5E574D",
+          "accent": "#1B56B5",
+          "onaccent": "#FFFFFF",
+          "tile2": "#E6A817"
+        },
+        "dark": {
+          "bg": "#464038",
+          "surface": "#25221D",
+          "ink": "#F5F2EC",
+          "muted": "#C2B9AD",
+          "accent": "#78B0FF",
+          "onaccent": "#15120E",
+          "tile2": "#F0BE3A"
+        },
+        "note": "warm architectural stone (sat 11% neutral); cobalt blueprint accent, ochre-gold tile2 (2026-12-12, prototype)"
+      }
     }
   ]
 }
