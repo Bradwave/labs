@@ -9,6 +9,10 @@
   "display": "standalone",
   "background_color": "#CCF2F3",
   "theme_color": "#CCF2F3",
+  "color_scheme_dark": {
+    "background_color": "#0A4C4E",
+    "theme_color": "#0A4C4E"
+  },
   "icons": [
     {
       "src": "favicon.svg",

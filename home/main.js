@@ -7,7 +7,7 @@
 // - World-locked zoom-scaled pixelation, anti-shimmer texel snapping, sprite-stacked props,
 //   and automatic pixel-CRT fallback consoles for future apps.
 
-import { initKit, t, getLang, onLang, isDark, onTheme, sound, haptic, toast } from "../kit/kit.js";
+import { initKit, t, getLang, onLang, isDark, onTheme, sound, haptic, toast, setChromeColor } from "../kit/kit.js";
 import { ROOMS, createLabPlan } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
 import { buildLabRoom3D, refreshRoomTextTextures } from "./room3d.js";
@@ -246,6 +246,11 @@ function roomBgHex(roomId) {
   const th = getTheme(room?.theme || "physics", room?.variant || 0);
   return tv(th.bg, isDark());
 }
+// the status bar (theme-color) wears the room's own background, not the page's --bg under the 3D scene
+function syncChromeToRoom(roomId = activeRoomId) {
+  if (!roomId) return;
+  setChromeColor(`#${roomBgHex(roomId).toString(16).padStart(6, "0")}`);
+}
 
 // The `labs` wordmark is a Newton's cradle (home/wordmark.js). Each swing brings in the colours of the next lab
 // in the room, as that lab's own wordmark wears them (.a accent, .b tile2). Once on load, then on click.
@@ -314,6 +319,9 @@ function markDirty() {
 }
 
 // Tactile 3D diorama room-switch animation state
+// the room slide: out, then in (seconds); long enough for the directional dither of the background to read
+const ROOM_OUT_S = 0.3;
+const ROOM_IN_S = 0.5;
 const roomAnim = {
   phase: "idle", // "idle" | "out" | "in"
   t: 0,
@@ -761,6 +769,7 @@ function loadRoom(roomId, snapCamera = false) {
   if (!sceneRef || !roomStage || !pinLayerRef) return;
   activeRoomId = roomId;
   saveRoom(roomId);
+  syncChromeToRoom(roomId);
   hoveredSlug = null;
   focusedSlug = null;
 
@@ -1394,6 +1403,7 @@ function bootScene(allApps, initialRoomId) {
   });
 
   onTheme((dark) => {
+    syncChromeToRoom();
     room3d?.applyTheme(dark);
     pixelPass.setTheme(dark);
     if (wordLab) wordmark.set(labTilePair(wordLab));
@@ -1558,6 +1568,7 @@ function bootScene(allApps, initialRoomId) {
       cb?.();
       roomAnim.phase = "in";
       roomAnim.t = 0;
+      roomAnim.fresh = true;
       const enterDist = roomAnim.dir * 13.5;
       roomStage.position.set(camRight.x * enterDist, -0.9, camRight.z * enterDist);
       roomStage.rotation.y = roomAnim.dir * 0.08;
@@ -1567,9 +1578,13 @@ function bootScene(allApps, initialRoomId) {
     };
 
     // ── 3D DIORAMA SLIDE + DIRECTIONAL BAYER DITHER ROOM SWAP ──
+    // the slide's clock: at most a 30 fps step, and none in the frame after the swap (building the next room makes
+    // that frame long), so a slow frame slows the slide instead of skipping part of it and the dither stays visible
+    const roomDt = roomAnim.fresh ? 0 : Math.min(dt, 1 / 30);
+    roomAnim.fresh = false;
     if (roomAnim.phase === "out") {
-      roomAnim.t += dt;
-      const u = Math.min(1, roomAnim.t / 0.2);
+      roomAnim.t += roomDt;
+      const u = Math.min(1, roomAnim.t / ROOM_OUT_S);
       const easeIn = u * u * u;
       const slideDist = -roomAnim.dir * easeIn * 13.5;
       roomStage.position.set(camRight.x * slideDist, -easeIn * 0.95, camRight.z * slideDist);
@@ -1592,8 +1607,8 @@ function bootScene(allApps, initialRoomId) {
         }
       }
     } else if (roomAnim.phase === "in") {
-      roomAnim.t += dt;
-      const u = Math.min(1, roomAnim.t / 0.32);
+      roomAnim.t += roomDt;
+      const u = Math.min(1, roomAnim.t / ROOM_IN_S);
       const inv = 1 - u;
       const easeOut = 1 - inv * inv * inv;
       const slideDist = roomAnim.dir * (1 - easeOut) * 13.5;

@@ -481,6 +481,9 @@ body {
 }
 /* Back to the room view: a kit button (icon + .lbl) in the highlight colour, shown only away from the overview */
 .reset-view-btn {
+  /* on the right, under the thumb on a phone; the hint (when shown) keeps the left */
+  order: 2;
+  margin-left: auto;
   pointer-events: auto;
   background: var(--tile2);
   color: #14202b;

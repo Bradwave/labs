@@ -9,12 +9,11 @@
   "display": "standalone",
   "background_color": "#C9D3DD",
   "theme_color": "#C9D3DD",
+  "color_scheme_dark": {
+    "background_color": "#0F171F",
+    "theme_color": "#0F171F"
+  },
   "icons": [
-    {
-      "src": "favicon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
-    },
     {
       "src": "icon-192.png",
       "sizes": "192x192",

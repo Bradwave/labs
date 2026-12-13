@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.9.1";
+export const KIT_VERSION = "0.9.2";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -306,13 +306,32 @@ function applyTheme() {
   const root = document.documentElement;
   if (theme === "auto") root.removeAttribute("data-theme");
   else root.dataset.theme = theme;
-  // browser chrome colour follows the page background
-  const bg = getComputedStyle(root).getPropertyValue("--bg").trim();
+  // browser chrome colour (status bar, an installed app's title bar) follows the page background in every mode: the
+  // page's own --bg is the truth, whatever the static <meta> tags say (in auto it is re-applied when the system
+  // switches, see initKit). Pages may also hold the bar in another colour for a moment (holdChromeColor).
+  applyChromeColor();
+  themeListeners.forEach((fn) => fn(isDark()));
+}
+// The browser chrome (theme-color: the status bar, an installed app's title bar) is the page's paper, --bg.
+// setChromeColor: a page whose visible background is not --bg (the home page's rooms) names its own resting colour;
+// holdChromeColor: hold the bar for a moment in another colour, e.g. the paper of the lab a page is handing over to, so
+// it changes together with the page under it rather than a moment before or after. null gives each back.
+let chromeBase = "";
+let chromeHold = "";
+export function setChromeColor(color = null) {
+  chromeBase = color || "";
+  applyChromeColor();
+}
+export function holdChromeColor(color = null) {
+  chromeHold = color || "";
+  applyChromeColor();
+}
+function applyChromeColor() {
+  const bg = chromeHold || chromeBase || getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
   for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
     if (m.dataset.orig === undefined) m.dataset.orig = m.content;
-    m.content = theme === "auto" ? m.dataset.orig : bg || m.dataset.orig;
+    m.content = bg || m.dataset.orig;
   }
-  themeListeners.forEach((fn) => fn(isDark()));
 }
 export function setTheme(v) {
   if (!["auto", "light", "dark"].includes(v)) return;
@@ -1238,8 +1257,18 @@ const cssMs = (v) => {
 };
 
 // the blocks that come in, each with its ramp; delay and length are read later from its CSS animation
+// A block with no box of its own (display: contents, like the panel of a phone composition, kit/phone.css) comes in
+// as its children: they are the boxes on screen. Every block on screen is covered, so nothing shows before its turn.
+function entranceBlocks() {
+  const out = [];
+  for (const el of document.querySelectorAll(".top, .layout > *")) {
+    if (getComputedStyle(el).display === "contents") out.push(...el.children);
+    else out.push(el);
+  }
+  return out;
+}
 function ditherBlocks() {
-  return [...document.querySelectorAll(".top, .layout > *")]
+  return entranceBlocks()
     .filter((el) => el.offsetHeight > 0)
     .map((el) => {
       const h = snap(el.offsetHeight) || DITHER_CELL;

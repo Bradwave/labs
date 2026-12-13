@@ -3,6 +3,9 @@
 // Matches each lab's exact opening background colour (--bg) and 28px graph-paper grid (--bgline)
 // so the navigation hands off invisibly to kit.css's ready/enter sequence, with bfcache & return reveal.
 
+import { holdChromeColor } from "../kit/kit.js";
+import PAPERS from "./papers.js";
+
 const BAYER8 = new Float32Array(64);
 {
   const m = [
@@ -67,12 +70,16 @@ export function resolveLabColors(app, allApps) {
       ? src.palette.previous[mode]
       : src.palette?.[mode] || src.palette?.light || {};
 
-  const bg = pal.bg || (dark ? "#0F171F" : "#C9D3DD");
+  // a kit lab's own paper, read from its stylesheet by tools/sync-kit.mjs (home/papers.js); else the palette
+  const paper = app?.kit === true ? PAPERS[app.slug]?.[mode] : null;
+  const bg = paper?.bg || pal.bg || (dark ? "#0F171F" : "#C9D3DD");
   const ink = pal.ink || (dark ? "#E8EEF3" : "#14202B");
   const [ir, ig, ib] = parseHexRGB(ink, dark ? [232, 238, 243] : [20, 32, 43]);
   const [br, bgG, bb] = parseHexRGB(bg);
   // Matches kit.css graph-paper line opacity (DESIGN.md §3)
-  const grid = dark
+  const grid = paper?.line
+    ? paper.line
+    : dark
     ? `rgba(${Math.min(255, Math.round(br * 0.45 + 165))}, ${Math.min(255, Math.round(bgG * 0.45 + 165))}, ${Math.min(255, Math.round(bb * 0.45 + 165))}, 0.14)`
     : `rgba(${ir}, ${ig}, ${ib}, 0.12)`;
 
@@ -146,6 +153,7 @@ export function createLabTransition() {
       }
       if (saved) {
         pendingRevealColors = saved;
+        holdChromeColor(saved.bg);
         overlay.hidden = false;
         overlay.style.backgroundColor = saved.bg;
         if (gridEl) {
@@ -163,6 +171,7 @@ export function createLabTransition() {
         overlay.hidden = false;
         overlay.style.backgroundColor = initBg;
         veilBg = initBg;
+        holdChromeColor(initBg);
       }
     }
   } catch (e) {
@@ -255,6 +264,7 @@ export function createLabTransition() {
   function resetImmediate() {
     cancelAnimationFrame(rafId);
     active = false;
+    holdChromeColor(null);
     document.documentElement.style.backgroundColor = "";
     document.body.style.backgroundColor = "";
     if (!overlay) return;
@@ -315,6 +325,7 @@ export function createLabTransition() {
     };
 
     if (reduced) {
+      holdChromeColor(colors.bg);
       overlay.classList.add("fade-only");
       overlay.style.backgroundColor = colors.bg;
       overlay.style.opacity = "0";
@@ -328,12 +339,18 @@ export function createLabTransition() {
 
     const duration = 360;
     const start = performance.now();
+    let barHeld = false;
 
     function step(now) {
       const raw = Math.min(1, (now - start) / duration);
       // Slight ease-in-out so the Bayer pattern opens deliberately and snaps shut cleanly
       const p = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
       drawBayerFrame(p, colors.rgb, oxNorm, oyNorm, cellPx, false);
+      // the status bar turns to the lab's paper with the cover, half way, not when the lab's page arrives
+      if (raw >= 0.5 && !barHeld) {
+        barHeld = true;
+        holdChromeColor(colors.bg);
+      }
       if (gridEl && raw > 0.62) {
         gridEl.style.opacity = String(Math.min(1, (raw - 0.62) / 0.34));
       }
@@ -379,6 +396,9 @@ export function createLabTransition() {
     }
 
     const cellPx = Math.max(3, Math.min(6, Math.round(pixelSize * 2)));
+    // the status bar keeps the cover's colour until half of it has dissolved
+    holdChromeColor(colors.bg);
+    let barHeld = true;
     overlay.hidden = false;
     overlay.classList.remove("fade-only", "active");
     overlay.style.backgroundColor = "";
@@ -394,6 +414,10 @@ export function createLabTransition() {
       if (origin) drawBayerFrame(p, colors.rgb, origin.x, origin.y, cellPx, true, 0.38, true);
       else drawBayerFrame(p, colors.rgb, 0.5, 0.5, cellPx, true, REVEAL_WAVE);
       if (gridEl) gridEl.style.opacity = String(Math.max(0, 1 - raw * 2));
+      if (barHeld && raw >= 0.5) {
+        barHeld = false;
+        holdChromeColor(null);
+      }
       if (raw < 1) {
         rafId = requestAnimationFrame(step);
       } else {

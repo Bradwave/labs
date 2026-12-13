@@ -29,12 +29,25 @@ html.kit-comp .layout > .panel {
 /* the panel has no box of its own here, so the entrance (kit.css) goes to what is in it: the tab row and the pane */
 html.kit-comp .layout > .panel > * {
   --kit-i: 2;
+  --kit-delay: 190ms;
+}
+html.kit-comp .layout > .panel > .tabpane {
+  --kit-delay: 230ms;
 }
 html.kit-comp:not(.kit-ready) .layout > .panel > * {
   animation: kit-wait 0.3s 3s both;
 }
+html.kit-comp.kit-dither .layout > .panel > * {
+  will-change: transform;
+}
 html.kit-comp.kit-enter .layout > .panel > * {
-  animation: kit-in 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.12) calc(var(--kit-i, 0) * 75ms) both;
+  will-change: transform;
+  animation: kit-in 0.72s cubic-bezier(0.16, 1, 0.3, 1) var(--kit-delay, 120ms) both;
+}
+/* leaving: as the blocks in kit.css, first out since they came in last */
+html.kit-comp.kit-leave .layout > .panel > * {
+  will-change: transform, opacity;
+  animation: kit-out 0.38s cubic-bezier(0.4, 0, 1, 1) calc(max(0, 2 - var(--kit-i, 0)) * 55ms) both;
 }
 @media (prefers-reduced-motion: reduce) {
   html.kit-comp:not(.kit-ready) .layout > .panel > * {

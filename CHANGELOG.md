@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.2 · 2026-12-13
+
+- Status bar in the dark theme (`kit/kit.js`, every kit lab's `index.html`, the templates, the home page): the light `<meta name="theme-color">` had no `media`, so it matched first even in the dark theme and installed apps kept a light status bar. Both tags now carry their `media`, and the kit sets both to the `--bg` in use in every mode (Auto included, and again when the system switches). New `kit.setChromeColor(hex)` (a page whose visible background is not `--bg`) and `kit.holdChromeColor(hex)` (hold the bar during a hand-over). Manifests of kit labs and the suite carry `color_scheme_dark` with the dark `--bg`, read where the browser supports it (splash screen, system bars).
+- Phone compositions (`kit/kit.js`, `kit/phone.css`): the panel there has no box of its own (`display: contents`), so its tab row and pane were left out of the dither and showed, unmasked and still, for a moment before gliding in (Pendulum's tabs came first). The entrance now covers the children of such a block; they come in after the stage with the same curve and leave first with `kit-out`.
+- Home page: the status bar wears the room's colour (and changes with the room at the swap); the cover into a lab and the reveal back hold the bar in the lab's paper and hand it over half way through the dither. The cover now uses each kit lab's real paper (`--bg` and `--bgline`, light and dark) from the generated `home/papers.js` (`tools/sync-kit.mjs`) instead of a formula, so the grid no longer changes colour when the lab takes over. The room slide is longer (0.3 s out, 0.5 s in) and its clock steps at most 1/30 s per frame and not at all in the frame that builds the next room, so the dither is visible and a slow frame never skips part of it. The Room view button sits on the right, above the rotate buttons.
+- DESIGN.md §2 (theme-color) and §6 (opening and closing rules, on every device).
+- Site icon: a new mark, the `labs` tiles 2 × 2 with pixel letters and the `l` swinging out on its thread, drawn by the new `tools/site-icon.mjs` and rendered with headless Chrome (`sips` lost the old icon's strokes). The maskable icon keeps the whole mark inside the safe circle, so Android's circle and squircle crops no longer cut it; the favicon is pixel-exact at 32 px. The suite manifest no longer lists `favicon.svg`, so installs always take the PNGs.
+
 ## 0.9.1 · 2026-12-13
 
 - Keyboard focus (`kit/kit.css`): a 4 px outline in the new `--focus` token (electric blue `#0050ff` in light, yellow `#ffd60a` in dark) instead of the 3 px ink ring, which merged with the ink borders and hard shadows. On tabs the ring now sits inside the border: the open tab's fold (`clip-path`) used to cut it away entirely.
