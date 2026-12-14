@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.9.8";
+export const KIT_VERSION = "0.9.9";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -562,6 +562,10 @@ function placeToast(at) {
 // The encoder (qr.js, no dependencies) is loaded on first use and precached for offline use.
 // opts.action { label, note, icon, run }: one more button under the code (the XR labs: pair a headset over USB-C).
 let qrDialog = null;
+let defaultQRAction = null;
+export function setQRAction(fn) {
+  defaultQRAction = typeof fn === "function" ? fn : null;
+}
 export async function showQR(url = location.href, opts = {}) {
   let svg;
   try {
@@ -583,7 +587,7 @@ export async function showQR(url = location.href, opts = {}) {
   qrDialog.innerHTML =
     `<button class="icon-btn dlg-close" type="button" data-close aria-label="${t("kit.close")}">${icon("close")}</button>` +
     `<div class="qrbox">${svg}</div><p class="qrnote">${t("kit.qrNote")}</p><p class="qrurl">${esc(url)}</p>`;
-  const act = opts && opts.action;
+  const act = (opts && opts.action) || (defaultQRAction ? defaultQRAction() : null);
   if (act) {
     const box = document.createElement("div");
     box.className = "qract";

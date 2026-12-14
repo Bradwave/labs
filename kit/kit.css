@@ -1499,6 +1499,10 @@ dialog.kit-qr {
   width: min(520px, 72vmin);
   margin: 30px auto 0;
 }
+.kit-qr:has(.qract) .qrbox {
+  width: min(380px, 46dvh, 72vw);
+  margin-top: 18px;
+}
 .kit-qr .qrbox svg {
   display: block;
   width: 100%;
@@ -1514,12 +1518,15 @@ dialog.kit-qr {
   margin: 0;
 }
 .kit-qr .qract {
-  margin-top: 16px;
+  margin-top: 14px;
   padding-top: 12px;
   border-top: 2px solid var(--ink);
 }
 .kit-qr .qract .qrnote {
   margin: 0 0 10px;
+}
+dialog.kit-qr .qract .btn .lbl {
+  display: inline;
 }
 
 kbd {

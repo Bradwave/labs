@@ -44,6 +44,7 @@ import { startSession } from "./renderer.js";
 import { XRMenu } from "./menu.js";
 import { XR_LABS } from "./labs.js";
 import { XRSender, XRSpectator } from "./spectator.js";
+import { setQRAction } from "../kit.js";
 
 export const GP = { TRIG: 0, GRIP: 1, A: 4, B: 5, SX: 2, SY: 3 };
 
@@ -353,13 +354,20 @@ export class XRApp {
     if (p.ar) p.ar.addEventListener("click", () => this.start("ar"));
     if (p.vr) p.vr.addEventListener("click", () => this.start("vr"));
     const usb = typeof navigator !== "undefined" && navigator.usb ? navigator.usb : null;
-    // "Open on a headset": the QR code; with WebUSB the same dialog offers to pair a headset over USB-C the first time
-    // (the page cannot see a headset it was never allowed to, so the Follow button cannot appear on its own until then)
+    // "Open on a headset" (and Settings → Show QR code): the QR code; with WebUSB the same dialog offers to pair a
+    // headset over USB-C the first time (the page cannot see a headset it was never allowed to, so the Follow button
+    // cannot appear on its own until then)
+    const qrAction = () =>
+      usb && !this.usbHeadset && !(this.ok.ar || this.ok.vr)
+        ? { label: t("kit.xr.pair"), note: t("kit.xr.pairNote"), icon: "usb", run: () => this.startSpectate(false) }
+        : null;
+    setQRAction(qrAction);
     if (p.headset)
       p.headset.addEventListener("click", () => {
         if (!kit.showQR) return;
         const url = this.o.share ? this.o.share() : location.href;
-        kit.showQR(url, usb && !this.usbHeadset ? { action: { label: t("kit.xr.pair"), note: t("kit.xr.pairNote"), icon: "usb", run: () => this.startSpectate(false) } } : {});
+        const action = qrAction();
+        kit.showQR(url, action ? { action } : {});
       });
     if (p.headset && p.headset.parentNode && typeof document !== "undefined" && typeof navigator !== "undefined" && navigator.usb) {
       const b = document.createElement("button");
@@ -495,6 +503,8 @@ export class XRApp {
       const msg = err && err.code === "USB_BUSY" ? t("kit.xr.usbBusy") : t("kit.xr.usbFail", { msg: err && err.message ? err.message : String(err) });
       if (toast) toast(msg, { kind: "warn", ms: 4200 });
       else if (this.o.page && this.o.page.note) this.o.page.note.textContent = msg;
+    } finally {
+      if (typeof navigator !== "undefined" && navigator.usb) this._probeUsb();
     }
   }
   startSpectateLocal(channel = "labs-xr-local") {

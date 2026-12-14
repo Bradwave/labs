@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.9 · 2026-12-14
+
+- QR dialog with USB-C pairing (`kit/kit.css`, `kit/kit.js`, `kit/xr/app.js`): when an action button is shown under the QR code, `.qrbox` now scales down (`min(380px, 46dvh, 72vw)`) so the "Connect the headset over USB-C" button fits inside the dialog without clipping or scrolling, and keeps its text label visible on narrow screens.
+- `XRApp` (`kit/xr/app.js`) now registers the USB-C pairing action via `setQRAction()` so opening the QR code from **Settings → Show QR code** also shows the pairing button on desktop browsers with WebUSB, and re-probes `navigator.usb.getDevices()` after `startSpectate()` so **Follow headset** stays visible immediately after first pairing.
+
 ## 0.9.8 · 2026-12-14
 
 - XR labs' "Follow headset" button (`kit/xr/app.js`) shows only while a headset is plugged in over USB-C (or is being followed), no longer on every desktop browser with WebUSB. The page lists the USB devices it was already allowed to use (`navigator.usb.getDevices()`), looks for an ADB interface, and checks again on every `connect` / `disconnect`. A page cannot see a headset it was never allowed to use, so the first pairing now starts in the "Open on a headset" dialog: under the QR code, "Connect the headset over USB-C" opens the WebUSB picker (shown only while no allowed headset is plugged in).
