@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.7 · 2026-12-14
+
+- Phone compositions (`kit/phone.css`): the tab row and the pane wait unseen as long as the other blocks (8 s, as in 0.9.3), not 3 s. On a phone whose lab took longer than 3 s to be ready (an installed app starting behind its splash screen, where frames wait but CSS time runs), the tab row and the gear showed on their own, shadows and all, while the loading tiles were still up, and then vanished for the entrance.
+- Home page: the opening cover is on from the first paint. It was turned on by `home/transition.js`, a module that runs only after the page has been painted, so the header, search and room picker showed for a moment, then vanished under the cover before the room dithered in. A small inline script right after the cover in `index.html` now puts it on (the paper of the lab just left, or the page's `--bg` in the saved theme) and `transition.js` takes it over; if the page's scripts never load, it lifts after 15 s.
+
 ## 0.9.6 · 2026-12-13
 
 - Stickers pop in whenever they appear, the first time included (`kit/kit.css`, `kit/kit.js`). A sticker that had no box the frame before skipped its entrance and was just there: the first toast of a page (made and shown in the same frame: Pendulum's "Released at rest" at start-up), a canvas hint getting its text back (hidden while `:empty`: Pendulum's view switch, Collision, Impulse) and the preset stamp (no entrance at all). One `@starting-style` block at the end of `kit.css` now gives each its from-state, and their own transitions carry them in (toast and hint with the overshoot curve, the stamp slammed down from 1.8×); the hint still falls away on `.away`. The toast is also drawn once hidden before its first show, for browsers without `@starting-style`.

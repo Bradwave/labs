@@ -29,6 +29,50 @@
 <link rel="stylesheet" href="home/home.css">
 </head>
 <body>
+<div class="lab-transition" id="labTransition" hidden aria-hidden="true">
+  <canvas id="labTransitionCanvas"></canvas>
+  <div class="lab-transition-grid" id="labTransitionGrid"></div>
+</div>
+<script>
+// The opening cover, on before the first paint: home/transition.js is a module and runs only after the page under it has
+// been painted, so it takes the cover over from here and dithers it away once the room has rendered. Coming back from a
+// lab it is that lab's paper (the one its home link left, kit.js "kit.leave", or the one saved on the way into it), else
+// this page's own --bg. The saved theme is applied now too (kit.js would do it in a moment), so --bg is the right one.
+(function () {
+  var veil = document.getElementById("labTransition");
+  try {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var theme = localStorage.getItem("labs.theme");
+    if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+    var ref = "";
+    if (document.referrer) {
+      var u = new URL(document.referrer);
+      if (u.origin === location.origin) ref = u.pathname.split("/").filter(Boolean)[0] || "";
+    }
+    var paper = null;
+    var left = JSON.parse(sessionStorage.getItem("kit.leave") || "null");
+    sessionStorage.removeItem("kit.leave");
+    if (left && (left.slug === ref || Date.now() - (left.t || 0) < 15000) && left.bg && Array.isArray(left.rgb)) paper = left;
+    if (!paper && ref) {
+      var into = JSON.parse(sessionStorage.getItem("labs.lastTransition") || "null");
+      if (into && into.slug === ref && into.bg && Array.isArray(into.rgb)) paper = into;
+    }
+    var bg = paper ? paper.bg : getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || "#C9D3DD";
+    veil.dataset.open = JSON.stringify(paper || { bg: bg });
+    veil.style.backgroundColor = bg;
+    if (paper) {
+      var grid = document.getElementById("labTransitionGrid");
+      grid.style.setProperty("--tr-grid", paper.grid || "transparent");
+      grid.style.opacity = "1";
+    }
+    veil.hidden = false;
+    // never leave the cover over a page whose scripts did not load (transition.js stops this)
+    veil.dataset.safety = setTimeout(function () { veil.hidden = true; }, 15000);
+  } catch (e) {
+    veil.hidden = true;
+  }
+})();
+</script>
 <div class="scene-wrap" id="sceneWrap">
   <canvas id="labCanvas" aria-label="Interactive 3D Laboratory"></canvas>
   <div class="pin-layer" id="pinLayer"></div>
@@ -86,10 +130,6 @@
   </div>
 </div>
 
-<div class="lab-transition" id="labTransition" hidden aria-hidden="true">
-  <canvas id="labTransitionCanvas"></canvas>
-  <div class="lab-transition-grid" id="labTransitionGrid"></div>
-</div>
 
 <dialog id="info">
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>

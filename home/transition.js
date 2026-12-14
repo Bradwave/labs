@@ -134,48 +134,25 @@ export function createLabTransition() {
     }
   }
 
-  // Hold a solid initial veil immediately while Three.js boots so the room can Bayer-dither in cleanly:
-  // - Returning from a lab: hold that lab's exact --bg + graph-paper grid
-  // - Fresh visit: hold the landing page's own background colour (--bg)
-  try {
-    const reduced = !!(reducedQuery && reducedQuery.matches);
-    if (!reduced && overlay && canvas && ctx) {
-      let refSlug = "";
-      if (document.referrer) {
-        const ref = new URL(document.referrer);
-        if (ref.origin === location.origin) refSlug = ref.pathname.split("/").filter(Boolean)[0] || "";
+  // The opening cover is already on: index.html's inline script puts it on before the first paint (this module runs
+  // only after the page under it has been painted), in the paper of the lab just left or the page's own --bg, and
+  // notes which in data-open. Take it over here, so the room can Bayer-dither in once it has rendered.
+  if (overlay) {
+    clearTimeout(Number(overlay.dataset.safety) || 0);
+    delete overlay.dataset.safety;
+    try {
+      const open = !overlay.hidden && JSON.parse(overlay.dataset.open || "null");
+      if (open && canvas && ctx) {
+        if (Array.isArray(open.rgb)) pendingRevealColors = open; // coming back from a lab: its paper and grid
+        else veilBg = open.bg;
+        holdChromeColor(open.bg);
+      } else {
+        overlay.hidden = true;
       }
-      let saved = takeLeftPaper(refSlug);
-      if (!saved && refSlug) {
-        // else the colours saved on the way into that lab
-        const raw = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
-        if (raw && raw.slug === refSlug && raw.bg && Array.isArray(raw.rgb)) saved = raw;
-      }
-      if (saved) {
-        pendingRevealColors = saved;
-        holdChromeColor(saved.bg);
-        overlay.hidden = false;
-        overlay.style.backgroundColor = saved.bg;
-        if (gridEl) {
-          gridEl.style.setProperty("--tr-grid", saved.grid || "transparent");
-          gridEl.style.opacity = "1";
-        }
-      }
-      if (!saved) {
-        const darkNow =
-          document.documentElement.dataset.theme === "dark" ||
-          (document.documentElement.dataset.theme !== "light" && !!(darkQuery && darkQuery.matches));
-        const initBg =
-          getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() ||
-          (darkNow ? "#0F171F" : "#C9D3DD");
-        overlay.hidden = false;
-        overlay.style.backgroundColor = initBg;
-        veilBg = initBg;
-        holdChromeColor(initBg);
-      }
+    } catch (e) {
+      overlay.hidden = true;
     }
-  } catch (e) {
-    /* ignore storage / URL errors */
+    delete overlay.dataset.open;
   }
 
   // Detect endianness once for fast Uint32Array RGBA writes

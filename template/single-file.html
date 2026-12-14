@@ -2016,8 +2016,10 @@ html.kit-comp .layout > .panel > * {
 html.kit-comp .layout > .panel > .tabpane {
   --kit-delay: 230ms;
 }
+/* they wait unseen as long as the other blocks (kit.css: 8 s, while the loading tiles are up), so they never show
+   before the entrance on their own */
 html.kit-comp:not(.kit-ready) .layout > .panel > * {
-  animation: kit-wait 0.3s 3s both;
+  animation: kit-wait 0.3s 8s both;
 }
 html.kit-comp.kit-dither .layout > .panel > * {
   will-change: transform;
@@ -2033,7 +2035,7 @@ html.kit-comp.kit-leave .layout > .panel > * {
 }
 @media (prefers-reduced-motion: reduce) {
   html.kit-comp:not(.kit-ready) .layout > .panel > * {
-    animation: kit-wait 0.3s 3s both !important;
+    animation: kit-wait 0.3s 8s both !important;
   }
   html.kit-comp.kit-enter .layout > .panel > * {
     animation: kit-wait 0.2s both !important;
@@ -2272,7 +2274,7 @@ html.kit-comp-instant .kit-comp-stage {
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-const KIT_VERSION = "0.9.6";
+const KIT_VERSION = "0.9.7";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
