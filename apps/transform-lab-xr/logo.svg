@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Transform Lab XR">
+<title>Transform Lab XR</title>
+<style>
+/* la parabola arancio si sposta e si stira; la parabola di partenza resta, sbiadita, sugli assi fissi */
+.move { animation: tr 4.4s ease-in-out infinite alternate; }
+@keyframes tr {
+  0%, 12% { transform: translate(0px, 0px) scale(1, 1); }
+  88%, 100% { transform: translate(16px, 14px) scale(1.5, 0.75); }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#DAF3E4" stroke="#10241A" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#F8FDFA" stroke="#10241A" stroke-width="3.5"/>
+<!-- assi fissi -->
+<line x1="22" y1="74" x2="98" y2="74" stroke="#10241A" stroke-width="3.5"/>
+<line x1="48" y1="98" x2="48" y2="22" stroke="#10241A" stroke-width="3.5"/>
+<!-- la parabola di partenza, sbiadita -->
+<path d="M28 34 Q48 114 68 34" fill="none" stroke="#F08A24" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round"/>
+<!-- la parabola che si muove, col suo vertice -->
+<g class="move" style="transform-origin: 48px 74px">
+  <path d="M28 34 Q48 114 68 34" fill="none" stroke="#F08A24" stroke-width="6" stroke-linecap="round"/>
+  <rect x="42" y="68" width="12" height="12" fill="#1D4ED8" stroke="#10241A" stroke-width="3"/>
+</g>
+</svg>

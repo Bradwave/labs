@@ -1513,6 +1513,14 @@ dialog.kit-qr {
   overflow-wrap: anywhere;
   margin: 0;
 }
+.kit-qr .qract {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 2px solid var(--ink);
+}
+.kit-qr .qract .qrnote {
+  margin: 0 0 10px;
+}
 
 kbd {
   font-family: inherit;

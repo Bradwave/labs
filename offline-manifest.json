@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-90897d4f18",
+  "kitCache": "labs-kit-52f81dd440",
   "kitFiles": [
     "./kit/fonts/space-mono-latin-400-normal.woff2",
     "./kit/fonts/space-mono-latin-700-normal.woff2",
@@ -746,6 +746,26 @@
         "./frame-lab-xr/js/main.js",
         "./frame-lab-xr/js/strings.js",
         "./frame-lab-xr/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "transform-lab-xr",
+      "cache": "transform-lab-xr-f62c91c95e",
+      "files": [
+        "./transform-lab-xr/",
+        "./transform-lab-xr/apple-touch-icon.png",
+        "./transform-lab-xr/css/app.css",
+        "./transform-lab-xr/favicon.svg",
+        "./transform-lab-xr/icon-192.png",
+        "./transform-lab-xr/icon-512.png",
+        "./transform-lab-xr/icon-maskable-512.png",
+        "./transform-lab-xr/index.html",
+        "./transform-lab-xr/js/app.js",
+        "./transform-lab-xr/js/eqdraw.js",
+        "./transform-lab-xr/js/main.js",
+        "./transform-lab-xr/js/strings.js",
+        "./transform-lab-xr/js/transform.js",
+        "./transform-lab-xr/manifest.webmanifest"
       ]
     },
     {

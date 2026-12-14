@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.8 · 2026-12-14
+
+- XR labs' "Follow headset" button (`kit/xr/app.js`) shows only while a headset is plugged in over USB-C (or is being followed), no longer on every desktop browser with WebUSB. The page lists the USB devices it was already allowed to use (`navigator.usb.getDevices()`), looks for an ADB interface, and checks again on every `connect` / `disconnect`. A page cannot see a headset it was never allowed to use, so the first pairing now starts in the "Open on a headset" dialog: under the QR code, "Connect the headset over USB-C" opens the WebUSB picker (shown only while no allowed headset is plugged in).
+- `showQR(url, { action })` (`kit/kit.js`, `kit/kit.css`): an optional button, with a note, under the code. Existing calls are unchanged.
+
 ## 0.9.7 · 2026-12-14
 
 - Phone compositions (`kit/phone.css`): the tab row and the pane wait unseen as long as the other blocks (8 s, as in 0.9.3), not 3 s. On a phone whose lab took longer than 3 s to be ready (an installed app starting behind its splash screen, where frames wait but CSS time runs), the tab row and the gear showed on their own, shadows and all, while the loading tiles were still up, and then vanished for the entrance.

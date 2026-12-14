@@ -58,6 +58,19 @@ export function arrivalSpectate(search) {
   return m ? m[1] : null;
 }
 
+// a USB device with an ADB interface (class 0xff, subclass 0x42, protocol 0x01): a headset in developer mode
+function hasAdb(d) {
+  try {
+    for (const c of d.configurations || [])
+      for (const i of c.interfaces || [])
+        for (const a of i.alternates || [])
+          if (a.interfaceClass === 0xff && a.interfaceSubclass === 0x42 && a.interfaceProtocol === 0x01) return true;
+  } catch (e) {
+    /* a device that does not describe itself */
+  }
+  return false;
+}
+
 export class XRApp {
   constructor(THREE, o) {
     this.T = THREE;
@@ -119,6 +132,7 @@ export class XRApp {
     // ---------- USB-C spectator link (Quest sender + lazy PC receiver) ----------
     this.sender = new XRSender(this);
     this.spectator = null;
+    this.usbHeadset = false; // a headset plugged in over USB-C that this site may use (_probeUsb)
     this._followBtn = null;
     this._specBar = null;
 
@@ -338,7 +352,15 @@ export class XRApp {
     const p = this.o.page, kit = this.o.kit, t = kit.t;
     if (p.ar) p.ar.addEventListener("click", () => this.start("ar"));
     if (p.vr) p.vr.addEventListener("click", () => this.start("vr"));
-    if (p.headset) p.headset.addEventListener("click", () => kit.showQR && kit.showQR(this.o.share ? this.o.share() : location.href));
+    const usb = typeof navigator !== "undefined" && navigator.usb ? navigator.usb : null;
+    // "Open on a headset": the QR code; with WebUSB the same dialog offers to pair a headset over USB-C the first time
+    // (the page cannot see a headset it was never allowed to, so the Follow button cannot appear on its own until then)
+    if (p.headset)
+      p.headset.addEventListener("click", () => {
+        if (!kit.showQR) return;
+        const url = this.o.share ? this.o.share() : location.href;
+        kit.showQR(url, usb && !this.usbHeadset ? { action: { label: t("kit.xr.pair"), note: t("kit.xr.pairNote"), icon: "usb", run: () => this.startSpectate(false) } } : {});
+      });
     if (p.headset && p.headset.parentNode && typeof document !== "undefined" && typeof navigator !== "undefined" && navigator.usb) {
       const b = document.createElement("button");
       b.className = "btn";
@@ -349,6 +371,11 @@ export class XRApp {
       b.addEventListener("click", () => (this.spectating ? this.stopSpectate() : this.startSpectate(false)));
       p.headset.parentNode.insertBefore(b, p.headset.nextSibling);
       this._followBtn = b;
+      // shown only while a headset is plugged in (one this browser was already allowed to use) or followed
+      const probe = () => this._probeUsb();
+      navigator.usb.addEventListener("connect", probe);
+      navigator.usb.addEventListener("disconnect", probe);
+      probe();
     }
     const arrive = typeof location !== "undefined" ? arrivalMode(location.search) : null;
     const specArrive = typeof location !== "undefined" ? arrivalSpectate(location.search) : null;
@@ -375,6 +402,21 @@ export class XRApp {
     })();
     void t;
   }
+  // Is a headset plugged in over USB-C? Only devices this site was allowed to use (a first pairing goes through the
+  // "Open on a headset" dialog) are listed; an ADB interface (class ff/42/01) is what the follow link talks to.
+  async _probeUsb() {
+    let found = false;
+    try {
+      const list = await navigator.usb.getDevices();
+      found = list.some((d) => hasAdb(d));
+    } catch (e) {
+      found = false;
+    }
+    if (found !== this.usbHeadset) {
+      this.usbHeadset = found;
+      this.syncButtons();
+    }
+  }
   syncButtons() {
     const p = this.o.page;
     if (!p) return;
@@ -390,7 +432,7 @@ export class XRApp {
     const isDesktop = this.checked && !(this.ok.ar || this.ok.vr);
     if (p.headset) p.headset.hidden = !isDesktop; // no headset here: the QR code
     if (this._followBtn) {
-      this._followBtn.hidden = !isDesktop;
+      this._followBtn.hidden = !(this.spectating || (isDesktop && this.usbHeadset));
       this._followBtn.classList.toggle("on", this.spectating);
       this._followBtn.setAttribute("aria-pressed", String(this.spectating));
       const l = this._followBtn.querySelector(".lbl");

@@ -1,6 +1,6 @@
 {
   "$comment": "Registry of the labs: names, slugs, palettes, ports, test commands (run from the lab folder by tools/test-all.mjs; surface-lab-xr needs npm install in tests/ and is left out). Read by tools/*.mjs and, later, by the landing page. Palettes: current brand tokens; 'proposed' only where two apps clash today (DESIGN.md §2). 'kit' becomes true once an app has been migrated to the kit; 'hands': true for labs that use kit/hand (hand tracking: sync-kit precaches its code).",
-  "kitVersion": "0.9.7",
+  "kitVersion": "0.9.8",
   "apps": [
     {
       "slug": "attractor-lab",
@@ -965,6 +965,40 @@
           "tile2": "#F0BE3A"
         },
         "note": "warm architectural stone (sat 11% neutral); cobalt blueprint accent, ochre-gold tile2 (2026-12-12, prototype)"
+      }
+    },
+    {
+      "slug": "transform-lab-xr",
+      "name": "Transform Lab XR",
+      "kind": "xr",
+      "subject": "mathematics",
+      "port": 8130,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Traslazioni e dilatazioni in realtà aumentata: afferra la curva o il riferimento, stirali con due mani e guarda l'equazione cambiare, da due punti di vista affiancati.",
+        "en": "Translations and dilations in augmented reality: grab the curve or the frame, stretch them with two hands and watch the equation change, from two points of view side by side."
+      },
+      "palette": {
+        "light": {
+          "bg": "#DAF3E4",
+          "surface": "#F8FDFA",
+          "ink": "#10241A",
+          "muted": "#4A6356",
+          "accent": "#1D4ED8",
+          "onaccent": "#FFFFFF",
+          "tile2": "#F08A24"
+        },
+        "dark": {
+          "bg": "#1C4A35",
+          "surface": "#0E2A1D",
+          "ink": "#E8F7EE",
+          "muted": "#A7C7B5",
+          "accent": "#8CAEFF",
+          "onaccent": "#0A1433",
+          "tile2": "#FFA552"
+        },
+        "note": "pale mint graph paper; blueprint-blue accent for the moving frame, orange tile2 for the curve (2026-12-14, to review)"
       }
     },
     {

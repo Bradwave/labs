@@ -66,5 +66,11 @@ export const XR_LABS = [
   "name": "Frame Lab XR",
   "bg": "#E0DDD8",
   "ink": "#1E1B16"
+ },
+ {
+  "slug": "transform-lab-xr",
+  "name": "Transform Lab XR",
+  "bg": "#DAF3E4",
+  "ink": "#10241A"
  }
 ];

@@ -181,6 +181,16 @@ export default {
       "line": "rgba(255, 255, 255, 0.07)"
     }
   },
+  "transform-lab-xr": {
+    "light": {
+      "bg": "#DAF3E4",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#1C4A35",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
   "derivative-lab": {
     "light": {
       "bg": "#CCF2F3",

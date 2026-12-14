@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.9.7";
+export const KIT_VERSION = "0.9.8";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -36,7 +36,7 @@ const KIT_STRINGS = {
     "kit.xr.labsXR": "Laboratori XR", "kit.xr.allLabs": "Tutti i lab", "kit.xr.here": "sei qui", "kit.xr.ar": "Entra in AR", "kit.xr.vr": "Entra in VR",
     "kit.xr.leave": "Esci da XR", "kit.xr.headset": "Apri nel visore", "kit.xr.fail": "Non è stato possibile avviare la sessione: {msg}",
     "kit.xr.resume": "Continua nel visore", "kit.xr.stay": "Resta sulla pagina",
-    "kit.xr.follow": "Segui visore", "kit.xr.unfollow": "Scollega", "kit.xr.pov": "1ª persona", "kit.xr.third": "3ª persona",
+    "kit.xr.follow": "Segui visore", "kit.xr.unfollow": "Scollega", "kit.xr.pair": "Collega il visore con USB-C", "kit.xr.pairNote": "Oppure collega il visore a questo computer con un cavo USB-C e seguilo da qui.", "kit.xr.pov": "1ª persona", "kit.xr.third": "3ª persona",
     "kit.xr.connecting": "Connessione USB…", "kit.xr.allow": "Conferma «Consenti debug USB» nel visore",
     "kit.xr.waiting": "In attesa del visore in AR/VR…", "kit.xr.live": "In diretta dal visore",
     "kit.xr.usbFail": "Connessione USB non riuscita: {msg}", "kit.xr.usbBusy": "Porta USB occupata: chiudi Meta Quest Developer Hub o adb",
@@ -87,7 +87,7 @@ const KIT_STRINGS = {
     "kit.xr.labsXR": "XR labs", "kit.xr.allLabs": "All labs", "kit.xr.here": "you are here", "kit.xr.ar": "Enter AR", "kit.xr.vr": "Enter VR",
     "kit.xr.leave": "Exit XR", "kit.xr.headset": "Open on a headset", "kit.xr.fail": "Could not start the session: {msg}",
     "kit.xr.resume": "Continue in the headset", "kit.xr.stay": "Stay on the page",
-    "kit.xr.follow": "Follow headset", "kit.xr.unfollow": "Disconnect", "kit.xr.pov": "1st person", "kit.xr.third": "3rd person",
+    "kit.xr.follow": "Follow headset", "kit.xr.unfollow": "Disconnect", "kit.xr.pair": "Connect the headset over USB-C", "kit.xr.pairNote": "Or plug the headset into this computer with a USB-C cable and follow it from here.", "kit.xr.pov": "1st person", "kit.xr.third": "3rd person",
     "kit.xr.connecting": "Connecting USB…", "kit.xr.allow": "Accept “Allow USB debugging” in the headset",
     "kit.xr.waiting": "Waiting for headset in AR/VR…", "kit.xr.live": "Live from headset",
     "kit.xr.usbFail": "USB connection failed: {msg}", "kit.xr.usbBusy": "USB busy: close Meta Quest Developer Hub or adb",
@@ -560,8 +560,9 @@ function placeToast(at) {
 // Apps add it to their settings menu next to the share item:
 //   { icon: "qr", label: "kit.qr", onClick: () => showQR() }
 // The encoder (qr.js, no dependencies) is loaded on first use and precached for offline use.
+// opts.action { label, note, icon, run }: one more button under the code (the XR labs: pair a headset over USB-C).
 let qrDialog = null;
-export async function showQR(url = location.href) {
+export async function showQR(url = location.href, opts = {}) {
   let svg;
   try {
     const { qrSVG } = await import("./qr.js");
@@ -582,6 +583,22 @@ export async function showQR(url = location.href) {
   qrDialog.innerHTML =
     `<button class="icon-btn dlg-close" type="button" data-close aria-label="${t("kit.close")}">${icon("close")}</button>` +
     `<div class="qrbox">${svg}</div><p class="qrnote">${t("kit.qrNote")}</p><p class="qrurl">${esc(url)}</p>`;
+  const act = opts && opts.action;
+  if (act) {
+    const box = document.createElement("div");
+    box.className = "qract";
+    if (act.note) box.innerHTML = `<p class="qrnote">${esc(act.note)}</p>`;
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.type = "button";
+    b.innerHTML = `${act.icon ? icon(act.icon) : ""}<span class="lbl">${esc(act.label)}</span>`;
+    b.addEventListener("click", () => {
+      qrDialog.close();
+      act.run();
+    });
+    box.append(b);
+    qrDialog.append(box);
+  }
   qrDialog.showModal();
 }
 
