@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -23,7 +24,7 @@
 </header>
 
 <main class="layout">
-  <section class="stage">
+  <section class="stage card joined">
     <div class="toolbar card">
       <button class="btn primary" type="button" id="zeroBtn" data-ic="step"><span class="lbl" data-i18n="zero.next">Zero successivo</span></button>
       <button class="btn" type="button" id="homeBtn" data-ic="reset"><span class="lbl" data-i18n="view.reset">Vista iniziale</span></button>
@@ -36,14 +37,20 @@
     </div>
   </section>
 
-  <section class="panel">
-    <div class="tabpane card" id="pane-setup">
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="curve" data-ic="chart"><span class="t" data-i18n="tab.curve">Curva</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="show" data-ic="layers"><span class="t" data-i18n="tab.show">Mostra</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-curve">
       <h3 class="grp" data-i18n="g.image">Immagine di ζ lungo σ + it</h3>
       <div class="imgwrap"><canvas id="img" data-i18n-aria="stage.image">Curva ζ(σ + it)</canvas></div>
-      <div class="ctl"><label><span data-i18n="p.sigma">Parte reale σ</span><b id="sigOut"></b></label><input type="range" id="sig" min="-4" max="4" step="0.005" value="0.5"></div>
-      <div class="ctl"><label><span data-i18n="p.t">Parte immaginaria t</span><b id="tOut"></b></label><input type="range" id="tt" min="0" max="100" step="0.005" value="14.1347"></div>
-      <div class="ctl"><label><span data-i18n="p.T">Tratto di curva (fino a t)</span><b id="TOut"></b></label><input type="range" id="TT" min="5" max="100" step="1" value="40"></div>
+      <div class="ctl"><label for="sig"><span data-i18n="p.sigma">Parte reale σ</span><b id="sigOut"></b></label><input type="range" id="sig" min="-4" max="4" step="0.005" value="0.5" data-default="0.5"></div>
+      <div class="ctl"><label for="tt"><span data-i18n="p.t">Parte immaginaria t</span><b id="tOut"></b></label><input type="range" id="tt" min="0" max="100" step="0.005" value="14.1347" data-default="14.1347"></div>
+      <div class="ctl"><label for="TT"><span data-i18n="p.T">Tratto di curva (fino a t)</span><b id="TOut"></b></label><input type="range" id="TT" min="5" max="100" step="1" value="40" data-default="40"></div>
       <div class="readout-box" id="val"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-show" hidden>
       <h3 class="grp" data-i18n="g.zeros">Primi zeri non banali</h3>
       <div class="chips" id="zeros"></div>
       <h3 class="grp" data-i18n="g.show">Mostra</h3>
@@ -51,7 +58,7 @@
       <button class="tg" type="button" id="tgZeros" aria-pressed="true"><span class="txt"><span data-i18n="tg.zeros">Zeri</span><small data-i18n="tg.zerosHint">cerchi sugli zeri noti</small></span><span class="box"></span></button>
       <button class="tg" type="button" id="tgBands" aria-pressed="true"><span class="txt"><span data-i18n="tg.bands">Curve di livello</span><small data-i18n="tg.bandsHint">fasce a |ζ| doppio</small></span><span class="box"></span></button>
     </div>
-  </section>
+  </aside>
 </main>
 
 <dialog id="info">

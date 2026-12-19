@@ -9,6 +9,7 @@
     "test": "node tools/test-all.mjs",
     "check": "node tools/check-app.mjs --all",
     "palettes": "node tools/check-palettes.mjs",
+    "palettes:apply": "node tools/apply-palettes.mjs --sync",
     "sync": "node tools/sync-kit.mjs",
     "screenshots": "node tools/screenshot.mjs",
     "single": "node tools/build-single-file.mjs"

@@ -1,5 +1,7 @@
 # Migrating a lab to the kit
 
+> **Status (Kit 1.0.0, 2026-12-19):** All 30 existing labs in `apps.json` have been migrated to Kit 1.0 (0 failures, 0 warnings in `tools/check-app.mjs --all`). Keep this guide as a reference when porting additional standalone apps into the repository.
+
 How to bring an existing lab in line with `docs/DESIGN.md`, one lab per session. Written after the Pendulum Lab pilot (2026-11-08): when in doubt, look at how `apps/pendulum-lab/` does it. All the labs live in one repository under `apps/`; paths below are relative to a lab folder.
 
 ## Before you start

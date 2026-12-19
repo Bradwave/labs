@@ -1,37 +1,32 @@
 # Roadmap
 
-Where the labs project stands and what comes next. Updated 2026-11-09. Each phase is a session or a few; ✅ = done.
+Where the labs project stands and what comes next. Updated 2026-12-19 (Kit `1.0.0`). ✅ = done.
 
-## 0. Foundations ✅
-- ✅ Design standard (`DESIGN.md`), shared kit (`kit/`), tools, template, `apps.json`, migration guide.
-- ✅ Pilot migrations: Pendulum Lab (live), Impulse Lab (build step removed).
-- ✅ One repository for all the labs, with CI, screenshots, README gallery, placeholder home page.
+## Completed (Kit 1.0.0) ✅
 
-## 1. Go live (next, short)
-1. Push `Bradwave/labs` (ask first).
-2. **You:** DNS `CNAME labs → bradwave.github.io`; repo Settings → Pages: Source *GitHub Actions*, custom domain `labs.matephis.com`, *Enforce HTTPS*.
-3. Check every lab at `labs.matephis.com/<slug>/` (the not-yet-migrated ones too).
-4. **Redirects** for the old addresses: `pendulum-lab.matephis.com`, `crackler.matephis.com`, `quadrature.matephis.com`, `attracthm.matephis.com` (→ attractor-lab), `bradwave.github.io/carts-lab`. Each old repo becomes a redirect page that keeps the URL hash, plus a service worker that clears the old offline copy. Ask before pushing; check on a phone that had the old version.
-5. **You:** archive (later delete) the five old repos once the redirects work; update links on matephis.com.
+- ✅ **Design standard & Kit 1.0.0 (`kit/`, `docs/DESIGN.md`)**: unified look, Italian/English i18n, light/dark themes, joined stage + phone compositions (`kit/phone.js`), sounds/haptics, offline QR, hand tracking (`kit/hand/`), shared 2D plots (`kit/plot.js`), declarative control schemas (`kit/schema.js`), and pre-1.0 compatibility shims removed.
+- ✅ **All 30 labs unified (18 2D + 12 XR)**: every lab in `apps.json` is on Kit `1.0.0`, passes `node tools/check-app.mjs --all` with 0 failures and 0 warnings, and has its own automated test suite executed by `node tools/test-all.mjs`.
+- ✅ **3D landing room (`home/`)**: bespoke 3D apparatus for all 30/30 labs across 5 themed rooms (`mechanics`, `waves-cosmos`, `math`, `xr`, `xr-analysis`), zero spillover into *New arrivals*, root + per-lab offline PWAs with shared `labs-kit-<hash>` cache.
+- ✅ **USB-C WebUSB-ADB spectator link hardened (`kit/xr/adb.js`, `spectator.js`, `app.js`)**: packet-aligned bulk-IN reads, USB stall recovery, RFC 6455 Ping/Pong keepalive, multi-window/PWA `BroadcastChannel` yield, silent-first reconnect, and `?debug=usb` diagnostics.
+- ✅ **Palette workflow (`demo.html`, `tools/apply-palettes.mjs`)**: interactive Palette Editor in `demo.html` (live preview, contrast & hue-clash checks, 1-click JSON export) + `npm run palettes:apply` to propagate changes from `apps.json` across CSS, HTML, manifests, and service workers.
 
-## 2. Identity before migrations (one session)
-- **Palettes** for the five labs with an approved new background (Attractor, Detach, Metric, Units, Orbit + Orbit XR): full light and dark palettes, contrast checked.
-- **Animated logo** per lab: a square tile with one motion that sums up the lab; its still frame is the favicon and app icon (`logo.svg`, CSS animation, reduced-motion still frame). Spec in DESIGN.md §2, reviewed in a logo gallery. (Optional: derive them from the landing stations, phase 5.)
-- Done here once, so each migration only applies them.
+## Next
 
-## 3. Kit 0.2 (one session, before the remaining migrations)
-- **KaTeX**, local copy in `kit/katex/`, loaded on demand, for formulas in help, info and equation cards (needs your OK to download it). Needed by Detach Lab.
-- **Two layers:** `core` (look, components, language, theme, PWA) and `lab` (physics colours, mathtext, plots, stage/panel layout); lab-specific bits (badge, "more labs" link, privacy line) become options.
-- Smaller items: italic variables in mathtext, a shared `plot.js` (axes, ticks, series, cursor) to replace each lab's own, styled scrollbars and colour input (from Impulse and Attractor), a CI check that `kit/` never reaches outside its folder.
+1. **Meta Quest 3 hardware testing**
+   - Test the hardened USB-C spectator link on a real Quest 3 (Chrome browser vs installed PWA, unplug/replug, sleep/wake, multi-tab yield) using `?debug=usb` if anything drops.
+   - Verify the 12 XR labs' immersive scenes, palm menu, and spectator sync on hardware.
+2. **Corridor Lab XR deepening (`apps/corridor-lab-xr/`)**
+   - Dedicated sessions to expand the mathematical pedagogy, 3D strategy-wedge interactions, and classroom presets for ε–δ limits.
+3. **Refresh screenshots & palette tuning**
+   - Run `node tools/screenshot.mjs units-lab metric-lab carts-lab orbit-lab attractor-lab quadrature relative-motion-lab detach-lab motus1d-lab crackler` locally (headless Chrome) to update the 10 newly migrated labs' `docs/screenshot.png` thumbnails.
+   - Tune any desired lab palettes in `demo.html`, paste into `apps.json`, and run `npm run palettes:apply`.
+4. **Old domain redirects & repo cleanup**
+   - Redirect legacy standalone domains (`pendulum-lab.matephis.com`, `crackler.matephis.com`, `quadrature.matephis.com`, `attracthm.matephis.com`, `bradwave.github.io/carts-lab`) to `labs.matephis.com/<slug>/` while preserving URL hashes and clearing old service workers.
+   - Prune merged historical branches and worktrees once verified.
 
-## 4. Migrations (one lab per session, Sonnet; `MIGRATION.md`)
-Order: Units, Metric, Carts → Attractor, Relative Motion, Quadrature, Orbit → Detach (KaTeX) → Motus 1D, Crackler → Orbit XR, Surface XR (XR subset). After each: screenshot, README gallery, check-app at 0/0, ask before pushing.
+## Later / Architectural Notes
 
-## 5. Landing page (its own session; plan in `docs/LANDING.md`)
-The home page as a laboratory full of equipment: one animated station per lab, labelled with the lab's wordmark, grouped on benches; a plain list below for quick access and screen readers.
-
-## Later
-- The older apps still on `*.matephis.com` (Fourier family, fractals, motion apps…): decide one by one whether each becomes a lab, merges into one, or is retired.
-- Motus redesign (out of scope for now).
-- Obfusca: separate redesign, not the lab kit.
-- Translations reviewed by a second teacher; a short teachers' guide per lab (activities, worksheets) linked from the info dialog.
+- **Three.js r128 → r160+ evaluation**: All 12 XR labs and `home/` currently share `kit/three.min.js` (r128, 603 kB, classic global `THREE`, zero build step). Upgrading to modern ESM Three.js (`r160+`) would gain built-in WebXR foveation and newer geometry/shader helpers, but requires updating classic `<script>` loading to import maps/ESM and migrating r128 APIs across `home/` and all 12 XR labs (with full Quest 3 re-verification). Retaining r128 for Kit 1.0 keeps the offline footprint compact and avoids unverified regressions; revisit only when adopting WebXR features that require newer Three.js.
+- **Landing page in XR**: optional WebXR walkthrough of the laboratory rooms.
+- **Classroom resources**: short teacher guides (activities, worksheets) linked from each lab's info dialog, and second-teacher review of Italian/English phrasing.
+- **Legacy `*.matephis.com` apps**: decide one by one whether each becomes a lab, merges into an existing one, or is retired.

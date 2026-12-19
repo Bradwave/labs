@@ -79,7 +79,7 @@ function formulaRow(id, label, value, err) {
   }`;
 }
 function numRow(id, label, v, unit) {
-  return `<label class="num"><span>${label}</span> <input type="number" id="${id}" value="${v}" step="any" inputmode="decimal" /> ${unit}</label>`;
+  return `<label class="num"><span>${label}</span> <input type="text" id="${id}" value="${v}" step="any" inputmode="decimal" /> ${unit}</label>`;
 }
 function modelHTML(tr) {
   const errs = modelErrors(tr, st.custom.params),
@@ -227,8 +227,8 @@ function renderMeasures() {
       const src =
         m.kind === "circle"
           ? `<div class="row"><span class="sel"><select data-src="${m.id}">${pts.map((q) => `<option value="${q.id}"${q.id === m.source ? " selected" : ""}>${esc(q.name)}</option>`).join("")}</select></span>
-             <label class="num"><span>${t("from")}</span> <input type="number" data-from="${m.id}" value="${m.from ?? ""}" step="1" inputmode="numeric" /></label>
-             <label class="num"><span>${t("to")}</span> <input type="number" data-to="${m.id}" value="${m.to ?? ""}" step="1" inputmode="numeric" /></label></div>`
+             <label class="num"><span>${t("from")}</span> <input type="text" data-from="${m.id}" value="${m.from ?? ""}" step="1" inputmode="numeric" /></label>
+             <label class="num"><span>${t("to")}</span> <input type="text" data-to="${m.id}" value="${m.to ?? ""}" step="1" inputmode="numeric" /></label></div>`
           : "";
       return `<div class="meas"><div class="mh"><span class="ms">${{ tape: "straighten", protractor: "square_foot", circle: "circle" }[m.kind]}</span>
         <span>${t("meas_" + m.kind)}</span><input type="text" data-name="${m.id}" value="${esc(m.name)}" maxlength="12" aria-label="${t("name")}" />

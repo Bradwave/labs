@@ -11,7 +11,7 @@ export function targetAt(t){ // lead > 0: the target is ahead along the (clockwi
 }
 export function chaseNow(q){
   const t=targetAt(q.t),I=CORE.info(q.x,q.y,q.vx,q.vy,q.pad);
-  const dist=Math.hypot(q.x-t.x,q.y-t.y),rel=Math.hypot(q.vx-t.vx,q.vy-t.vy);
+  const dist = Math.hypot(q.x - t.x, q.y - t.y), rel = Math.hypot(q.vx - t.vx, q.vy - t.vy);
   const lead=CORE.wrapPi(Math.atan2(q.y,q.x)-t.th)*180/Math.PI;
   const Tt=2*Math.PI/t.w,Tc=I.T;
   let verdict='same';

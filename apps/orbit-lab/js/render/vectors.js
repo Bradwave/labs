@@ -1,6 +1,7 @@
 // Orbit Lab · render/vectors.js
 // Velocity, gravity, thrust and net-acceleration arrows, forward/backward thrust label.
 
+import { t } from "../../../kit/kit.js";
 import { clamp } from '../core/constants.js';
 import { CORE } from '../core/index.js';
 import { C, Hh, W, ctx, cv, w2s } from './canvas-view.js';
@@ -19,10 +20,10 @@ export function thrustDir(q,th){
   const tm=Math.hypot(th[0],th[1]);if(tm<1e-9)return null;
   const v=Math.hypot(q.vx,q.vy),r=Math.hypot(q.x,q.y);
   const cv=v>1e-6?(th[0]*q.vx+th[1]*q.vy)/(tm*v):0, cr=(th[0]*q.x+th[1]*q.y)/(tm*r);
-  if(v<=1e-6)return{text:'\u25B2 up',kind:'up'};
-  if(cv>0.5)return{text:'\u25B6 forward · speeds up',kind:'fwd'};
-  if(cv<-0.5)return{text:'\u25C0 backward · slows down',kind:'back'};
-  return{text:cr>0?'\u25B2 outward · sideways':'\u25BC inward · sideways',kind:'side'};
+  if(v<=1e-6)return{text:t('dir.up'),kind:'up'};
+  if(cv>0.5)return{text:t('dir.fwd'),kind:'fwd'};
+  if(cv<-0.5)return{text:t('dir.back'),kind:'back'};
+  return{text:cr>0?t('dir.out'):t('dir.in'),kind:'side'};
 }
 export function drawVectors(q,cmd){
   const [x,y]=w2s(q.x,q.y), r=Math.hypot(q.x,q.y), g=1/(r*r), lab=S.show.labels&&feat('numbers');

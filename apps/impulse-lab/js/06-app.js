@@ -32,7 +32,6 @@ eb.title='p ⇄ E'; eb.addEventListener('click',()=>{ S.inset=S.inset==='e'?'p':
 $('#playBtn').addEventListener('click',()=>{ active.toggle(); markDirty(); });
 $('#stepBtn').addEventListener('click',()=>active.stepOnce());
 $('#resetBtn').addEventListener('click',()=>active.reset());
-$$('.tab').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 const dlg=$('#info'), openHelp=()=>{ if(!dlg.open) $('#infoBtn').click(); };
 $('#csvBtn').addEventListener('click',()=>copyText(active.csvText(),$('#csvBtn')));
 const ar=$('#arrowR'), arL=$('#arrowL'); arL.textContent='×1.0';
@@ -99,4 +98,6 @@ addEventListener('resize',markDirty);
 let hs=(location.hash||'').slice(1);
 if(hs.includes('=')){ const id=applyState(hs); hs=id||'impact'; ctSeg.set(S.rt?'real':'slow'); }
 setTab('graphs'); setMode(modes[hs]?hs:'impact'); applyLang(); KIT.enhanceNumbers(document);
+KIT.markDefaults();
+KIT.initCompositions({ rest: 'watch', split: 0.5 });
 requestAnimationFrame(frame);

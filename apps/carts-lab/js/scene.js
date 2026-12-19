@@ -25,9 +25,18 @@ export class Scene {
       this.C[n] = g(n);
   }
   resize() {
-    this.dpr = window.devicePixelRatio || 1;
-    this.W = Math.max(200, this.cv.clientWidth); this.H = Math.max(140, this.cv.clientHeight);
-    this.cv.width = Math.round(this.W * this.dpr); this.cv.height = Math.round(this.H * this.dpr);
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(200, this.cv.clientWidth || 0);
+    const h = Math.max(60, this.cv.clientHeight || 0);
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    this.dpr = dpr;
+    this.W = w;
+    this.H = h;
+    if (this.cv.width !== pw || this.cv.height !== ph) {
+      this.cv.width = pw;
+      this.cv.height = ph;
+      this.draw(performance.now());
+    }
   }
 
   // ---- geometria ----
@@ -53,7 +62,7 @@ export class Scene {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.fillStyle = C.surface; ctx.fillRect(0, 0, W, H);
     // pavimento
-    const floorY = this.railY + 40;
+    const floorY = Math.min(H - 6, this.railY + Math.min(40, Math.round(H * 0.22)));
     ctx.fillStyle = C.floor; ctx.fillRect(0, floorY, W, H - floorY);
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, floorY + .5); ctx.lineTo(W, floorY + .5); ctx.stroke();
 

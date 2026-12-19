@@ -1,8 +1,9 @@
-// Relative Motion Lab: Vector-addition diagram.
+// Relative Motion Lab · vectors.js
+// Vector-addition diagram in the Vectors tab.
+import { t } from "../../kit/kit.js";
 import { $ } from "./dom.js";
-import { PR, add, sub, neg, len, Z } from "./vec.js";
-import { kin, rotating } from "./motion.js";
-import { ui, st, U } from "./state.js";
+import { PR, add, sub, len, Z } from "./vec.js";
+import { ui, st, U, kin, rotating } from "./state.js";
 import { vec, C } from "./canvas.js";
 import { bb, addP } from "./layout.js";
 import { arrow, txt, fv } from "./panels.js";
@@ -21,7 +22,7 @@ export function chain() {
         ],
         u: "L",
         kind: "d",
-        note: "With a rotating frame, displacements don’t simply add, but positions still do: r = R + r′, with r′ drawn in the axes of S.",
+        note: t("vec.note.drRot"),
       };
     const k0 = kin(0);
     return {
@@ -32,7 +33,7 @@ export function chain() {
       ],
       u: "L",
       kind: "d",
-      note: "Displacements since t = 0.",
+      note: t("vec.note.dr"),
     };
   }
   if (st.vq === "v") {
@@ -46,9 +47,7 @@ export function chain() {
       items: it,
       u: "V",
       kind: "v",
-      note: R
-        ? "Ω×r′ is the velocity of the point of S′ where the object is. v′ is drawn in the axes of S."
-        : "",
+      note: R ? t("vec.note.vRot") : "",
     };
   }
   const it = [
@@ -61,19 +60,21 @@ export function chain() {
     items: it,
     u: "A",
     kind: "a",
-    note: R ? "2Ω×v′ is the Coriolis term, −Ω²r′ the centripetal term. a′ is drawn in the axes of S." : "",
+    note: R ? t("vec.note.aRot") : "",
   };
 }
+
 export function drawVec() {
   const o = vec,
     ctx = o.ctx,
     w = o.w,
     h = o.h;
+  if (!ctx) return;
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   ctx.fillStyle = C.surface;
   ctx.fillRect(0, 0, w, h);
   if (st.pred.on) {
-    txt(ctx, "Hidden while you predict.", w / 2, h / 2, C.muted, "center", 11.5, "400");
+    txt(ctx, t("pred.hidden"), w / 2, h / 2, C.muted, "center", 11.5, "400");
     $("#vals").innerHTML = "";
     $("#vnote").textContent = "";
     return;
@@ -88,7 +89,7 @@ export function drawVec() {
   }
   addP(b, q.res.v);
   const span = Math.max(b.x1 - b.x0, b.y1 - b.y0);
-  if (span < 1e-9) txt(ctx, "All zero at this instant.", w / 2, h / 2, C.muted, "center", 11.5, "400");
+  if (span < 1e-9) txt(ctx, t("vec.zero"), w / 2, h / 2, C.muted, "center", 11.5, "400");
   else {
     const s = Math.min(
       (w - 60) / Math.max(b.x1 - b.x0, span * 0.05),
@@ -141,7 +142,7 @@ export function drawVec() {
     })
     .join("");
   $("#vals").innerHTML =
-    `<span style="grid-column:1/-1" class="eq"><i class="s">${q.res.l}</i> = ${eq}</span><i class="s">${q.res.l}</i><span>${fv(q.res.v)} ${u}</span>` +
-    q.items.map((it) => `<i class="${cls(it.c)}">${it.l}</i><span>${fv(it.v)} ${u}</span>`).join("");
+    `<span style="grid-column:1/-1" class="eq"><i class="s">${q.res.l}</i> = ${eq}</span><i class="s">${q.res.l}</i><span>${fv(q.res.v)} ${u}</span>` +
+    q.items.map((it) => `<i class="${cls(it.c)}">${it.l}</i><span>${fv(it.v)} ${u}</span>`).join("");
   $("#vnote").textContent = q.note;
 }

@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -23,7 +24,7 @@
 </header>
 
 <main class="layout">
-  <section class="stage">
+  <section class="stage card joined">
     <div class="toolbar card">
       <button class="btn primary" type="button" id="playBtn" data-ic="play"><span class="lbl" data-i18n="play">Avvia</span></button>
       <button class="btn" type="button" id="stepBtn" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
@@ -39,7 +40,7 @@
       <div class="readout" id="readout"></div>
       <div class="hint" id="hint" data-i18n="hint.plane">Trascina per spostare · rotella o pizzico per ingrandire · doppio clic per inquadrare</div>
     </div>
-    <div class="toolbar card ctlbar">
+    <div class="ctlbar card">
       <div class="seg small" role="group" id="viewSeg" data-i18n-aria="view.aria" aria-label="Grafico">
         <button type="button" data-view="plane" class="on" data-i18n="view.plane">Piano</button><button type="button" data-view="parts" data-i18n="view.parts">Parti</button><button type="button" data-view="mod" data-i18n="view.mod">Moduli</button><button type="button" data-view="field" data-i18n="view.field">Campo</button>
       </div>
@@ -53,9 +54,9 @@
 
   <section class="panel">
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" type="button" aria-selected="true" aria-controls="pane-series" data-ic="pencil"><span class="t" data-i18n="tab.series">Serie</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" aria-controls="pane-view" data-ic="sliders"><span class="t" data-i18n="tab.view">Vista</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" aria-controls="pane-values" data-ic="table"><span class="t" data-i18n="tab.values">Valori</span></button>
+      <button class="tab on" role="tab" type="button" data-tab="series" aria-selected="true" aria-controls="pane-series" data-ic="pencil"><span class="t" data-i18n="tab.series">Serie</span></button>
+      <button class="tab" role="tab" type="button" data-tab="view" aria-selected="false" aria-controls="pane-view" data-ic="sliders"><span class="t" data-i18n="tab.view">Vista</span></button>
+      <button class="tab" role="tab" type="button" data-tab="values" aria-selected="false" aria-controls="pane-values" data-ic="table"><span class="t" data-i18n="tab.values">Valori</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-series">
       <h3 class="grp" data-i18n="g.series">La serie</h3>
@@ -84,7 +85,7 @@
           <button type="button" data-mmode="sum" class="on" data-i18n="field.sum">Somma</button><button type="button" data-mmode="term" data-i18n="field.term">Termine</button>
         </div>
         <p class="note" id="mapNote"></p>
-        <div class="ctl"><label for="cols"><span data-i18n="field.res">Risoluzione</span><b id="colsOut"></b></label><input type="range" id="cols" min="16" max="120" step="4" value="56"></div>
+        <div class="ctl"><label for="cols"><span data-i18n="field.res">Risoluzione</span><b id="colsOut"></b></label><input type="range" id="cols" min="16" max="120" step="4" value="56" data-default="56"></div>
         <div class="row">
           <button class="btn" type="button" id="mapReset" data-ic="axes"><span class="lbl" data-i18n="field.reset">Reimposta finestra</span></button>
           <button class="btn" type="button" id="mapUse" data-ic="launch"><span class="lbl" data-i18n="field.use">Spezzate da questa finestra</span></button>
@@ -96,7 +97,7 @@
           <button type="button" data-fmode="z" class="on" data-i18n="field.byz">Per z</button><button type="button" data-fmode="conv" data-i18n="field.conv">Convergenza</button>
         </div>
         <p class="note" id="fieldNote"></p>
-        <div class="ctl"><label for="side"><span data-i18n="field.side">Punti per lato</span><b id="sideOut"></b></label><input type="range" id="side" min="3" max="21" step="1" value="9"></div>
+        <div class="ctl"><label for="side"><span data-i18n="field.side">Punti per lato</span><b id="sideOut"></b></label><input type="range" id="side" min="3" max="21" step="1" value="9" data-default="9"></div>
         <div class="form">
           <label class="num"><span data-i18n="field.cx">Centro Re z</span><input type="text" id="fcRe" value="0" data-step="0.5"></label>
           <label class="num"><span data-i18n="field.cy">Centro Im z</span><input type="text" id="fcIm" value="0" data-step="0.5"></label>

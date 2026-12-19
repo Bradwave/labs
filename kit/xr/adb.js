@@ -238,9 +238,11 @@ export function encodeWsFrame(opcode, payload) {
 export class WsOverStream {
   constructor(stream, callbacks) {
     this.stream = stream; // { write(u8), close() }
-    this.cb = callbacks || {}; // { onOpen, onMessage(u8|string, isBinary), onClose }
+    this.cb = callbacks || {}; // { onOpen, onMessage(u8|string, isBinary), onPong(u8), onClose }
     this.upgraded = false;
     this.closed = false;
+    this.lastRxAt = Date.now();
+    this._upgrading = false;
     this._buf = new Uint8Array(4096);
     this._len = 0;
     this._fragOp = 0;
@@ -250,6 +252,7 @@ export class WsOverStream {
 
   feed(chunk) {
     if (this.closed || !chunk || !chunk.byteLength) return;
+    this.lastRxAt = Date.now();
     const need = this._len + chunk.byteLength;
     if (need > 512 * 1024) { this.close(); return; }
     if (need > this._buf.length) {
@@ -261,8 +264,11 @@ export class WsOverStream {
     }
     this._buf.set(chunk, this._len);
     this._len = need;
-    if (!this.upgraded) this._tryUpgrade();
-    else this._parseFrames();
+    if (!this.upgraded) {
+      if (!this._upgrading) this._tryUpgrade();
+    } else {
+      this._parseFrames();
+    }
   }
 
   _consume(n) {
@@ -273,6 +279,7 @@ export class WsOverStream {
   }
 
   async _tryUpgrade() {
+    if (this._upgrading || this.upgraded || this.closed) return;
     // Look for "\r\n\r\n"
     let end = -1;
     for (let i = 0; i <= this._len - 4; i++) {
@@ -281,7 +288,11 @@ export class WsOverStream {
         break;
       }
     }
-    if (end < 0) return;
+    if (end < 0) {
+      if (this._len > 16384) this.close();
+      return;
+    }
+    this._upgrading = true;
     const req = dec.decode(this._buf.subarray(0, end));
     this._consume(end);
     const m = /^sec-websocket-key:\s*([^\r\n]+)/im.exec(req);
@@ -290,7 +301,13 @@ export class WsOverStream {
       this.close();
       return;
     }
-    const accept = await wsAcceptKey(m[1]);
+    let accept;
+    try {
+      accept = await wsAcceptKey(m[1]);
+    } catch (e) {
+      this.close();
+      return;
+    }
     if (this.closed) return;
     const resp =
       "HTTP/1.1 101 Switching Protocols\r\n" +
@@ -299,6 +316,8 @@ export class WsOverStream {
       "Sec-WebSocket-Accept: " + accept + "\r\n\r\n";
     this.stream.write(enc.encode(resp));
     this.upgraded = true;
+    this._upgrading = false;
+    this.lastRxAt = Date.now();
     if (this.cb.onOpen) this.cb.onOpen(this);
     if (this._len > 0) this._parseFrames();
   }
@@ -334,6 +353,7 @@ export class WsOverStream {
         }
       }
       const view = this._buf.subarray(pOff, pOff + len);
+      this.lastRxAt = Date.now();
 
       if (op === 0x8) {
         const code = view.slice(0, 2);
@@ -349,7 +369,9 @@ export class WsOverStream {
         continue;
       }
       if (op === 0xA) {
+        const pongData = view.slice();
         this._consume(total);
+        if (this.cb.onPong) this.cb.onPong(pongData);
         continue;
       }
 
@@ -400,9 +422,15 @@ export class WsOverStream {
     this.stream.write(encodeWsFrame(0x1, str));
   }
 
+  sendPing(payload) {
+    if (!this.upgraded || this.closed) return;
+    this.stream.write(encodeWsFrame(0x9, payload || new Uint8Array(0)));
+  }
+
   close() {
     if (this.closed) return;
     this.closed = true;
+    this._upgrading = false;
     this.stream.close();
     if (this.cb.onClose) this.cb.onClose(this);
   }
@@ -410,25 +438,29 @@ export class WsOverStream {
 
 // ---------- WebUSB ADB host + reverse tunnel ----------
 
-function findAdbEndpoint(device) {
-  for (const cfg of device.configurations) {
-    for (const iface of cfg.interfaces) {
-      for (const alt of iface.alternates) {
+export function findAdbEndpoint(device) {
+  for (const cfg of device.configurations || []) {
+    for (const iface of cfg.interfaces || []) {
+      for (const alt of iface.alternates || []) {
         if (alt.interfaceClass === 0xff && alt.interfaceSubclass === 0x42 && alt.interfaceProtocol === 0x01) {
           let epIn = null, epOut = null;
-          for (const ep of alt.endpoints) {
+          for (const ep of alt.endpoints || []) {
             if (ep.type !== "bulk") continue;
             if (ep.direction === "in") epIn = ep;
             if (ep.direction === "out") epOut = ep;
           }
           if (epIn && epOut) {
+            const packetSizeIn = epIn.packetSize || 512;
+            const packetSizeOut = epOut.packetSize || 512;
             return {
               configurationValue: cfg.configurationValue,
               interfaceNumber: iface.interfaceNumber,
               alternateSetting: alt.alternateSetting,
               epIn: epIn.endpointNumber,
               epOut: epOut.endpointNumber,
-              packetSize: epOut.packetSize || 512,
+              packetSizeIn,
+              packetSizeOut,
+              packetSize: packetSizeOut,
             };
           }
         }
@@ -438,9 +470,24 @@ function findAdbEndpoint(device) {
   return null;
 }
 
+// Prefer Meta/Oculus/Quest headsets when multiple ADB devices are permitted.
+export function pickAdbDevice(devices) {
+  const adbDevices = (devices || []).filter((d) => !!findAdbEndpoint(d));
+  if (!adbDevices.length) return null;
+  const quest = adbDevices.find((d) => /quest|oculus|meta/i.test(`${d.manufacturerName || ""} ${d.productName || ""}`));
+  return quest || adbDevices[0];
+}
+
 export class AdbReverseWsHost {
   constructor(opts) {
-    this.o = Object.assign({ port: ADB_PORT, target: ADB_TARGET }, opts);
+    this.o = Object.assign({
+      port: ADB_PORT,
+      target: ADB_TARGET,
+      handshakeTimeoutMs: 8000,
+      allowTimeoutMs: 60000,
+      pingIntervalMs: 4000,
+      clientTimeoutMs: 12000,
+    }, opts);
     this.device = null;
     this.ep = null;
     this.connected = false;
@@ -450,124 +497,304 @@ export class AdbReverseWsHost {
     this._streams = new Map(); // localId → stream record
     this._txChain = Promise.resolve();
     this._ws = null; // active Quest WebSocket client
-    this._hdrOut = new Uint8Array(24);
     this._zlp = new Uint8Array(0);
-    this._onUsbDisconnect = (e) => { if (e.device === this.device) this.close("usb-disconnected"); };
+    // Persistent bulk-IN staging buffer: always read multiples of epIn.packetSize to prevent USB babble errors.
+    this._rxBuf = new Uint8Array(65536);
+    this._rxHead = 0;
+    this._rxTail = 0;
+    this._readChunkSize = 16384;
+    this._keepaliveTimer = 0;
+    this._usbListener = null;
+    this.stats = { rxBytes: 0, txBytes: 0, rxPackets: 0, txPackets: 0, wsMsgs: 0, pings: 0, pongs: 0, lastRxAt: 0 };
+    this._onUsbDisconnect = (e) => {
+      if (e.device === this.device) {
+        this._log("warn", "usb-disconnect-event");
+        this.close("usb-disconnected");
+      }
+    };
+  }
+
+  get hasClient() {
+    return !!(this._ws && !this._ws.closed && this._ws.upgraded);
+  }
+
+  _log(level, msg, data) {
+    if (this.o.onLog) {
+      try { this.o.onLog(level, msg, data); } catch (e) { /* ignore */ }
+    }
+  }
+
+  _usb() {
+    return this.o.usb || (typeof navigator !== "undefined" && navigator.usb ? navigator.usb : null);
   }
 
   // Pick a device (user gesture) or reuse an already-permitted one (silent=true for auto-reconnect across lab switches).
   async connect(silent = false) {
-    if (typeof navigator === "undefined" || !navigator.usb) {
+    const usb = this._usb();
+    if (!usb) {
       throw new Error("WebUSB is not available in this browser");
     }
     let dev = null;
     if (silent) {
-      const list = await navigator.usb.getDevices();
-      dev = list.find((d) => !!findAdbEndpoint(d)) || null;
+      const list = await usb.getDevices();
+      dev = pickAdbDevice(list);
+      this._log("info", "usb-get-devices", { count: list.length, found: !!dev, product: dev && dev.productName });
       if (!dev) return false;
     } else {
-      dev = await navigator.usb.requestDevice({ filters: [ADB_FILTER] });
+      this._log("info", "usb-request-device");
+      dev = await usb.requestDevice({ filters: [ADB_FILTER] });
     }
     this.device = dev;
     this.closed = false;
+    this._rxHead = 0;
+    this._rxTail = 0;
+    this._txChain = Promise.resolve();
     this.ep = findAdbEndpoint(dev);
-    if (!this.ep) throw new Error("ADB USB interface not found on selected device");
-
-    await dev.open();
-    if (!dev.configuration || dev.configuration.configurationValue !== this.ep.configurationValue) {
-      await dev.selectConfiguration(this.ep.configurationValue);
+    if (!this.ep) {
+      this.device = null;
+      throw new Error("ADB USB interface not found on selected device");
     }
+    // Always request a clean multiple of epIn.packetSize (>= 4096 B, ~16 KB) so xHCI never babbles on bulk IN.
+    const pktIn = Math.max(64, this.ep.packetSizeIn || 512);
+    this._readChunkSize = Math.max(pktIn, Math.ceil(16384 / pktIn) * pktIn);
+    this._log("info", "usb-open", {
+      product: dev.productName,
+      iface: this.ep.interfaceNumber,
+      epIn: this.ep.epIn,
+      epOut: this.ep.epOut,
+      pktIn: this.ep.packetSizeIn,
+      pktOut: this.ep.packetSizeOut,
+      readChunk: this._readChunkSize,
+    });
+
     try {
-      await dev.claimInterface(this.ep.interfaceNumber);
-    } catch (err) {
-      try { await dev.close(); } catch (e) { /* ignore */ }
-      const busy = new Error("ADB interface busy (close Meta Quest Developer Hub or run 'adb kill-server')");
-      busy.code = "USB_BUSY";
-      throw busy;
-    }
-    navigator.usb.addEventListener("disconnect", this._onUsbDisconnect);
+      if (!dev.opened) await dev.open();
+      if (!dev.configuration || dev.configuration.configurationValue !== this.ep.configurationValue) {
+        await dev.selectConfiguration(this.ep.configurationValue);
+      }
+      try {
+        await dev.claimInterface(this.ep.interfaceNumber);
+      } catch (err) {
+        const busy = new Error("ADB interface busy (close Meta Quest Developer Hub or run 'adb kill-server')");
+        busy.code = "USB_BUSY";
+        busy.cause = err;
+        throw busy;
+      }
+      if (usb.addEventListener) {
+        usb.addEventListener("disconnect", this._onUsbDisconnect);
+        this._usbListener = usb;
+      }
 
-    const jwk = await loadOrCreateKey();
-    await this._handshake(jwk);
-    this._readLoop(); // runs asynchronously until close
-    await this._setupReverse();
-    this.connected = true;
-    return true;
+      const jwk = this.o.key || await loadOrCreateKey(this.o.storage);
+      await this._handshake(jwk);
+      this._readLoop(); // runs asynchronously until close
+      await this._setupReverse();
+      this.connected = true;
+      this._log("info", "adb-ready", { maxData: this.maxData, port: this.o.port });
+      return true;
+    } catch (err) {
+      this._log("error", "connect-failed", { code: err && err.code, msg: err && err.message });
+      await this._cleanup("connect-failed", false);
+      throw err;
+    }
   }
 
-  // Serialized USB bulk OUT transfer (header + optional payload + ZLP when exact multiple of packetSize)
-  _sendPacket(cmd, arg0, arg1, data) {
+  async _transferOutChecked(data) {
+    const dev = this.device;
+    if (this.closed || !dev) return;
+    let res = await dev.transferOut(this.ep.epOut, data);
+    if (res && res.status === "stall") {
+      this._log("warn", "usb-tx-stall-retry", { len: data.byteLength });
+      if (dev.clearHalt) await dev.clearHalt("out", this.ep.epOut);
+      res = await dev.transferOut(this.ep.epOut, data);
+    }
+    if (res && res.status && res.status !== "ok") {
+      throw new Error("usb-tx-" + res.status);
+    }
+    this.stats.txBytes += data.byteLength;
+  }
+
+  // Serialized USB bulk OUT transfer (header + optional payload + ZLP when exact multiple of packetSizeOut)
+  _sendPacket(cmd, arg0, arg1, data, propagate = false) {
     const payload = data && data.byteLength ? data : null;
     const hdr = packHeader(cmd, arg0, arg1, payload, new Uint8Array(24));
-    this._txChain = this._txChain.then(async () => {
+    const p = this._txChain.then(async () => {
       if (this.closed || !this.device) return;
-      await this.device.transferOut(this.ep.epOut, hdr);
+      await this._transferOutChecked(hdr);
       if (payload) {
-        await this.device.transferOut(this.ep.epOut, payload);
-        if (payload.byteLength % this.ep.packetSize === 0) {
-          await this.device.transferOut(this.ep.epOut, this._zlp);
+        await this._transferOutChecked(payload);
+        if (payload.byteLength % this.ep.packetSizeOut === 0) {
+          await this._transferOutChecked(this._zlp);
         }
       }
-    }).catch(() => { /* handled by readLoop / disconnect */ });
-    return this._txChain;
+      this.stats.txPackets++;
+    });
+    // Keep _txChain alive for teardown while ensuring real TX errors tear down the connection immediately.
+    this._txChain = p.catch((err) => {
+      if (!this.closed) {
+        this._log("error", "usb-tx-error", { msg: err && err.message });
+        this.close((err && err.message) || "usb-tx-error");
+      }
+    });
+    return propagate ? p : this._txChain;
   }
 
-  async _readExact(len) {
-    if (len === 0) return new Uint8Array(0);
-    const out = new Uint8Array(len);
-    let off = 0;
-    while (off < len) {
-      const r = await this.device.transferIn(this.ep.epIn, len - off);
-      if (r.status !== "ok" || !r.data) throw new Error("USB read failed: " + r.status);
+  _rxAvailable() {
+    return this._rxTail - this._rxHead;
+  }
+
+  _drainRxBuf() {
+    this._rxHead = 0;
+    this._rxTail = 0;
+  }
+
+  _appendRx(chunk) {
+    const n = chunk.byteLength;
+    if (!n) return;
+    const avail = this._rxTail - this._rxHead;
+    if (avail === 0) {
+      this._rxHead = 0;
+      this._rxTail = 0;
+    }
+    if (this._rxTail + n > this._rxBuf.length) {
+      if (avail + n <= this._rxBuf.length) {
+        this._rxBuf.copyWithin(0, this._rxHead, this._rxTail);
+        this._rxHead = 0;
+        this._rxTail = avail;
+      } else {
+        let cap = this._rxBuf.length;
+        while (cap < avail + n) cap *= 2;
+        const next = new Uint8Array(cap);
+        if (avail > 0) next.set(this._rxBuf.subarray(this._rxHead, this._rxTail), 0);
+        this._rxBuf = next;
+        this._rxHead = 0;
+        this._rxTail = avail;
+      }
+    }
+    this._rxBuf.set(chunk, this._rxTail);
+    this._rxTail += n;
+  }
+
+  async _fillRx() {
+    let stalledOnce = false;
+    while (!this.closed) {
+      const dev = this.device;
+      if (!dev) throw new Error("usb-closed");
+      const r = await dev.transferIn(this.ep.epIn, this._readChunkSize);
+      if (this.closed) return false;
+      if (r.status === "stall" && !stalledOnce && dev.clearHalt) {
+        stalledOnce = true;
+        this._log("warn", "usb-rx-stall-retry");
+        await dev.clearHalt("in", this.ep.epIn);
+        continue;
+      }
+      if (r.status !== "ok" || !r.data) {
+        throw new Error("usb-rx-" + (r ? r.status : "empty"));
+      }
+      if (r.data.byteLength === 0) continue; // ignore ZLP
       const chunk = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
-      out.set(chunk, off);
-      off += chunk.byteLength;
+      this.stats.rxBytes += chunk.byteLength;
+      this.stats.lastRxAt = Date.now();
+      this._appendRx(chunk);
+      return true;
+    }
+    return false;
+  }
+
+  async _readBytes(len) {
+    if (len === 0) return new Uint8Array(0);
+    while (this._rxAvailable() < len) {
+      const ok = await this._fillRx();
+      if (!ok) return null;
+    }
+    const out = this._rxBuf.slice(this._rxHead, this._rxHead + len);
+    this._rxHead += len;
+    if (this._rxHead === this._rxTail) {
+      this._rxHead = 0;
+      this._rxTail = 0;
     }
     return out;
   }
 
   async _readPacket() {
-    while (!this.closed) {
-      const r = await this.device.transferIn(this.ep.epIn, 24);
-      if (r.status !== "ok" || !r.data) throw new Error("USB header read failed: " + r.status);
-      if (r.data.byteLength === 0) continue; // ignore ZLP
-      let hdrBytes;
-      if (r.data.byteLength === 24) {
-        hdrBytes = new Uint8Array(r.data.buffer, r.data.byteOffset, 24);
-      } else {
-        hdrBytes = new Uint8Array(24);
-        hdrBytes.set(new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength), 0);
-        const rest = await this._readExact(24 - r.data.byteLength);
-        hdrBytes.set(rest, r.data.byteLength);
-      }
-      const hdr = unpackHeader(hdrBytes);
-      if (!hdr) throw new Error("Corrupt ADB header");
-      const data = hdr.len ? await this._readExact(hdr.len) : new Uint8Array(0);
-      return { ...hdr, data };
+    const hdrBytes = await this._readBytes(24);
+    if (!hdrBytes) return null;
+    const hdr = unpackHeader(hdrBytes);
+    if (!hdr || hdr.len > ADB_MAXDATA) {
+      const err = new Error("Corrupt ADB header");
+      err.code = "ADB_CORRUPT_HEADER";
+      throw err;
     }
-    return null;
+    const data = hdr.len ? await this._readBytes(hdr.len) : new Uint8Array(0);
+    if (!data) return null;
+    this.stats.rxPackets++;
+    return { ...hdr, data };
+  }
+
+  _withTimeout(promise, ms, label) {
+    if (!ms || ms <= 0) return promise;
+    let timer = 0;
+    return Promise.race([
+      promise.finally(() => clearTimeout(timer)),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          const err = new Error(label);
+          err.code = "TIMEOUT";
+          reject(err);
+        }, ms);
+      }),
+    ]);
   }
 
   async _handshake(jwk) {
     const banner = enc.encode("host::features=stat_v2,cmd\0");
-    await this._sendPacket(A_CNXN, ADB_VERSION, ADB_MAXDATA, banner);
+    await this._sendPacket(A_CNXN, ADB_VERSION, ADB_MAXDATA, banner, true);
     let sentSig = false;
+    let sentPub = false;
+    let resyncs = 0;
+    let stalePackets = 0;
     while (!this.closed) {
-      const p = await this._readPacket();
+      const timeoutMs = sentPub ? this.o.allowTimeoutMs : this.o.handshakeTimeoutMs;
+      let p;
+      try {
+        p = await this._withTimeout(this._readPacket(), timeoutMs, sentPub ? "ADB allow-prompt timeout" : "ADB handshake timeout");
+      } catch (err) {
+        if (err && err.code === "ADB_CORRUPT_HEADER" && resyncs < 3) {
+          resyncs++;
+          this._log("warn", "adb-handshake-resync", { attempt: resyncs });
+          this._drainRxBuf();
+          await this._sendPacket(A_CNXN, ADB_VERSION, ADB_MAXDATA, banner, true);
+          continue;
+        }
+        throw err;
+      }
       if (!p) throw new Error("Disconnected during ADB handshake");
       if (p.cmd === A_CNXN) {
         this.maxData = Math.min(ADB_MAXDATA, p.arg1 || 4096);
+        this._log("info", "adb-cnxn", { maxData: this.maxData, banner: dec.decode(p.data).replace(/\0+$/, "") });
         return;
       }
       if (p.cmd === A_AUTH && p.arg0 === AUTH_TOKEN) {
         if (!sentSig) {
           sentSig = true;
+          this._log("info", "adb-auth-sign");
           const sig = rsaSignToken(p.data, jwk);
-          await this._sendPacket(A_AUTH, AUTH_SIGNATURE, 0, sig);
-        } else {
+          await this._sendPacket(A_AUTH, AUTH_SIGNATURE, 0, sig, true);
+        } else if (!sentPub) {
+          sentPub = true;
+          this._log("info", "adb-auth-pubkey-prompt");
           if (this.o.onAllowPrompt) this.o.onAllowPrompt();
           const pub = rsaPubKeyToAdb(jwk);
-          await this._sendPacket(A_AUTH, AUTH_RSAPUBLICKEY, 0, pub);
+          await this._sendPacket(A_AUTH, AUTH_RSAPUBLICKEY, 0, pub, true);
+        }
+      } else {
+        // Ignore stale packets left over from an earlier host session before our A_CNXN took effect.
+        stalePackets++;
+        this._log("warn", "adb-handshake-stale", { cmd: p.cmd.toString(16), count: stalePackets });
+        if (stalePackets === 8) {
+          await this._sendPacket(A_CNXN, ADB_VERSION, ADB_MAXDATA, banner, true);
+        } else if (stalePackets > 32) {
+          throw new Error("ADB handshake flooded by stale session");
         }
       }
     }
@@ -589,6 +816,7 @@ export class AdbReverseWsHost {
         localId,
         remoteId: 0,
         ready: false,
+        closed: false,
         queue: [],
         onOpen: () => {},
         onData: (d) => chunks.push(d),
@@ -619,7 +847,36 @@ export class AdbReverseWsHost {
     // Clear any stale tunnel on the same port first (ignoring FAIL if none existed)
     try { await this._controlCommand(`reverse:killforward:tcp:${this.o.port}`); } catch (e) { /* ok */ }
     const res = await this._controlCommand(`reverse:forward:tcp:${this.o.port};${this.o.target}`);
+    this._log("info", "adb-reverse", { res });
     if (res.startsWith("FAIL")) throw new Error("ADB reverse failed: " + res.slice(8));
+  }
+
+  _startKeepalive(ws) {
+    this._stopKeepalive();
+    const interval = this.o.pingIntervalMs;
+    if (!interval || interval <= 0) return;
+    const timeout = this.o.clientTimeoutMs || interval * 3;
+    this._keepaliveTimer = setInterval(() => {
+      if (this.closed || this._ws !== ws || ws.closed) {
+        this._stopKeepalive();
+        return;
+      }
+      const idle = Date.now() - ws.lastRxAt;
+      if (idle > timeout) {
+        this._log("warn", "ws-keepalive-timeout", { idleMs: idle });
+        ws.close();
+        return;
+      }
+      this.stats.pings++;
+      ws.sendPing(new Uint8Array([0x6c, 0x78])); // "lx"
+    }, interval);
+  }
+
+  _stopKeepalive() {
+    if (this._keepaliveTimer) {
+      clearInterval(this._keepaliveTimer);
+      this._keepaliveTimer = 0;
+    }
   }
 
   _streamWrite(rec, data) {
@@ -657,11 +914,13 @@ export class AdbReverseWsHost {
       onClose: null,
     };
     this._streams.set(localId, rec);
+    this._log("info", "adb-reverse-accept", { localId, remoteId });
 
     // Replace any previous WS client cleanly
     if (this._ws) {
       const old = this._ws;
       this._ws = null;
+      this._stopKeepalive();
       old.close();
     }
 
@@ -673,14 +932,22 @@ export class AdbReverseWsHost {
       {
         onOpen: () => {
           this._ws = ws;
+          this._startKeepalive(ws);
+          this._log("info", "ws-client-open", { localId });
           if (this.o.onClientOpen) this.o.onClientOpen(ws);
         },
         onMessage: (data, isBinary) => {
+          this.stats.wsMsgs++;
           if (this.o.onMessage) this.o.onMessage(data, isBinary);
+        },
+        onPong: () => {
+          this.stats.pongs++;
         },
         onClose: () => {
           if (this._ws === ws) {
             this._ws = null;
+            this._stopKeepalive();
+            this._log("info", "ws-client-close", { localId });
             if (this.o.onClientClose) this.o.onClientClose();
           }
         },
@@ -713,9 +980,9 @@ export class AdbReverseWsHost {
           }
         } else if (p.cmd === A_WRTE) {
           const rec = this._streams.get(p.arg1);
-          if (rec) {
+          if (rec && !rec.closed) {
             if (rec.onData) rec.onData(p.data);
-            this._sendPacket(A_OKAY, rec.localId, rec.remoteId, null);
+            if (!rec.closed) this._sendPacket(A_OKAY, rec.localId, rec.remoteId, null);
           } else {
             this._sendPacket(A_CLSE, 0, p.arg0, null);
           }
@@ -730,7 +997,10 @@ export class AdbReverseWsHost {
         }
       }
     } catch (err) {
-      if (!this.closed) this.close(err.message || "usb-error");
+      if (!this.closed) {
+        this._log("error", "read-loop-error", { msg: err && err.message });
+        this.close((err && err.message) || "usb-error");
+      }
     }
   }
 
@@ -742,12 +1012,13 @@ export class AdbReverseWsHost {
     if (this._ws) this._ws.sendText(str);
   }
 
-  async close(reason) {
-    if (this.closed) return;
+  async _cleanup(reason, notifyDisconnect) {
     this.closed = true;
     this.connected = false;
-    if (typeof navigator !== "undefined" && navigator.usb) {
-      navigator.usb.removeEventListener("disconnect", this._onUsbDisconnect);
+    this._stopKeepalive();
+    if (this._usbListener && this._usbListener.removeEventListener) {
+      this._usbListener.removeEventListener("disconnect", this._onUsbDisconnect);
+      this._usbListener = null;
     }
     if (this._ws) {
       const ws = this._ws;
@@ -756,15 +1027,25 @@ export class AdbReverseWsHost {
     }
     for (const rec of this._streams.values()) {
       rec.closed = true;
-      if (rec.onError) rec.onError(new Error("closed"));
+      if (rec.onError) rec.onError(new Error(reason || "closed"));
     }
     this._streams.clear();
     const dev = this.device;
+    const ep = this.ep;
     this.device = null;
     if (dev) {
-      try { await dev.releaseInterface(this.ep.interfaceNumber); } catch (e) { /* ignore */ }
-      try { await dev.close(); } catch (e) { /* ignore */ }
+      try {
+        if (ep && dev.releaseInterface) await dev.releaseInterface(ep.interfaceNumber);
+      } catch (e) { /* ignore */ }
+      try {
+        if (dev.close) await dev.close();
+      } catch (e) { /* ignore */ }
     }
-    if (this.o.onDisconnect) this.o.onDisconnect(reason || "closed");
+    if (notifyDisconnect && this.o.onDisconnect) this.o.onDisconnect(reason || "closed");
+  }
+
+  async close(reason) {
+    if (this.closed) return;
+    await this._cleanup(reason, true);
   }
 }

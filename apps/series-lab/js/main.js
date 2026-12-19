@@ -1,6 +1,7 @@
 // Series Lab · main.js
 // Entry point: kit setup, state, controls, animation loop, canvas interaction.
-import { initKit, t, icon, isDark, readColors, onTheme, onLang, getLang, fmtNum, fmtSci, parseNum, store, toast } from "../../kit/kit.js";
+import { initKit, initTabs, markDefaults, t, icon, isDark, readColors, onTheme, onLang, getLang, fmtNum, fmtSci, parseNum, store, toast } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import { toHTML, plain } from "../../kit/mathtext.js";
 import STRINGS from "./strings.js";
 import { compile, ExprError } from "./expr.js";
@@ -90,27 +91,8 @@ const fmtPlain = (v) => {
   return getLang() === "it" ? s.replace(".", ",") : s;
 };
 
-// ---------- tabs (arrow keys move between them) ----------
-const tabs = [...document.querySelectorAll(".tab")];
-function showTab(i, focus) {
-  tabs.forEach((b, j) => {
-    b.setAttribute("aria-selected", String(i === j));
-    b.tabIndex = i === j ? 0 : -1;
-    $(b.getAttribute("aria-controls")).hidden = i !== j;
-  });
-  if (focus) tabs[i].focus();
-  refreshTable();
-}
-tabs.forEach((b, i) => {
-  b.addEventListener("click", () => showTab(i));
-  b.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      e.preventDefault();
-      showTab((i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length, true);
-    }
-  });
-});
-showTab(0);
+// ---------- tabs ----------
+initTabs(document, () => refreshTable());
 
 // ---------- series ----------
 let compiled = null;
@@ -540,8 +522,8 @@ function paint() {
     cv.width = Math.round(r.width * dpr);
     cv.height = Math.round(r.height * dpr);
   }
-  const hint = $("hint");
-  MARGIN.b = getComputedStyle(hint).display === "none" ? 28 : Math.max(56, (hint.offsetHeight || 24) + 34);
+  const hint = $("hint"), hh = hint.offsetHeight;
+  MARGIN.b = !hh ? 28 : Math.max(56, hh + 34);
   const compact = r.height < 330,
     tiny = r.height < 190;
   $("readout").hidden = tiny;
@@ -717,3 +699,6 @@ syncSeg("fieldSeg", "fmode", S.fmode);
 syncFieldNote();
 setView(S.view);
 syncUI();
+markDefaults(document.querySelector(".panel"));
+const comp = initCompositions({ rest: "watch", split: 0.5 });
+if (comp) new ResizeObserver(() => comp.relayout(true)).observe(document.querySelector(".ctlbar"));

@@ -1,4 +1,6 @@
-// Quadrature: Application state, coordinate transforms and the re-measure pipeline.
+// Quadrature · state.js
+// Application state, coordinate transforms and the re-measure pipeline.
+import { t } from "../../kit/kit.js";
 import { fitCam, req } from "./canvas.js";
 import { CX, CY, NS } from "./constants.js";
 import { toast } from "./controls.js";
@@ -88,7 +90,7 @@ function setRings(rings, name, photo = null) {
   st.shape = name;
   syncSelect();
   if (st.series.length && st.series[st.series.length - 1].shape !== name)
-    toast("New shape: the series still holds the old one. Clear it to start fresh.");
+    toast(t("toast.newShape"), { kind: "warn" });
   remeasure(true);
   if (!(st.mode === "manual" && st.man && !st.man.done)) fitCam();
 }

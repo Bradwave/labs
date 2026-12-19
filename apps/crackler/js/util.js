@@ -42,13 +42,15 @@ function downloadBlob(name, blob) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+let _store = null;
+function setStorage(s) {
+  _store = s;
+}
 function store(key, val) {
-  try {
-    if (val === undefined) return localStorage.getItem(key);
-    localStorage.setItem(key, val);
-  } catch {
-    return null;
-  }
+  if (!_store) return null;
+  const k = key.startsWith("crackler.") ? key.slice("crackler.".length) : key;
+  if (val === undefined) return _store.get(k, null);
+  _store.set(k, val);
 }
 
-export { TAU, DEG, clamp, fmt, fmtBytes, fmtTime, copyText, downloadText, downloadBlob, store };
+export { TAU, DEG, clamp, fmt, fmtBytes, fmtTime, copyText, downloadText, downloadBlob, store, setStorage };

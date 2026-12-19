@@ -1,4 +1,5 @@
-// Map maths, analysis, presets and (de)serialisation.
+// Attractor Lab · ifs.js
+// Map maths, analysis, presets, chaos-game bounds and (de)serialisation.
 import { PALETTE, MAX_MAPS } from './state.js';
 
 export function newMap(i, o = {}) {
@@ -50,8 +51,37 @@ export function analyze(maps) {
 const hexCache = {};
 export function rgbOf(hex) {
   if (hexCache[hex]) return hexCache[hex];
-  const h = hex.replace('#', '');
-  return (hexCache[hex] = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]);
+  const s = String(hex || '').trim();
+  const rgb = /^rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)$/i.exec(s);
+  if (rgb) return (hexCache[hex] = [+rgb[1], +rgb[2], +rgb[3]]);
+  let h = s.replace('#', '');
+  if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+  return (hexCache[hex] = [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]);
+}
+
+export function applyAffine(T, x, y) {
+  return [T.a * x + T.b * y + T.e, T.c * x + T.d * y + T.f];
+}
+
+// Estimate the attractor bounding box with a short chaos-game run (pure, deterministic if rand is supplied).
+export function chaosBounds(maps, n = 30000, rand = Math.random, burn = 30) {
+  const total = maps.reduce((s, m) => s + m.p, 0);
+  if (!maps.length || !(total > 0)) return null;
+  const T = maps.map(linear), cum = [];
+  let s = 0;
+  for (const m of maps) { s += m.p / total; cum.push(s); }
+  cum[cum.length - 1] = 2;
+  let x = 0.5, y = 0.5, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const r = rand(); let j = 0;
+    while (r >= cum[j]) j++;
+    const t = T[j], nx = t.a * x + t.b * y + t.e;
+    y = t.c * x + t.d * y + t.f; x = nx;
+    if (!(Math.abs(x) < 1e3 && Math.abs(y) < 1e3)) return null;
+    if (i < burn) continue;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return x0 <= x1 ? { x0, x1, y0, y1 } : null;
 }
 
 // ---- presets -------------------------------------------------------------

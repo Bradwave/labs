@@ -1,6 +1,7 @@
+// Attractor Lab · view.js
 // Overlay canvas: frame, target ghost, map rectangles with handles, trace; plus pointer interaction.
 import { S, H, kCss, toScreen, toWorld } from './state.js';
-import { linear } from './ifs.js';
+import { linear, chaosBounds } from './ifs.js';
 import { B, SEEDS, colors } from './engine.js';
 import { G, X0, SPAN } from './challenge.js';
 
@@ -167,6 +168,11 @@ function move(e) {
     return;
   }
   drag.moved = true;
+  if (!S.hintAway) {
+    S.hintAway = true;
+    const h = document.getElementById('hint');
+    if (h) h.classList.add('away');
+  }
   if (drag.type === 'pan') {
     const k = kCss();
     S.view.cx = drag.cx0 - (p[0] - drag.p0[0]) / k; S.view.cy = drag.cy0 - (p[1] - drag.p0[1]) / k;
@@ -214,26 +220,8 @@ export function zoomBy(f) {
   S.view.z = Math.min(3000, Math.max(0.2, S.view.z * f));
   H.view();
 }
-// Centre the view on the attractor itself (a few thousand chaos-game points give its bounding box).
-function attractorBounds() {
-  const total = S.maps.reduce((s, m) => s + m.p, 0);
-  if (!S.maps.length || !(total > 0)) return null;
-  const T = S.maps.map(linear), cum = []; let s = 0;
-  for (const m of S.maps) { s += m.p / total; cum.push(s); }
-  cum[cum.length - 1] = 2;
-  let x = 0.5, y = 0.5, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (let i = 0; i < 30000; i++) {
-    const r = Math.random(); let j = 0;
-    while (r >= cum[j]) j++;
-    const t = T[j], nx = t.a * x + t.b * y + t.e; y = t.c * x + t.d * y + t.f; x = nx;
-    if (!(Math.abs(x) < 1e3 && Math.abs(y) < 1e3)) return null;
-    if (i < 30) continue;
-    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-  }
-  return { x0, x1, y0, y1 };
-}
 export function fitView(bounds) {
-  const b = bounds || attractorBounds();
+  const b = bounds || chaosBounds(S.maps);
   if (!b) { S.view.cx = S.view.cy = 0.5; S.view.z = 1; }
   else {
     const ext = Math.max(b.x1 - b.x0, b.y1 - b.y0, 0.05);

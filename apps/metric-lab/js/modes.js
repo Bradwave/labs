@@ -222,7 +222,7 @@
     },
     update(api) {
       const S = api.S, V = S.vor;
-      api.$('#vTie').checked = V.tie;
+      api.$('#vTie').setAttribute('aria-pressed', String(V.tie));
       api.$('#vAdd').disabled = V.sites.length >= 8; api.$('#vDel').disabled = V.sites.length <= 1;
       api.$('#vOut').innerHTML = `${api.t('vor.sites')}: <b>${V.sites.length}</b>` + (S.vorTies > 6 && V.sites.length > 1 ? `<br>${api.t('vor.tienote')}` : '');
     },
@@ -234,7 +234,7 @@
       });
       api.$('#vDel').addEventListener('click', () => { V().sites.pop(); api.dirty(); });
       api.$('#vRand').addEventListener('click', () => { const r = () => api.snapV((Math.random() - 0.5) * 14); V().sites.forEach(p => { p.x = r(); p.y = r(); }); api.dirty(); });
-      api.$('#vTie').addEventListener('change', e => { V().tie = e.target.checked; api.dirty(); });
+      api.$('#vTie').addEventListener('click', () => { V().tie = !V().tie; api.$('#vTie').setAttribute('aria-pressed', String(V().tie)); api.dirty(); });
     }
   };
 

@@ -191,6 +191,7 @@ function slider(host,o){
   const inp=h('input',{type:'range',id:o.id,min:0,max:1000,step:1,value:0});
   const wrapEl=h('div',{class:'ctl'}); wrapEl.append(lab,inp); host.append(wrapEl);
   const toR=v=>o.log?1000*Math.log(v/o.min)/Math.log(o.max/o.min):1000*(v-o.min)/(o.max-o.min);
+  inp.dataset.default=String(toR(o.val));
   const S={val:o.val,el:wrapEl,inp,
     refresh(){ out.textContent=o.fmt(S.val); },
     set(v){ S.val=v; inp.value=toR(v); S.refresh(); },
@@ -367,7 +368,5 @@ function setMode(id){
   if(active.enter) active.enter();
   markDirty(); try{ history.replaceState(null,'','#'+id); }catch(e){}
 }
-function setTab(t){
-  S.tab=t; $$('.tab').forEach(b=>{ const on=b.dataset.tab===t; b.classList.toggle('on',on); b.setAttribute('aria-selected',String(on)); });
-  ['graphs','show','setup'].forEach(k=>{ $('#pane-'+k).hidden=k!==t; }); markDirty();
-}
+const tabCtrl=KIT.initTabs(document,id=>{ S.tab=id; markDirty(); });
+function setTab(t){ tabCtrl.set(t); }

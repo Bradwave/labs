@@ -2,11 +2,11 @@
 
 ![Relative Motion Lab](docs/screenshot.png)
 
-An interactive web app for exploring the classical composition of motion: one object, described from two reference frames side by side.
+An interactive web app for exploring the classical composition of motion in Italian and English: one object, described from two reference frames side by side.
 
 Frame **S** is fixed. Frame **S′** moves relative to S: it can translate in any of several ways and, optionally, rotate. The motion of the object is given in one of the two frames and the app computes it in the other, showing positions, displacements, velocities and accelerations in both.
 
-The app is written in plain JavaScript (ES modules), with no build step and no dependencies apart from two Google Fonts stylesheets (Space Mono and Material Symbols).
+Built with vanilla ES modules on the shared lab kit (`../kit/`), with no build step, no external dependencies, and full offline PWA support.
 
 ## Features
 
@@ -20,85 +20,55 @@ The app is written in plain JavaScript (ES modules), with no build step and no d
 - **Same or different?** A live table comparing time, position, displacement, velocity, speed and acceleration in the two frames, with a note on whether S′ is inertial, accelerating or rotating.
 - **Predict, then reveal.** The panel of the frame to be worked out hides the object; the user sketches the expected path and then replays the motion with the sketch on top.
 - **Set up** your own motion: the motion of S′ (at rest, constant velocity, constant acceleration, uniform circular, oscillation), an optional rotation of S′, and the motion of the object in either frame.
-- **Layouts for desktop, phone portrait and phone landscape**, with light and dark themes following the system setting.
+- **Italian and English, light and dark themes**, desktop, short landscape, and phone portrait compositions (Watch, Work, Edit).
 
-## Scenarios
+## Running locally
 
-Each built-in scenario can be opened directly by adding its name after `#` in the address, for example `index.html#river`.
-
-| Name | Scenario |
-| --- | --- |
-| `walk` | Walking on a train |
-| `river` | Crossing a river |
-| `rain` | Rain on a car window |
-| `toss` | Ball tossed up on a train |
-| `accel` | Ball on an accelerating train |
-| `wheel` | Point on a rolling wheel |
-| `ferris` | Ball dropped from a Ferris wheel (S′ translates along a circle) |
-| `merry` | Ball across a merry-go-round (rotating S′) |
-| `turntable` | Pen on a turntable (rotating S′) |
-| `mars` | Retrograde motion of Mars |
-| `custom` | Build your own |
-
-## Running it locally
-
-Browsers do not load ES modules from `file://` addresses, so opening `index.html` by double-clicking shows an empty page. Serve the folder instead:
+From the repository root:
 
 ```bash
-python3 -m http.server 8000
+node tools/dev-server.mjs
 ```
 
-then open <http://localhost:8000>.
+then open `http://localhost:8100/relative-motion-lab/`.
 
-## Publishing with GitHub Pages
+## Tests
 
-1. Push the repository to GitHub.
-2. In the repository, open **Settings → Pages**.
-3. Under **Build and deployment**, choose **Deploy from a branch**, select `main` and the `/ (root)` folder, and save.
+From inside `apps/relative-motion-lab/`:
 
-The site appears at `https://<user>.github.io/relative-motion-lab/` after a minute or two.
-
-## Project structure
-
+```bash
+node --test 'tests/**/*.test.*'
 ```
-index.html        page markup
-css/style.css     styles, themes and responsive layouts
+
+## Structure
+
+```text
+index.html        page markup and info dialog
+css/app.css       brand tokens, frame colours and app styles
 js/
-  main.js         animation loop and start-up
+  main.js         kit setup, phone compositions, animation loop and start-up
+  strings.js      Italian and English strings
   dom.js          DOM query helpers
-  vec.js          2D vector helpers and shared constants
-  motion.js       motion models and the change of reference frame
-  presets.js      built-in scenarios
-  state.js        application state, units and loading a scenario
-  canvas.js       canvases, colours and coordinate maps between frames
-  layout.js       fitting the view to the motion and sizing the panels
+  vec.js          2D vector helpers and shared constants (pure)
+  motion.js       motion models and frame transformations (pure)
+  presets.js      built-in scenarios (pure)
+  state.js        application state, localised units and scenario loading
+  canvas.js       canvases, kit colours and frame coordinate maps
+  layout.js       camera fitting and zero-flicker canvas resizing
   panels.js       drawing a frame panel
   vectors.js      vector-addition diagram
   graphs.js       graphs against time
   compare.js      same-or-different table and frame message
-  setup.js        set-up panel
-  predict.js      predict, then reveal
-  controls.js     toolbar, tabs, transport and keyboard
+  setup.js        set-up panel (.num inputs + parseNum)
+  predict.js      predict, then reveal sketching
+  controls.js     toolbar, quick chips, tabs, transport and keyboard
+tests/
+  motion.test.mjs unit tests for vectors, Galilean & rotating transforms, and presets
+  strings.test.mjs Italian/English key and placeholder parity checks
 ```
-
-`motion.js` holds all the physics. Every quantity is computed analytically at any instant, so pausing, stepping and scrubbing are exact and the paths are redrawn from the formulas rather than recorded.
-
-## The physics
-
-Let R, V, A be the position, velocity and acceleration of the origin O′ measured in S, θ the angle of the axes of S′ and Ω = dθ/dt (constant). With r′, v′, a′ measured along the axes of S′ and Rot(θ) the rotation by θ:
-
-```
-r = R + Rot(θ) r′
-v = V + Rot(θ) (v′ + Ω×r′)
-a = A + Rot(θ) (a′ + 2Ω×v′ − Ω² r′)
-```
-
-With Ω = 0 these reduce to the Galilean rules r = R + r′, v = V + v′, a = A + a′.
-
-## Keyboard
-
-<kbd>Space</kbd> play or pause, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Home</kbd> back to the start.
 
 ## License
 
-No license has been chosen yet. Add a `LICENSE` file before sharing the repository publicly if you want others to be allowed to reuse the code (MIT is a common choice for small educational tools).
+MIT License — see [LICENSE](LICENSE).
+
+Vibecoded with Claude, with <3.

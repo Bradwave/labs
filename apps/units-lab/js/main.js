@@ -1,8 +1,20 @@
 // Units Lab · main.js
-// Entry point: screens, the question flow, feedback, statistics dialog, theme and language.
+// Entry point: kit setup, screens, the question flow, feedback and statistics dialog.
 
-import { S, TOP, load, save, resetAll, climb, newMountain, record, accuracy, topErrors, adapt, exportData, readParams } from "./state.js";
-import { t, setLang, getLang, applyI18n } from "./i18n.js";
+import { initKit, onLang, toast as kitToast, icon, sound, store, getLang as kitGetLang, setLang as kitSetLang, applyI18n as kitApplyI18n } from "../../kit/kit.js";
+import STRINGS from "./strings.js";
+import { S, TOP, setStore, load, save, resetAll, climb, newMountain, record, accuracy, topErrors, adapt, exportData, readParams } from "./state.js";
+import { bindKit, t, setLang, getLang, applyI18n } from "./i18n.js";
+
+export const VERSION = "1.1.0";
+
+const EXTRA_ICONS = {
+  check: '<path d="M4 12.5l5.5 5.5L20 6"/>',
+  eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  print: '<path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8"/><rect x="6" y="14" width="12" height="7"/>',
+};
+const ic = (name) => icon(EXTRA_ICONS[name] || name);
 import { generate } from "./generator.js";
 import { check } from "./checker.js";
 import { fmt } from "./format.js";
@@ -24,13 +36,8 @@ const G = { mode: "module", module: 1, problem: null, plan: null, ctl: null, ans
 
 // ---------- helpers ----------
 
-let toastTimer = 0;
-function toast(msg) {
-  const el = $("#toast");
-  el.textContent = msg;
-  el.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+function toast(msg, opts) {
+  kitToast(msg, { at: "page", ...opts });
 }
 
 const loc = () => getLang();
@@ -43,12 +50,6 @@ const moduleName = (m) => (m === "mixed" ? t("mixed") : t(`m${m}`));
 function nextSeed() {
   G.counter++;
   return PARAMS.seed !== null ? PARAMS.seed + G.counter : Math.floor(Math.random() * 2 ** 31);
-}
-
-function applyTheme() {
-  const th = S.settings.theme;
-  if (th === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", th);
 }
 
 // ---------- home ----------
@@ -372,7 +373,7 @@ function renderCompareQuestion(p) {
     G.picks = [];
   } else if (p.kind === "order") {
     $("#qAsk").textContent = t(p.dir === "asc" ? "ordAsc" : "ordDesc");
-    host.innerHTML = `<div class="hintline">${t("ordTap")}</div><div class="chips">${p.items.map(chip).join("")}</div><button class="btn small" type="button" id="btnOrdReset"><span class="ms">undo</span>${t("ordReset")}</button>`;
+    host.innerHTML = `<div class="hintline">${t("ordTap")}</div><div class="chips">${p.items.map(chip).join("")}</div><button class="btn small" type="button" id="btnOrdReset">${ic("reset")}<span>${t("ordReset")}</span></button>`;
     G.picks = [];
   } else {
     $("#qAsk").textContent = t("intAsk");
@@ -391,13 +392,13 @@ function renderCompareQuestion(p) {
       } else G.picks = [i];
       $$(".chip-m", host).forEach((c) => {
         const rank = G.picks.indexOf(+c.dataset.i);
-        c.classList.toggle("sel", rank >= 0);
+        c.classList.toggle("on", rank >= 0);
         $(".n", c).textContent = rank >= 0 && p.kind === "order" ? rank + 1 : "";
       });
     } else if (e.target.closest("#btnOrdReset")) {
       G.picks = [];
       $$(".chip-m", host).forEach((c) => {
-        c.classList.remove("sel");
+        c.classList.remove("on");
         $(".n", c).textContent = "";
       });
     }
@@ -409,7 +410,7 @@ function renderCompareQuestion(p) {
 
 function onCheck() {
   if (G.answered) return;
-  if (!G.predicted) return G.ctl?.kind === "guided" ? toast(t("gPredFirst")) : undefined;
+  if (!G.predicted) return G.ctl?.kind === "guided" ? toast(t("gPredFirst"), { kind: "warn" }) : undefined;
   const p = G.problem;
   let res;
   if (G.ctl.kind === "guided") {
@@ -420,7 +421,7 @@ function onCheck() {
     const good = p.kind === "order" ? G.picks.every((v, i) => v === p.answer[i]) : G.picks[0] === p.answer;
     res = { status: good ? "correct" : "wrong", codes: [] };
   } else {
-    if (G.ctl.isEmpty()) return toast(t("inv_empty"));
+    if (G.ctl.isEmpty()) return toast(t("inv_empty"), { kind: "warn" });
     res = check(p, G.ctl.getValue().replace(/−/g, "-"), { locale: loc() });
     if (res.status === "invalid") {
       showFeedback(res, null);
@@ -451,7 +452,10 @@ function onCheck() {
   $("#btnCheck").hidden = true;
   $("#btnHint").hidden = true;
   $("#btnNext").hidden = false;
-  if (move?.summit) toast(t("summitMsg", S.mountain.summits));
+  if (move?.summit) {
+    sound("done");
+    toast(t("summitMsg", S.mountain.summits), { kind: "ok" });
+  }
 }
 
 const SENTENCE = {
@@ -547,7 +551,7 @@ function renderSolution(res) {
   }
   el.hidden = false;
   const open = res.status === "wrong" || res.status === "partial";
-  el.innerHTML = `<button type="button" class="solbtn" aria-expanded="${open}"><span class="ms">visibility</span> ${t("showSolution")}</button><div class="solbody"${open ? "" : " hidden"}>${parts.join("")}</div>`;
+  el.innerHTML = `<button type="button" class="solbtn" aria-expanded="${open}">${ic("eye")}<span>${t("showSolution")}</span></button><div class="solbody"${open ? "" : " hidden"}>${parts.join("")}</div>`;
   $(".solbtn", el).onclick = () => {
     const body = $(".solbody", el);
     body.hidden = !body.hidden;
@@ -606,7 +610,7 @@ function onHint() {
   else html = t("solComma");
   const el = $("#assist");
   el.hidden = false;
-  el.innerHTML = `<div class="card aid hint">${html}<small>${t("hintNote")}</small></div>`;
+  el.innerHTML = `<div class="card aid clue">${html}<small>${t("hintNote")}</small></div>`;
   $("#btnHint").hidden = true;
 }
 
@@ -677,10 +681,16 @@ async function copyText(text) {
     }
     ta.remove();
   }
-  toast(t("copied"));
+  toast(t("copied"), { kind: "ok" });
 }
 
 // ---------- navigation and wiring ----------
+
+function openStats() {
+  renderStats();
+  $("#dlgStats").dataset.mode = "stats";
+  $("#dlgStats").showModal();
+}
 
 function backHome() {
   G.problem = null;
@@ -690,15 +700,25 @@ function backHome() {
 
 function renderAll() {
   applyI18n(document);
-  $("#helpBody").innerHTML = t("helpBody");
   if (!$("#home").hidden) renderHome();
   else if (G.problem) renderQuestion();
+  if ($("#dlgStats").open && $("#dlgStats").dataset.mode === "stats") renderStats();
 }
 
 function init() {
+  initKit({
+    slug: "units-lab",
+    name: "Units Lab",
+    version: VERSION,
+    strings: STRINGS,
+    menu: [{ icon: "table", label: "stats", onClick: openStats }],
+  });
+  bindKit({ getLang: kitGetLang, setLang: kitSetLang, applyI18n: kitApplyI18n });
+  setStore(store);
+  for (const b of $$("[data-ic]")) b.insertAdjacentHTML("afterbegin", ic(b.dataset.ic));
   load();
   if (PARAMS.lang) setLang(PARAMS.lang);
-  applyTheme();
+  onLang(() => renderAll());
   renderAll();
 
   $("#mods").addEventListener("click", (e) => {
@@ -719,24 +739,6 @@ function init() {
     if (G.mode === "mixed" && G.mixed.i >= MIXED_N) return finishMixed();
     nextQuestion();
   };
-  $("#btnHelp").onclick = () => $("#dlgHelp").showModal();
-  $("#btnStats").onclick = () => {
-    renderStats();
-    $("#dlgStats").dataset.mode = "stats";
-    $("#dlgStats").showModal();
-  };
-  $("#btnLang").onclick = () => {
-    setLang(getLang() === "it" ? "en" : "it");
-    renderAll();
-  };
-  $("#btnTheme").onclick = () => {
-    const order = ["auto", "light", "dark"];
-    S.settings.theme = order[(order.indexOf(S.settings.theme) + 1) % 3];
-    save();
-    applyTheme();
-    toast({ auto: t("themeAuto"), light: t("themeLight"), dark: t("themeDark") }[S.settings.theme]);
-  };
-  $$("[data-close]").forEach((b) => (b.onclick = () => b.closest("dialog").close()));
   $("#btnPrint").onclick = () => window.print();
   $("#btnJson").onclick = () => download(`units-lab-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(exportData(loc()), null, 2));
   $("#btnCopy").onclick = () => copyText(JSON.stringify(exportData(loc())));
@@ -776,4 +778,3 @@ init();
 
 // handy for the tests of the interface (Playwright) and for debugging
 window.__unitsLab = { G, S };
-export {};

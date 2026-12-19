@@ -364,6 +364,10 @@ textarea.ta {
     height: 200px;
   }
 }
+/* Edit: the stage is a monitor, the inset bars would cover it */
+html.kit-comp[data-comp="edit"] #ebars {
+  display: none;
+}
 @media (max-height: 600px) and (orientation: landscape) {
   .quick {
     display: none;

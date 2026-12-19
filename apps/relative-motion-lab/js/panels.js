@@ -1,7 +1,9 @@
-// Relative Motion Lab: Drawing a frame panel: grids, ground, bodies, axes, paths and vectors.
+// Relative Motion Lab · panels.js
+// Drawing a frame panel: grids, ground, bodies, axes, paths, prediction strokes and vectors.
+import { t, fmtNum, getLang } from "../../kit/kit.js";
 import { PR, len, Z } from "./vec.js";
-import { toP, frameAt, kin, rotating } from "./motion.js";
-import { ui, st } from "./state.js";
+import { toP } from "./motion.js";
+import { ui, st, frameAt, kin, rotating, dispUnit } from "./state.js";
 import { pan, C, mapPtoS, mapStoP } from "./canvas.js";
 import { bb, addP, bodyPts, ext, niceStep } from "./layout.js";
 
@@ -53,6 +55,7 @@ export function arrow(ctx, x, y, dx, dy, col, kind, label, mid) {
   }
   ctx.restore();
 }
+
 export function txt(ctx, s, x, y, col, al = "left", sz = 11, w = "700") {
   ctx.font = `${w} ${sz}px "Space Mono",monospace`;
   ctx.textAlign = al;
@@ -63,10 +66,12 @@ export function txt(ctx, s, x, y, col, al = "left", sz = 11, w = "700") {
   ctx.fillStyle = col;
   ctx.fillText(s, x, y);
 }
+
 export function line2(ctx, a, b) {
   ctx.moveTo(a[0], a[1]);
   ctx.lineTo(b[0], b[1]);
 }
+
 export function drawPanel(key) {
   const o = pan[key];
   if (st.view !== "both" && st.view !== key) return;
@@ -74,7 +79,7 @@ export function drawPanel(key) {
     w = o.w,
     h = o.h,
     f = o.f;
-  if (!f) return;
+  if (!ctx || !f) return;
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   ctx.fillStyle = C.surface;
   ctx.fillRect(0, 0, w, h);
@@ -250,8 +255,8 @@ export function drawPanel(key) {
   tripod((q) => q, C.ink, isS ? "" : PR);
   // path of the other frame's origin
   const N = Math.max(2, Math.ceil((300 * st.t) / st.T)),
-    otherO = (t) => {
-      const Fk = frameAt(t);
+    otherO = (time) => {
+      const Fk = frameAt(time);
       return isS ? Fk.r : toP({ r: Z, v: Z, a: Z }, Fk).r;
     };
   if (st.show.frame && st.t > 0) {
@@ -289,11 +294,11 @@ export function drawPanel(key) {
       const l = strokes[strokes.length - 1].pts,
         e = P(l[l.length - 1]);
       const rt = e[0] + 130 > w;
-      txt(ctx, "your prediction", rt ? e[0] - 8 : e[0] + 8, e[1] - 12, C.ink, rt ? "right" : "left", 10.5);
+      txt(ctx, t("pred.yours"), rt ? e[0] - 8 : e[0] + 8, e[1] - 12, C.ink, rt ? "right" : "left", 10.5);
     }
   }
-  const posAt = (t) => {
-    const kk = kin(t);
+  const posAt = (time) => {
+    const kk = kin(time);
     return isS ? kk.S.r : kk.P.r;
   };
   if (!hide) {
@@ -344,7 +349,7 @@ export function drawPanel(key) {
     ctx.arc(p0[0], p0[1], 7, 0, Math.PI * 2);
     ctx.stroke();
     ctx.restore();
-    txt(ctx, "start", p0[0] + 10, p0[1] + 12, own, "left", 10.5);
+    txt(ctx, t("pred.start"), p0[0] + 10, p0[1] + 12, own, "left", 10.5);
   }
   // frame vectors at the other origin
   if (st.show.frame) {
@@ -380,13 +385,26 @@ export function drawPanel(key) {
     if (st.show.a && ext.ka)
       arrow(ctx, pr[0], pr[1], Q.a[0] * ext.ka, -Q.a[1] * ext.ka, own, "a", "a" + (isS ? "" : PR));
   }
-  txt(ctx, "grid " + fmtN(step) + " " + st.units[0], w - 8, h - 11, C.muted, "right", 10.5, "400");
+  if (h >= 110) {
+    txt(
+      ctx,
+      t("panel.grid", { step: fmtN(step), unit: dispUnit(st.units[0]) }),
+      w - 8,
+      h - 11,
+      C.muted,
+      "right",
+      10.5,
+      "400",
+    );
+  }
 }
+
 export function fmtN(x) {
-  return +x.toPrecision(3) + "";
+  let s = String(+x.toPrecision(3));
+  if (getLang() === "it") s = s.replace(".", ",");
+  return s.replace("-", "−");
 }
-export const f2 = (x) => {
-  const r = Math.abs(x) < 0.005 ? 0 : x;
-  return r.toFixed(2);
-};
-export const fv = (v) => `(${f2(v[0])}, ${f2(v[1])})`;
+
+export const f2 = (x) => fmtNum(Math.abs(x) < 0.005 ? 0 : x, 2);
+
+export const fv = (v) => (getLang() === "it" ? `(${f2(v[0])}; ${f2(v[1])})` : `(${f2(v[0])}, ${f2(v[1])})`);

@@ -69,13 +69,29 @@ async function check(app) {
     ok(/<html[^>]+lang="(it|en)"/.test(html), '<html lang="…"> missing');
     ok(/<meta name="description"/.test(html), "meta description missing");
     ok(/<meta name="theme-color"/.test(html), "meta theme-color missing");
+    ok(
+      /<meta name="theme-color"[^>]*prefers-color-scheme:\s*light/.test(html) &&
+        /<meta name="theme-color"[^>]*prefers-color-scheme:\s*dark/.test(html),
+      "meta theme-color should declare both light and dark media queries",
+      "warn",
+    );
     ok(/rel="icon"/.test(html), "favicon link missing");
     ok(/rel="manifest"/.test(html), "manifest link missing");
     ok(/rel="apple-touch-icon"/.test(html), "apple-touch-icon link missing");
     ok(/viewport-fit=cover/.test(html), "viewport should include viewport-fit=cover", "warn");
     const h1 = (html.match(/<h1[^>]*class="word"[^>]*aria-label="([^"]*)"/) || [])[1];
     ok(h1 === app.name, `wordmark aria-label is "${h1 ?? "missing"}", expected "${app.name}"`, "warn");
-    ok(/class="lab"/.test(html), "wordmark without the lab badge", app.coinedName ? "warn" : "warn");
+    if (!app.coinedName) ok(/class="lab"/.test(html), "wordmark without the lab badge", "warn");
+    if (/class="[^"]*\bstage\b/.test(html)) {
+      ok(
+        /class="[^"]*\bstage\b[^"]*\bjoined\b|class="[^"]*\bjoined\b[^"]*\bstage\b/.test(html),
+        "stage should use the joined stage class (.stage.card.joined)",
+      );
+    }
+    if (/class="[^"]*\btabs\b/.test(html)) {
+      ok(/kit\/phone\.css/.test(html), "tabbed lab should load ../kit/phone.css");
+    }
+    ok(!/<button[^>]*>[^<]*[\u{1F300}-\u{1FAFF}]/u.test(html), "avoid emoji inside buttons; use kit SVG icons (data-ic)", "warn");
   }
 
   // ---- kit (§1): the shared ../kit, or a frozen copy declared in apps.json ("kitCopy")
@@ -116,6 +132,9 @@ async function check(app) {
     chkWraps = count(all, /class="chk[" ]/g);
   ok(checks <= chkWraps, `${checks} checkboxes, ${chkWraps} .chk wrappers: use .tg switches or label.chk`);
   ok(!/class="[^"]*\bx-|\.x-[a-z]/.test(all), "leftover x- classes (prototype proposals)", "warn");
+  if (/class="[^"]*\btabs\b/.test(html)) {
+    ok(/initCompositions\s*\(/.test(all), "tabbed lab should call initCompositions() from kit/phone.js");
+  }
 
   // language (§7)
   if (has("js/strings.js")) {

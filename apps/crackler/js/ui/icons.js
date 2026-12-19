@@ -1,6 +1,6 @@
-// lab-kit · legacy-icons.js
-// Crisp 24×24 inline SVGs replacing Google Material Symbols in legacy labs (zero external requests, zero font subsets).
-// Upgrades <span class="ms">icon_name</span> on load and observes dynamic textContent / innerHTML changes.
+// Crackler · ui/icons.js
+// Crisp 24×24 inline SVGs for Crackler's video & calibration UI (zero external requests, zero font subsets).
+// Upgrades .ms icon spans on load and observes dynamic textContent / innerHTML changes.
 
 export const LEGACY_ICONS = {
   add: '<path d="M12 5v14M5 12h14"/>',

@@ -1,6 +1,9 @@
 /* Motus 1D Lab: state, panels and wiring. Drawing is in views.js, the motion model in model.js.
    Coordinates: equations are written in the current frame ("view"); recordings, drawings, free fall
    and challenge targets live in the fixed world coordinate w. The frame is x = dir·(w − o). */
+import { initKit, initTabs, onLang, onTheme, store as kitStore, markDefaults, showQR } from '../../kit/kit.js';
+import { initCompositions } from '../../kit/phone.js';
+import STRINGS from './strings.js';
 import { initPDC } from './pdc.js';
 import { T, num, fx, setDec, LANG, setLang, applyI18n } from './i18n.js';
 import { pretty, compileExpr } from './parser.js';
@@ -99,10 +102,14 @@ const f = k => F.has(k);
 
 /* ---------------- scenes: several saved states, one of them open.
    The index lists them; each scene is stored under its own key. Theme and language are shared. */
-const KEY = 'motus1d.v1', IDX = 'motus1d.scenes', SKEY = id => 'motus1d.s.' + id;
+const KEY = 'v1', IDX = 'scenes', SKEY = id => 's.' + id;
 const MAX_SCENES = 30;
 let SC = { cur: 1, next: 2, list: [{ id: 1, name: '', updated: Date.now() }] };
-const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }, del: k => { try { localStorage.removeItem(k); } catch (e) { /* */ } } };
+const store = {
+  get: k => kitStore.get(k, null),
+  set: (k, v) => { kitStore.set(k, v); return true; },
+  del: k => { kitStore.remove(k); }
+};
 function loadIndex() {
   try {
     const o = JSON.parse(store.get(IDX) || 'null');
@@ -1487,8 +1494,7 @@ for (const id of ['#smR', '#smR2']) $(id).addEventListener('input', e => {
 function syncSmooth() { for (const [r, l] of [['#smR', '#smL'], ['#smR2', '#smL2']]) { $(r).value = S.smooth; $(l).textContent = '± ' + S.smooth + ' · ' + num(S.smooth * 2 * REC_DT, 2) + ' s'; } }
 $('#keepAttempt').onclick = () => { if (!CH.attemptS) return; const m = addMotion('rec', { s: Float64Array.from(CH.attemptS) }, false); toast(T('kept', letterOf(m))); renderMotions(); save(); };
 $('#clearRecs').onclick = () => { S.motions = S.motions.filter(m => m.type !== 'rec'); S.cur.rec = null; if (editingRec()) S.cur.draw = null; renderMotions(); onModelChange(); save(); };
-$$('.tab').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)));
-function setTab(t) { S.tab = t; $$('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t)); for (const k of ['motion', 'analysis', 'settings']) $('#pane-' + k).hidden = k !== t; save(); }
+function setTab(t) { S.tab = t; $$('.tab').forEach(b => { const on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }); for (const k of ['motion', 'analysis', 'settings']) $('#pane-' + k).hidden = k !== t; save(); }
 $$('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
 $('#taskClose').onclick = () => { $('#task').hidden = true; };
 let wipeArm = 0;
@@ -1500,31 +1506,10 @@ function wipe(noteEl) {
 }
 $('#wipeBtn').onclick = () => wipe($('#wipeNote'));
 
-/* theme, language and the phone menu */
-const THEME_ICON = { auto: 'contrast', light: 'light_mode', dark: 'dark_mode' };
 function applyTheme() {
-  const r = document.documentElement;
-  if (S.theme === 'auto') delete r.dataset.theme; else r.dataset.theme = S.theme;
-  $('#themeIcon').textContent = THEME_ICON[S.theme]; $('#mThemeIcon').textContent = THEME_ICON[S.theme];
-  $('#mThemeVal').textContent = T('th_' + S.theme);
   resetColors(); dirty = true; if (PDC) PDC.redraw();
   requestAnimationFrame(() => renderTargets());
 }
-const cycleTheme = () => { S.theme = S.theme === 'auto' ? 'light' : S.theme === 'light' ? 'dark' : 'auto'; store.set('motus1d.theme', S.theme); applyTheme(); save(); };
-const switchLang = () => { setLang(LANG === 'it' ? 'en' : 'it'); renderAll(); };
-$('#themeBtn').onclick = cycleTheme;
-try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { resetColors(); dirty = true; }); } catch (e) { /* old browsers */ }
-$('#langBtn').onclick = switchLang;
-const menu = $('#menu');
-$('#menuBtn').onclick = e => { e.stopPropagation(); menu.hidden = !menu.hidden; $('#menuBtn').setAttribute('aria-expanded', String(!menu.hidden)); };
-document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) { menu.hidden = true; $('#menuBtn').setAttribute('aria-expanded', 'false'); } });
-$('#mTheme').onclick = () => { cycleTheme(); };
-$('#mLang').onclick = () => { switchLang(); menu.hidden = true; };
-$('#mShare').onclick = () => { menu.hidden = true; openShare('make'); };
-$('#mImport').onclick = () => { menu.hidden = true; openShare('import'); };
-$('#mHelp').onclick = () => { menu.hidden = true; $('#helpDlg').showModal(); };
-$('#mExport').onclick = () => { menu.hidden = true; openExport(); };
-$('#mWipe').onclick = e => { e.stopPropagation(); if (!wipe($('#mWipeVal'))) $('#mWipeVal').hidden = false; };
 
 
 /* ---------------- the list of motions */
@@ -1949,19 +1934,17 @@ function renderScenes() {
   $('#sceneMax').textContent = T('scenes_max', MAX_SCENES);
 }
 function openScenes() { doSave(); renderScenes(); $('#sceneDlg').showModal(); }
-$('#scenesBtn').onclick = openScenes;
 $('#scenesBtn2').onclick = openScenes;
-$('#mScenes').onclick = () => { menu.hidden = true; openScenes(); };
 $('#sceneNew').onclick = () => { newScene(false); $('#sceneDlg').close(); };
 $('#sceneDup').onclick = () => { newScene(true); $('#sceneDlg').close(); };
 $('#sceneName').addEventListener('input', e => { curScene().name = e.target.value.slice(0, 60); saveIndex(); renderScenes(); });
 
 /* ================================================================ share */
 const shareDlg = $('#shareDlg');
-/* links point to the page they were made on; localStorage 'motus1d.base' can force another address */
+/* links point to the page they were made on; kit store 'base' can force another address */
 function getBase() {
-  try { const b = localStorage.getItem('motus1d.base'); if (b) return b; } catch (e) { /* */ }
-  return location.href.split('#')[0];
+  const b = store.get('base');
+  return b || location.href.split('#')[0];
 }
 let shareLock = false;
 function snapshot() {
@@ -1997,7 +1980,7 @@ $('#shareBtn2').onclick = () => openShare('make');
 $('#importBtn').onclick = () => openShare('import');
 $('#mkLink').onclick = async () => {
   const base = $('#baseIn').value.trim() || location.href.split('#')[0];
-  try { localStorage.setItem('motus1d.base', base); } catch (e) { /* */ }
+  store.set('base', base);
   try {
     const code = await encodeState(snapshot());
     const link = base.split('#')[0] + '#' + code;
@@ -2046,7 +2029,6 @@ function renderHelp() {
     h('h3', { text: T('h_share') }), p('h_share_p'),
     h('h3', { text: T('h_keys') }), h('p', { html: T('h_keys_p') }));
 }
-$('#helpBtn').onclick = () => $('#helpDlg').showModal();
 
 /* ================================================================ keys */
 addEventListener('keydown', e => {
@@ -2070,7 +2052,6 @@ addEventListener('resize', () => { dirty = true; });
 /* ================================================================ boot */
 function renderAll() {
   applyI18n(document);
-  $('#langBtn').textContent = LANG.toUpperCase(); $('#mLangVal').textContent = LANG === 'it' ? 'Italiano' : 'English';
   setDec(S.dec);
   buildToolbar(); buildAnalysis(); buildSettings(); buildFF(); buildDraw(); buildRecTools(); buildDragFF();
   setSrc(S.src); setTab(S.tab);
@@ -2082,12 +2063,31 @@ function renderAll() {
 }
 window.motus = { S, REC, CH, plots, models, get ball() { return ball; } }; // for checks from the console
 async function boot() {
+  const kit = initKit({
+    slug: 'motus1d-lab',
+    name: 'Motus 1D Lab',
+    version: '2.0.0',
+    strings: STRINGS,
+    menu: [
+      { icon: 'layers', label: 'pdc_title', onClick: () => PDC && PDC.home() },
+      { icon: 'sliders', label: 'scenes', onClick: () => openScenes() },
+      { icon: 'link', label: 'share_make', onClick: () => openShare('make') },
+      { icon: 'qr', label: 'kit.qr', onClick: () => showQR() },
+      { icon: 'upload', label: 'import', onClick: () => openShare('import') },
+      { icon: 'download', label: 'export_b', onClick: () => openExport() },
+      { icon: 'reset', label: 'reset_all_b', onClick: () => wipe($('#wipeNote')) },
+    ],
+  });
+  setLang(kit.lang());
+  onLang(l => { setLang(l); renderAll(); });
+  onTheme(() => applyTheme());
   load();
   PDC = initPDC({ toast, getBase, onClose: () => { dirty = true; } });
-  $('#actBtn').onclick = () => PDC.home();
-  $('#mAct').onclick = () => { menu.hidden = true; PDC.home(); };
   const hash = location.hash.slice(1);
   renderAll();
+  initTabs(document, t => setTab(t));
+  markDefaults();
+  initCompositions({ rest: 'watch', split: 0.5 });
   if (/^m1[zj]/i.test(hash)) {
     try { applyShared(await decodeState(hash)); } catch (e) { toast(T('import_bad')); }
   } else if (S.task) { $('#task').hidden = false; $('#taskTxt').textContent = S.task; }

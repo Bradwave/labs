@@ -1,6 +1,7 @@
 // Corridor Lab XR · main.js
 // Punto d'ingresso: inizializza il kit (header, info, impostazioni, lingua, tema, PWA) e avvia l'app XR (app.js).
 import { initKit, initTabs, icon, toast, fmtNum, parseNum, niceTicks, markDefaults, showQR, sound } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
@@ -22,3 +23,5 @@ for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("af
 // le schede del pannello: le stesse della finestra nel visore (DESIGN.md §5 e §17)
 initTabs();
 Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, parseNum, niceTicks, markDefaults, sound, showQR, version: VERSION }));
+markDefaults();
+initCompositions({ rest: "watch", split: 0.5 });

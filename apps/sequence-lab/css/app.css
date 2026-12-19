@@ -39,6 +39,11 @@
 /* ---------- app-specific styles below ---------- */
 
 .ctlbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 10px var(--stage-pad);
+  flex: none;
   gap: 10px 14px;
 }
 .nctl {
@@ -108,12 +113,15 @@
 .readout.compact .opt {
   display: none;
 }
+@media (max-width: 920px) and (orientation: portrait), (max-height: 600px) and (orientation: landscape) {
+  .ctlbar {
+    padding-block: 6px;
+    gap: 6px 10px;
+  }
+}
 @media (max-width: 540px), (max-height: 600px) and (orientation: landscape) {
   .toolbar .num-t {
     display: none;
-  }
-  .ctlbar {
-    gap: 8px 10px;
   }
   .readout {
     font-size: 10.5px;

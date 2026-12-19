@@ -1,9 +1,14 @@
 // Units Lab · state.js
-// Progress, statistics and settings, saved in localStorage (versioned key, every access guarded).
+// Progress, statistics and settings, saved via kit.store when bound (versioned key, every access guarded).
 // The mountain: stations 0..TOP, a base camp every CAMP stations. Correct = up, wrong = down but never
 // below the last base camp, partial (value right, form off) = stay.
 
-const KEY = "units-lab.v2";
+const STORE_KEY = "v2";
+let _store = null;
+
+function setStore(s) {
+  _store = s;
+}
 const TOP = 12;
 const CAMP = 4;
 const LAST_N = 20;
@@ -21,27 +26,17 @@ function fresh() {
 const S = fresh();
 
 function load() {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return;
-    const d = JSON.parse(raw);
-    if (d && d.v === 1) {
-      Object.assign(S.settings, d.settings);
-      Object.assign(S.mountain, d.mountain);
-      Object.assign(S.stats, d.stats);
-      Object.assign(S.adapt, d.adapt);
-    }
-  } catch (e) {
-    /* private mode or corrupted: start fresh */
+  const d = _store?.getJSON(STORE_KEY);
+  if (d && d.v === 1) {
+    Object.assign(S.settings, d.settings);
+    Object.assign(S.mountain, d.mountain);
+    Object.assign(S.stats, d.stats);
+    Object.assign(S.adapt, d.adapt);
   }
 }
 
 function save() {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(S));
-  } catch (e) {
-    /* */
-  }
+  _store?.setJSON(STORE_KEY, S);
 }
 
 function resetAll() {
@@ -184,4 +179,4 @@ function readParams(search) {
   };
 }
 
-export { S, TOP, CAMP, load, save, resetAll, climb, newMountain, campOf, record, accuracy, totals, topErrors, adapt, exportData, readParams };
+export { S, TOP, CAMP, setStore, load, save, resetAll, climb, newMountain, campOf, record, accuracy, totals, topErrors, adapt, exportData, readParams };

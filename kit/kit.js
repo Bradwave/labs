@@ -3,7 +3,7 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "0.9.9";
+export const KIT_VERSION = "1.0.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -39,7 +39,8 @@ const KIT_STRINGS = {
     "kit.xr.follow": "Segui visore", "kit.xr.unfollow": "Scollega", "kit.xr.pair": "Collega il visore con USB-C", "kit.xr.pairNote": "Oppure collega il visore a questo computer con un cavo USB-C e seguilo da qui.", "kit.xr.pov": "1ª persona", "kit.xr.third": "3ª persona",
     "kit.xr.connecting": "Connessione USB…", "kit.xr.allow": "Conferma «Consenti debug USB» nel visore",
     "kit.xr.waiting": "In attesa del visore in AR/VR…", "kit.xr.live": "In diretta dal visore",
-    "kit.xr.usbFail": "Connessione USB non riuscita: {msg}", "kit.xr.usbBusy": "Porta USB occupata: chiudi Meta Quest Developer Hub o adb",
+    "kit.xr.usbFail": "Connessione USB non riuscita: {msg}", "kit.xr.usbBusy": "Porta USB occupata: chiudi Meta Quest Developer Hub, adb o un'altra scheda",
+    "kit.xr.usbDropped": "Connessione USB interrotta ({msg})", "kit.xr.usbYielded": "Visore passato a un'altra finestra di Labs",
     "kit.qr": "Mostra il QR",
     "kit.qrNote": "Inquadra il codice per aprire questa pagina così com'è adesso.",
     "kit.qrFail": "Non riesco a creare il QR di questo link",
@@ -90,7 +91,8 @@ const KIT_STRINGS = {
     "kit.xr.follow": "Follow headset", "kit.xr.unfollow": "Disconnect", "kit.xr.pair": "Connect the headset over USB-C", "kit.xr.pairNote": "Or plug the headset into this computer with a USB-C cable and follow it from here.", "kit.xr.pov": "1st person", "kit.xr.third": "3rd person",
     "kit.xr.connecting": "Connecting USB…", "kit.xr.allow": "Accept “Allow USB debugging” in the headset",
     "kit.xr.waiting": "Waiting for headset in AR/VR…", "kit.xr.live": "Live from headset",
-    "kit.xr.usbFail": "USB connection failed: {msg}", "kit.xr.usbBusy": "USB busy: close Meta Quest Developer Hub or adb",
+    "kit.xr.usbFail": "USB connection failed: {msg}", "kit.xr.usbBusy": "USB busy: close Meta Quest Developer Hub, adb or another tab",
+    "kit.xr.usbDropped": "USB connection dropped ({msg})", "kit.xr.usbYielded": "Headset moved to another Labs window",
     "kit.qr": "Show QR code",
     "kit.qrNote": "Scan the code to open this page as it is now.",
     "kit.qrFail": "Cannot make a QR code of this link",

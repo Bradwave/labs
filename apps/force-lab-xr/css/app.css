@@ -43,6 +43,7 @@
 #cv { cursor: grab; }
 /* the track HUD drawn over the stage on screen (in the headset it floats next to the track) */
 .canvas-wrap .stage-hud { position: absolute; left: 10px; top: 10px; width: min(340px, 56%); height: auto; inset: 10px auto auto 10px; pointer-events: none; }
+html.kit-comp[data-comp="edit"] .kit-comp-stage .stage-hud { display: none; }
 /* track gallery on screen */
 .tracks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
 .tracks .btn { justify-content: space-between; text-align: left; min-height: 44px; }

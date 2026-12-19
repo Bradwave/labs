@@ -23,7 +23,7 @@ function render() {
     .map((p, i) => {
       const prob = nameProblem(p.name, params.filter((_, j) => j !== i).map((q) => q.name));
       return `<div class="crow"><input type="text" data-pn="${i}" value="${esc(p.name)}" maxlength="12" aria-label="${t("name")}" />
-        <span>=</span><input type="number" data-pv="${i}" value="${p.value}" step="any" inputmode="decimal" aria-label="${t("value")}" />
+        <span>=</span><input type="text" data-pv="${i}" value="${p.value}" step="any" inputmode="decimal" aria-label="${t("value")}" />
         <input type="text" data-pu="${i}" value="${esc(p.unit)}" maxlength="16" placeholder="${t("unit")}" aria-label="${t("unit")}" />
         <button class="btn ic" data-pd="${i}" aria-label="${t("deleteTrack")}"><span class="ms">delete</span></button>
         ${prob ? `<div class="note err cerr">${t("nameErr_" + prob)}</div>` : ""}</div>`;

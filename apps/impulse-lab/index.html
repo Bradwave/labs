@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
 <link rel="stylesheet" href="css/app.css">
 <!-- the kit first (module), then the app scripts in order; all are deferred, so they run in this order after parsing -->
 <script type="module" src="js/boot.js"></script>
@@ -31,7 +32,7 @@
 </header>
 
 <main class="layout">
-  <section class="stage">
+  <section class="stage card joined">
     <div class="toolbar card">
       <button class="btn primary" id="playBtn" type="button" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl"></span></button>
       <button class="btn" id="stepBtn" type="button" data-ic="step" data-i18n-title="step_t" data-i18n-aria="step_t"><span class="lbl" data-i18n="step">Passo</span></button>

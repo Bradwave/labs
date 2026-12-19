@@ -7,7 +7,7 @@ import { join, extname } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { KIT_ROOT, appDir, loadApps } from "../tools/lib.mjs";
-import { LEGACY_ICONS, renderLegacyIcon } from "../kit/legacy-icons.js";
+import { LEGACY_ICONS as CRACKLER_ICONS, renderLegacyIcon as renderCracklerIcon } from "../apps/crackler/js/ui/icons.js";
 import { stampHtml, stampJs, stampSite } from "../tools/stamp-site.mjs";
 
 const require = createRequire(import.meta.url);
@@ -27,7 +27,7 @@ function walkCode(dir, out = []) {
   return out;
 }
 
-test("no external CDN, font, or remote script URLs anywhere in root, home, kit, or all 28 labs", () => {
+test("no external CDN, font, or remote script URLs anywhere in root, home, kit, or all 30 labs", () => {
   const files = [
     join(KIT_ROOT, "index.html"),
     ...walkCode(join(KIT_ROOT, "home")),
@@ -44,19 +44,16 @@ test("no external CDN, font, or remote script URLs anywhere in root, home, kit, 
   assert.deepEqual(bad, []);
 });
 
-test("every static and dynamic .ms icon in the 6 legacy CDN labs exists in kit/legacy-icons.js", () => {
-  const slugs = ["attractor-lab", "crackler", "detach-lab", "orbit-lab", "quadrature", "relative-motion-lab"];
-  const used = new Set(["play_arrow", "pause", "unfold_less", "unfold_more", "visibility", "visibility_off", "check", "link"]);
-  for (const slug of slugs) {
-    for (const f of walkCode(appDir(slug))) {
-      const txt = readFileSync(f, "utf8");
-      for (const m of txt.matchAll(/class=["'][^"']*\bms\b[^"']*["'][^>]*>([a-z0-9_]+)</g)) used.add(m[1]);
-    }
+test("every static and dynamic .ms icon in Crackler exists in its local inline SVG icon map", () => {
+  const used = new Set(["play_arrow", "pause", "visibility", "visibility_off", "check", "link"]);
+  for (const f of walkCode(appDir("crackler"))) {
+    const txt = readFileSync(f, "utf8");
+    for (const m of txt.matchAll(/class=["'][^"']*\bms\b[^"']*["'][^>]*>([a-z0-9_]+)</g)) used.add(m[1]);
   }
-  const missing = [...used].filter((name) => !LEGACY_ICONS[name]);
-  assert.deepEqual(missing, [], `missing legacy icons: ${missing.join(", ")}`);
+  const missing = [...used].filter((name) => !CRACKLER_ICONS[name]);
+  assert.deepEqual(missing, [], `missing Crackler icons: ${missing.join(", ")}`);
   for (const name of used) {
-    const svg = renderLegacyIcon(name);
+    const svg = renderCracklerIcon(name);
     assert.ok(svg && svg.startsWith("<svg ") && svg.endsWith("</svg>"), `invalid SVG for ${name}`);
   }
 });
@@ -77,7 +74,7 @@ test("detach-lab local TeX→MathML renderer converts every formula cleanly with
   }
 });
 
-test("root suite PWA and all 28 singular lab PWAs share matching kit and per-lab cache names and valid files", () => {
+test("root suite PWA and all 30 singular lab PWAs share matching kit and per-lab cache names and valid files", () => {
   const apps = loadApps();
   assert.ok(existsSync(join(KIT_ROOT, "manifest.webmanifest")), "root manifest.webmanifest missing");
   assert.ok(existsSync(join(KIT_ROOT, "sw.js")), "root sw.js missing");

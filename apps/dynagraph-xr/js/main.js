@@ -3,6 +3,7 @@
 // The maths (expr.js, dyna.js) are classic scripts loaded before this module (globals Expr, Dyna, THREE);
 // grab, hands, renderer and the floating window come from ../../kit/xr/.
 import { initKit, initTabs, icon, toast, fmtNum, parseNum, showQR, sound } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
@@ -24,3 +25,4 @@ for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("af
 // le schede del pannello: le stesse della finestra nel visore (DESIGN.md §5)
 initTabs();
 Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, parseNum, sound, showQR, version: VERSION }));
+initCompositions({ rest: "watch", split: 0.5 });

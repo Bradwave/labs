@@ -1,6 +1,7 @@
 // Orbit Lab · render/ship-cam.js
 // View from the ship: horizon, planet limb, prograde markers, floating cabin objects.
 
+import { t } from "../../../kit/kit.js";
 import { clamp } from '../core/constants.js';
 import { CORE } from '../core/index.js';
 import { C, camcv, cctx, dpr } from './canvas-view.js';
@@ -42,5 +43,5 @@ export function drawCam(F,dtReal){
     if(o.x<.05||o.x>.95){o.vx*=-1;o.x=clamp(o.x,.05,.95);}
     c.fillStyle=o.c;c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.arc(o.x*w,o.y*h,o.s*(h>200?1.6:1),0,Math.PI*2);c.fill();c.stroke();
   }
-  c.font='700 10px "Space Mono",monospace';c.fillStyle='#E8F1FF';c.fillText('SHIP CAM · alt '+fmt(I.r-1,2),6,13);
+  c.font='700 10px "Space Mono",monospace';c.fillStyle='#E8F1FF';c.fillText(t('cam.label',{alt:fmt(I.r-1,2)}),6,13);
 }

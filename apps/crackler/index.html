@@ -1,48 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Crackler</title>
-    <meta
-      name="description"
-      content="Video analysis for physics teaching: track motion frame by frame, calibrate, and get positions, velocities and plots. Runs in the browser; videos never leave the device."
-    />
+    <meta name="description" content="Video analysis for physics teaching: track motion frame by frame, calibrate, and get positions, velocities and plots. Runs in the browser; videos never leave the device." />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#BFE88A" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1F5C29" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
-<link rel="stylesheet" href="../kit/legacy-fonts.css">
-<script type="module" src="../kit/legacy-icons.js"></script>
-<link rel="stylesheet" href="css/style.css" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="stylesheet" href="../kit/kit.css" />
+    <link rel="stylesheet" href="../kit/phone.css" />
+    <link rel="stylesheet" href="css/app.css" />
     <script type="module" src="js/main.js"></script>
-  <meta name="theme-color" content="#BFE88A">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1F5C29">
-<link rel="manifest" href="manifest.webmanifest">
-</head>
+  </head>
   <body>
     <header class="top">
-      <div>
-        <h1 class="word" aria-label="Crackler">
-          <span class="k">c</span><span class="a">r</span><span>a</span><span class="b">c</span
-          ><span class="k crack">k</span><span>l</span><span class="a">e</span><span class="b">r</span>
-        </h1>
-        <p class="tag-line" data-i18n="tagline"></p>
-      </div>
+      <h1 class="word" aria-label="Crackler">
+        <span class="k">c</span><span class="a">r</span><span>a</span><span class="b">c</span
+        ><span class="k crack">k</span><span>l</span><span class="a">e</span><span class="b">r</span>
+      </h1>
       <div class="top-actions">
-        <div class="seg small" data-lang-seg aria-label="Language">
-          <button data-v="it">IT</button><button data-v="en">EN</button>
-        </div>
-        <button class="icon-btn" data-theme-btn data-i18n-aria="theme" data-i18n-title="theme">
-          <span class="ms">contrast</span>
-        </button>
-        <button class="icon-btn" data-help-btn data-i18n-aria="help">
-          <span class="ms">help</span>
-        </button>
+        <button class="icon-btn" id="infoBtn" type="button"></button>
+        <button class="icon-btn" id="settingsBtn" type="button"></button>
       </div>
     </header>
 
     <main class="layout">
-      <section class="stage">
+      <section class="stage card joined">
         <div class="toolbar card">
           <button class="btn primary" id="openBtn" data-i18n-title="openVideoTip">
             <span class="ms">video_file</span><span class="lbl" data-i18n="openVideo"></span>
@@ -156,26 +143,20 @@
 
       <aside class="panel">
         <div class="tabs" role="tablist">
-          <button class="tab on" data-tab="clip" role="tab" data-i18n-aria="tabClip" data-i18n-title="tabClip">
+          <button class="tab on" type="button" data-tab="clip" role="tab" aria-selected="true" data-i18n-aria="tabClip" data-i18n-title="tabClip">
             <span class="ms">movie</span><span class="t" data-i18n="tabClip"></span>
           </button>
-          <button class="tab" data-tab="calib" role="tab" data-i18n-aria="tabCalib" data-i18n-title="tabCalib">
+          <button class="tab" type="button" data-tab="calib" role="tab" aria-selected="false" data-i18n-aria="tabCalib" data-i18n-title="tabCalib">
             <span class="ms">straighten</span><span class="t" data-i18n="tabCalib"></span>
           </button>
-          <button class="tab" data-tab="tracks" role="tab" data-i18n-aria="tabTracks" data-i18n-title="tabTracks">
+          <button class="tab" type="button" data-tab="tracks" role="tab" aria-selected="false" data-i18n-aria="tabTracks" data-i18n-title="tabTracks">
             <span class="ms">ads_click</span><span class="t" data-i18n="tabTracks"></span>
           </button>
-          <button class="tab" data-tab="table" role="tab" data-i18n-aria="tabTable" data-i18n-title="tabTable">
+          <button class="tab" type="button" data-tab="table" role="tab" aria-selected="false" data-i18n-aria="tabTable" data-i18n-title="tabTable">
             <span class="ms">table_chart</span><span class="t" data-i18n="tabTable"></span>
           </button>
-          <button class="tab" data-tab="plot" role="tab" data-i18n-aria="tabPlot" data-i18n-title="tabPlot">
+          <button class="tab" type="button" data-tab="plot" role="tab" aria-selected="false" data-i18n-aria="tabPlot" data-i18n-title="tabPlot">
             <span class="ms">show_chart</span><span class="t" data-i18n="tabPlot"></span>
-          </button>
-          <button class="icon-btn mob-help panel-grow" id="panelGrow" aria-pressed="false" data-i18n-aria="panelGrow" data-i18n-title="panelGrow">
-            <span class="ms" id="panelGrowIcon">unfold_more</span>
-          </button>
-          <button class="icon-btn mob-help" data-help-btn data-i18n-aria="help">
-            <span class="ms">settings</span>
           </button>
         </div>
 
@@ -184,9 +165,9 @@
           <div id="warnBox"></div>
           <h3 class="grp" data-i18n="grpFrames"></h3>
           <div class="row">
-            <label class="num"><span data-i18n="start"></span> <input type="number" id="cStart" step="1" inputmode="numeric" /></label>
-            <label class="num"><span data-i18n="end"></span> <input type="number" id="cEnd" step="1" inputmode="numeric" /></label>
-            <label class="num"><span data-i18n="step"></span> <input type="number" id="cStep" step="1" min="1" inputmode="numeric" /></label>
+            <label class="num"><span data-i18n="start"></span> <input type="text" id="cStart" step="1" inputmode="numeric" /></label>
+            <label class="num"><span data-i18n="end"></span> <input type="text" id="cEnd" step="1" inputmode="numeric" /></label>
+            <label class="num"><span data-i18n="step"></span> <input type="text" id="cStep" step="1" min="1" inputmode="numeric" /></label>
           </div>
           <h3 class="grp" data-i18n="grpTime"></h3>
           <button class="tg" id="fpsTg" aria-pressed="false">
@@ -194,11 +175,11 @@
             <span class="box"></span>
           </button>
           <div class="row">
-            <label class="num"><span data-i18n="fps"></span> <input type="number" id="cFps" step="any" min="0.1" inputmode="decimal" /> Hz</label>
-            <label class="num"><span data-i18n="tOffset"></span> <input type="number" id="cOff" step="any" inputmode="decimal" /> s</label>
+            <label class="num"><span data-i18n="fps"></span> <input type="text" id="cFps" step="any" min="0.1" inputmode="decimal" /> Hz</label>
+            <label class="num"><span data-i18n="tOffset"></span> <input type="text" id="cOff" step="any" inputmode="decimal" /> s</label>
           </div>
           <div class="row" style="margin-top: 8px">
-            <label class="num"><span data-i18n="zeroAt"></span> <input type="number" id="cZero" step="1" inputmode="numeric" /></label>
+            <label class="num"><span data-i18n="zeroAt"></span> <input type="text" id="cZero" step="1" inputmode="numeric" /></label>
             <button class="btn" id="zeroHere"><span class="ms">my_location</span><span data-i18n="zeroHere"></span></button>
           </div>
           <p class="note" id="clipTimes"></p>
@@ -221,15 +202,15 @@
           <p class="note" data-i18n="stickNote"></p>
           <div class="row">
             <button class="btn primary" id="stickBtn"><span class="ms">straighten</span><span data-i18n="placeStick"></span></button>
-            <label class="num"><span data-i18n="length"></span> <input type="number" id="stickLen" step="any" min="0" inputmode="decimal" /></label>
+            <label class="num"><span data-i18n="length"></span> <input type="text" id="stickLen" step="any" min="0" inputmode="decimal" /></label>
             <div class="sel"><select id="unitSel" data-i18n-aria="unit"></select></div>
           </div>
           <p class="note" id="scaleNote"></p>
           <h3 class="grp" data-i18n="grpAxes"></h3>
           <div class="row">
             <button class="btn" id="originBtn"><span class="ms">my_location</span><span data-i18n="placeOrigin"></span></button>
-            <label class="num">x <input type="number" id="oX" step="any" inputmode="decimal" /></label>
-            <label class="num">y <input type="number" id="oY" step="any" inputmode="decimal" /> px</label>
+            <label class="num">x <input type="text" id="oX" step="any" inputmode="decimal" /></label>
+            <label class="num">y <input type="text" id="oY" step="any" inputmode="decimal" /> px</label>
           </div>
           <div class="ctl">
             <label for="angR"><span data-i18n="axisAngle"></span> <b id="angL"></b></label>
@@ -253,8 +234,8 @@
             <p class="note" data-i18n="perspHelp"></p>
             <div class="row">
               <button class="btn primary" id="perspBtn"><span class="ms">crop_free</span><span data-i18n="perspPlace"></span></button>
-              <label class="num"><span data-i18n="perspW"></span> <input type="number" id="perspW" step="any" min="0" inputmode="decimal" /></label>
-              <label class="num"><span data-i18n="perspH"></span> <input type="number" id="perspH" step="any" min="0" inputmode="decimal" /></label>
+              <label class="num"><span data-i18n="perspW"></span> <input type="text" id="perspW" step="any" min="0" inputmode="decimal" /></label>
+              <label class="num"><span data-i18n="perspH"></span> <input type="text" id="perspH" step="any" min="0" inputmode="decimal" /></label>
               <span class="note" id="perspUnit"></span>
             </div>
             <p class="note" id="perspNote"></p>
@@ -265,8 +246,8 @@
             <summary><span class="ms">lens_blur</span><span data-i18n="lensTitle"></span></summary>
             <p class="note" data-i18n-html="lensHelp"></p>
             <div class="row">
-              <label class="num">k<sub>1</sub> <input type="number" id="lensK1" step="0.001" inputmode="decimal" /></label>
-              <label class="num">k<sub>2</sub> <input type="number" id="lensK2" step="0.001" inputmode="decimal" /></label>
+              <label class="num">k<sub>1</sub> <input type="text" id="lensK1" step="0.001" inputmode="decimal" /></label>
+              <label class="num">k<sub>2</sub> <input type="text" id="lensK2" step="0.001" inputmode="decimal" /></label>
             </div>
             <div class="ctl"><label for="lensR"><span>k<sub>1</sub></span> <b id="lensL"></b></label><input type="range" id="lensR" min="-0.6" max="0.6" step="0.001" /></div>
             <div class="row">
@@ -285,7 +266,7 @@
               <label class="num"><span data-i18n="camRef2"></span> <span class="sel"><select id="camB"></select></span></label>
             </div>
             <div class="row" style="margin-top: 8px">
-              <label class="num"><span data-i18n="camBase"></span> <input type="number" id="camBase" step="1" min="0" inputmode="numeric" /></label>
+              <label class="num"><span data-i18n="camBase"></span> <input type="text" id="camBase" step="1" min="0" inputmode="numeric" /></label>
               <button class="btn" id="camHere"><span class="ms">my_location</span><span data-i18n="zeroHere"></span></button>
             </div>
             <p class="note" id="camNote"></p>
@@ -303,7 +284,7 @@
           <h3 class="grp" data-i18n="grpSelected"></h3>
           <div class="row">
             <label class="num"><span data-i18n="name"></span> <input type="text" id="trName" maxlength="12" /></label>
-            <label class="num" id="trMassWrap"><span data-i18n="mass"></span> <input type="number" id="trMass" step="any" min="0" inputmode="decimal" /> kg</label>
+            <label class="num" id="trMassWrap"><span data-i18n="mass"></span> <input type="text" id="trMass" step="any" min="0" inputmode="decimal" /> kg</label>
           </div>
           <div class="ctl"><label><span data-i18n="color"></span></label><div class="swrow" id="trColors"></div></div>
           <div id="kindBox"></div>
@@ -424,10 +405,10 @@
               <span class="txt"><span data-i18n="plotAuto"></span><small data-i18n="plotAutoHint"></small></span><span class="box"></span>
             </button>
             <div class="row" id="limRow" hidden>
-              <label class="num">x<sub>min</sub> <input type="number" id="limX0" step="any" inputmode="decimal" /></label>
-              <label class="num">x<sub>max</sub> <input type="number" id="limX1" step="any" inputmode="decimal" /></label>
-              <label class="num">y<sub>min</sub> <input type="number" id="limY0" step="any" inputmode="decimal" /></label>
-              <label class="num">y<sub>max</sub> <input type="number" id="limY1" step="any" inputmode="decimal" /></label>
+              <label class="num">x<sub>min</sub> <input type="text" id="limX0" step="any" inputmode="decimal" /></label>
+              <label class="num">x<sub>max</sub> <input type="text" id="limX1" step="any" inputmode="decimal" /></label>
+              <label class="num">y<sub>min</sub> <input type="text" id="limY0" step="any" inputmode="decimal" /></label>
+              <label class="num">y<sub>max</sub> <input type="text" id="limY1" step="any" inputmode="decimal" /></label>
             </div>
             <p class="note" data-i18n="plotHelp"></p>
           </div>
@@ -483,8 +464,8 @@
       <h2 data-i18n="loadTitle"></h2>
       <p class="note" id="loadInfo"></p>
       <div class="row">
-        <label class="num"><span data-i18n="from"></span> <input type="number" id="lStart" step="0.01" min="0" inputmode="decimal" /> s</label>
-        <label class="num"><span data-i18n="to"></span> <input type="number" id="lEnd" step="0.01" min="0" inputmode="decimal" /> s</label>
+        <label class="num"><span data-i18n="from"></span> <input type="text" id="lStart" step="0.01" min="0" inputmode="decimal" /> s</label>
+        <label class="num"><span data-i18n="to"></span> <input type="text" id="lEnd" step="0.01" min="0" inputmode="decimal" /> s</label>
       </div>
       <div class="row" style="margin-top: 8px">
         <label class="num"><span data-i18n="maxWidth"></span>
@@ -493,10 +474,10 @@
           <span class="sel"><select id="lStep"></select></span></label>
       </div>
       <div class="row" style="margin-top: 8px">
-        <label class="num"><span data-i18n="budget"></span> <input type="number" id="lBudget" step="50" min="50" inputmode="numeric" /> MB</label>
+        <label class="num"><span data-i18n="budget"></span> <input type="text" id="lBudget" step="50" min="50" inputmode="numeric" /> MB</label>
       </div>
       <div class="mem" id="lMem"></div>
-      <label class="keep" id="lKeepWrap" hidden><input type="checkbox" id="lKeep" /> <span id="lKeepText"></span></label>
+      <label class="chk keep" id="lKeepWrap" hidden><input type="checkbox" id="lKeep" /> <span id="lKeepText"></span></label>
       <p class="note" data-i18n="extractNote"></p>
       <div class="row" style="margin-top: 14px">
         <button class="btn primary" id="lGo"><span class="ms">play_arrow</span><span data-i18n="extract"></span></button>
@@ -514,26 +495,15 @@
       </div>
     </dialog>
 
-    <dialog id="help">
-      <div class="word dlg-word" aria-hidden="true">
+    <dialog id="info">
+      <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+      <h1 class="word" aria-hidden="true">
         <span class="k">c</span><span class="a">r</span><span>a</span><span class="b">c</span><span class="k">k</span
         ><span>l</span><span class="a">e</span><span class="b">r</span>
-      </div>
-      <div class="row dlg-set">
-        <div class="seg small" data-lang-seg aria-label="Language">
-          <button data-v="it">IT</button><button data-v="en">EN</button>
-        </div>
-        <div class="seg small" id="themeSeg" aria-label="Theme">
-          <button data-v="auto" data-i18n="themeAuto"></button><button data-v="light" data-i18n="themeLight"></button
-          ><button data-v="dark" data-i18n="themeDark"></button>
-        </div>
-      </div>
-      <h2 data-i18n="helpTitle"></h2>
+      </h1>
+      <p data-i18n="info.about"></p>
       <div data-i18n-html="helpBody"></div>
-      <div class="row" style="margin-top: 14px">
-        <button class="btn primary" id="helpClose" data-i18n="close"></button>
-      </div>
+      <p class="meta kit-meta"></p>
     </dialog>
-  <script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});</script>
 </body>
 </html>

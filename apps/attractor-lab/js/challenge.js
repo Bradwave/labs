@@ -1,3 +1,4 @@
+// Attractor Lab · challenge.js
 // Collage challenge: compare the attractor of the user's maps with a target on a coarse occupancy grid.
 import { S } from './state.js';
 import { linear, fromPreset, PRESETS } from './ifs.js';

@@ -1,0 +1,266 @@
+/* Attractor Lab · app.css
+   Brand tokens (from apps.json, shared with Attractor Lab XR) and app-specific styles.
+   Shared look (base, header, layout, components, breakpoints) comes from ../kit/kit.css. */
+:root {
+  --bg: #E39BE6;
+  --bgline: rgba(42, 11, 46, 0.13);
+  --surface: #FCF5FD;
+  --ink: #2A0B2E;
+  --muted: #6B4A70;
+  --accent: #0B7F70;
+  --onaccent: #FFFFFF;
+  --tile2: #FFD23F;
+  --gridline: color-mix(in srgb, #2A0B2E 16%, transparent);
+  --good: var(--vel);
+  --bad: var(--force);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #631A75;
+    --bgline: #E2A8F026;
+    --surface: #2E1534;
+    --ink: #F8E9FA;
+    --muted: #C9A6CF;
+    --accent: #3FD1B8;
+    --onaccent: #1E0A22;
+    --tile2: #E9B92A;
+    --gridline: color-mix(in srgb, #F8E9FA 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #631A75;
+  --bgline: #E2A8F026;
+  --surface: #2E1534;
+  --ink: #F8E9FA;
+  --muted: #C9A6CF;
+  --accent: #3FD1B8;
+  --onaccent: #1E0A22;
+  --tile2: #E9B92A;
+  --gridline: color-mix(in srgb, #F8E9FA 14%, transparent);
+}
+
+/* ---------- wordmark: the last tile zooms into itself ---------- */
+.word span.b {
+  color: #2A0B2E;
+}
+.word span.sw {
+  margin-left: 4px;
+  animation: zoomin 2.4s ease-in-out infinite alternate;
+}
+@keyframes zoomin {
+  from {
+    transform: scale(1) rotate(0);
+  }
+  to {
+    transform: scale(0.62) rotate(-14deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .word span.sw {
+    animation: none;
+  }
+}
+
+/* ---------- stage ---------- */
+.canvas-wrap {
+  min-height: 200px;
+  touch-action: none;
+}
+#ov {
+  cursor: grab;
+}
+.readout {
+  left: 10px;
+  right: auto;
+  max-width: 62%;
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding: 6px 9px;
+}
+.readout span:nth-child(odd) {
+  color: var(--muted);
+}
+.readout .full {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+.readout .warn {
+  color: var(--bad) !important;
+}
+
+.quick {
+  display: flex;
+  gap: 6px;
+  padding: 8px var(--stage-pad, 10px);
+  flex: none;
+  align-items: center;
+}
+.qsep {
+  flex: 1;
+}
+
+/* ---------- colour picker (DESIGN.md / MIGRATION.md: 36 px square with ink border) ---------- */
+input[type="color"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  cursor: pointer;
+}
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+input[type="color"]::-webkit-color-swatch {
+  border: none;
+}
+
+/* ---------- chips (presets, targets) ---------- */
+.gchips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0;
+}
+.gchips .lg {
+  font-size: 11.5px;
+  padding: 4px 8px;
+  min-height: 30px;
+  border-style: solid;
+  opacity: 1;
+}
+.gchips .lg.on {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+/* ---------- map cards ---------- */
+.mcard {
+  border: 1.5px solid var(--ink);
+  margin-bottom: 8px;
+  background: var(--surface);
+}
+.mcard.on {
+  border-width: 2px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.mhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: none;
+  border: none;
+  color: var(--ink);
+  padding: 6px 8px;
+  cursor: pointer;
+  font-size: 12.5px;
+  text-align: left;
+  min-height: 36px;
+  touch-action: manipulation;
+}
+.mhead b {
+  flex: 1;
+}
+.mhead .sw {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  flex: none;
+}
+.mhead .share {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.mhead .ok {
+  font-size: 11px;
+  font-weight: 700;
+}
+.mbody {
+  padding: 0 10px 10px;
+  border-top: 1px dotted var(--gridline);
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+.mx {
+  font-size: 11px;
+  background: var(--bg);
+  border: 1.5px solid var(--ink);
+  padding: 5px 8px;
+  margin: 8px 0;
+  white-space: pre;
+  overflow-x: auto;
+  font-variant-numeric: tabular-nums;
+}
+.ok.good {
+  color: var(--good);
+}
+.ok.bad {
+  color: var(--bad);
+}
+.stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 1px dotted var(--gridline);
+  padding: 5px 2px;
+  font-size: 12px;
+}
+.stat b {
+  font-variant-numeric: tabular-nums;
+}
+.scorebar {
+  height: 18px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  margin: 8px 0;
+  position: relative;
+}
+.scorebar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--accent);
+}
+.scoreval {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+.btn.small {
+  min-height: 30px;
+  padding: 3px 8px;
+  font-size: 11.5px;
+  --lift: 2px;
+  box-shadow: var(--lift) var(--lift) 0 var(--ink);
+}
+.ctl > .seg {
+  margin-top: 6px;
+}
+
+/* ---------- responsive overrides ---------- */
+@media (max-width: 920px) and (orientation: portrait) {
+  .readout {
+    font-size: 10.5px;
+    padding: 4px 7px;
+  }
+  .quick {
+    padding-block: 6px;
+  }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .quick {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .readout .wide {
+    display: none !important;
+  }
+}

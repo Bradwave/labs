@@ -64,6 +64,8 @@
   #ebars { aspect-ratio: 16 / 10; }
   #pipbox { right: 6px; top: 6px; }
 }
+/* Edit (telefono): il palco è un piccolo monitor, gli strumenti sopra lo coprirebbero */
+html.kit-comp[data-comp="edit"] :is(.ovl, #pipbox, #padView) { display: none; }
 .sl { display: flex; align-items: center; gap: 10px; }
 .sl input { flex: 1; }
 .sl output { min-width: 6ch; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }

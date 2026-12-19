@@ -26,9 +26,11 @@ function saveHash(){
   clearTimeout(_hT);
   _hT=setTimeout(()=>{try{history.replaceState(null,'','#'+stateToHash());}catch(e){}},250);
 }
-function copyLink(btn){
+function copyLink(){
   const url=location.href.split('#')[0]+'#'+stateToHash();
-  const ok=()=>{const ic=btn.querySelector('.ms');if(ic){const o='link';ic.textContent='check';setTimeout(()=>{ic.textContent=o;},1500);}};
+  const ok=()=>{if(window.DETACH_KIT&&window.DETACH_KIT.toast)window.DETACH_KIT.toast(window.DETACH_KIT.t('copied'),{kind:'ok'});};
   const fallback=()=>{const t=document.createElement('textarea');t.value=url;t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();try{document.execCommand('copy');ok();}catch(e){}t.remove();};
   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url).then(ok,fallback);else fallback();
 }
+window.detachCopyLink=()=>copyLink();
+window.detachShareUrl=()=>location.href.split('#')[0]+'#'+stateToHash();

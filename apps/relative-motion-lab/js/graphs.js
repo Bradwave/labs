@@ -1,22 +1,24 @@
-// Relative Motion Lab: Graphs against time.
+// Relative Motion Lab · graphs.js
+// Time-series graphs of x, y, vx, vy in both frames and for O′.
+import { t } from "../../kit/kit.js";
 import { $ } from "./dom.js";
-import { PR } from "./vec.js";
-import { kin, rotating } from "./motion.js";
-import { ui, st, U } from "./state.js";
+import { ui, st, U, kin, rotating, dispUnit } from "./state.js";
 import { gph, C } from "./canvas.js";
 import { niceStep } from "./layout.js";
 import { fmtN } from "./panels.js";
 
 export const GQ = { x: ["x", "r", 0], y: ["y", "r", 1], vx: ["v_x", "v", 0], vy: ["v_y", "v", 1] };
+
 export function drawGraph() {
   const o = gph,
     ctx = o.ctx,
     w = o.w,
     h = o.h;
+  if (!ctx) return;
   ctx.setTransform(ui.dpr, 0, 0, ui.dpr, 0, 0);
   ctx.fillStyle = C.surface;
   ctx.fillRect(0, 0, w, h);
-  const [nm, qq, c] = GQ[st.gq],
+  const [, qq, c] = GQ[st.gq],
     N = 240,
     ser = { S: [], P: [], F: [] };
   for (let i = 0; i <= N; i++) {
@@ -45,7 +47,7 @@ export function drawGraph() {
     R = w - 10,
     Tp = 10,
     B = h - 26,
-    X = (t) => L + (t / st.T) * (R - L),
+    X = (time) => L + (time / st.T) * (R - L),
     Y = (v) => B - ((v - lo) / (hi - lo)) * (B - Tp);
   const ys = niceStep((hi - lo) / 5),
     ts = niceStep(st.T / 6);
@@ -57,8 +59,8 @@ export function drawGraph() {
     ctx.moveTo(L, y);
     ctx.lineTo(R, y);
   }
-  for (let t = 0; t <= st.T + 1e-9; t += ts) {
-    const x = Math.round(X(t)) + 0.5;
+  for (let time = 0; time <= st.T + 1e-9; time += ts) {
+    const x = Math.round(X(time)) + 0.5;
     ctx.moveTo(x, Tp);
     ctx.lineTo(x, B);
   }
@@ -71,12 +73,12 @@ export function drawGraph() {
     ctx.fillText(fmtN(Math.abs(v) < ys * 1e-6 ? 0 : v), L - 5, Y(v));
   ctx.textAlign = "center";
   ctx.textBaseline = "top";
-  for (let t = 0; t <= st.T + 1e-9; t += ts) ctx.fillText(fmtN(t), X(t), B + 5);
+  for (let time = 0; time <= st.T + 1e-9; time += ts) ctx.fillText(fmtN(time), X(time), B + 5);
   ctx.textAlign = "right";
   ctx.textBaseline = "bottom";
-  ctx.fillText("t (" + st.units[1] + ")", R, B - 3);
+  ctx.fillText("t (" + dispUnit(st.units[1]) + ")", R, B - 3);
   ctx.strokeStyle = C.ink;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(L, Tp);
   ctx.lineTo(L, B);
@@ -125,20 +127,22 @@ export function drawGraph() {
   ctx.stroke();
   const u = qq === "r" ? U("L") : U("V"),
     sb = c ? "y" : "x",
-    R2 = rotating() ? " (along the turning axes)" : "";
+    rotNote = rotating() ? t("gr.turning") : "";
   const lg =
     qq === "r"
       ? [
-          `${sb} of the object in S`,
-          `${sb}${PR} of the object in S${PR}${R2}`,
-          `${sb.toUpperCase()} of O${PR} in S`,
+          t("gr.posS", { c: sb }),
+          t("gr.posP", { c: sb, rot: rotNote }),
+          t("gr.posF", { C: sb.toUpperCase() }),
         ]
       : [
-          `v<sub>${sb}</sub> in S`,
-          `v${PR}<sub>${sb}</sub> in S${PR}${R2}`,
-          `V<sub>${sb}</sub> of O${PR} in S`,
+          t("gr.velS", { c: sb }),
+          t("gr.velP", { c: sb, rot: rotNote }),
+          t("gr.velF", { c: sb }),
         ];
   $("#glegend").innerHTML =
-    `<span><i style="border-color:var(--sC)"></i>${lg[0]}</span>${hid === "P" ? "" : `<span><i style="border-color:var(--pC)"></i>${lg[1]}</span>`}<span><i style="border-color:var(--fC);border-top-style:dashed"></i>${lg[2]}</span><span style="color:var(--muted)">${u}</span>`;
-  if (hid === "S") $("#glegend").firstElementChild.remove();
+    `${hid === "S" ? "" : `<span><i style="border-color:var(--sC)"></i>${lg[0]}</span>`}` +
+    `${hid === "P" ? "" : `<span><i style="border-color:var(--pC)"></i>${lg[1]}</span>`}` +
+    `<span><i style="border-color:var(--fC);border-top-style:dashed"></i>${lg[2]}</span>` +
+    `<span style="color:var(--muted)">${u}</span>`;
 }

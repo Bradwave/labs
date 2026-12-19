@@ -10,6 +10,7 @@ import {
   rsaPubKeyToAdb, rsaSignToken, loadOrCreateKey,
   packHeader, unpackHeader, adbChecksum,
   wsAcceptKey, encodeWsFrame, WsOverStream,
+  findAdbEndpoint, pickAdbDevice, AdbReverseWsHost,
 } from "../kit/xr/adb.js";
 import {
   createPoseState, encodePose, decodePose,
@@ -17,7 +18,7 @@ import {
   F_STAGE, F_WIN, F_WIN_VIS, F_MENU_VIS, F_HAND0, F_HAND1, F_AR, S_ACTIVE, S_DOWN,
 } from "../kit/xr/spectator.js";
 import { JOINTS } from "../kit/xr/hands.js";
-import { arrivalSpectate } from "../kit/xr/app.js";
+import { arrivalSpectate, arrivalUsbDebug } from "../kit/xr/app.js";
 
 const require = createRequire(import.meta.url);
 const THREE = require("../kit/three.min.js");
@@ -378,11 +379,328 @@ test("spectator: 1st-person POV hides visor & smooths camera; 3rd-person shows v
   assert.equal(xr.o.win.group.visible, false);
 });
 
-test("arrivalSpectate parses ?spectate=1 and ?spectate=local only", () => {
+test("arrivalSpectate and arrivalUsbDebug parse query params cleanly", () => {
   assert.equal(arrivalSpectate("?spectate=1"), "1");
   assert.equal(arrivalSpectate("?foo=1&spectate=local"), "local");
   assert.equal(arrivalSpectate("?spectate=2"), null);
   assert.equal(arrivalSpectate(""), null);
+  assert.equal(arrivalUsbDebug("?debug=usb"), true);
+  assert.equal(arrivalUsbDebug("?foo=1&debug=usb&bar=2"), true);
+  assert.equal(arrivalUsbDebug("?debug=1"), false);
+  assert.equal(arrivalUsbDebug(""), false);
+});
+
+// ---------- 6. WebUSB ADB Buffered Reader, Stall Recovery, Cleanup & Keepalive ----------
+
+function adbFrame(cmd, arg0, arg1, data) {
+  const payload = typeof data === "string" ? new TextEncoder().encode(data) : (data || new Uint8Array(0));
+  const hdr = packHeader(cmd, arg0, arg1, payload.byteLength ? payload : null);
+  const out = new Uint8Array(24 + payload.byteLength);
+  out.set(hdr, 0);
+  if (payload.byteLength) out.set(payload, 24);
+  return out;
+}
+
+function makeFakeUsbDevice({ packetSizeIn = 1024, packetSizeOut = 1024, onOut, productName = "Quest 3", manufacturerName = "Meta" } = {}) {
+  const inQueue = [];
+  const waiters = [];
+  const state = {
+    opened: false,
+    claimed: false,
+    released: false,
+    closed: false,
+    clearHalts: [],
+    readSizes: [],
+    stallNextIn: false,
+    stallNextOut: false,
+  };
+  let txBuf = new Uint8Array(0);
+  let pendingHdr = null;
+
+  function pushIn(bytes) {
+    const chunk = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+    if (waiters.length) {
+      const w = waiters.shift();
+      w(chunk);
+    } else {
+      inQueue.push(chunk);
+    }
+  }
+
+  function failWaiters(err) {
+    while (waiters.length) waiters.shift()(null, err);
+  }
+
+  const device = {
+    productName,
+    manufacturerName,
+    get opened() { return state.opened; },
+    configuration: { configurationValue: 1 },
+    configurations: [{
+      configurationValue: 1,
+      interfaces: [{
+        interfaceNumber: 2,
+        alternates: [{
+          alternateSetting: 0,
+          interfaceClass: 0xff,
+          interfaceSubclass: 0x42,
+          interfaceProtocol: 0x01,
+          endpoints: [
+            { type: "bulk", direction: "in", endpointNumber: 3, packetSize: packetSizeIn },
+            { type: "bulk", direction: "out", endpointNumber: 4, packetSize: packetSizeOut },
+          ],
+        }],
+      }],
+    }],
+    async open() { state.opened = true; },
+    async selectConfiguration() {},
+    async claimInterface() { state.claimed = true; },
+    async releaseInterface() { state.released = true; state.claimed = false; },
+    async close() { state.closed = true; state.opened = false; failWaiters(new Error("closed")); },
+    async clearHalt(dir, ep) { state.clearHalts.push({ dir, ep }); },
+    async transferOut(ep, data) {
+      assert.equal(ep, 4);
+      if (state.stallNextOut) {
+        state.stallNextOut = false;
+        return { status: "stall", bytesWritten: 0 };
+      }
+      const u8 = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+      if (u8.byteLength === 0) return { status: "ok", bytesWritten: 0 }; // ZLP
+      const next = new Uint8Array(txBuf.length + u8.length);
+      next.set(txBuf, 0);
+      next.set(u8, txBuf.length);
+      txBuf = next;
+      while (true) {
+        if (!pendingHdr) {
+          if (txBuf.length < 24) break;
+          pendingHdr = unpackHeader(txBuf.subarray(0, 24));
+          txBuf = txBuf.slice(24);
+        }
+        if (txBuf.length < pendingHdr.len) break;
+        const payload = txBuf.slice(0, pendingHdr.len);
+        txBuf = txBuf.slice(pendingHdr.len);
+        const pkt = { ...pendingHdr, data: payload };
+        pendingHdr = null;
+        if (onOut) onOut(pkt, pushIn);
+      }
+      return { status: "ok", bytesWritten: u8.byteLength };
+    },
+    async transferIn(ep, len) {
+      assert.equal(ep, 3);
+      state.readSizes.push(len);
+      // Enforce real xHCI rule: bulk-IN transfer length must be a multiple of epIn.packetSize to avoid USB babble.
+      assert.ok(len >= packetSizeIn && len % packetSizeIn === 0, `transferIn(${len}) must be multiple of packetSizeIn (${packetSizeIn})`);
+      if (state.stallNextIn) {
+        state.stallNextIn = false;
+        return { status: "stall", data: null };
+      }
+      if (inQueue.length) {
+        const c = inQueue.shift();
+        return { status: "ok", data: new DataView(c.buffer, c.byteOffset, c.byteLength) };
+      }
+      const c = await new Promise((resolve, reject) => {
+        waiters.push((chunk, err) => (err ? reject(err) : resolve(chunk)));
+      });
+      return { status: "ok", data: new DataView(c.buffer, c.byteOffset, c.byteLength) };
+    },
+  };
+  return { device, state, pushIn };
+}
+
+test("adb usb: pickAdbDevice prefers Meta Quest over other ADB devices", () => {
+  const phone = makeFakeUsbDevice({ productName: "Pixel 8", manufacturerName: "Google" }).device;
+  const quest = makeFakeUsbDevice({ productName: "Quest 3", manufacturerName: "Meta" }).device;
+  assert.equal(pickAdbDevice([phone, quest]), quest);
+  assert.equal(pickAdbDevice([phone]), phone);
+  assert.ok(findAdbEndpoint(quest).packetSizeIn === 1024);
+});
+
+test("adb usb: buffered bulk-IN handles coalesced/split packets, ZLPs, stall recovery, handshake resync, and WS keepalive timeout", async () => {
+  const A_CNXN = 0x4e584e43, A_OPEN = 0x4e45504f, A_OKAY = 0x59414b4f, A_CLSE = 0x45534c43, A_WRTE = 0x45545257;
+  const jwk = await loadOrCreateKey(null);
+  let cnxnCount = 0;
+  let wsStreamLocalId = 0;
+  let wsClientClosed = false;
+  let wsClientOpened = false;
+  let hostPingsSeen = 0;
+  let replyToPings = true;
+  const receivedMsgs = [];
+
+  const { device, state, pushIn } = makeFakeUsbDevice({
+    packetSizeIn: 1024,
+    packetSizeOut: 1024,
+    onOut(pkt, send) {
+      if (pkt.cmd === A_CNXN) {
+        cnxnCount++;
+        if (cnxnCount === 1) {
+          // Simulate garbage mid-payload bytes from a previously killed tab → forces handshake resync
+          send(new Uint8Array(30).fill(0x55));
+        } else {
+          // Coalesce ZLP + a stale packet + real A_CNXN split across chunks
+          send(new Uint8Array(0));
+          const stale = adbFrame(A_CLSE, 99, 88, "");
+          const ok = adbFrame(A_CNXN, 0x01000001, 262144, "device::\0");
+          const combined = new Uint8Array(stale.length + ok.length);
+          combined.set(stale, 0);
+          combined.set(ok, stale.length);
+          // Split right in the middle of the header to test cross-transfer reassembly
+          send(combined.subarray(0, 10));
+          send(combined.subarray(10));
+        }
+      } else if (pkt.cmd === A_OPEN) {
+        const svc = new TextDecoder().decode(pkt.data).replace(/\0+$/, "");
+        const rid = 500 + pkt.arg0;
+        const resp = svc.startsWith("reverse:killforward") ? "FAIL0004none" : "OKAY";
+        const f1 = adbFrame(A_OKAY, rid, pkt.arg0, "");
+        const f2 = adbFrame(A_WRTE, rid, pkt.arg0, resp);
+        const f3 = adbFrame(A_CLSE, rid, pkt.arg0, "");
+        // Coalesce all three ADB packets into one USB transfer (previously crashed with babble!)
+        const all = new Uint8Array(f1.length + f2.length + f3.length);
+        all.set(f1, 0); all.set(f2, f1.length); all.set(f3, f1.length + f2.length);
+        send(all);
+      } else if (pkt.cmd === A_OKAY && pkt.arg1 === 77 && !wsStreamLocalId) {
+        wsStreamLocalId = pkt.arg0;
+        // Send HTTP WebSocket upgrade request from Quest once
+        const req = "GET / HTTP/1.1\r\nHost: 127.0.0.1:8765\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+        send(adbFrame(A_WRTE, 77, wsStreamLocalId, req));
+      } else if (pkt.cmd === A_WRTE && pkt.arg1 === 77) {
+        send(adbFrame(A_OKAY, 77, wsStreamLocalId, ""));
+        // Check for Ping opcode 0x89 from host
+        if (pkt.data[0] === 0x89) {
+          hostPingsSeen++;
+          if (replyToPings) {
+            const payload = pkt.data.subarray(2);
+            send(adbFrame(A_WRTE, 77, wsStreamLocalId, maskClientFrame(0xA, payload, true)));
+          }
+        }
+      }
+    },
+  });
+
+  // Trigger both an RX stall and TX stall during session to test clearHalt recovery
+  state.stallNextOut = true;
+  state.stallNextIn = true;
+
+  const usb = {
+    async getDevices() { return [device]; },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  const host = new AdbReverseWsHost({
+    usb,
+    key: jwk,
+    pingIntervalMs: 40,
+    clientTimeoutMs: 110,
+    onClientOpen: () => { wsClientOpened = true; },
+    onClientClose: () => { wsClientClosed = true; },
+    onMessage: (d, bin) => receivedMsgs.push({ d, bin }),
+  });
+
+  const ok = await host.connect(true);
+  assert.equal(ok, true);
+  assert.equal(cnxnCount, 2, "resynced once after garbage FIFO bytes");
+  assert.ok(state.clearHalts.some((c) => c.dir === "out"), "recovered from USB TX stall");
+  assert.ok(state.clearHalts.some((c) => c.dir === "in"), "recovered from USB RX stall");
+
+  // Open a reverse WS stream from Quest
+  pushIn(adbFrame(A_OPEN, 77, 0, "localabstract:labs-xr\0"));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(wsClientOpened, true);
+  assert.equal(host.hasClient, true);
+
+  // Send a binary WS message from Quest
+  pushIn(adbFrame(A_WRTE, 77, wsStreamLocalId, maskClientFrame(0x2, new Uint8Array([1, 2, 3, 4]), true)));
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(receivedMsgs.length, 1);
+  assert.ok(hostPingsSeen >= 1, "host sends periodic WS pings");
+  assert.ok(host.stats.pongs >= 1, "host receives WS pongs");
+  assert.equal(wsClientClosed, false, "client stays open while pongs arrive");
+
+  // Stop answering pings → host detects dead client within clientTimeoutMs while keeping USB tunnel open
+  replyToPings = false;
+  await new Promise((r) => setTimeout(r, 190));
+  assert.equal(wsClientClosed, true, "dead client closed by keepalive timeout");
+  assert.equal(host.connected, true, "USB ADB reverse tunnel stays open waiting for Quest reconnect");
+
+  await host.close("done");
+  assert.equal(state.released, true);
+  assert.equal(state.closed, true);
+});
+
+test("adb usb: failed connect releases interface and closes USB device cleanly", async () => {
+  const A_CNXN = 0x4e584e43, A_OPEN = 0x4e45504f, A_OKAY = 0x59414b4f, A_CLSE = 0x45534c43, A_WRTE = 0x45545257;
+  const jwk = await loadOrCreateKey(null);
+  const { device, state } = makeFakeUsbDevice({
+    onOut(pkt, send) {
+      if (pkt.cmd === A_CNXN) send(adbFrame(A_CNXN, 0x01000001, 262144, "device::\0"));
+      else if (pkt.cmd === A_OPEN) {
+        const rid = 600 + pkt.arg0;
+        send(adbFrame(A_OKAY, rid, pkt.arg0, ""));
+        send(adbFrame(A_WRTE, rid, pkt.arg0, "FAIL0004nope"));
+        send(adbFrame(A_CLSE, rid, pkt.arg0, ""));
+      }
+    },
+  });
+  let disconnectCalled = false;
+  const host = new AdbReverseWsHost({
+    usb: { async getDevices() { return [device]; }, addEventListener() {}, removeEventListener() {} },
+    key: jwk,
+    onDisconnect: () => { disconnectCalled = true; },
+  });
+  await assert.rejects(() => host.connect(true), /ADB reverse failed/);
+  assert.equal(state.released, true, "USB interface released after failed connect");
+  assert.equal(state.closed, true, "USB device closed after failed connect");
+  assert.equal(disconnectCalled, false, "onDisconnect not fired for failed initial connect");
+});
+
+test("sender resilience: connects while presenting even if document.hidden, handles connect/stall timeout and ping", async () => {
+  const xr = makeFakeXR(THREE, { withHands: false });
+  xr.session = {}; // active immersive XR session
+  const prevDoc = globalThis.document;
+  globalThis.document = { hidden: true };
+  try {
+    const sockets = [];
+    const sent = [];
+    class FakeWS {
+      constructor(url) {
+        this.url = url;
+        this.readyState = 0; // CONNECTING
+        this.bufferedAmount = 0;
+        this.closed = false;
+        sockets.push(this);
+      }
+      send(d) { sent.push(d); }
+      close() { this.closed = true; this.readyState = 3; }
+    }
+    const sender = new XRSender(xr, { WebSocket: FakeWS, connectTimeoutMs: 30, stallTimeoutMs: 100 });
+    sender.start();
+    assert.equal(sockets.length, 1, "connects during active XR session even if document.hidden is true");
+
+    // Stuck in CONNECTING past connectTimeoutMs → closed cleanly
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(sockets[0].closed, true, "stalled CONNECTING socket aborted by connectTimeoutMs");
+
+    // Simulate open socket + ping/pong + backpressure stall recovery
+    sender.stop();
+    const sender2 = new XRSender(xr, { WebSocket: FakeWS, connectTimeoutMs: 0, stallTimeoutMs: 100 });
+    sender2.start();
+    const ws = sockets[sockets.length - 1];
+    ws.readyState = 1;
+    ws.onopen();
+    ws.onmessage({ data: JSON.stringify({ t: "ping", n: 7 }) });
+    assert.equal(sent.some((s) => typeof s === "string" && JSON.parse(s).t === "pong" && JSON.parse(s).n === 7), true, "replies pong to ping");
+
+    ws.bufferedAmount = 99999;
+    sender2.tick(1000);
+    assert.equal(ws.closed, false);
+    sender2.tick(1150);
+    assert.equal(ws.closed, true, "wedged bufferedAmount socket dropped by stallTimeoutMs");
+    sender2.stop();
+  } finally {
+    if (prevDoc === undefined) delete globalThis.document;
+    else globalThis.document = prevDoc;
+  }
 });
 
 test("all XR labs and template/xr wire sync and frameSync", () => {

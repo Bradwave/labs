@@ -1,6 +1,7 @@
 // Orbit Lab · render/canvas-view.js
 // Main canvas: camera, planet, tower, predicted orbit, trails, target and ship.
 
+import { t } from "../../../kit/kit.js";
 import { targetAt } from '../chase.js';
 import { H } from '../core/history.js';
 import { CORE } from '../core/index.js';
@@ -16,11 +17,14 @@ export function readColors(){const cs=getComputedStyle(document.documentElement)
   for(const k of['surface','ink','muted','accent','onaccent','gridline','kin','pot','tot','vel','grav','thr','net','planet','planet2','space','ship','bg','tile2',
     'c-circle','c-ellipse','c-parab','c-hyper','c-crash'])C[k]=cs.getPropertyValue('--'+k).trim();}
 export function resize(){
-  dpr=window.devicePixelRatio||1;
-  W=Math.max(60,cv.clientWidth);Hh=Math.max(60,cv.clientHeight);cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);
-  eb.width=Math.round(eb.clientWidth*dpr);eb.height=Math.round(eb.clientHeight*dpr);
-  camcv.width=Math.round(camcv.clientWidth*dpr);camcv.height=Math.round(camcv.clientHeight*dpr);
-  for(const id of['gR','gV','gE','gVeff','pcA','pcT']){const c=$('#'+id);if(c){c.width=Math.round(c.clientWidth*dpr);c.height=Math.round(c.clientHeight*dpr);}}
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  const nw=Math.max(60,cv.clientWidth),nh=Math.max(60,cv.clientHeight);
+  const pw=Math.round(nw*dpr),ph=Math.round(nh*dpr);
+  W=nw;Hh=nh;
+  if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
+  if(eb.clientWidth&&eb.clientHeight){const ew=Math.round(eb.clientWidth*dpr),eh=Math.round(eb.clientHeight*dpr);if(eb.width!==ew||eb.height!==eh){eb.width=ew;eb.height=eh;}}
+  if(camcv.clientWidth&&camcv.clientHeight){const cw=Math.round(camcv.clientWidth*dpr),ch=Math.round(camcv.clientHeight*dpr);if(camcv.width!==cw||camcv.height!==ch){camcv.width=cw;camcv.height=ch;}}
+  for(const id of['gR','gV','gE','gVeff','pcA','pcT']){const c=$('#'+id);if(c&&c.clientWidth&&c.clientHeight){const w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}}}
 }
 export const V=S.view;
 export const w2s=(x,y)=>[W/2+(x-V.cx)*V.s,Hh/2-(y-V.cy)*V.s];
@@ -129,7 +133,7 @@ export function drawTarget(q){
   ctx.fillStyle=C.surface;ctx.strokeStyle=C.ink;ctx.lineWidth=2.5;
   ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-7,-7);ctx.lineTo(-4,0);ctx.lineTo(-7,7);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.rotate(-ang);ctx.beginPath();ctx.arc(0,0,15,0,Math.PI*2);ctx.setLineDash([4,3]);ctx.stroke();ctx.setLineDash([]);
-  ctx.fillStyle=C.ink;ctx.font='700 11px "Space Mono",monospace';ctx.fillText('target',18,-12);
+  ctx.fillStyle=C.ink;ctx.font='700 11px "Space Mono",monospace';ctx.fillText(t('canvas.target'),18,-12);
   ctx.restore();
 }
 export function drawShip(q,I,cmd){

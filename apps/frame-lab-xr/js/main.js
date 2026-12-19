@@ -1,6 +1,7 @@
 // Frame Lab XR · main.js
 // Punto di ingresso: avvia il kit (intestazione, info, impostazioni, lingua, tema, PWA) e la scena XR (app.js).
 import { initKit, initTabs, icon, toast, fmtNum, parseNum, showQR, sound, markDefaults } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
@@ -23,3 +24,4 @@ for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("af
 initTabs();
 Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, parseNum, sound, showQR, version: VERSION }));
 markDefaults();
+initCompositions({ rest: "watch", split: 0.5 });

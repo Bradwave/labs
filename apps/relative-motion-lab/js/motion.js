@@ -1,14 +1,15 @@
-// Relative Motion Lab: Motion models and the change of reference frame (translating and rotating).
+// Relative Motion Lab · motion.js
+// Pure physics module: motion models and Galilean / rotating reference-frame transformations (no DOM).
 import { D2R, add, sub, scl, rot, cr } from "./vec.js";
-import { st } from "./state.js";
 
 export const TYPES = {
-  rest: { name: "At rest", keys: ["x0", "y0"] },
-  uniform: { name: "Constant velocity", keys: ["x0", "y0", "vx", "vy"] },
-  accel: { name: "Constant acceleration", keys: ["x0", "y0", "vx", "vy", "ax", "ay"] },
-  circular: { name: "Uniform circular", keys: ["cx", "cy", "R", "w", "phi"] },
-  harmonic: { name: "Oscillation", keys: ["cx", "cy", "Ax", "Ay", "w", "phi"] },
+  rest: { keys: ["x0", "y0"] },
+  uniform: { keys: ["x0", "y0", "vx", "vy"] },
+  accel: { keys: ["x0", "y0", "vx", "vy", "ax", "ay"] },
+  circular: { keys: ["cx", "cy", "R", "w", "phi"] },
+  harmonic: { keys: ["cx", "cy", "Ax", "Ay", "w", "phi"] },
 };
+
 export const DEF = {
   x0: 0,
   y0: 0,
@@ -24,23 +25,26 @@ export const DEF = {
   Ax: 1,
   Ay: 0,
 };
+
+// [object label or i18n key, frame label or i18n key, unit code, isI18nKey]
 export const LAB = {
-  x0: ["x<sub>0</sub>", "X<sub>0</sub>", "L"],
-  y0: ["y<sub>0</sub>", "Y<sub>0</sub>", "L"],
-  vx: ["v<sub>x</sub>", "V<sub>x</sub>", "V"],
-  vy: ["v<sub>y</sub>", "V<sub>y</sub>", "V"],
-  ax: ["a<sub>x</sub>", "A<sub>x</sub>", "A"],
-  ay: ["a<sub>y</sub>", "A<sub>y</sub>", "A"],
-  cx: ["center x", "center x", "L"],
-  cy: ["center y", "center y", "L"],
-  R: ["radius", "radius", "L"],
-  w: ["ω", "ω", "W"],
-  phi: ["φ<sub>0</sub>", "φ<sub>0</sub>", "D"],
-  Ax: ["amplitude x", "amplitude x", "L"],
-  Ay: ["amplitude y", "amplitude y", "L"],
-  Om: ["Ω", "Ω", "W"],
-  th0: ["θ<sub>0</sub>", "θ<sub>0</sub>", "D"],
+  x0: ["x<sub>0</sub>", "X<sub>0</sub>", "L", false],
+  y0: ["y<sub>0</sub>", "Y<sub>0</sub>", "L", false],
+  vx: ["v<sub>x</sub>", "V<sub>x</sub>", "V", false],
+  vy: ["v<sub>y</sub>", "V<sub>y</sub>", "V", false],
+  ax: ["a<sub>x</sub>", "A<sub>x</sub>", "A", false],
+  ay: ["a<sub>y</sub>", "A<sub>y</sub>", "A", false],
+  cx: ["lab.cx", "lab.cx", "L", true],
+  cy: ["lab.cy", "lab.cy", "L", true],
+  R: ["lab.R", "lab.R", "L", true],
+  w: ["ω", "ω", "W", false],
+  phi: ["φ<sub>0</sub>", "φ<sub>0</sub>", "D", false],
+  Ax: ["lab.Ax", "lab.Ax", "L", true],
+  Ay: ["lab.Ay", "lab.Ay", "L", true],
+  Om: ["Ω", "Ω", "W", false],
+  th0: ["θ<sub>0</sub>", "θ<sub>0</sub>", "D", false],
 };
+
 export function ev(m, t) {
   const p = m.p;
   switch (m.type) {
@@ -79,6 +83,7 @@ export function ev(m, t) {
     }
   }
 }
+
 export function toP(Q, F) {
   const W = F.Om,
     rp = rot(sub(Q.r, F.r), -F.th),
@@ -86,6 +91,7 @@ export function toP(Q, F) {
     ap = add(sub(rot(sub(Q.a, F.a), -F.th), cr(2 * W, vp)), scl(rp, W * W));
   return { r: rp, v: vp, a: ap };
 }
+
 export function fromP(Q, F) {
   const W = F.Om;
   return {
@@ -94,17 +100,20 @@ export function fromP(Q, F) {
     a: add(F.a, rot(add(add(Q.a, cr(2 * W, Q.v)), scl(Q.r, -W * W)), F.th)),
   };
 }
-export function frameAt(t) {
-  const F = ev(st.frame, t);
-  F.Om = st.rot.Om;
-  F.th = st.rot.th0 * D2R + st.rot.Om * t;
+
+export function frameState(frame, rotCfg, t) {
+  const F = ev(frame, t);
+  const rc = rotCfg || { Om: 0, th0: 0 };
+  F.Om = rc.Om;
+  F.th = rc.th0 * D2R + rc.Om * t;
   return F;
 }
-export function kin(t) {
-  const F = frameAt(t),
-    O = ev(st.obj, t);
+
+export function kinematics(cfg, t) {
+  const F = frameState(cfg.frame, cfg.rot, t),
+    O = ev(cfg.obj, t);
   let S, P;
-  if (st.obj.in === "S") {
+  if (cfg.obj.in === "S") {
     S = O;
     P = toP(O, F);
   } else {
@@ -123,12 +132,13 @@ export function kin(t) {
   };
   return { F, S, P, T };
 }
-export const rotating = () => Math.abs(st.rot.Om) > 1e-12;
-export function frameInertial() {
-  if (rotating()) return false;
-  const m = st.frame,
-    p = m.p;
-  switch (m.type) {
+
+export const isRotating = (rotCfg) => Math.abs((rotCfg && rotCfg.Om) || 0) > 1e-12;
+
+export function isFrameInertial(frame, rotCfg) {
+  if (isRotating(rotCfg)) return false;
+  const p = frame.p;
+  switch (frame.type) {
     case "rest":
     case "uniform":
       return true;

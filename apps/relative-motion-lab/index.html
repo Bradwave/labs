@@ -1,320 +1,180 @@
 <!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Relative Motion Lab: one motion, two frames</title>
-<link rel="stylesheet" href="../kit/legacy-fonts.css">
-<script type="module" src="../kit/legacy-icons.js"></script>
-<link rel="stylesheet" href="css/style.css" />
-  <meta name="theme-color" content="#3C9A5F">
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Relative Motion Lab</title>
+<meta name="description" content="Watch one motion from two reference frames side by side and see how displacement, velocity and acceleration combine. In Italian and English.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#3C9A5F">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#185A40">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+<script type="module" src="js/main.js"></script>
 </head>
-  <body>
-    <header class="top">
-      <div>
-        <h1 class="word" aria-label="Relative Motion Lab">
-          <div class="row" aria-hidden="true">
-            <span class="g">r</span><span>e</span><span class="k">l</span><span>a</span
-            ><span class="g">t</span><span>i</span><span class="k">v</span><span>e</span>
-          </div>
-          <div class="row mv" aria-hidden="true">
-            <span>m</span><span>o</span><span class="o">t</span><span>i</span><span>o</span><span>n</span
-            ><span class="gap"></span><span class="l">l</span><span class="l">a</span><span class="l">b</span>
-          </div>
-        </h1>
-        <p class="tag-line">
-          Watch one motion from two reference frames and see how displacement, velocity and acceleration
-          combine.
-        </p>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Relative Motion Lab"><span class="a">r</span><span>e</span><span class="k">l</span><span>a</span><span class="a">t</span><span>i</span><span>v</span><span>e</span><span class="sp"></span><span class="mv">m</span><span class="mv">o</span><span class="b mv">t</span><span class="mv">i</span><span class="mv">o</span><span class="mv">n</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" id="playBtn" type="button" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
+      <button class="btn ic" id="backBtn" type="button" data-i18n-title="stepBack" data-i18n-aria="stepBack"></button>
+      <button class="btn ic" id="fwdBtn" type="button" data-ic="step" data-i18n-title="stepFwd" data-i18n-aria="stepFwd"></button>
+      <button class="btn ic" id="resetBtn" type="button" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"></button>
+      <input type="range" class="scrub" id="scrub" min="0" max="1000" value="0" data-i18n-aria="scrub.aria">
+      <span class="tread num-t" id="tRead">t = 0,00 s</span>
+      <label class="sel speed-sel"><select id="speedSel" data-i18n-aria="speed.aria">
+        <option value="0.1">0.1×</option>
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="2">2×</option>
+      </select></label>
+      <button class="btn" id="speedBtn" type="button" data-i18n-aria="speed.aria">1×</button>
+      <div class="seg small" id="viewSeg" role="group" data-i18n-aria="view.aria">
+        <button type="button" data-v="S" aria-pressed="false" data-i18n="view.S">S</button><button type="button" data-v="both" class="on" aria-pressed="true" data-i18n="view.both">Entrambi</button><button type="button" data-v="P" aria-pressed="false" data-i18n="view.P">S′</button>
       </div>
-      <button class="icon-btn" data-help aria-label="How it works"><span class="ms">help</span></button>
-    </header>
+      <button class="btn" id="predBtn" type="button" data-ic="pencil" aria-pressed="false" data-i18n-title="pred.tip"><span class="lbl" data-i18n="pred.btn">Prevedi</span></button>
+    </div>
 
-    <main class="layout">
-      <section class="stage">
-        <div class="toolbar card">
-          <div class="tgroup tg-main">
-            <label class="sel"><select id="presetSel" aria-label="Scenario"></select></label>
-            <div class="seg" id="viewSeg" role="group" aria-label="Frames to show">
-              <button data-v="S" aria-pressed="false">S</button
-              ><button data-v="both" aria-pressed="true">Both</button
-              ><button data-v="P" aria-pressed="false">S′</button>
-            </div>
-            <button class="btn" id="predBtn" aria-pressed="false" title="Predict the path, then reveal it">
-              <span class="ms">draw</span><span class="lbl">Predict</span>
-            </button>
-            <button class="btn sq mob-only" data-help aria-label="How it works">
-              <span class="ms">help</span>
-            </button>
-          </div>
-          <div class="tgroup chips" id="chips">
-            <button class="chip" data-k="dr" aria-pressed="true">Δr</button>
-            <button class="chip" data-k="v" aria-pressed="true">v</button>
-            <button class="chip" data-k="a" aria-pressed="false">a</button>
-            <button class="chip" data-k="frame" aria-pressed="true">frame motion</button>
-            <button class="chip" data-k="grid" aria-pressed="true">grids</button>
-            <button class="chip" data-k="same" aria-pressed="false">same scale</button>
-            <label class="sel flat"
-              ><select id="trailSel" aria-label="Path">
-                <option value="line">path: line</option>
-                <option value="strobe">path: strobe</option>
-                <option value="off">path: off</option>
-              </select></label
-            >
-            <button class="chip" id="clrPred" hidden style="opacity: 1; text-decoration: none">
-              <span class="ms" style="font-size: 16px; width: 16px">close</span>prediction
-            </button>
-          </div>
-          <p class="note" id="note" title="Tap to expand"></p>
+    <div class="canvas-wrap card" id="wrap">
+      <div class="panels" id="panels" data-view="both">
+        <div class="pnl" data-f="S">
+          <div class="ph"><span id="tS">Visto dalla banchina</span><span class="tag">S</span></div>
+          <div class="cv"><canvas id="cvS" data-i18n-aria="panel.cvS"></canvas></div>
         </div>
+        <div class="pnl" data-f="P">
+          <div class="ph"><span id="tP">Visto dal treno</span><span class="tag">S′</span></div>
+          <div class="cv"><canvas id="cvP" data-i18n-aria="panel.cvP"></canvas></div>
+        </div>
+      </div>
+      <div id="pov" hidden>
+        <div class="pmsg" id="pmsg"></div>
+        <div class="pbtns">
+          <button class="btn" id="pClear" type="button" data-i18n="pred.clear">Cancella</button>
+          <button class="btn primary" id="pReveal" type="button" data-ic="play"><span data-i18n="pred.reveal">Rivela</span></button>
+        </div>
+      </div>
+    </div>
 
-        <div class="panels" id="panels" data-view="both">
-          <div class="pnl card" data-f="S">
-            <div class="ph"><span id="tS">Seen from the ground</span><span class="tag">S</span></div>
-            <div class="cv"><canvas id="cvS" aria-label="Motion seen from frame S"></canvas></div>
-          </div>
-          <div class="pnl card" data-f="P">
-            <div class="ph"><span id="tP">Seen from the train</span><span class="tag">S′</span></div>
-            <div class="cv"><canvas id="cvP" aria-label="Motion seen from frame S′"></canvas></div>
-          </div>
-        </div>
-        <div id="pov" hidden>
-          <div class="pmsg" id="pmsg"></div>
-          <div class="pbtns">
-            <button class="btn" id="pClear">Clear</button
-            ><button class="btn primary" id="pReveal"><span class="ms">visibility</span>Reveal</button>
-          </div>
-        </div>
+    <div class="quick card slide" id="quick" role="group" data-i18n-aria="quick.aria">
+      <label class="sel preset-sel"><select id="presetSel" data-i18n-aria="preset.aria"></select></label>
+      <button class="lg on" type="button" data-k="dr" aria-pressed="true" data-i18n="chip.dr">Δr</button>
+      <button class="lg on" type="button" data-k="v" aria-pressed="true" data-i18n="chip.v">v</button>
+      <button class="lg" type="button" data-k="a" aria-pressed="false" data-i18n="chip.a">a</button>
+      <button class="lg on" type="button" data-k="frame" aria-pressed="true" data-i18n="chip.frame">moto sist.</button>
+      <button class="lg on" type="button" data-k="grid" aria-pressed="true" data-i18n="chip.grid">griglie</button>
+      <button class="lg" type="button" data-k="same" aria-pressed="false" data-i18n="chip.same">stessa scala</button>
+      <label class="sel trail-sel"><select id="trailSel" data-i18n-aria="trail.aria">
+        <option value="line" data-i18n="trail.line">scia: linea</option>
+        <option value="strobe" data-i18n="trail.strobe">scia: strobo</option>
+        <option value="off" data-i18n="trail.off">scia: nessuna</option>
+      </select></label>
+      <button class="lg on" id="clrPred" type="button" data-ic="close" hidden><span data-i18n="pred.remove">previsione</span></button>
+    </div>
 
-        <div class="card">
-          <div class="transport">
-            <button class="btn primary sq" id="playBtn" aria-label="Play">
-              <span class="ms" id="playIcon">play_arrow</span>
-            </button>
-            <button class="btn sq" id="backBtn" aria-label="Step back">
-              <span class="ms">chevron_left</span>
-            </button>
-            <button class="btn sq" id="fwdBtn" aria-label="Step forward">
-              <span class="ms">chevron_right</span>
-            </button>
-            <button class="btn sq reset" id="resetBtn" aria-label="Back to the start">
-              <span class="ms">replay</span>
-            </button>
-            <input type="range" class="scrub" id="scrub" min="0" max="1000" value="0" aria-label="Time" />
-            <span class="tread" id="tRead">t = 0.00 s</span>
-            <label class="sel flat"
-              ><select id="speedSel" aria-label="Playback speed">
-                <option value=".1">0.1×</option>
-                <option value=".25">0.25×</option>
-                <option value=".5">0.5×</option>
-                <option value="1" selected>1×</option>
-                <option value="2">2×</option>
-              </select></label
-            >
-          </div>
-          <div class="legend" id="legend">
-            <span
-              ><svg viewBox="0 0 30 12">
-                <line x1="2" y1="6" x2="28" y2="6" stroke="var(--sC)" stroke-width="5" /></svg
-              >measured in S</span
-            >
-            <span
-              ><svg viewBox="0 0 30 12">
-                <line x1="2" y1="6" x2="28" y2="6" stroke="var(--pC)" stroke-width="5" /></svg
-              >measured in S′</span
-            >
-            <span
-              ><svg viewBox="0 0 30 12">
-                <line x1="2" y1="6" x2="28" y2="6" stroke="var(--fC)" stroke-width="5" /></svg
-              >one frame relative to the other</span
-            >
-            <span
-              ><svg viewBox="0 0 30 12">
-                <path d="M2 6H22" stroke="var(--ink)" stroke-width="3" />
-                <path d="M20 1L28 6L20 11Z" fill="var(--ink)" /></svg
-              >velocity</span
-            >
-            <span
-              ><svg viewBox="0 0 30 12">
-                <path d="M2 6H26M20 1L27 6L20 11" stroke="var(--ink)" stroke-width="2" fill="none" /></svg
-              >acceleration</span
-            >
-            <span
-              ><svg viewBox="0 0 30 12">
-                <path d="M2 6H22" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 3" />
-                <path d="M20 1L28 6L20 11Z" fill="var(--ink)" /></svg
-              >displacement</span
-            >
-          </div>
-        </div>
-      </section>
+    <div class="stage-foot">
+      <p class="scene-note" id="note" data-i18n-title="note.tip"></p>
+      <div class="legend" id="legend">
+        <span><svg viewBox="0 0 30 12" aria-hidden="true"><line x1="2" y1="6" x2="28" y2="6" stroke="var(--sC)" stroke-width="5"/></svg><span data-i18n="legend.inS">misurato in S</span></span>
+        <span><svg viewBox="0 0 30 12" aria-hidden="true"><line x1="2" y1="6" x2="28" y2="6" stroke="var(--pC)" stroke-width="5"/></svg><span data-i18n="legend.inP">misurato in S′</span></span>
+        <span><svg viewBox="0 0 30 12" aria-hidden="true"><line x1="2" y1="6" x2="28" y2="6" stroke="var(--fC)" stroke-width="5"/></svg><span data-i18n="legend.frame">un sistema rispetto all'altro</span></span>
+        <span><svg viewBox="0 0 30 12" aria-hidden="true"><path d="M2 6H22" stroke="var(--ink)" stroke-width="3"/><path d="M20 1L28 6L20 11Z" fill="var(--ink)"/></svg><span data-i18n="legend.vel">velocità</span></span>
+        <span><svg viewBox="0 0 30 12" aria-hidden="true"><path d="M2 6H26M20 1L27 6L20 11" stroke="var(--ink)" stroke-width="2" fill="none"/></svg><span data-i18n="legend.acc">accelerazione</span></span>
+        <span><svg viewBox="0 0 30 12" aria-hidden="true"><path d="M2 6H22" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 3"/><path d="M20 1L28 6L20 11Z" fill="var(--ink)"/></svg><span data-i18n="legend.disp">spostamento</span></span>
+      </div>
+    </div>
+  </section>
 
-      <aside class="side">
-        <div class="tabs" role="tablist">
-          <button class="tab" role="tab" data-tab="vec" aria-selected="true">
-            <span class="ms">add</span><span class="t">Vectors</span>
-          </button>
-          <button class="tab" role="tab" data-tab="gr" aria-selected="false">
-            <span class="ms">show_chart</span><span class="t">Graphs</span>
-          </button>
-          <button class="tab" role="tab" data-tab="cmp" aria-selected="false">
-            <span class="ms">compare_arrows</span><span class="t">Compare</span>
-          </button>
-          <button class="tab" role="tab" data-tab="set" aria-selected="false">
-            <span class="ms">tune</span><span class="t">Set up</span>
-          </button>
-        </div>
-        <div class="card panewrap">
-          <div class="pane sc" data-pane="vec">
-            <div class="seg" id="vecSeg" role="group" aria-label="Quantity">
-              <button data-q="dr" aria-pressed="false">Δr</button
-              ><button data-q="v" aria-pressed="true">v</button
-              ><button data-q="a" aria-pressed="false">a</button>
-            </div>
-            <div class="vcv"><canvas id="cvV" aria-label="Vector addition"></canvas></div>
-            <div class="vals" id="vals"></div>
-            <p class="small" id="vnote"></p>
-          </div>
-          <div class="pane sc" data-pane="gr" hidden>
-            <div class="seg" id="grSeg" role="group" aria-label="Graph">
-              <button data-g="x" aria-pressed="true">x(t)</button
-              ><button data-g="y" aria-pressed="false">y(t)</button
-              ><button data-g="vx" aria-pressed="false">v<sub>x</sub>(t)</button
-              ><button data-g="vy" aria-pressed="false">v<sub>y</sub>(t)</button>
-            </div>
-            <div class="gcv"><canvas id="cvG" aria-label="Graph against time"></canvas></div>
-            <div class="glegend" id="glegend"></div>
-            <p class="small">
-              The faint part of each curve is still to come; the cursor is the current instant.
-            </p>
-          </div>
-          <div class="pane sc" data-pane="cmp" hidden>
-            <table class="tbl">
-              <thead>
-                <tr>
-                  <th></th>
-                  <th class="s">in S</th>
-                  <th class="p">in S′</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody id="tbody"></tbody>
-            </table>
-            <p class="msg" id="frameMsg"></p>
-          </div>
-          <div class="pane sc" data-pane="set" hidden>
-            <p class="edited" id="edited" hidden>
-              Changed from the scenario. <button class="linkbtn" id="restoreBtn">Restore it</button>
-            </p>
-            <h3>How S′ moves, seen from S</h3>
-            <label class="sel flat"><select id="fType" aria-label="Motion of S′"></select></label>
-            <div class="fields" id="fFields"></div>
-            <details class="adv" id="rotBox">
-              <summary>Rotation of S′ (advanced)</summary>
-              <p>
-                S′ turns about its own origin at constant angular velocity Ω. Positive Ω is anticlockwise.
-              </p>
-              <div class="fields" id="rFields"></div>
-            </details>
-            <h3>How the object moves</h3>
-            <div class="hrow">
-              <span style="font-size: 12px">given in</span>
-              <div
-                class="seg"
-                id="inSeg"
-                role="group"
-                aria-label="Frame in which the object's motion is given"
-              >
-                <button data-in="S" aria-pressed="false">S</button
-                ><button data-in="P" aria-pressed="true">S′</button>
-              </div>
-              <label class="sel flat"><select id="oType" aria-label="Motion of the object"></select></label>
-            </div>
-            <div class="fields" id="oFields"></div>
-            <h3>Duration</h3>
-            <div class="fields">
-              <label class="fld"
-                ><span><span>T</span> <em id="tUnit">s</em></span
-                ><input id="durIn" type="number" step="any" min="0.1" inputmode="decimal"
-              /></label>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </main>
+  <aside class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" role="tab" data-tab="vec" aria-selected="true" data-ic="launch"><span class="t" data-i18n="tab.vec">Vettori</span></button>
+      <button class="tab" type="button" role="tab" data-tab="gr" aria-selected="false" data-ic="chart"><span class="t" data-i18n="tab.gr">Grafici</span></button>
+      <button class="tab" type="button" role="tab" data-tab="cmp" aria-selected="false" data-ic="table"><span class="t" data-i18n="tab.cmp">Confronta</span></button>
+      <button class="tab" type="button" role="tab" data-tab="set" aria-selected="false" data-ic="sliders"><span class="t" data-i18n="tab.set">Imposta</span></button>
+    </div>
 
-    <dialog id="help">
-      <h1 class="word" aria-hidden="true">
-        <div class="row">
-          <span class="g">r</span><span>e</span><span class="k">l</span><span>a</span><span class="g">t</span
-          ><span>i</span><span class="k">v</span><span>e</span>
-        </div>
-        <div class="row mv" style="animation: none">
-          <span>m</span><span>o</span><span class="o">t</span><span>i</span><span>o</span><span>n</span
-          ><span class="gap"></span><span class="l">l</span><span class="l">a</span><span class="l">b</span>
-        </div>
-      </h1>
-      <h2>How it works</h2>
-      <p>
-        One object moves. Two observers describe it: <b class="s">S</b> is the fixed frame,
-        <b class="p">S′</b> moves relative to S. If S′ only translates (its axes stay parallel to those of S),
-        the classical rules hold:
-      </p>
-      <ul>
-        <li><i class="q">Δr</i> = <i class="q">Δr</i>′ + <i class="q">ΔR</i></li>
-        <li><i class="q">v</i> = <i class="q">v</i>′ + <i class="q">V</i></li>
-        <li><i class="q">a</i> = <i class="q">a</i>′ + <i class="q">A</i></li>
-      </ul>
-      <p>
-        <i class="q">R</i>, <i class="q">V</i>, <i class="q">A</i> are the position, velocity and acceleration
-        of the origin O′ measured in S.
-      </p>
-      <h3>Colours and arrows</h3>
-      <div class="legend" id="legend2"></div>
-      <p>
-        Each panel’s own grid is solid; the other frame’s grid is dashed orange and slides past. Velocity
-        arrows use the same scale in both panels, and so do accelerations. Positions use each panel’s zoom
-        unless you turn on <b>same scale</b>.
-      </p>
-      <h3>Predict, then reveal</h3>
-      <p>
-        Press <b>Predict</b>. The panel of the frame you have to work out hides the object. Draw the path you
-        expect with your finger or mouse, then press <b>Reveal</b>: the motion replays and your sketch stays
-        on top for comparison.
-      </p>
-      <h3>Rotating frames</h3>
-      <p>
-        In Set up, “Rotation of S′” makes S′ turn with angular velocity Ω. Then extra terms appear:
-        <i class="q">v</i> = <i class="q">V</i> + <i class="q">v</i>′ + Ω×<i class="q">r</i>′ and
-        <i class="q">a</i> = <i class="q">A</i> + <i class="q">a</i>′ + 2Ω×<i class="q">v</i>′ − Ω²<i
-          class="q"
-          >r</i
-        >′ (Coriolis and centripetal terms). In the Vectors tab, <i class="q">v</i>′ and <i class="q">a</i>′
-        are drawn in the axes of S so the arrows can be added. The merry-go-round and turntable scenarios use
-        this.
-      </p>
-      <h3>Setting up your own</h3>
-      <p>
-        Choose how S′ moves, then how the object moves and in which frame you describe it. Switching “given
-        in” keeps the numbers but changes their meaning, so the motion changes.
-      </p>
-      <h3>Keys</h3>
-      <p>
-        <kbd>Space</kbd> play or pause, <kbd>←</kbd> <kbd>→</kbd> step, <kbd>Home</kbd> back to the start.
-      </p>
-      <h3>Links to a scenario</h3>
-      <p>
-        Add the scenario’s name after <code>#</code> at the end of this page’s link to open it directly:
-        <span id="tokens"></span>.
-      </p>
-      <div style="margin-top: 14px"><button class="btn primary" id="helpClose">Close</button></div>
-    </dialog>
+    <div class="tabpane card" id="pane-vec" role="tabpanel">
+      <div class="seg small" id="vecSeg" role="group" data-i18n-aria="vec.aria">
+        <button type="button" data-q="dr" aria-pressed="false">Δr</button><button type="button" data-q="v" class="on" aria-pressed="true">v</button><button type="button" data-q="a" aria-pressed="false">a</button>
+      </div>
+      <div class="vcv"><canvas id="cvV" data-i18n-aria="vec.cv"></canvas></div>
+      <div class="vals" id="vals"></div>
+      <p class="note" id="vnote"></p>
+    </div>
 
-    <script type="module" src="js/main.js"></script>
-  <script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{});</script>
+    <div class="tabpane card" id="pane-gr" role="tabpanel" hidden>
+      <div class="seg small" id="grSeg" role="group" data-i18n-aria="gr.aria">
+        <button type="button" data-g="x" class="on" aria-pressed="true">x(t)</button><button type="button" data-g="y" aria-pressed="false">y(t)</button><button type="button" data-g="vx" aria-pressed="false">v<sub>x</sub>(t)</button><button type="button" data-g="vy" aria-pressed="false">v<sub>y</sub>(t)</button>
+      </div>
+      <div class="gcv"><canvas id="cvG" data-i18n-aria="gr.cv"></canvas></div>
+      <div class="glegend" id="glegend"></div>
+      <p class="note" data-i18n="gr.note">La parte tenue di ogni curva deve ancora avvenire; il cursore segna l'istante attuale.</p>
+    </div>
+
+    <div class="tabpane card" id="pane-cmp" role="tabpanel" hidden>
+      <table class="ptable cmp-tbl">
+        <thead>
+          <tr>
+            <th></th>
+            <th class="s" data-i18n="cmp.inS">in S</th>
+            <th class="p" data-i18n="cmp.inP">in S′</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+      <p class="msg" id="frameMsg"></p>
+    </div>
+
+    <div class="tabpane card" id="pane-set" role="tabpanel" hidden>
+      <p class="edited" id="edited" hidden>
+        <span data-i18n="set.edited">Modificato rispetto allo scenario.</span>
+        <button class="linkbtn" id="restoreBtn" type="button" data-i18n="set.restore">Ripristina</button>
+      </p>
+      <h3 class="grp" data-i18n="set.frameHeading">Moto di S′, visto da S</h3>
+      <label class="sel full-sel"><select id="fType" data-i18n-aria="set.fTypeAria"></select></label>
+      <div class="fields" id="fFields"></div>
+      <details class="adv" id="rotBox">
+        <summary data-i18n="set.rotSummary">Rotazione di S′ (avanzate)</summary>
+        <p class="note" data-i18n="set.rotNote">S′ ruota attorno alla propria origine con velocità angolare costante Ω. Un valore positivo indica rotazione antioraria.</p>
+        <div class="fields" id="rFields"></div>
+      </details>
+
+      <h3 class="grp" data-i18n="set.objHeading">Moto dell'oggetto</h3>
+      <div class="hrow">
+        <span class="note" data-i18n="set.givenIn">dato in</span>
+        <div class="seg small" id="inSeg" role="group" data-i18n-aria="set.inAria">
+          <button type="button" data-in="S" aria-pressed="false">S</button><button type="button" data-in="P" class="on" aria-pressed="true">S′</button>
+        </div>
+        <label class="sel"><select id="oType" data-i18n-aria="set.oTypeAria"></select></label>
+      </div>
+      <div class="fields" id="oFields"></div>
+
+      <h3 class="grp" data-i18n="set.duration">Durata</h3>
+      <div class="row">
+        <label class="num"><span>T</span><input id="durIn" type="text" inputmode="decimal" data-step="0.5" data-min="0.1"><span class="unit" id="tUnit">s</span></label>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">r</span><span>e</span><span class="k">l</span><span>a</span><span class="a">t</span><span>i</span><span>v</span><span>e</span><span class="sp"></span><span>m</span><span>o</span><span class="b">t</span><span>i</span><span>o</span><span>n</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Osserva un solo moto da due sistemi di riferimento affiancati e scopri come si compongono spostamento, velocità e accelerazione.</p>
+  <div data-i18n-html="help.body"></div>
+  <p class="meta kit-meta"></p>
+</dialog>
 </body>
 </html>

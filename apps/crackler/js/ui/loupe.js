@@ -14,7 +14,7 @@ function ensure() {
   cv.className = "loupe";
   cv.hidden = true;
   cv.setAttribute("aria-hidden", "true");
-  dpr = window.devicePixelRatio || 1;
+  dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = cv.height = Math.round(SIZE * dpr);
   $("#wrap").appendChild(cv);
   ctx = cv.getContext("2d");

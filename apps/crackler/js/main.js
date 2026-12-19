@@ -1,6 +1,12 @@
-// Crackler: Entry point: wires the language, theme, tabs, toolbar and the UI modules together.
+// Crackler: Entry point: wires the shared kit, language, theme, tabs, toolbar and UI modules together.
+import { initKit, initTabs as kitInitTabs, onLang, onTheme, markDefaults, showQR, store as kitStore } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
+import "./ui/icons.js";
+import STRINGS from "./strings.js";
+import { setStorage } from "./util.js";
+setStorage(kitStore);
 import { $, $$ } from "./dom.js";
-import { applyI18n, getLang, onLangChange, setLang, t } from "./i18n.js";
+import { applyI18n, onLangChange, setLang, t } from "./i18n.js";
 import { canRedo, canUndo, emit, finishCollect, on, redo, setTool, st, undo } from "./state.js";
 import { segBind, segSet } from "./ui/controls.js";
 import * as autosave from "./ui/autosave.js";
@@ -18,52 +24,39 @@ import * as sessions from "./ui/sessions.js";
 import * as shortcuts from "./ui/shortcuts.js";
 import * as stage from "./ui/stage.js";
 import * as transport from "./ui/transport.js";
-import { store } from "./util.js";
 
-// ---------- language ----------
-function syncLang() {
-  for (const seg of $$("[data-lang-seg]")) segSet(seg, getLang());
+// ---------- kit ----------
+const kit = initKit({
+  slug: "crackler",
+  name: "Crackler",
+  version: "2.0.0",
+  strings: STRINGS,
+  menu: [
+    { icon: "upload", label: "openVideo", onClick: () => $("#openBtn")?.click() },
+    { icon: "play", label: "demo", onClick: () => $("[data-demo]")?.click() },
+    { icon: "layers", label: "sessions", onClick: () => $("#sessBtn")?.click() },
+    { icon: "download", label: "saveProject", onClick: () => $("#saveProjBtn")?.click() },
+    { icon: "upload", label: "loadProject", onClick: () => $("#loadProjBtn")?.click() },
+    { icon: "qr", label: "kit.qr", onClick: () => showQR() },
+  ],
+});
+
+// ---------- language & theme ----------
+setLang(kit.lang());
+onLang((l) => setLang(l));
+onLangChange(() => {
   updateHint();
-}
-function initLang() {
-  for (const seg of $$("[data-lang-seg]")) segBind(seg, (v) => setLang(v));
-  onLangChange(() => {
-    syncLang();
-    emit("lang");
-  });
-  applyI18n();
-  syncLang();
-}
-
-// ---------- theme: auto, light, dark ----------
-const THEMES = ["auto", "light", "dark"];
-function setTheme(v) {
-  if (v === "auto") document.documentElement.removeAttribute("data-theme");
-  else document.documentElement.setAttribute("data-theme", v);
-  store("crackler.theme", v);
-  segSet($("#themeSeg"), v);
-}
-function initTheme() {
-  const saved = store("crackler.theme");
-  setTheme(THEMES.includes(saved) ? saved : "auto");
-  segBind($("#themeSeg"), setTheme);
-  $("[data-theme-btn]").onclick = () => {
-    const cur = store("crackler.theme") || "auto";
-    setTheme(THEMES[(THEMES.indexOf(cur) + 1) % 3]);
-  };
-}
+  emit("lang");
+});
+onTheme(() => emit("tab"));
+applyI18n();
 
 // ---------- tabs and tools ----------
-function initTabs() {
-  $$(".tab").forEach(
-    (tab) =>
-      (tab.onclick = () => showTab(tab.dataset.tab)),
-  );
-}
 function showTab(name) {
   $$(".tab").forEach((x) => {
-    x.classList.toggle("on", x.dataset.tab === name);
-    x.setAttribute("aria-selected", x.dataset.tab === name);
+    const on = x.dataset.tab === name;
+    x.classList.toggle("on", on);
+    x.setAttribute("aria-selected", String(on));
   });
   $$(".tabpane").forEach((p) => (p.hidden = p.id !== "pane-" + name));
   emit("tab");
@@ -89,7 +82,6 @@ function initTools() {
   $("#zoomOutBtn").onclick = () => stage.zoomAt(stage.viewSize()[0] / 2, stage.viewSize()[1] / 2, 1 / 1.4);
   $("#zoomFitBtn").onclick = stage.fitCam;
 }
-// The bar that says what to click while points are being collected (rectangle corners, tape ends ...).
 function renderCollect() {
   const c = st.collect;
   $("#collectBar").hidden = !c;
@@ -108,19 +100,6 @@ function updateHint() {
     else key = st.calibStep ? { stickA: "hintStickA", stickB: "hintStickB", origin: "hintOrigin" }[st.calibStep] : "hintCalib";
   }
   $("#hint").textContent = t(key);
-}
-
-// ---------- bigger panel on phones ----------
-function initPanelGrow() {
-  const btn = $("#panelGrow"),
-    layout = $(".layout");
-  btn.onclick = () => {
-    const on = !layout.classList.contains("panel-big");
-    layout.classList.toggle("panel-big", on);
-    btn.setAttribute("aria-pressed", on);
-    $("#panelGrowIcon").textContent = on ? "unfold_less" : "unfold_more";
-    window.dispatchEvent(new Event("resize"));
-  };
 }
 
 // ---------- undo and redo ----------
@@ -144,21 +123,9 @@ function initUndo() {
   });
 }
 
-// ---------- help ----------
-function initHelp() {
-  const dlg = $("#help");
-  $$("[data-help-btn]").forEach((b) => (b.onclick = () => dlg.showModal()));
-  $("#helpClose").onclick = () => dlg.close();
-  dlg.addEventListener("click", (e) => e.target === dlg && dlg.close());
-}
-
 // ---------- start ----------
-initLang();
-initTheme();
-initTabs();
-initHelp();
+kitInitTabs(document, showTab);
 initUndo();
-initPanelGrow();
 stage.init();
 pointer.init();
 transport.init();
@@ -176,3 +143,5 @@ autosave.init();
 autotrack.init();
 initTools();
 updateHint();
+markDefaults();
+initCompositions({ rest: "watch", split: 0.5 });

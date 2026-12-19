@@ -60,8 +60,8 @@ export const ROOMS = [
       {
         id: "measure-space",
         code: "01",
-        title: { it: "Aree e distanze", en: "Areas & metrics" },
-        slugs: ["quadrature", "metric-lab"],
+        title: { it: "Aree, distanze e analisi", en: "Areas, metrics & calculus" },
+        slugs: ["quadrature", "metric-lab", "derivative-lab", "debt-lab"],
       },
       {
         id: "fractals-series",
@@ -88,6 +88,26 @@ export const ROOMS = [
         code: "02",
         title: { it: "Funzioni e frattali", en: "Functions & fractals" },
         slugs: ["parameter-lab-xr", "composition-lab-xr", "dynagraph-xr", "attractor-lab-xr"],
+      },
+    ],
+  },
+  {
+    id: "xr-analysis",
+    theme: "xr",
+    decor: { portrait: "noether" },
+    title: { it: "XR · Analisi e spazio", en: "XR · Analysis & space" },
+    benches: [
+      {
+        id: "xr-limits-prob",
+        code: "01",
+        title: { it: "Limiti e probabilità", en: "Limits & probability" },
+        slugs: ["corridor-lab-xr", "condition-lab-xr"],
+      },
+      {
+        id: "xr-frames-transforms",
+        code: "02",
+        title: { it: "Riferimenti e trasformazioni", en: "Frames & transforms" },
+        slugs: ["frame-lab-xr", "transform-lab-xr"],
       },
     ],
   },

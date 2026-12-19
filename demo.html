@@ -15,11 +15,20 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0C3483;--bgline:rgba(140,203,235,.07);--surface:#12213F;--ink:#E8F1FF;--muted:#9BB0CF;--accent:#FF7A50;--onaccent:#0A1630;--tile2:#E9A92A;--gridline:rgba(232,241,255,.14)}}
 :root[data-theme="dark"]{--bg:#0C3483;--bgline:rgba(140,203,235,.07);--surface:#12213F;--ink:#E8F1FF;--muted:#9BB0CF;--accent:#FF7A50;--onaccent:#0A1630;--tile2:#E9A92A;--gridline:rgba(232,241,255,.14)}
 .board{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
-.sw-card{border:2px solid var(--ink);background:var(--surface);font-size:11px}
+.sw-card{border:2px solid var(--ink);background:var(--surface);font-size:11px;cursor:pointer;transition:transform .12s}
+.sw-card:hover,.sw-card.editing{outline:2.5px solid var(--accent);outline-offset:2px}
 .sw-card .bgc{height:54px;border-bottom:2px solid var(--ink);display:flex;align-items:flex-end;gap:4px;padding:5px}
 .sw-card .bgc i{width:16px;height:16px;border:2px solid var(--ink)}
 .sw-card .lbl2{padding:5px 7px}
 .sw-card small{display:block;color:var(--muted)}
+.pal-ed{margin-bottom:12px;padding:10px;border:2px solid var(--ink);background:var(--surface);display:grid;gap:8px}
+.pal-ed[hidden]{display:none}
+.pal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
+.pal-ed label.tok{display:flex;align-items:center;gap:6px;font-size:11px;border:1.5px solid var(--ink);padding:4px 6px;background:var(--surface)}
+.pal-ed label.tok input[type="color"]{width:22px;height:22px;padding:0;border:1.5px solid var(--ink);background:none;cursor:pointer;flex:none}
+.pal-checks{font-size:11px;line-height:1.45}
+.pal-checks .bad{color:var(--force);font-weight:700}
+.pal-checks .good{color:var(--vel);font-weight:700}
 .phys{display:flex;flex-wrap:wrap;gap:12px;font-size:12px}
 .phys span{display:inline-flex;align-items:center;gap:6px}
 .phys i{width:28px;height:4px;display:inline-block}
@@ -116,6 +125,18 @@
       </div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-palettes" hidden>
+      <p class="note" data-i18n="pal.tip">Clicca una scheda per provare e modificare la palette dal vivo, copiare il JSON per apps.json e applicarlo con npm run palettes:apply.</p>
+      <div class="pal-ed" id="palEditor" hidden>
+        <div class="demo-row" style="justify-content:space-between;align-items:center">
+          <b id="palEdTitle"></b>
+          <div class="demo-row" style="margin:0">
+            <button class="btn primary" type="button" id="palCopyBtn" data-ic="copy"><span class="lbl" data-i18n="pal.copy">Copia JSON</span></button>
+            <button class="btn" type="button" id="palResetBtn" data-ic="reset"><span class="lbl" data-i18n="pal.reset">Ripristina</span></button>
+          </div>
+        </div>
+        <div class="pal-grid" id="palGrid"></div>
+        <div class="pal-checks" id="palChecks"></div>
+      </div>
       <h3 class="grp" data-i18n="g.light">Tema chiaro</h3>
       <div class="board" id="boardLight"></div>
       <h3 class="grp" data-i18n="g.dark">Tema scuro</h3>
@@ -134,9 +155,9 @@
 </dialog>
 
 <script type="module">
-import { initKit, initTabs, KIT_VERSION, t, readColors, onTheme, onLang, fmtNum, niceTicks, toast, icon, showQR, markDefaults, sound, haptic, replayEntrance } from "./kit/kit.js";
+import { initKit, initTabs, KIT_VERSION, t, readColors, onTheme, onLang, fmtNum, toast, icon, showQR, markDefaults, sound, haptic, replayEntrance } from "./kit/kit.js";
 import { initCompositions } from "./kit/phone.js";
-import { drawMath } from "./kit/mathtext.js";
+import { drawPlot, bindPlotScrub } from "./kit/plot.js";
 
 const strings = {
   it: { play: "Avvia", step: "Passo", reset: "Azzera", hint: "Trascina sul grafico · i cursori ignorano gli scorrimenti verticali", "tab.controls": "Comandi", "tab.palettes": "Palette",
@@ -148,7 +169,8 @@ const strings = {
     "pre.a": "Semplice", "pre.b": "Smorzato", "pre.c": "Risonanza", "pre.d": "Due corpi", "chg.air": "Aria", "chg.b": "Corpo B", "more.t": "Altre impostazioni", "more.w": "numeri, scelte, interruttori, colori, tabella",
     "tab.feel": "Effetti", "g.toasts": "Avvisi", "g.sounds": "Suoni", "g.enter": "Ingresso", "toast.titled": "con titolo", "toast.panel": "sul pannello",
     "sounds.note": "Tocca per sentire ogni suono del kit; sui telefoni vibrano anche on, off, pick e stop.", "enter.replay": "Rivedi l'ingresso", "enter.loading": "Con un caricamento lento",
-    "t.info": "Un avviso qualsiasi", "t.ok": "Fatto: link copiato", "t.warn": "Al massimo 5 grafici", "t.error": "Non riesco a leggere il file", "t.titleT": "Smorzato", "t.titleX": "Aria e attrito: l'ampiezza si spegne", "t.panel": "Riguarda il pannello" },
+    "t.info": "Un avviso qualsiasi", "t.ok": "Fatto: link copiato", "t.warn": "Al massimo 5 grafici", "t.error": "Non riesco a leggere il file", "t.titleT": "Smorzato", "t.titleX": "Aria e attrito: l'ampiezza si spegne", "t.panel": "Riguarda il pannello",
+    "pal.tip": "Clicca una scheda per modificare la palette dal vivo, copiare il JSON per apps.json e applicarlo con npm run palettes:apply.", "pal.copy": "Copia JSON", "pal.reset": "Ripristina", "pal.copied": "Palette copiata (incolla in apps.json e lancia npm run palettes:apply)" },
   en: { play: "Play", step: "Step", reset: "Reset", hint: "Drag on the plot · sliders ignore vertical swipes", "tab.controls": "Controls", "tab.palettes": "Palettes",
     "g.sliders": "Sliders", "g.numbers": "Numbers", "g.choices": "Choices", "g.toggles": "Switches", "g.physics": "Physics colours", "g.table": "Table", "g.light": "Light theme", "g.dark": "Dark theme",
     "opt.rod": "Rod", "opt.string": "String", "opt.spring": "Spring", "tg.vectors": "Vectors", "tg.vectorsHint": "velocity and acceleration on the object", "tg.trail": "Trail",
@@ -158,7 +180,8 @@ const strings = {
     "pre.a": "Simple", "pre.b": "Damped", "pre.c": "Resonance", "pre.d": "Two bodies", "chg.air": "Air drag", "chg.b": "Body B", "more.t": "More settings", "more.w": "numbers, choices, switches, colours, table",
     "tab.feel": "Effects", "g.toasts": "Toasts", "g.sounds": "Sounds", "g.enter": "Entrance", "toast.titled": "with title", "toast.panel": "on the panel",
     "sounds.note": "Tap to hear every kit sound; on phones on, off, pick and stop also buzz.", "enter.replay": "Replay the entrance", "enter.loading": "With a slow load",
-    "t.info": "Any notice", "t.ok": "Done: link copied", "t.warn": "At most 5 graphs", "t.error": "Cannot read the file", "t.titleT": "Damped", "t.titleX": "Air and friction: the swing dies out", "t.panel": "About the panel" },
+    "t.info": "Any notice", "t.ok": "Done: link copied", "t.warn": "At most 5 graphs", "t.error": "Cannot read the file", "t.titleT": "Damped", "t.titleX": "Air and friction: the swing dies out", "t.panel": "About the panel",
+    "pal.tip": "Click any card to edit its palette live, copy the apps.json snippet, and apply it across labs with npm run palettes:apply.", "pal.copy": "Copy JSON", "pal.reset": "Reset", "pal.copied": "Palette JSON copied (paste into apps.json and run npm run palettes:apply)" },
 };
 let level = 1;
 initKit({ slug: "kit-lab", name: "Kit Lab", version: KIT_VERSION, strings, sw: false, menu: [
@@ -213,35 +236,115 @@ document.getElementById("phys").innerHTML = PH.map(([k, l]) => `<span><i style="
 // table
 const rows = () => { let h = ""; for (let i = 0; i <= 5; i++) { const tt = i * 0.2, s = 0.5 * +g.value * tt * tt; h += `<tr class="${i === 2 ? "cur" : ""}"><td>${fmtNum(tt, 1)}</td><td>${fmtNum(s, 3)}</td><td>${fmtNum(+g.value * tt, 2)}</td></tr>`; } document.getElementById("tb").innerHTML = h; };
 
-// plot following DESIGN.md §10
+// plot via kit/plot.js (Kit 1.0, DESIGN.md §10)
 const cv = document.getElementById("cv");
+let cursorT = 1.0;
+let lastPlot = null;
 function draw() {
-  const C = readColors(), r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  cv.width = r.width * dpr; cv.height = r.height * dpr;
-  const ctx = cv.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-  const L = 46, R = r.width - 16, T = 16, B = r.height - 34, tMax = 2, vMax = +g.value * tMax;
-  const X = (x) => L + (x / tMax) * (R - L), Y = (y) => B - (y / vMax) * (B - T);
-  ctx.strokeStyle = C.gridline; ctx.lineWidth = 1; ctx.font = '11px "Space Mono", monospace'; ctx.fillStyle = C.muted;
-  for (const x of niceTicks(0, tMax, 6)) { ctx.beginPath(); ctx.moveTo(X(x), T); ctx.lineTo(X(x), B); ctx.stroke(); ctx.textAlign = "center"; ctx.fillText(fmtNum(x, 1), X(x), B + 14); }
-  for (const y of niceTicks(0, vMax, 5)) { ctx.beginPath(); ctx.moveTo(L, Y(y)); ctx.lineTo(R, Y(y)); ctx.stroke(); ctx.textAlign = "right"; ctx.fillText(fmtNum(y, 0), L - 6, Y(y) + 4); }
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(L, T, R - L, B - T);
-  ctx.fillStyle = C.vel; ctx.globalAlpha = 0.18; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(1.2), Y(+g.value * 1.2)); ctx.lineTo(X(1.2), Y(0)); ctx.fill(); ctx.globalAlpha = 1;
-  ctx.strokeStyle = C.vel; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(0), Y(0)); ctx.lineTo(X(tMax), Y(vMax)); ctx.stroke();
-  ctx.fillStyle = C.pos; for (let i = 0; i <= 20; i++) { const tt = (i / 20) * tMax, y = 0.5 * +g.value * tt * tt; if (y <= vMax) ctx.fillRect(X(tt) - 2, Y(y) - 2, 4, 4); }
-  ctx.setLineDash([6, 4]); ctx.strokeStyle = C.acc; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(0), Y(+g.value)); ctx.lineTo(X(tMax), Y(+g.value)); ctx.stroke(); ctx.setLineDash([]);
-  drawMath(ctx, "t (s)", R, B + 28, { size: 11, align: "right", color: C.ink });
-  drawMath(ctx, "v (m/s), s (m)", L + 4, T + 14, { size: 11, color: C.ink, halo: C.surface });
-  document.getElementById("rs").textContent = fmtNum(0.5 * +g.value, 2, "m"); document.getElementById("rv").textContent = fmtNum(+g.value, 2, "m/s");
+  const C = readColors(), gv = +g.value, tMax = 2, vMax = gv * tMax;
+  const vPts = [], sPts = [], aPts = [];
+  for (let i = 0; i <= 40; i++) {
+    const tt = (i / 40) * tMax;
+    vPts.push([tt, gv * tt]);
+    aPts.push([tt, gv]);
+    if (i % 2 === 0 && 0.5 * gv * tt * tt <= vMax) sPts.push([tt, 0.5 * gv * tt * tt]);
+  }
+  lastPlot = drawPlot(cv, {
+    xRange: [0, tMax],
+    yRange: [0, vMax],
+    xLabel: "t (s)",
+    yLabel: "v (m/s), s (m)",
+    xDecimals: 1,
+    yDecimals: 0,
+    cursorX: cursorT,
+    series: [
+      { points: vPts, color: C.vel, fillToZero: true, fillAlpha: 0.16 },
+      { points: aPts, color: C.acc, dash: [6, 4] },
+      { points: sPts, color: C.pos, dots: true, lineWidth: 0 },
+    ],
+  });
+  document.getElementById("tRead").textContent = "t = " + fmtNum(cursorT, 2, "s");
+  document.getElementById("rs").textContent = fmtNum(0.5 * gv * cursorT * cursorT, 2, "m");
+  document.getElementById("rv").textContent = fmtNum(gv * cursorT, 2, "m/s");
   rows();
 }
+bindPlotScrub(cv, () => lastPlot, (x) => { cursorT = Math.max(0, Math.min(2, x)); draw(); });
 new ResizeObserver(draw).observe(cv); onTheme(draw); onLang(draw);
 
-// palette board from apps.json (light and dark)
+// palette board + live palette editor from apps.json (light and dark)
 fetch("apps.json").then((r) => r.json()).then(({ apps }) => {
-  const card = (a, p) => `<div class="sw-card"><div class="bgc" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.tile2}"></i><i style="background:${p.surface}"></i></div><div class="lbl2"><b>${a.name}</b><small>${p.bg}</small></div></div>`;
   const list = apps.filter((a) => a.palette);
-  document.getElementById("boardLight").innerHTML = list.map((a) => card(a, a.palette.light)).join("");
-  document.getElementById("boardDark").innerHTML = list.map((a) => card(a, a.palette.dark)).join("");
+  const TOKS = ["bg", "surface", "ink", "muted", "accent", "onaccent", "tile2"];
+  const toRgb = (hex) => { const n = parseInt((hex || "#000000").replace("#", ""), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+  const lum = (hex) => { const [r, g, b] = toRgb(hex).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const la = lum(a), lb = lum(b); return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05); };
+  const toHsl = (hex) => { const [r, g, b] = toRgb(hex).map((v) => v / 255); const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2; if (!d) return [0, 0, l]; const s = d / (1 - Math.abs(2 * l - 1)); const h = 60 * ((mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4)); return [(h + 360) % 360, s, l]; };
+  const hdist = (a, b) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
+  const card = (a, p, mode) => `<div class="sw-card" data-slug="${a.slug}" data-mode="${mode}"><div class="bgc" style="background:${p.bg}"><i style="background:${p.accent}"></i><i style="background:${p.tile2}"></i><i style="background:${p.surface}"></i></div><div class="lbl2"><b>${a.name}</b><small>${p.bg}</small></div></div>`;
+  document.getElementById("boardLight").innerHTML = list.map((a) => card(a, a.palette.light, "light")).join("");
+  document.getElementById("boardDark").innerHTML = list.map((a) => card(a, a.palette.dark, "dark")).join("");
+
+  const ed = document.getElementById("palEditor");
+  const grid = document.getElementById("palGrid");
+  const checks = document.getElementById("palChecks");
+  const title = document.getElementById("palEdTitle");
+  let curApp = null, curMode = "light", draft = null;
+  const clearPreview = () => { for (const k of TOKS) document.documentElement.style.removeProperty("--" + k); draw(); };
+  const applyPreview = () => { if (!draft) return; const p = draft[curMode]; for (const k of TOKS) if (p[k]) document.documentElement.style.setProperty("--" + k, p[k]); draw(); };
+  const renderChecks = () => {
+    const p = draft[curMode];
+    const items = [
+      ["ink/surface", ratio(p.ink, p.surface), 4.5],
+      ["ink/bg", ratio(p.ink, p.bg), 3],
+      ["accent/surface", ratio(p.accent, p.surface), 3],
+      p.onaccent ? ["onaccent/accent", ratio(p.onaccent, p.accent), 4.5] : null,
+    ].filter(Boolean).map(([l, v, min]) => `<span class="${v >= min ? "good" : "bad"}">${l}: ${v.toFixed(2)} (${v >= min ? "OK" : "≥" + min})</span>`);
+    const clashes = [];
+    if (curMode === "light") {
+      const [h, s, l] = toHsl(p.bg);
+      if (s >= 0.15) for (const o of list) {
+        if (o.slug === curApp.slug) continue;
+        const [oh, os, ol] = toHsl(o.palette.light.bg);
+        if (os >= 0.15 && hdist(h, oh) < 18 && Math.abs(l - ol) < 0.2) clashes.push(`${o.slug} (${o.palette.light.bg})`);
+      }
+    }
+    checks.innerHTML = items.join(" · ") + (clashes.length ? `<br><span class="bad">Hue clash: ${clashes.join(", ")}</span>` : "");
+  };
+  const openEditor = (slug, mode) => {
+    curApp = list.find((a) => a.slug === slug);
+    if (!curApp) return;
+    curMode = mode;
+    draft = { light: { ...curApp.palette.light }, dark: { ...curApp.palette.dark } };
+    title.textContent = `${curApp.name} (${curMode})`;
+    ed.hidden = false;
+    document.querySelectorAll(".sw-card.editing").forEach((c) => c.classList.remove("editing"));
+    document.querySelector(`.sw-card[data-slug="${slug}"][data-mode="${mode}"]`)?.classList.add("editing");
+    grid.innerHTML = TOKS.map((k) => {
+      const v = draft[curMode][k] || (k === "onaccent" ? "#FFFFFF" : k === "muted" ? "#666666" : "#000000");
+      return `<label class="tok"><input type="color" data-k="${k}" value="${v}"><span>--${k}<br><small>${v.toUpperCase()}</small></span></label>`;
+    }).join("");
+    renderChecks();
+    applyPreview();
+  };
+  grid.addEventListener("input", (e) => {
+    const inp = e.target.closest('input[type="color"]');
+    if (!inp || !draft) return;
+    const val = inp.value.toUpperCase();
+    draft[curMode][inp.dataset.k] = val;
+    inp.nextElementSibling.querySelector("small").textContent = val;
+    renderChecks();
+    applyPreview();
+  });
+  document.getElementById("pane-palettes").addEventListener("click", (e) => {
+    const c = e.target.closest(".sw-card");
+    if (c) openEditor(c.dataset.slug, c.dataset.mode);
+  });
+  document.getElementById("palCopyBtn").addEventListener("click", () => {
+    if (!draft) return;
+    const out = JSON.stringify({ palette: { light: draft.light, dark: draft.dark } }, null, 2);
+    navigator.clipboard?.writeText(out).then(() => toast(t("pal.copied"), { kind: "ok" })).catch(() => {});
+  });
+  document.getElementById("palResetBtn").addEventListener("click", () => { clearPreview(); ed.hidden = true; document.querySelectorAll(".sw-card.editing").forEach((c) => c.classList.remove("editing")); });
 }).catch(() => {});
 </script>
 </body>

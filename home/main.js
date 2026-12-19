@@ -7,7 +7,7 @@
 // - World-locked zoom-scaled pixelation, anti-shimmer texel snapping, sprite-stacked props,
 //   and automatic pixel-CRT fallback consoles for future apps.
 
-import { initKit, t, getLang, onLang, isDark, onTheme, sound, haptic, toast, setChromeColor } from "../kit/kit.js";
+import { initKit, KIT_VERSION, t, getLang, onLang, isDark, onTheme, sound, haptic, toast, setChromeColor } from "../kit/kit.js";
 import { ROOMS, createLabPlan } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
 import { buildLabRoom3D, refreshRoomTextTextures } from "./room3d.js";
@@ -135,7 +135,7 @@ if ("serviceWorker" in navigator && location.protocol !== "file:") {
 initKit({
   slug: "labs",
   name: "Labs",
-  version: "0.6.0",
+  version: KIT_VERSION,
   strings,
   sw: true,
   landing: "",

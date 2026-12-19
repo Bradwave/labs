@@ -37,13 +37,18 @@ export class Graphs {
       this.C[n] = g(n);
   }
   resize() {
-    this.dpr = window.devicePixelRatio || 1;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    let changed = false;
     for (const k of ['x', 'v']) {
       const c = this.cvs[k], w = Math.max(60, c.clientWidth), h = Math.max(40, c.clientHeight);
-      c.width = Math.round(w * this.dpr); c.height = Math.round(h * this.dpr);
+      const pw = Math.round(w * this.dpr), ph = Math.round(h * this.dpr);
       this.size[k] = { w, h };
+      if (c.width !== pw || c.height !== ph) {
+        c.width = pw; c.height = ph;
+        changed = true;
+      }
     }
-    this.draw();
+    if (changed) this.draw();
   }
 
   // ---- modello dati ----

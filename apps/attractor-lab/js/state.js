@@ -1,3 +1,4 @@
+// Attractor Lab · state.js
 // Shared state and view geometry. Frame = unit square [0,1]² (y down); maps live in these coordinates.
 export const PALETTE = ['#FF6A3D', '#2350D8', '#0F9A63', '#B42BA0', '#6E3FE0', '#E9A92A', '#E2412A', '#1AA7D1'];
 export const LIMIT = 40e6;

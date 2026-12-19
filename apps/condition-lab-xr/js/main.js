@@ -1,6 +1,7 @@
 // Condition Lab XR · main.js
 // Entry point: kit setup (header, info, settings, language, theme, PWA), then the XR app (app.js).
-import { initKit, initTabs, icon, toast, fmtNum, parseNum, showQR, sound } from "../../kit/kit.js";
+import { initKit, initTabs, icon, toast, fmtNum, parseNum, markDefaults, showQR, sound } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
@@ -22,3 +23,5 @@ for (const b of document.querySelectorAll("[data-ic]")) b.insertAdjacentHTML("af
 // le schede del pannello: le stesse della finestra nel visore (DESIGN.md §5)
 initTabs();
 Object.assign(app, startApp({ ...kit, toast, icon, fmtNum, parseNum, sound, showQR, version: VERSION }));
+markDefaults();
+initCompositions({ rest: "watch", split: 0.5 });

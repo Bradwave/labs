@@ -1,3 +1,4 @@
+import { store as kitStore } from '../../kit/kit.js';
 /* Predict · Discuss · Compare: activities made of tasks, tasks made of steps.
    The groups share one device: one student drives, the others watch and discuss. Predictions are
    committed before anything is revealed; the comparison shows differences, never scores.
@@ -40,8 +41,8 @@ function h(tag, props, ...kids) {
 }
 const ms = name => h('span', { class: 'ms', 'aria-hidden': 'true', text: name });
 const store = {
-  get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage full or blocked: progress just isn't kept */ } }
+  get: k => kitStore.get(k, null),
+  set: (k, v) => { kitStore.set(k, v); }
 };
 
 /* ---------------------------------------------------------------- keys and answers as motion models */
@@ -309,7 +310,7 @@ export function initPDC(env) {
         cb.checked = !!act.codes || store.get(ck) === '1'; cb.disabled = !!act.codes;
         cb.onchange = () => store.set(ck, cb.checked ? '1' : '0');
         c.append(h('div', { class: 'pdc-row pdc-teach' }, h('b', { text: T('pdc_teacher') }),
-          h('label', { class: 'pdc-check' }, cb, h('span', { text: T('pdc_codes_on') })),
+          h('label', { class: 'chk pdc-check' }, cb, h('span', { text: T('pdc_codes_on') })),
           h('button', { class: 'btn small', type: 'button', onclick: () => codeList(key, act) }, ms('key'), h('span', { text: T('pdc_codes') }))));
       }
       list.append(c);

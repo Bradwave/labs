@@ -1,7 +1,8 @@
 // Collision Lab · main.js
 // Entry point: kit set-up, settings and controls, the simulation loop (fixed physics step, rendering at display
 // rate), dragging on the table, and the refresh of the balance and graph panels.
-import { initKit, t, icon, readColors, onTheme, onLang, fmtNum, store, toast, getLang, showQR } from "../../kit/kit.js";
+import { initKit, t, icon, readColors, onTheme, onLang, fmtNum, store, toast, getLang, showQR, markDefaults } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import { toHTML } from "../../kit/mathtext.js";
 import STRINGS from "./strings.js";
 import { createWorld, cloneWorld, step, explode, totals, states } from "./physics.js";
@@ -193,7 +194,7 @@ function buildParams() {
     const id = "par-" + q.k;
     const div = document.createElement("div");
     div.className = "ctl";
-    div.innerHTML = `<label for="${id}"><span>${t(q.label)}</span> <b id="${id}-v"></b></label><input type="range" id="${id}" min="${q.min}" max="${q.max}" step="${q.step}">`;
+    div.innerHTML = `<label for="${id}"><span>${t(q.label)}</span> <b id="${id}-v"></b></label><input type="range" id="${id}" min="${q.min}" max="${q.max}" step="${q.step}" data-default="${q.def}">`;
     box.append(div);
     const input = div.querySelector("input");
     input.value = P()[q.k];
@@ -207,6 +208,7 @@ function buildParams() {
     });
   }
   syncParams();
+  markDefaults(box);
 }
 function syncParams() {
   for (const q of sceneById(st.scene).params) {
@@ -289,9 +291,11 @@ function showTab(i) {
   if (tabHidden(i)) i = [0, 1, 2].find((j) => !tabHidden(j));
   tabIndex = i;
   tabs.forEach((b, j) => {
-    b.setAttribute("aria-selected", String(i === j));
-    b.tabIndex = i === j ? 0 : -1;
-    $(b.getAttribute("aria-controls")).hidden = i !== j;
+    const on = i === j;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", String(on));
+    b.tabIndex = on ? 0 : -1;
+    $(b.getAttribute("aria-controls")).hidden = !on;
   });
   if (pres.tab != null) {
     if (pres.tab !== i) (pres.tab = i), save();
@@ -584,6 +588,7 @@ function syncBar() {
   $("sbNote").textContent = pr ? pr.note[lang] : lk && anyHidden ? t("reveal.hidden") : "";
   $("sbNote").title = $("sbNote").textContent;
   $("sceneBar").hidden = !title;
+  comp?.relayout(true);
 }
 const LOCK = '<rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>';
 $("unlockIc").innerHTML = icon(LOCK);
@@ -606,6 +611,7 @@ $("revealYes").addEventListener("click", () => {
   applyHide();
 });
 
+let comp = null;
 function applyAll() {
   revealed = false;
   applyShow();
@@ -621,5 +627,7 @@ function applyAll() {
   save();
 }
 applyAll();
+markDefaults();
+comp = initCompositions({ rest: "watch", split: 0.5 });
 stage.resize();
 ensureLoop();

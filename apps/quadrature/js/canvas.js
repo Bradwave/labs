@@ -1,4 +1,6 @@
-// Quadrature: Main canvas: camera, rendering of grid/cells/shape, pointer input (move and draw tools).
+// Quadrature · canvas.js
+// Main canvas: camera, rendering of grid/cells/shape, pointer input (move and draw tools).
+import { readColors as kitReadColors, t } from "../../kit/kit.js";
 import { CX, CY, K } from "./constants.js";
 import { toast } from "./controls.js";
 import { $ } from "./dom.js";
@@ -17,7 +19,7 @@ let dpr = 1,
   hatch = null;
 const C = {};
 function readColors() {
-  const cs = getComputedStyle(document.documentElement);
+  const c = kitReadColors(["inside", "count", "skip", "true", "shapefill", "hatch"]);
   for (const k of [
     "surface",
     "ink",
@@ -31,7 +33,7 @@ function readColors() {
     "shapefill",
     "hatch",
   ])
-    C[k] = cs.getPropertyValue("--" + k).trim();
+    C[k] = c[k];
   const h = document.createElement("canvas");
   h.width = h.height = 8;
   const g = h.getContext("2d");
@@ -103,12 +105,15 @@ function stepCam() {
   } else req();
 }
 function resize() {
-  const r = wrap.getBoundingClientRect();
-  dpr = window.devicePixelRatio || 1;
+  dpr = Math.min(2, window.devicePixelRatio || 1);
   W = Math.max(50, cv.clientWidth);
   H = Math.max(50, cv.clientHeight);
-  cv.width = Math.round(W * dpr);
-  cv.height = Math.round(H * dpr);
+  const nw = Math.round(W * dpr),
+    nh = Math.round(H * dpr);
+  if (cv.width !== nw || cv.height !== nh) {
+    cv.width = nw;
+    cv.height = nh;
+  }
   if (st.mode === "manual" && st.man && !st.man.done) focusCell(true);
   else fitCam(true);
   draw();
@@ -334,6 +339,7 @@ cv.addEventListener("pointerdown", (e) => {
       bad: false,
       tf: { tx: st.tx, ty: st.ty, ang: st.ang },
     };
+  $("#hint")?.classList.add("away");
   cv.setPointerCapture(e.pointerId);
   e.preventDefault();
 });
@@ -385,11 +391,11 @@ function finishDraw() {
   req();
   const p = d.pts,
     n = p.length;
-  if (n < 8) return toast("Draw a longer closed outline.");
+  if (n < 8) return toast(t("toast.drawLonger"), { kind: "warn" });
   for (let k = 1; k < n - 2; k++)
     if (segX(p[n - 1], p[0], p[k], p[k + 1]))
-      return toast("Closing the outline would cross the border. End closer to where you started.");
-  if (Math.abs(ringArea(p)) < 0.08) return toast("That outline is too small.");
+      return toast(t("toast.drawCross"), { kind: "warn" });
+  if (Math.abs(ringArea(p)) < 0.08) return toast(t("toast.drawSmall"), { kind: "warn" });
   if (d.kind === "draw") {
     const ring = p.map((q) => {
       const w = toWorldWith(q, d.tf);
@@ -400,7 +406,7 @@ function finishDraw() {
     return;
   }
   const err = validAdd(p, st.rings, d.kind);
-  if (err) return toast(err);
+  if (err) return toast(t(err), { kind: "warn" });
   setRings([...st.rings, p], st.photo ? "Photo" : "Custom", st.photo);
 }
 function toWorldWith(p, tf) {

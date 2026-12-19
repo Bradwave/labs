@@ -1,4 +1,5 @@
-// Quadrature: Number line and fixed-scale mini line (SVG).
+// Quadrature · numberline.js
+// Number line and fixed-scale mini line (SVG).
 import { $ } from "./dom.js";
 import { fT, niceTicks, placeLabels, sub } from "./format.js";
 import { st } from "./state.js";

@@ -1,4 +1,6 @@
-// Quadrature: Shape detection from a photo: thresholding, clean-up, marching squares, scale from a known length.
+// Quadrature · photo.js
+// Shape detection from a photo: thresholding, clean-up, marching squares, scale from a known length.
+import { fmtNum, parseNum, t } from "../../kit/kit.js";
 import { TAU } from "./constants.js";
 import { toast } from "./controls.js";
 import { $, $$ } from "./dom.js";
@@ -32,21 +34,22 @@ const phCv = $("#phCv"),
 function phMsg(t) {
   $("#phMsg").textContent = t || "";
 }
-$("#photoBtn").addEventListener("click", () => {
+function openPhoto() {
   if (st.running) return;
   phDlg.showModal();
   requestAnimationFrame(phResize);
-});
+}
+$("#photoBtn").addEventListener("click", openPhoto);
 $("#phClose").addEventListener("click", () => phDlg.close());
 $("#phFile").addEventListener("change", (e) => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  phMsg("Reading the photo…");
+  phMsg(t("ph.reading"));
   const rd = new FileReader();
   rd.onload = () => {
     const img = new Image();
     img.onload = () => phLoad(img);
-    img.onerror = () => phMsg("That file could not be opened as an image. Try a JPEG or PNG.");
+    img.onerror = () => phMsg(t("ph.badImg"));
     img.src = rd.result;
   };
   rd.readAsDataURL(f);
@@ -386,22 +389,26 @@ function phProcess() {
   og.putImageData(id, 0, 0);
   PH.ov = ov;
   const parts = out.filter((l, i) => signsOf(out)[i] > 0).length;
-  $("#phFound").textContent = out.length
-    ? `Found ${parts} part${parts === 1 ? "" : "s"} and ${out.length - parts} hole${out.length - parts === 1 ? "" : "s"}.`
-    : "Nothing found. Move the threshold or switch darker/lighter.";
+  const holes = out.length - parts;
+  let foundKey = "ph.found";
+  if (parts === 1 && holes === 0) foundKey = "ph.found10";
+  else if (parts === 1 && holes === 1) foundKey = "ph.found11";
+  else if (parts === 1) foundKey = "ph.found1n";
+  else if (holes === 1) foundKey = "ph.foundn1";
+  $("#phFound").textContent = out.length ? t(foundKey, { parts, holes }) : t("ph.notFound");
   $("#phUse").disabled = !out.length;
   phDraw();
 }
 function phResize() {
   if (!phDlg.open) return;
-  const d = window.devicePixelRatio || 1;
+  const d = Math.min(2, window.devicePixelRatio || 1);
   phCv.width = Math.max(10, Math.round(phCv.clientWidth * d));
   phCv.height = Math.max(10, Math.round(phCv.clientHeight * d));
   phDraw();
 }
 window.addEventListener("resize", phResize);
 function phDraw() {
-  const d = window.devicePixelRatio || 1,
+  const d = Math.min(2, window.devicePixelRatio || 1),
     cw = phCv.width / d,
     ch = phCv.height / d;
   phCtx.setTransform(d, 0, 0, d, 0, 0);
@@ -463,17 +470,17 @@ function phDraw() {
       phCtx.lineWidth = 1.2;
       phCtx.stroke();
     }
-    const dist = parseFloat($("#phDist").value);
+    const dist = parseNum($("#phDist").value);
     if (b && dist > 0) {
       phCtx.font = '700 12px "Space Mono",monospace';
       const tx = (a[0] + b[0]) / 2,
         ty = (a[1] + b[1]) / 2 - 12,
-        t = dist + " cm",
-        tw = phCtx.measureText(t).width;
+        lbl = fmtNum(dist, Number.isInteger(dist) ? 0 : 1) + " cm",
+        tw = phCtx.measureText(lbl).width;
       phCtx.fillStyle = "#5B2A6E";
       phCtx.fillRect(tx - tw / 2 - 5, ty - 12, tw + 10, 17);
       phCtx.fillStyle = "#fff";
-      phCtx.fillText(t, tx - tw / 2, ty);
+      phCtx.fillText(lbl, tx - tw / 2, ty);
     }
   }
 }
@@ -538,21 +545,21 @@ phCv.addEventListener("pointerup", () => {
 function phScaleUI() {
   const b = $("#phMark");
   b.classList.toggle("on", PH.marking);
-  b.lastChild.textContent = PH.marking
+  $("#phMarkLbl").textContent = PH.marking
     ? PH.A && !PH.B
-      ? "Now tap the other end"
-      : "Tap one end of the length"
+      ? t("ph.tapSecond")
+      : t("ph.tapFirst")
     : PH.A && PH.B
-      ? "Mark again"
-      : "Mark a known length";
-  const dist = parseFloat($("#phDist").value),
+      ? t("ph.markAgain")
+      : t("ph.mark");
+  const dist = parseNum($("#phDist").value),
     px = PH.A && PH.B ? Math.hypot(PH.B[0] - PH.A[0], PH.B[1] - PH.A[1]) : 0;
   $("#phScale").textContent =
     px && dist > 0
-      ? `1 cm = ${(px / dist).toFixed(1)} px on the photo.`
+      ? t("ph.scaleOk", { px: fmtNum(px / dist, 1) })
       : px
-        ? `Line length ${px.toFixed(0)} px. Type its real length.`
-        : "No scale yet: the shape would be resized to 8 cm and its area would not be real.";
+        ? t("ph.scaleNeedDist", { px: fmtNum(px, 0) })
+        : t("ph.scaleNone");
 }
 $("#phMark").addEventListener("click", () => {
   PH.marking = !PH.marking;
@@ -599,28 +606,20 @@ $("#phUse").addEventListener("click", () => {
   }
   const cx = (b[0] + b[2]) / 2,
     cy = (b[1] + b[3]) / 2,
-    dist = parseFloat($("#phDist").value),
+    dist = parseNum($("#phDist").value),
     px = PH.A && PH.B ? Math.hypot(PH.B[0] - PH.A[0], PH.B[1] - PH.A[1]) : 0;
   const scaled = px > 0 && dist > 0,
     k = scaled ? dist / px : 8 / Math.max(b[2] - b[0], b[3] - b[1]),
     ext = Math.max(b[2] - b[0], b[3] - b[1]) * k;
-  if (ext > 40)
-    return phMsg(
-      `With this scale the shape is ${ext.toFixed(0)} cm across. Check the marked length and the distance you typed (the app handles shapes up to 40 cm).`,
-    );
-  if (ext < 0.3)
-    return phMsg(
-      `With this scale the shape is only ${ext.toFixed(2)} cm across. Check the marked length and the distance.`,
-    );
+  if (ext > 40) return phMsg(t("ph.tooBig", { ext: fmtNum(ext, 0) }));
+  if (ext < 0.3) return phMsg(t("ph.tooSmall", { ext: fmtNum(ext, 2) }));
   const rings = PH.loops.map((l) => l.map(([x, y]) => [(x - cx) * k, (y - cy) * k]));
   st.tx = st.ty = st.ang = 0;
   setRings(rings, "Photo", { cv: PH.full, ox: cx, oy: cy, k });
   phDlg.close();
-  toast(
-    scaled
-      ? `Shape imported: ${ext.toFixed(1)} cm across.`
-      : "Shape imported without a scale: resized to 8 cm, so its area is not real.",
-  );
+  toast(scaled ? t("toast.photoScaled", { ext: fmtNum(ext, 1) }) : t("toast.photoUnscaled"), {
+    kind: scaled ? "ok" : "warn",
+  });
 });
 
 export {
@@ -628,6 +627,7 @@ export {
   phCv,
   phCtx,
   phDlg,
+  openPhoto,
   phMsg,
   phLoad,
   phLabel,

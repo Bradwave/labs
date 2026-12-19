@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Labs · tools/sync-kit.mjs
 // Regenerates every lab's PWA files (DESIGN.md §1, §15) and the root Labs suite PWA:
-//   <lab>/manifest.webmanifest   from apps.json (all 28 labs)
+//   <lab>/manifest.webmanifest   from apps.json (all labs)
 //   <lab>/sw.js                  from kit/sw.template.js: shared labs-kit-<kitHash> + per-lab <slug>-<appHash>
 //   <lab>/kit/                   only for labs with "kitCopy": a frozen copy of the kit
 //   /manifest.webmanifest        root Labs suite manifest
@@ -51,15 +51,11 @@ function write(path, content) {
 }
 
 // Shared kit runtime asset groups
-const SPACE_MONO_FONTS = readdirSync(join(KIT_DIR, "fonts"))
-  .filter((f) => f.startsWith("space-mono-") && f.endsWith(".woff2"))
-  .sort()
-  .map((f) => "fonts/" + f);
 const ALL_FONTS = readdirSync(join(KIT_DIR, "fonts"))
   .filter((f) => f.endsWith(".woff2"))
   .sort()
   .map((f) => "fonts/" + f);
-const KIT_CORE = ["kit.css", "kit.js", "mathtext.js", "phone.css", "phone.js", "qr.js", ...ALL_FONTS];
+const KIT_CORE = ["kit.css", "kit.js", "mathtext.js", "phone.css", "phone.js", "plot.js", "qr.js", "schema.js", ...ALL_FONTS];
 const KIT_XR = [
   "three.min.js",
   ...readdirSync(join(KIT_DIR, "xr"))
@@ -73,9 +69,8 @@ const KIT_HAND = readdirSync(join(KIT_DIR, "hand"))
   .filter((f) => f.endsWith(".js"))
   .sort()
   .map((f) => "hand/" + f);
-const KIT_LEGACY = ["legacy-fonts.css", "legacy-icons.js"];
 const kitFor = (app) => [...KIT_CORE, ...(app.kind === "xr" ? KIT_XR : []), ...(app.hands ? KIT_HAND : [])];
-const KIT_ALL = [...new Set([...KIT_CORE, ...KIT_XR, ...KIT_HAND, ...KIT_LEGACY])].filter((f) => existsSync(join(KIT_DIR, f))).sort();
+const KIT_ALL = [...new Set([...KIT_CORE, ...KIT_XR, ...KIT_HAND])].filter((f) => existsSync(join(KIT_DIR, f))).sort();
 
 // Single origin-wide kit hash so every lab SW and the root SW share labs-kit-<kitHash> with zero duplication
 const kitHashObj = createHash("sha256");
@@ -100,13 +95,7 @@ function walk(dir, root, out = []) {
 
 function labKitFiles(app, dir) {
   if (app.kitCopy) return [];
-  if (app.kit === true) return kitFor(app);
-  // Legacy lab: precache only the shared kit files it actually references
-  const html = existsSync(join(dir, "index.html")) ? readFileSync(join(dir, "index.html"), "utf8") : "";
-  const out = [...SPACE_MONO_FONTS];
-  if (html.includes("legacy-fonts.css")) out.push("legacy-fonts.css");
-  if (html.includes("legacy-icons.js")) out.push("legacy-icons.js");
-  return [...new Set(out)].filter((f) => existsSync(join(KIT_DIR, f))).sort();
+  return kitFor(app);
 }
 
 function manifest(app, dir) {

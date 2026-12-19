@@ -279,7 +279,9 @@ export function decodePose(bytes, out) {
 
 // ---------- Quest-side sender (low-power adaptive pose + dirty-checked state) ----------
 
-const BACKOFF_MS = [1500, 2500, 4000, 6000, 8000];
+const BACKOFF_MS = [1000, 1500, 2500, 4000];
+const CONNECT_TIMEOUT_MS = 4000;
+const STALL_TIMEOUT_MS = 5000;
 const POSE_ACTIVE_MS = 33; // 30 Hz when moving
 const POSE_IDLE_MS = 500;  // 2 Hz heartbeat when still (saves CPU & USB wakeups)
 const STATE_CHECK_MS = 100; // check state signature at most 10 Hz
@@ -288,14 +290,16 @@ const MAX_BUFFERED = 4096;
 export class XRSender {
   constructor(xr, opts) {
     this.xr = xr;
-    this.o = Object.assign({ port: DEFAULT_PORT }, opts);
+    this.o = Object.assign({ port: DEFAULT_PORT, connectTimeoutMs: CONNECT_TIMEOUT_MS, stallTimeoutMs: STALL_TIMEOUT_MS }, opts);
     this.active = false;
     this.connected = false;
     this.ws = null;
     this._timer = 0;
+    this._connectTimer = 0;
     this._backoff = 0;
     this._lastPoseT = 0;
     this._lastStateT = 0;
+    this._stalledSince = 0;
     this._lastSig = "";
     this._needKeyframe = false;
     // Pre-allocated buffers: zero heap allocation per pose tick
@@ -313,6 +317,7 @@ export class XRSender {
     this._backoff = 0;
     this._lastSig = "";
     this._hasPrev = false;
+    this._stalledSince = 0;
     if (this.o.channel && typeof BroadcastChannel !== "undefined") {
       this._bc = new BroadcastChannel(this.o.channel);
       this._bc.onmessage = (e) => this._onControl(e.data);
@@ -326,8 +331,11 @@ export class XRSender {
   stop() {
     this.active = false;
     this.connected = false;
+    this._stalledSince = 0;
     clearTimeout(this._timer);
     this._timer = 0;
+    clearTimeout(this._connectTimer);
+    this._connectTimer = 0;
     if (this.ws) {
       const w = this.ws;
       this.ws = null;
@@ -339,9 +347,23 @@ export class XRSender {
     }
   }
 
+  _dropWs(ws) {
+    if (this.ws !== ws) return;
+    clearTimeout(this._connectTimer);
+    this._connectTimer = 0;
+    this.ws = null;
+    this.connected = false;
+    this._stalledSince = 0;
+    try { ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null; ws.close(); } catch (e) { /* ignore */ }
+    this._scheduleRetry();
+  }
+
   _connect() {
     if (!this.active || this.ws) return;
-    if (typeof document !== "undefined" && document.hidden) {
+    // Never let document.hidden block connections while an immersive XR session is actively running
+    // (Meta Quest Browser / standalone PWAs may report document.hidden during immersive presentation).
+    const presenting = !!(this.xr && (this.xr.session || (this.xr.renderer && this.xr.renderer.xr && this.xr.renderer.xr.isPresenting)));
+    if (!presenting && typeof document !== "undefined" && document.hidden) {
       this._scheduleRetry();
       return;
     }
@@ -351,23 +373,26 @@ export class XRSender {
       const ws = new WS(`ws://127.0.0.1:${this.o.port}`);
       ws.binaryType = "arraybuffer";
       this.ws = ws;
+      clearTimeout(this._connectTimer);
+      if (this.o.connectTimeoutMs > 0) {
+        this._connectTimer = setTimeout(() => {
+          if (this.ws === ws && ws.readyState === 0) this._dropWs(ws);
+        }, this.o.connectTimeoutMs);
+      }
       ws.onopen = () => {
         if (this.ws !== ws) return;
+        clearTimeout(this._connectTimer);
+        this._connectTimer = 0;
         this.connected = true;
         this._backoff = 0;
+        this._stalledSince = 0;
         this._needKeyframe = true;
         this._hasPrev = false;
       };
       ws.onmessage = (e) => {
         if (typeof e.data === "string") this._onControl(e.data);
       };
-      const onDrop = () => {
-        if (this.ws !== ws) return;
-        this.ws = null;
-        this.connected = false;
-        this._scheduleRetry();
-      };
-      ws.onclose = onDrop;
+      ws.onclose = () => this._dropWs(ws);
       ws.onerror = () => { /* onclose follows */ };
     } catch (e) {
       this.ws = null;
@@ -388,9 +413,12 @@ export class XRSender {
   _onControl(raw) {
     try {
       const m = typeof raw === "string" ? JSON.parse(raw) : raw;
-      if (m && m.t === "hello") {
+      if (!m) return;
+      if (m.t === "hello") {
         this._needKeyframe = true;
         this._hasPrev = false;
+      } else if (m.t === "ping") {
+        this._sendText(JSON.stringify({ t: "pong", n: m.n || 0 }));
       }
     } catch (e) { /* ignore */ }
   }
@@ -453,7 +481,14 @@ export class XRSender {
   // Called once per XR animation frame from XRApp.frameSync(now, dt)
   tick(now) {
     if (!this.active || !this.connected) return;
-    if (this.ws && this.ws.bufferedAmount > MAX_BUFFERED) return;
+    if (this.ws && this.ws.bufferedAmount > MAX_BUFFERED) {
+      if (!this._stalledSince) this._stalledSince = now;
+      else if (this.o.stallTimeoutMs > 0 && now - this._stalledSince >= this.o.stallTimeoutMs) {
+        this._dropWs(this.ws);
+      }
+      return;
+    }
+    this._stalledSince = 0;
 
     const dtPose = now - this._lastPoseT;
     if (dtPose >= POSE_ACTIVE_MS) {
@@ -653,6 +688,7 @@ export class XRSpectator {
     this.xr = xr;
     this.o = Object.assign({ port: DEFAULT_PORT }, opts);
     this.active = false;
+    this._connecting = false;
     this.status = "idle"; // "idle" | "connecting" | "allow" | "waiting" | "live"
     this.view = "pov";    // "pov" (1st person) | "orbit" (3rd person)
     this.pose = createPoseState();
@@ -660,6 +696,9 @@ export class XRSpectator {
     this.host = null;
     this._bc = null;
     this.avatar = null;
+    this.lastReason = null;
+    this.poseCount = 0;
+    this.lastPoseAt = 0;
 
     // Saved desktop transforms to restore cleanly on disconnect
     this._saved = null;
@@ -694,18 +733,27 @@ export class XRSpectator {
 
   // Start spectating via WebUSB ADB reverse tunnel (lazy-loads adb.js so Quest never parses it)
   async connect(silent = false) {
-    if (this.active) return true;
+    if (this.active || this._connecting) return true;
+    this._connecting = true;
+    this.lastReason = null;
     this._setStatus("connecting");
+    let clientOpenedEarly = false;
     try {
       const { AdbReverseWsHost } = await import("./adb.js");
       const host = new AdbReverseWsHost({
         port: this.o.port,
+        onLog: this.o.onLog,
         onAllowPrompt: () => this._setStatus("allow"),
         onClientOpen: () => {
+          if (!this.active) {
+            clientOpenedEarly = true;
+            return;
+          }
           this._setStatus("live");
           host.sendText(JSON.stringify({ t: "hello" }));
         },
         onClientClose: () => {
+          clientOpenedEarly = false;
           if (this.active) this._setStatus("waiting");
         },
         onMessage: (data, isBinary) => this._onMessage(data, isBinary),
@@ -720,11 +768,19 @@ export class XRSpectator {
       }
       this.host = host;
       this._enterSpectate();
-      this._setStatus("waiting");
+      if (clientOpenedEarly || host.hasClient) {
+        this._setStatus("live");
+        host.sendText(JSON.stringify({ t: "hello" }));
+      } else {
+        this._setStatus("waiting");
+      }
       return true;
     } catch (err) {
+      this.lastReason = (err && err.code) || (err && err.message) || "connect-failed";
       this._setStatus("idle", err);
       throw err;
+    } finally {
+      this._connecting = false;
     }
   }
 
@@ -768,6 +824,7 @@ export class XRSpectator {
     if (!this.active && !this.host && !this._bc) return;
     this.active = false;
     this.hasPose = false;
+    this.lastReason = reason || "closed";
     const host = this.host;
     this.host = null;
     if (host) await host.close(reason);
@@ -804,6 +861,8 @@ export class XRSpectator {
     if (isBinary) {
       if (decodePose(data, this.pose)) {
         this.hasPose = true;
+        this.poseCount++;
+        this.lastPoseAt = Date.now();
         if (this.status !== "live") this._setStatus("live");
       }
       return;

@@ -1,4 +1,6 @@
-// Quadrature: Manual counting mode: one border square at a time.
+// Quadrature · manual.js
+// Manual counting mode: one border square at a time.
+import { t } from "../../kit/kit.js";
 import { fitCam, focusCell, req } from "./canvas.js";
 import { $ } from "./dom.js";
 import { updateMeasure } from "./panel.js";
@@ -54,31 +56,31 @@ function renderCard() {
   $("#mFlag").hidden = !c.amb;
   let q;
   if (c.amb === "hi") {
-    q = "The border only just clips this square. Is it inside, or a border square?";
+    q = t("man.qHi");
     curOpts = [
-      ["in", "Inside", "in A<sub>min</sub>", "I"],
-      ["count", "Border", "counted", "Y"],
-      ["skip", "Border", "not counted", "N"],
+      ["in", t("man.optIn"), t("man.optInSub"), "I"],
+      ["count", t("man.optBorder"), t("man.optCounted"), "Y"],
+      ["skip", t("man.optBorder"), t("man.optSkipped"), "N"],
     ];
   } else if (c.amb === "lo") {
-    q = "The shape only just touches this square. Is it a border square, or outside?";
+    q = t("man.qLo");
     curOpts = [
-      ["count", "Border", "counted", "Y"],
-      ["skip", "Border", "not counted", "N"],
-      ["out", "Outside", "not in A<sub>max</sub>", "O"],
+      ["count", t("man.optBorder"), t("man.optCounted"), "Y"],
+      ["skip", t("man.optBorder"), t("man.optSkipped"), "N"],
+      ["out", t("man.optOut"), t("man.optOutSub"), "O"],
     ];
   } else {
-    q = "Count this border square in your estimate?";
+    q = t("man.qNorm");
     curOpts = [
-      ["count", "Count", "yes", "Y"],
-      ["skip", "Skip", "no", "N"],
+      ["count", t("man.optCount"), t("man.optYes"), "Y"],
+      ["skip", t("man.optSkip"), t("man.optNo"), "N"],
     ];
   }
   $("#mQ").innerHTML = q;
   $("#mOpts").innerHTML = curOpts
     .map(
       ([v, a, b, k]) =>
-        `<button class="btn o-${v}${cur === v ? " picked" : ""}" data-v="${v}"><span>${a} <kbd>${k}</kbd></span><small>${b}</small></button>`,
+        `<button class="btn o-${v}${cur === v ? " picked" : ""}" type="button" data-v="${v}"><span>${a} <kbd>${k}</kbd></span><small>${b}</small></button>`,
     )
     .join("");
 }
@@ -88,7 +90,7 @@ $("#mOpts").addEventListener("click", (e) => {
 });
 $("#mBack").addEventListener("click", back);
 document.addEventListener("keydown", (e) => {
-  if ($("#help").open || !(st.mode === "manual" && st.man && !st.man.done)) return;
+  if (document.querySelector("dialog[open]") || !(st.mode === "manual" && st.man && !st.man.done)) return;
   if (e.target.matches("input,select,textarea")) return;
   const k = e.key.toLowerCase(),
     map = { y: "count", enter: "count", n: "skip", i: "in", o: "out" };

@@ -59,6 +59,13 @@ export function arrivalSpectate(search) {
   return m ? m[1] : null;
 }
 
+export function arrivalUsbDebug(search) {
+  return /[?&]debug=usb\b/.test(search || "");
+}
+
+const USB_LOCK_CHANNEL = "labs-xr-usb-lock";
+const EXPECTED_DISCONNECTS = new Set(["user", "nav", "pagehide", "yielded", "connect-failed"]);
+
 // a USB device with an ADB interface (class 0xff, subclass 0x42, protocol 0x01): a headset in developer mode
 function hasAdb(d) {
   try {
@@ -134,8 +141,19 @@ export class XRApp {
     this.sender = new XRSender(this);
     this.spectator = null;
     this.usbHeadset = false; // a headset plugged in over USB-C that this site may use (_probeUsb)
+    this._usbDevices = [];
+    this._usbLog = [];
+    this._usbLogT0 = Date.now();
+    this._usbReprobeTimer = 0;
+    this._usbLock = null;
+    this._tabId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+    this._peerHolding = null;
+    this._yieldWaiter = null;
+    this._prevSpecStatus = "idle";
     this._followBtn = null;
     this._specBar = null;
+    this._diagEl = null;
+    this._diagTimer = 0;
 
     // ---------- the palm menu, with the lab switcher ----------
     const W = o.win;
@@ -365,26 +383,47 @@ export class XRApp {
     if (p.headset)
       p.headset.addEventListener("click", () => {
         if (!kit.showQR) return;
+        if (usb) this._probeUsb("qr-open");
         const url = this.o.share ? this.o.share() : location.href;
         const action = qrAction();
         kit.showQR(url, action ? { action } : {});
       });
-    if (p.headset && p.headset.parentNode && typeof document !== "undefined" && typeof navigator !== "undefined" && navigator.usb) {
+    if (p.headset && p.headset.parentNode && typeof document !== "undefined" && usb) {
       const b = document.createElement("button");
       b.className = "btn";
       b.type = "button";
       b.id = "followBtn";
       b.hidden = true;
       b.innerHTML = `${kit.icon ? kit.icon("usb") : ""}<span class="lbl"></span>`;
-      b.addEventListener("click", () => (this.spectating ? this.stopSpectate() : this.startSpectate(false)));
+      b.addEventListener("click", () => (this.spectating ? this.stopSpectate() : this.startSpectate("auto")));
       p.headset.parentNode.insertBefore(b, p.headset.nextSibling);
       this._followBtn = b;
       // shown only while a headset is plugged in (one this browser was already allowed to use) or followed
-      const probe = () => this._probeUsb();
-      navigator.usb.addEventListener("connect", probe);
-      navigator.usb.addEventListener("disconnect", probe);
-      probe();
+      usb.addEventListener("connect", () => {
+        this._logUsb("info", "usb-connect-event");
+        this._probeUsb("connect");
+        // Quest often finishes switching from charging/MTP to ADB mode ~1 s after USB attach.
+        clearTimeout(this._usbReprobeTimer);
+        this._usbReprobeTimer = setTimeout(() => this._probeUsb("connect-delayed"), 1200);
+      });
+      usb.addEventListener("disconnect", () => {
+        this._logUsb("info", "usb-disconnect-event");
+        this._probeUsb("disconnect");
+      });
+      if (typeof window !== "undefined") {
+        window.addEventListener("focus", () => this._probeUsb("focus"));
+        window.addEventListener("pagehide", () => this._onPageHide());
+      }
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) this._probeUsb("visible");
+      });
+      this._initUsbLock();
+      this._probeUsb("init");
     }
+    const usbDebug =
+      (typeof location !== "undefined" && arrivalUsbDebug(location.search)) ||
+      (typeof localStorage !== "undefined" && (() => { try { return localStorage.getItem("labs.xr.debug") === "1"; } catch (e) { return false; } })());
+    if (usbDebug && typeof document !== "undefined") this._enableUsbDiag();
     const arrive = typeof location !== "undefined" ? arrivalMode(location.search) : null;
     const specArrive = typeof location !== "undefined" ? arrivalSpectate(location.search) : null;
     (async () => {
@@ -410,20 +449,167 @@ export class XRApp {
     })();
     void t;
   }
+  _logUsb(level, msg, data) {
+    const dt = ((Date.now() - this._usbLogT0) / 1000).toFixed(1);
+    const entry = { t: dt, level, msg, data: data || null };
+    this._usbLog.push(entry);
+    if (this._usbLog.length > 40) this._usbLog.shift();
+    if (this._diagEl) this._renderUsbDiag();
+  }
+  _initUsbLock() {
+    if (this._usbLock || typeof BroadcastChannel === "undefined") return;
+    try {
+      const ch = new BroadcastChannel(USB_LOCK_CHANNEL);
+      ch.onmessage = (e) => {
+        const m = e && e.data;
+        if (!m || m.from === this._tabId) return;
+        if (m.t === "query") {
+          if (this.spectating) ch.postMessage({ t: "held", from: this._tabId, lab: this.o.here || "" });
+        } else if (m.t === "held" || m.t === "claimed") {
+          this._peerHolding = { id: m.from, lab: m.lab || "" };
+          this._logUsb("info", "peer-usb-" + m.t, { lab: m.lab });
+        } else if (m.t === "released") {
+          if (this._peerHolding && this._peerHolding.id === m.from) this._peerHolding = null;
+        } else if (m.t === "yield") {
+          if (this.spectating) {
+            this._logUsb("info", "usb-yielding-to-peer", { to: m.from, lab: m.lab });
+            this.stopSpectate("yielded").finally(() => {
+              try { ch.postMessage({ t: "yielded", from: this._tabId, to: m.from }); } catch (err) { /* ignore */ }
+            });
+          }
+        } else if (m.t === "yielded" && m.to === this._tabId && this._yieldWaiter) {
+          const resolve = this._yieldWaiter;
+          this._yieldWaiter = null;
+          resolve(true);
+        }
+      };
+      this._usbLock = ch;
+      ch.postMessage({ t: "query", from: this._tabId });
+    } catch (e) { /* BroadcastChannel unavailable */ }
+  }
+  _postUsbLock(msg) {
+    if (!this._usbLock) return;
+    try { this._usbLock.postMessage(Object.assign({ from: this._tabId, lab: this.o.here || "" }, msg)); } catch (e) { /* ignore */ }
+  }
+  _requestPeerYield(timeoutMs = 500) {
+    if (!this._usbLock) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = (ok) => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        if (this._yieldWaiter === finish) this._yieldWaiter = null;
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      this._yieldWaiter = finish;
+      this._postUsbLock({ t: "yield" });
+    });
+  }
+  _onPageHide() {
+    clearTimeout(this._usbReprobeTimer);
+    if (this._diagTimer) { clearInterval(this._diagTimer); this._diagTimer = 0; }
+    if (this.spectator && (this.spectator.active || this.spectator.host)) {
+      this._logUsb("info", "pagehide-release");
+      this.spectator.disconnect("pagehide");
+    }
+    this._postUsbLock({ t: "released" });
+    if (this._usbLock) {
+      try { this._usbLock.close(); } catch (e) { /* ignore */ }
+      this._usbLock = null;
+    }
+  }
   // Is a headset plugged in over USB-C? Only devices this site was allowed to use (a first pairing goes through the
   // "Open on a headset" dialog) are listed; an ADB interface (class ff/42/01) is what the follow link talks to.
-  async _probeUsb() {
+  async _probeUsb(source = "probe") {
     let found = false;
+    let summary = [];
     try {
       const list = await navigator.usb.getDevices();
-      found = list.some((d) => hasAdb(d));
+      summary = list.map((d) => ({
+        name: d.productName || d.manufacturerName || "USB",
+        adb: hasAdb(d),
+        opened: !!d.opened,
+        cfgs: (d.configurations || []).length,
+      }));
+      found = summary.some((s) => s.adb);
     } catch (e) {
       found = false;
     }
-    if (found !== this.usbHeadset) {
+    this._usbDevices = summary;
+    const changed = found !== this.usbHeadset;
+    if (changed || source === "init" || source === "connect" || source === "disconnect" || source === "manual") {
+      this._logUsb("info", "probe-" + source, { found, devices: summary });
+    }
+    if (changed) {
       this.usbHeadset = found;
       this.syncButtons();
+    } else if (this._diagEl) {
+      this._renderUsbDiag();
     }
+    return found;
+  }
+  // Snapshot of WebUSB/spectator diagnostics (useful from DevTools or ?debug=usb)
+  usbDiag() {
+    const sp = this.spectator;
+    const isPwa = typeof matchMedia !== "undefined" && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: minimal-ui)").matches);
+    return {
+      mode: isPwa ? "pwa" : "browser",
+      origin: typeof location !== "undefined" ? location.origin : "",
+      lab: this.o.here || "",
+      webusb: typeof navigator !== "undefined" && !!navigator.usb,
+      usbHeadset: this.usbHeadset,
+      devices: this._usbDevices,
+      status: sp ? sp.status : "idle",
+      lastReason: sp ? sp.lastReason : null,
+      peerHolding: this._peerHolding,
+      poseCount: sp ? sp.poseCount : 0,
+      lastPoseAgeMs: sp && sp.lastPoseAt ? Date.now() - sp.lastPoseAt : null,
+      stats: sp && sp.host ? sp.host.stats : null,
+      log: this._usbLog.slice(),
+    };
+  }
+  _enableUsbDiag() {
+    if (this._diagEl || typeof document === "undefined") return;
+    const host = (this.renderer && this.renderer.domElement && this.renderer.domElement.parentElement) || document.body;
+    const el = document.createElement("div");
+    el.className = "kit-xr-diag";
+    el.innerHTML =
+      `<div class="hdr"><b>USB-C Diag</b><span class="grow"></span>` +
+      `<button class="btn" type="button" data-d="probe">Re-probe</button>` +
+      `<button class="btn" type="button" data-d="copy">Copy</button>` +
+      `<button class="btn" type="button" data-d="close">✕</button></div>` +
+      `<pre class="body"></pre>`;
+    el.querySelector('[data-d="probe"]').addEventListener("click", () => this._probeUsb("manual"));
+    el.querySelector('[data-d="copy"]').addEventListener("click", () => {
+      const txt = JSON.stringify(this.usbDiag(), null, 2);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {});
+    });
+    el.querySelector('[data-d="close"]').addEventListener("click", () => {
+      clearInterval(this._diagTimer);
+      this._diagTimer = 0;
+      el.remove();
+      this._diagEl = null;
+    });
+    host.appendChild(el);
+    this._diagEl = el;
+    this._renderUsbDiag();
+    this._diagTimer = setInterval(() => this._renderUsbDiag(), 500);
+  }
+  _renderUsbDiag() {
+    if (!this._diagEl) return;
+    const d = this.usbDiag();
+    const s = d.stats;
+    const lines = [
+      `${d.mode.toUpperCase()} · ${d.origin} · ${d.lab}`,
+      `state: ${d.status}${d.lastReason ? ` (${d.lastReason})` : ""} · headset: ${d.usbHeadset} · peer: ${d.peerHolding ? d.peerHolding.lab || "yes" : "none"}`,
+      `devices(${d.devices.length}): ${d.devices.map((x) => `${x.name}[adb=${x.adb ? 1 : 0},open=${x.opened ? 1 : 0}]`).join(", ") || "none"}`,
+      s ? `usb rx=${s.rxPackets}p/${s.rxBytes}B tx=${s.txPackets}p/${s.txBytes}B ws=${s.wsMsgs} ping=${s.pings}/${s.pongs} pose=${d.poseCount}${d.lastPoseAgeMs != null ? ` (${d.lastPoseAgeMs}ms ago)` : ""}` : `poses=${d.poseCount}`,
+      "---",
+      ...d.log.slice(-10).map((e) => `[+${e.t}s] ${e.level} ${e.msg}${e.data ? " " + JSON.stringify(e.data) : ""}`),
+    ];
+    this._diagEl.querySelector(".body").textContent = lines.join("\n");
   }
   syncButtons() {
     const p = this.o.page;
@@ -451,7 +637,27 @@ export class XRApp {
   _ensureSpectator() {
     if (this.spectator) return this.spectator;
     this.spectator = new XRSpectator(this, {
-      onStatus: () => { this._syncSpecBar(); this.syncButtons(); },
+      onLog: (level, msg, data) => this._logUsb(level, msg, data),
+      onStatus: (st, detail) => {
+        const prev = this._prevSpecStatus;
+        this._prevSpecStatus = st;
+        this._logUsb("info", "spec-status", { from: prev, to: st, detail: typeof detail === "string" ? detail : (detail && detail.message) || null });
+        if (st === "waiting" || st === "live") {
+          this._postUsbLock({ t: "claimed" });
+        } else if (st === "idle") {
+          this._postUsbLock({ t: "released" });
+          const t = this.o.kit.t, toast = this.o.kit.toast;
+          if (detail === "yielded" && toast) {
+            toast(t("kit.xr.usbYielded"), { kind: "info", ms: 3500 });
+          } else if (typeof detail === "string" && !EXPECTED_DISCONNECTS.has(detail) && (prev === "waiting" || prev === "live")) {
+            const msg = t("kit.xr.usbDropped", { msg: detail });
+            if (toast) toast(msg, { kind: "warn", ms: 5000 });
+            else if (this.o.page && this.o.page.note) this.o.page.note.textContent = msg;
+          }
+        }
+        this._syncSpecBar();
+        this.syncButtons();
+      },
       onView: () => this._syncSpecBar(),
     });
     return this.spectator;
@@ -492,19 +698,51 @@ export class XRApp {
     third.setAttribute("aria-pressed", String(sp.view === "orbit"));
     bar.querySelector('[data-act="stop"]').textContent = t("kit.xr.unfollow");
   }
-  async startSpectate(silent = false) {
+  async startSpectate(mode = false) {
     const sp = this._ensureSpectator();
     this._ensureSpecBar();
     const t = this.o.kit.t, toast = this.o.kit.toast;
+    const isAuto = mode === "auto";
+    const silent = mode === true;
+    const attempt = async () => {
+      if (isAuto) {
+        const ok = await sp.connect(true);
+        if (!ok) await sp.connect(false);
+      } else {
+        await sp.connect(silent);
+      }
+    };
     try {
-      await sp.connect(silent);
+      let yieldedBefore = false;
+      if (this._peerHolding) {
+        yieldedBefore = await this._requestPeerYield(500);
+        this._peerHolding = null;
+      }
+      try {
+        await attempt();
+      } catch (err) {
+        if (err && err.code === "USB_BUSY" && !yieldedBefore) {
+          const yielded = await this._requestPeerYield(500);
+          if (yielded) {
+            await attempt();
+            return;
+          }
+          if (silent) {
+            // Brief wait for a previous tab's pagehide USB release during ?spectate=1 navigation
+            await new Promise((r) => setTimeout(r, 250));
+            await attempt();
+            return;
+          }
+        }
+        throw err;
+      }
     } catch (err) {
       if (err && err.name === "NotFoundError") return; // user closed the WebUSB picker
       const msg = err && err.code === "USB_BUSY" ? t("kit.xr.usbBusy") : t("kit.xr.usbFail", { msg: err && err.message ? err.message : String(err) });
       if (toast) toast(msg, { kind: "warn", ms: 4200 });
       else if (this.o.page && this.o.page.note) this.o.page.note.textContent = msg;
     } finally {
-      if (typeof navigator !== "undefined" && navigator.usb) this._probeUsb();
+      if (typeof navigator !== "undefined" && navigator.usb) this._probeUsb("after-connect");
     }
   }
   startSpectateLocal(channel = "labs-xr-local") {
@@ -514,8 +752,8 @@ export class XRApp {
     this._syncSpecBar();
     this.syncButtons();
   }
-  async stopSpectate() {
-    if (this.spectator) await this.spectator.disconnect("user");
+  async stopSpectate(reason = "user") {
+    if (this.spectator) await this.spectator.disconnect(reason);
     this.syncButtons();
   }
   // arriving from another lab's switcher: one tap to go back into the headset (a session needs a user gesture)

@@ -12,7 +12,6 @@ const P={flow:false,tf:0,tab:'vel',setup:'real',anions:true,fan:true,partner:tru
 
 /* ---------- language ---------- */
 let LANG='it';
-try{const sv=localStorage.getItem('detach-lab.lang');if(sv==='en'||sv==='it')LANG=sv;else if(/^en/i.test(navigator.language||'')&&!/^it/i.test(navigator.language))LANG='en';}catch(e){}
 const _=(it,en)=>LANG==='en'?en:it;
 const R=String.raw;
 

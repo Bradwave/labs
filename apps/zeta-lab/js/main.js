@@ -1,6 +1,7 @@
 // Zeta Lab · main.js
 // Entry point: kit setup, state, the colour map of ζ(s) (left), the image of ζ(σ + it) (right).
-import { initKit, t, icon, readColors, onTheme, onLang, fmtNum, fmtSci, niceTicks, store, toast } from "../../kit/kit.js";
+import { initKit, initTabs, t, icon, readColors, onTheme, onLang, fmtNum, fmtSci, niceTicks, store, toast, markDefaults } from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 import { zeta, abs, arg, ZEROS, MAX_T } from "./zeta.js";
 
@@ -152,8 +153,10 @@ function ring(ctx, x, y, r) {
 function drawMap() {
   const r = cv.getBoundingClientRect(),
     dpr = Math.min(devicePixelRatio || 1, 2);
+  if (r.width < 2 || r.height < 2) return;
   W = r.width; H = r.height;
-  cv.width = W * dpr; cv.height = H * dpr;
+  const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
   const ctx = cv.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = C.surface;
@@ -222,7 +225,9 @@ function getCurve() {
 }
 function drawImage() {
   const r = img.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
-  img.width = r.width * dpr; img.height = r.height * dpr;
+  if (r.width < 2 || r.height < 2) return;
+  const pw = Math.round(r.width * dpr), ph = Math.round(r.height * dpr);
+  if (img.width !== pw || img.height !== ph) { img.width = pw; img.height = ph; }
   const ctx = img.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const w = r.width, h = r.height, pad = 22;
@@ -342,9 +347,18 @@ cv.addEventListener("wheel", (e) => {
   scheduleMap();
 }, { passive: false });
 
+initTabs(document, (id) => { if (id === "curve") drawImage(); });
 let rsz = 0;
-new ResizeObserver(() => { cancelAnimationFrame(rsz); rsz = requestAnimationFrame(() => { if (cv.getBoundingClientRect().height < 2) return; if (!S.sc) homeView(); scheduleMap(); }); }).observe(cv);
+new ResizeObserver(() => {
+  if (cv.getBoundingClientRect().height < 2) return;
+  if (!S.sc) homeView();
+  drawMap();
+  cancelAnimationFrame(rsz);
+  rsz = requestAnimationFrame(() => { if (cv.getBoundingClientRect().height < 2) return; scheduleMap(); });
+}).observe(cv);
 new ResizeObserver(() => drawImage()).observe(img);
 onTheme(() => { C = readColors(); draw(); });
 onLang(() => { syncUI(); draw(); });
 syncUI();
+markDefaults();
+initCompositions({ rest: "watch", split: 0.5 });

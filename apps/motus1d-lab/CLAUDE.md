@@ -1,6 +1,6 @@
-# Motus 1D Lab — handover for Claude Code
+# Motus 1D Lab
 
-A teaching web app for one-dimensional kinematics. Read this first, then the README for what the app does from a user's point of view.
+Follow `../../docs/DESIGN.md`. A teaching web app for one-dimensional kinematics on the shared kit (`../kit/kit.css`, `../kit/phone.css`, `../../kit/kit.js`, `../../kit/phone.js`). Tests: `node --test 'tests/**/*.test.*'` (from `apps/motus1d-lab/`).
 
 ## Working preferences of the maintainer
 

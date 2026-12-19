@@ -1,0 +1,484 @@
+/* Orbit Lab · app.css
+   Brand tokens (approved palette from apps.json, shared with Orbit Lab XR), scene colours and app-specific components.
+   Shared look (base, header, layout, components, breakpoints) comes from ../kit/kit.css and ../kit/phone.css. */
+:root {
+  --bg: #6554d4;
+  --bgline: rgba(20, 18, 58, 0.14);
+  --surface: #f5f4ff;
+  --ink: #14123a;
+  --muted: #55528a;
+  --accent: #e8601c;
+  --onaccent: #ffffff;
+  --tile2: #ffd23f;
+  --gridline: rgba(20, 18, 58, 0.13);
+  /* energy & orbit roles */
+  --kin: #2350d8;
+  --pot: #d2570f;
+  --tot: #14123a;
+  --grav: #2350d8;
+  --thr: #b42ba0;
+  --net: #14123a;
+  --c-circle: #0f9a63;
+  --c-ellipse: #2350d8;
+  --c-parab: #9a6a00;
+  --c-hyper: #b42ba0;
+  --c-crash: #e2412a;
+  --planet: #bfe6f6;
+  --planet2: #7dc4e4;
+  --space: #f5f4ff;
+  --ship: #ffc23d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e0c2a;
+    --bgline: #ecebff12;
+    --surface: #1b1940;
+    --ink: #ecebff;
+    --muted: #a6a3d6;
+    --accent: #ff9a55;
+    --onaccent: #0e0c2a;
+    --tile2: #e9b92a;
+    --gridline: rgba(236, 235, 255, 0.12);
+    --kin: #86a6ff;
+    --pot: #ff9a5c;
+    --tot: #ecebff;
+    --grav: #86a6ff;
+    --thr: #f27adf;
+    --net: #ecebff;
+    --c-circle: #3ddc97;
+    --c-ellipse: #86a6ff;
+    --c-parab: #e2b24a;
+    --c-hyper: #f27adf;
+    --c-crash: #ff7c60;
+    --planet: #1e4a7c;
+    --planet2: #2e6aa8;
+    --space: #0e0c2a;
+    --ship: #f4b73a;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e0c2a;
+  --bgline: #ecebff12;
+  --surface: #1b1940;
+  --ink: #ecebff;
+  --muted: #a6a3d6;
+  --accent: #ff9a55;
+  --onaccent: #0e0c2a;
+  --tile2: #e9b92a;
+  --gridline: rgba(236, 235, 255, 0.12);
+  --kin: #86a6ff;
+  --pot: #ff9a5c;
+  --tot: #ecebff;
+  --grav: #86a6ff;
+  --thr: #f27adf;
+  --net: #ecebff;
+  --c-circle: #3ddc97;
+  --c-ellipse: #86a6ff;
+  --c-parab: #e2b24a;
+  --c-hyper: #f27adf;
+  --c-crash: #ff7c60;
+  --planet: #1e4a7c;
+  --planet2: #2e6aa8;
+  --space: #0e0c2a;
+  --ship: #f4b73a;
+}
+
+/* ---------- wordmark: the "o" orbits ---------- */
+.word span.b {
+  color: #14123a;
+}
+.word span.sw {
+  transform-origin: 50% 50%;
+  animation: orb 6s linear infinite;
+  border-radius: 50%;
+}
+@keyframes orb {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- stage ---------- */
+#playIcon {
+  display: contents;
+}
+.btn.held {
+  transform: translate(var(--lift), var(--lift));
+  box-shadow: none;
+}
+.canvas-wrap {
+  min-height: 200px;
+  touch-action: none;
+  background: var(--space);
+}
+#cv {
+  cursor: grab;
+}
+#cv.held {
+  cursor: grabbing;
+}
+.readout {
+  left: 10px;
+  right: auto;
+  font-size: 11.5px;
+  line-height: 1.5;
+  padding: 6px 9px;
+  max-width: 56%;
+}
+.readout span:nth-child(odd) {
+  color: var(--muted);
+}
+.readout .full {
+  grid-column: 1 / -1;
+  font-weight: 700;
+}
+#ebars {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  left: auto;
+  inset: 10px 10px auto auto;
+  width: 176px;
+  height: 150px;
+  background: var(--surface);
+  border: 1.5px solid var(--ink);
+  pointer-events: none;
+}
+#camwrap {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 200px;
+  height: 132px;
+  border: 1.5px solid var(--ink);
+  background: #000;
+  overflow: hidden;
+  z-index: 2;
+}
+#camwrap.big {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: none;
+}
+#camcv {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#wrap.shipmain #cv {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  left: auto;
+  top: auto;
+  width: 200px;
+  height: 132px;
+  border: 1.5px solid var(--ink);
+  z-index: 3;
+  cursor: default;
+}
+#wrap.shipmain .readout {
+  z-index: 3;
+}
+.status {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  background: var(--accent);
+  color: var(--onaccent);
+  border: 2px solid var(--ink);
+  padding: 4px 10px;
+  font-weight: 700;
+  font-size: 12px;
+  pointer-events: none;
+  z-index: 4;
+  white-space: nowrap;
+}
+
+/* scrub & quick toggles under stage */
+.scrub {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 2px var(--stage-pad);
+  flex: none;
+}
+.scrub input {
+  flex: 1;
+}
+.scrub b {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  min-width: 92px;
+  text-align: right;
+}
+.quick {
+  padding: 8px var(--stage-pad);
+  flex: none;
+}
+.lg .vs {
+  width: 16px;
+  height: 0;
+  border-top: 3px solid currentColor;
+  position: relative;
+  flex: none;
+}
+.lg .vs::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -6px;
+  border: 4.5px solid transparent;
+  border-left: 6px solid currentColor;
+}
+
+/* ---------- panel components ---------- */
+.tg .sw {
+  width: 26px;
+  height: 0;
+  border-top: 3px solid currentColor;
+  position: relative;
+  flex: none;
+}
+.tg .sw::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -6.5px;
+  border: 5px solid transparent;
+  border-left: 7px solid currentColor;
+}
+.tg .sw.dot {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  margin: 0 6px;
+}
+.tg .sw.dot::after {
+  display: none;
+}
+.ctl > .seg {
+  margin-top: 6px;
+}
+.sl {
+  position: relative;
+}
+.marks {
+  position: relative;
+  height: 30px;
+  margin: -6px 11px 0;
+  pointer-events: none;
+}
+.marks i {
+  position: absolute;
+  top: 0;
+  width: 0;
+  border-left: 2px solid var(--ink);
+  height: 8px;
+}
+.marks em {
+  position: absolute;
+  top: 8px;
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  color: var(--ink);
+}
+.marks em.snap {
+  pointer-events: auto;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.thr-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 8px 0;
+}
+.thr-grid .btn {
+  justify-content: center;
+  min-height: 44px;
+}
+.thr-grid kbd {
+  margin-left: 2px;
+}
+.pcv {
+  width: 100%;
+  height: 120px;
+  display: block;
+  border: 1.5px solid var(--ink);
+  background: var(--surface);
+  margin: 6px 0 2px;
+}
+.pcv.prog {
+  height: 130px;
+  touch-action: none;
+  cursor: crosshair;
+}
+#csvOut {
+  width: 100%;
+  height: 100px;
+  font-size: 11px;
+  margin-top: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+}
+.mis {
+  border: 2px solid var(--ink);
+  margin: 10px 0;
+  background: var(--surface);
+}
+.mis > header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 7px 9px;
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+.mis > header .n {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  background: var(--tile2);
+  color: #14123a;
+  flex: none;
+}
+.mis.done > header .n {
+  background: var(--vel);
+  color: #fff;
+}
+.mis .lv {
+  margin-left: auto;
+  font-size: 10px;
+  border: 1.5px solid var(--ink);
+  padding: 0 4px;
+}
+.mis .body {
+  padding: 4px 10px 10px;
+  border-top: 2px solid var(--ink);
+  font-size: 12px;
+}
+.mis .opt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 5px 0;
+  padding: 6px 8px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+.mis .opt.sel1 {
+  background: var(--ink);
+  color: var(--surface);
+}
+.mis .opt.ok {
+  border-color: var(--vel);
+  box-shadow: inset 0 0 0 2px var(--vel);
+}
+.mis .goal {
+  font-weight: 700;
+  margin: 6px 0;
+}
+.mis .goal.ok {
+  color: var(--vel);
+}
+.mis .expl {
+  border-left: 4px solid var(--accent);
+  padding: 2px 8px;
+  margin: 8px 0;
+}
+
+/* phone dock: compact speed cycle button */
+#speedBtn {
+  display: none;
+  min-width: 48px;
+}
+html.kit-comp #speedBtn {
+  display: inline-flex;
+  justify-content: center;
+}
+html.kit-comp #speedSeg {
+  display: none;
+}
+html.kit-comp[data-comp="edit"] #ebars,
+html.kit-comp[data-comp="edit"] #camwrap,
+html.kit-comp[data-comp="edit"] .status {
+  display: none;
+}
+
+/* ---------- phones & landscape ---------- */
+@media (max-width: 920px) and (orientation: portrait) {
+  .toolbar {
+    padding: 7px;
+    gap: 6px;
+  }
+  .btn .lbl {
+    display: none;
+  }
+  .readout {
+    padding: 4px 7px;
+    max-width: 60%;
+    font-size: 10px;
+  }
+  .quick {
+    padding-block: 6px;
+  }
+  .scrub {
+    padding: 0 var(--stage-pad);
+  }
+  .scrub b {
+    min-width: 70px;
+    font-size: 11px;
+  }
+  #ebars {
+    width: 108px;
+    height: 86px;
+  }
+  #camwrap,
+  #wrap.shipmain #cv {
+    width: 120px;
+    height: 80px;
+  }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .btn .lbl {
+    display: none;
+  }
+  .quick {
+    display: none;
+  }
+  #ebars {
+    width: 132px;
+    height: 104px;
+  }
+  #camwrap,
+  #wrap.shipmain #cv {
+    width: 140px;
+    height: 92px;
+  }
+}
+@media (max-width: 440px) {
+  .seg.view .ki {
+    display: none;
+  }
+  #stepBtn {
+    display: none;
+  }
+  .readout .wide {
+    display: none !important;
+  }
+}

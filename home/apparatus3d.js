@@ -1775,6 +1775,111 @@ const BUILDERS = {
       cage.rotation.y = (Math.PI / 4) * e * e * (3 - 2 * e);
     };
   },
+
+  // Transform Lab XR: dual side-by-side graph frames — a stretching/translating orange parabola inside a cobalt
+  // moving frame on the left, paired with its mirror dual frame on the right
+  "transform-lab-xr": (root, m) => {
+    addBox(root, 1.24, 0.08, 0.66, m.brand, 0, 0.04, 0);
+    addBox(root, 1.12, 0.03, 0.54, m.surface, 0, 0.095, 0);
+    // Two upright frame stands (curve-moves view on left, frame-moves view on right)
+    for (const sx of [-0.31, 0.31]) {
+      addBox(root, 0.52, 0.64, 0.035, m.surface, sx, 0.44, -0.06);
+      addBox(root, 0.56, 0.035, 0.055, m.ink, sx, 0.77, -0.06);
+      addBox(root, 0.56, 0.035, 0.055, m.ink, sx, 0.12, -0.06);
+      addBox(root, 0.035, 0.68, 0.055, m.ink, sx - 0.26, 0.445, -0.06);
+      addBox(root, 0.035, 0.68, 0.055, m.ink, sx + 0.26, 0.445, -0.06);
+    }
+    mergeDirectMeshes(root);
+
+    const makeParabola = (mat) => {
+      const pts = [];
+      for (let i = 0; i <= 16; i++) {
+        const u = -1 + (2 * i) / 16;
+        pts.push(new THREE.Vector3(u * 0.16, 0.18 * u * u - 0.08, 0));
+      }
+      const mesh = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.016, 6, false), mat);
+      mesh.castShadow = true;
+      return mesh;
+    };
+    const makeAxes = (mat) => {
+      const g = new THREE.Group();
+      addBox(g, 0.38, 0.016, 0.016, mat, 0, 0, 0);
+      addBox(g, 0.016, 0.38, 0.016, mat, 0, 0, 0);
+      return g;
+    };
+
+    // Left panel: fixed axes, moving & stretching curve
+    const leftAxes = makeAxes(m.ink);
+    leftAxes.position.set(-0.31, 0.44, -0.025);
+    root.add(leftAxes);
+    const leftCurve = makeParabola(m.tile2);
+    leftCurve.position.set(-0.31, 0.44, -0.01);
+    root.add(leftCurve);
+
+    // Right panel: fixed curve, moving & scaling cobalt reference frame
+    const rightCurve = makeParabola(m.tile2);
+    rightCurve.position.set(0.31, 0.44, -0.01);
+    root.add(rightCurve);
+    const rightFrame = makeAxes(m.accent);
+    rightFrame.position.set(0.31, 0.44, -0.025);
+    root.add(rightFrame);
+
+    return (t) => {
+      const s = Math.sin(t * 1.4);
+      const c = Math.cos(t * 1.4);
+      const dx = 0.065 * s;
+      const sy = 1 + 0.32 * c;
+      leftCurve.position.x = -0.31 + dx;
+      leftCurve.scale.set(1, sy, 1);
+      rightFrame.position.x = 0.31 - dx;
+      rightFrame.scale.set(1, 1 / sy, 1);
+    };
+  },
+
+  // Derivative Lab: upright curve board with a secant-to-tangent bar and two golden finger-tip calipers
+  // that pinch together along the curve so the secant collapses smoothly into the tangent
+  "derivative-lab": (root, m) => {
+    addBox(root, 1.12, 0.08, 0.62, m.brand, 0, 0.04, 0);
+    // Upright graph board
+    addBox(root, 0.96, 0.78, 0.045, m.surface, 0, 0.48, -0.08);
+    addBox(root, 1.0, 0.04, 0.065, m.ink, 0, 0.88, -0.08);
+    addBox(root, 1.0, 0.04, 0.065, m.ink, 0, 0.09, -0.08);
+    addBox(root, 0.04, 0.82, 0.065, m.ink, -0.48, 0.485, -0.08);
+    addBox(root, 0.04, 0.82, 0.065, m.ink, 0.48, 0.485, -0.08);
+    // Small webcam bar perched in front of the board
+    addBox(root, 0.34, 0.08, 0.08, m.ink, 0, 0.12, 0.22);
+    addCyl(root, 0.026, 0.026, 0.03, m.accent, 0, 0.12, 0.26, 12).rotation.x = Math.PI / 2;
+    mergeDirectMeshes(root);
+
+    // Smooth cubic-like curve y = f(x) on the board
+    const fn = (u) => 0.42 + 0.18 * u + 0.18 * u * u - 0.08 * u * u * u;
+    const pts = [];
+    for (let i = 0; i <= 22; i++) {
+      const u = -0.95 + (1.9 * i) / 22;
+      pts.push(new THREE.Vector3(u * 0.42, fn(u), -0.04));
+    }
+    const curve = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.018, 6, false), m.ink);
+    curve.castShadow = true;
+    root.add(curve);
+
+    // Two sliding points (P at x0, Q at x0 + h) connected by a vermilion secant/tangent beam
+    const dotA = addSphere(root, 0.04, m.tile2, 0, 0.42, -0.02, 12);
+    const dotB = addSphere(root, 0.04, m.tile2, 0.2, 0.55, -0.02, 12);
+    const beam = addBox(root, 0.52, 0.022, 0.022, m.accent, 0, 0.48, -0.02);
+
+    return (t) => {
+      const phase = 0.5 + 0.5 * Math.cos(t * 1.5);
+      const u0 = -0.18 + 0.22 * Math.sin(t * 0.55);
+      const h = 0.06 + 0.62 * phase;
+      const u1 = Math.min(0.9, u0 + h);
+      const x0 = u0 * 0.42, y0 = fn(u0);
+      const x1 = u1 * 0.42, y1 = fn(u1);
+      dotA.position.set(x0, y0, -0.02);
+      dotB.position.set(x1, y1, -0.02);
+      beam.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, -0.02);
+      beam.rotation.z = Math.atan2(y1 - y0, x1 - x0);
+    };
+  },
 };
 
 /**

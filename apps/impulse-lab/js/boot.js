@@ -3,6 +3,7 @@
 // The app itself is six classic scripts (js/01-core.js … js/06-app.js) that share one global scope and run,
 // in order, right after this module (all are deferred). They reach the kit through window.KIT.
 import * as KIT from "../../kit/kit.js";
+import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 
 export const VERSION = "1.1.0";
@@ -18,4 +19,4 @@ KIT.initKit({
     { icon: "image", label: "sh_img", onClick: () => window.IMPULSE && window.IMPULSE.copyImage() },
   ],
 });
-window.KIT = KIT;
+window.KIT = { ...KIT, initCompositions };

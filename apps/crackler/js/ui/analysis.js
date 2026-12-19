@@ -209,7 +209,7 @@ function sliderRow(name, label, v) {
   const [lo, hi] = sliderRange[name];
   return `<div class="slrow"><label>${toHTML(label)}</label>
     <input type="range" data-p="${name}" min="${lo}" max="${hi}" step="${(hi - lo) / 2000}" value="${v}" aria-label="${name}" />
-    <input type="number" data-n="${name}" step="any" inputmode="decimal" value="${+v.toPrecision(6)}" /></div>`;
+    <input type="text" data-n="${name}" step="any" inputmode="decimal" value="${+v.toPrecision(6)}" /></div>`;
 }
 function resetRanges(values) {
   sliderRange = {};

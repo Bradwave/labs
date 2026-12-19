@@ -45,6 +45,8 @@
 .seccard { position: absolute; right: 10px; bottom: 10px; width: clamp(150px, 24%, 230px); border: 1.5px solid var(--ink); background: var(--surface); pointer-events: none; }
 .canvas-wrap .seccard canvas { position: static; inset: auto; display: block; width: 100%; height: auto; }
 @media (max-width: 540px) { .seccard { width: 34%; } }
+/* Edit (telefono): il palco è un piccolo monitor, la scheda della sezione lo coprirebbe */
+html.kit-comp[data-comp="edit"] .seccard { display: none; }
 
 .plane-eq { font-weight: 700; font-size: 15px; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
 .note.snap { min-height: 1.4em; margin-top: 0; color: var(--accent); }

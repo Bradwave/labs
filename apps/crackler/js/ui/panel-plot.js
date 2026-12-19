@@ -85,7 +85,7 @@ function req() {
   if (!raf) raf = requestAnimationFrame(draw);
 }
 function resize() {
-  dpr = window.devicePixelRatio || 1;
+  dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = cv.clientWidth,
     h = cv.clientHeight;
   if (!w || !h) return;

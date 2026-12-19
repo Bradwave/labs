@@ -1,6 +1,7 @@
 // Orbit Lab · render/plots.js
 // Time plots, effective potential and the thrust-program editors.
 
+import { t, fmtNum } from "../../../kit/kit.js";
 import { clamp } from '../core/constants.js';
 import { H } from '../core/history.js';
 import { CORE } from '../core/index.js';
@@ -21,7 +22,7 @@ export function plotSeries(id,defs,opt={}){
   const L=36,T=8,Rr=6,B=16,X=t=>L+(t/tMax)*(w-L-Rr),Yy=v=>T+(hi-v)/(hi-lo)*(h-T-B);
   g.strokeStyle=C.gridline;g.lineWidth=1;g.fillStyle=C.muted;g.font='10px "Space Mono",monospace';
   if(lo<0&&hi>0){g.beginPath();g.moveTo(L,Yy(0));g.lineTo(w-Rr,Yy(0));g.stroke();}
-  g.fillText(fmt(hi,2),2,T+8);g.fillText(fmt(lo,2),2,h-B);g.fillText('t='+tMax.toFixed(1),w-60,h-3);
+  g.fillText(fmt(hi,2),2,T+8);g.fillText(fmt(lo,2),2,h-B);g.fillText('t='+fmtNum(tMax,1),w-60,h-3);
   defs.forEach((d,k)=>{g.strokeStyle=d.color;g.lineWidth=d.w||2;g.setLineDash(d.dash||[]);g.beginPath();
     data[k].forEach((v,i)=>{const x=X(ts[i]),y=Yy(v);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();g.setLineDash([]);});
   const tc=H.get(S.cur).t;g.strokeStyle=C.ink;g.lineWidth=1.5;g.beginPath();g.moveTo(X(tc),T);g.lineTo(X(tc),h-B);g.stroke();
@@ -57,8 +58,8 @@ export function drawProg(){
     g.font='10px "Space Mono",monospace';g.fillStyle=C.muted;g.strokeStyle=C.gridline;g.lineWidth=1;
     const ticks=k==='a'?[0,1,2,3]:[0,30,60,90];
     for(const tv of ticks){const y=pgY(cvs,p,tv);g.beginPath();g.moveTo(14,y);g.lineTo(w-12,y);g.stroke();g.fillText(String(tv),0,y+3);}
-    if(k==='a'){const gr=1/((1+S.h)*(1+S.h)),y=pgY(cvs,p,gr);g.strokeStyle=C['c-crash'];g.setLineDash([5,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(14,y);g.lineTo(w-12,y);g.stroke();g.setLineDash([]);g.fillStyle=C['c-crash'];g.fillText('gravity here',w-92,y-3);}
-    g.fillStyle=C.muted;g.fillText('0',14,h-3);g.fillText(S.prog.burn.toFixed(1),w-30,h-3);
+    if(k==='a'){const gr=1/((1+S.h)*(1+S.h)),y=pgY(cvs,p,gr);g.strokeStyle=C['c-crash'];g.setLineDash([5,4]);g.lineWidth=1.5;g.beginPath();g.moveTo(14,y);g.lineTo(w-12,y);g.stroke();g.setLineDash([]);g.fillStyle=C['c-crash'];g.fillText(t('prog.gravHere'),w-92,y-3);}
+    g.fillStyle=C.muted;g.fillText('0',14,h-3);g.fillText(fmtNum(S.prog.burn,1),w-30,h-3);
     const pts=S.prog[p.key];g.strokeStyle=C.thr;g.lineWidth=2.5;g.beginPath();
     pts.forEach((q,i)=>{const x=pgX(cvs,q[0]),y=pgY(cvs,p,q[1]);i?g.lineTo(x,y):g.moveTo(x,y);});g.stroke();
     pts.forEach(q=>{const x=pgX(cvs,q[0]),y=pgY(cvs,p,q[1]);g.fillStyle=C.surface;g.strokeStyle=C.ink;g.lineWidth=2;g.fillRect(x-6,y-6,12,12);g.strokeRect(x-6,y-6,12,12);});

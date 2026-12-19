@@ -1,4 +1,6 @@
+// Attractor Lab · engine.js
 // Chaos-game accumulation buffer, tone-mapped presentation, and level-by-level (Hutchinson) drawing.
+import { readColors } from '../../kit/kit.js';
 import { S, kCss } from './state.js';
 import { linear, rgbOf } from './ifs.js';
 
@@ -23,10 +25,10 @@ for (const k in SEEDS) {
 // ---- colours of the current canvas ------------------------------------------
 let C = null;
 export function refreshColors() {
-  const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue(n).trim();
+  const c = readColors();
   C = S.o.night
-    ? { bg: '#0B1226', ink: '#E8F1FF', muted: '#9BB0CF', accent: g('--accent') }
-    : { bg: g('--surface'), ink: g('--ink'), muted: g('--muted'), accent: g('--accent') };
+    ? { bg: '#0B1226', ink: '#E8F1FF', muted: '#9BB0CF', accent: c.accent }
+    : { bg: c.surface, ink: c.ink, muted: c.muted, accent: c.accent };
   B.dirty = true; S.ovDirty = true;
 }
 export const colors = () => C || (refreshColors(), C);
@@ -35,14 +37,16 @@ export const colors = () => C || (refreshColors(), C);
 export function alloc(cssW, cssH, ctx) {
   let q = Math.min(window.devicePixelRatio || 1, 2);
   while (cssW * q * cssH * q > 1.8e6 && q > 0.5) q *= 0.9;
-  B.q = q; B.ctx = ctx;
-  B.W = Math.max(1, Math.round(cssW * q)); B.H = Math.max(1, Math.round(cssH * q));
+  const W = Math.max(1, Math.round(cssW * q)), H = Math.max(1, Math.round(cssH * q));
+  if (B.W === W && B.H === H && B.ctx === ctx && B.cnt) { B.q = q; return false; }
+  B.q = q; B.ctx = ctx; B.W = W; B.H = H;
   const n = B.W * B.H;
   B.cnt = new Uint32Array(n);
   B.rgb = S.o.color === 'ink' ? null : new Float32Array(n * 3);
   B.img = new ImageData(B.W, B.H);
   B.u32 = new Uint32Array(B.img.data.buffer);
   B.dirty = true;
+  return true;
 }
 export function ensureColorBuffer() {
   if (S.o.color !== 'ink' && !B.rgb) B.rgb = new Float32Array(B.W * B.H * 3);

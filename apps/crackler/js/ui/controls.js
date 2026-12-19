@@ -1,14 +1,10 @@
 // Crackler: UI helpers shared by the panels: toast, segmented buttons, toggles.
-import { $, $$ } from "../dom.js";
+import { toast as kitToast } from "../../../kit/kit.js";
+import { $$ } from "../dom.js";
 
 // ---------- toast ----------
-let toastT = 0;
 function toast(msg, ms = 2200) {
-  const t = $("#toast");
-  t.textContent = msg;
-  t.classList.add("show");
-  clearTimeout(toastT);
-  toastT = setTimeout(() => t.classList.remove("show"), ms);
+  kitToast(msg, ms);
 }
 
 // ---------- segmented buttons ----------

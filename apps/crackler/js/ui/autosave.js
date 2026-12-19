@@ -1,5 +1,6 @@
 // Crackler: Autosave of the analysis in this browser, and the offer to restore it for the same video.
 // Nothing is written until the offer (if any) has been answered, so a blank start never overwrites saved work.
+import { store as kitStore } from "../../../kit/kit.js";
 import { createAutosave, videoId, videoPrefix } from "../autosave.js";
 import { $ } from "../dom.js";
 import { getLang, t } from "../i18n.js";
@@ -8,14 +9,8 @@ import { pointCount } from "../tracks.js";
 import { toast } from "./controls.js";
 
 const storage = {
-  getItem: (k) => {
-    try {
-      return localStorage.getItem(k);
-    } catch {
-      return null;
-    }
-  },
-  setItem: (k, v) => localStorage.setItem(k, v), // may throw: the store handles it
+  getItem: (k) => kitStore.get(k, null),
+  setItem: (k, v) => { kitStore.set(k, v); },
 };
 const store = createAutosave(storage);
 let enabled = false,

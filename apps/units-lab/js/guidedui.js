@@ -7,7 +7,10 @@ import { parseUnit, unitLabel } from "./units.js";
 import { mantString, expText, fmt, sepOf } from "./format.js";
 import { checkConvert, checkNormalize, checkSum, tilt, sumTerms, outcome } from "./guided.js";
 import { ladderVisual } from "./visuals.js";
+import { icon } from "../../kit/kit.js";
 import { t } from "./i18n.js";
+
+const EYE_IC = '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 
 const MAX_TRIES = 2;
 const sup = (x) => `<sup>${expText(x)}</sup>`;
@@ -151,9 +154,10 @@ function createGuided(host, { problem, plan, loc, onPredict }) {
     $(".terms").innerHTML = termsHtml();
     $(".line1").innerHTML = line1();
     // result lines of the finished steps
-    sec(1).querySelector(".gr").innerHTML = st.step > 1 ? `= ${line1()}${st.shown.includes(1) ? " <span class=\"ms gsh\" title=\"${t(\"gShown\")}\">visibility</span>" : ""}` : "";
-    sec(2).querySelector(".gr").innerHTML = st.step > 2 ? (plan.normalized ? `<span class="gok">${t("gAlready")}</span>` : `= ${line2()}${st.shown.includes(2) ? " <span class=\"ms gsh\" title=\"${t(\"gShown\")}\">visibility</span>" : ""}`) : "";
-    sec(3).querySelector(".gr").innerHTML = st.step > 3 ? `= ${pow(plan.E, "c3")}${st.shown.includes(3) ? " <span class=\"ms gsh\" title=\"${t(\"gShown\")}\">visibility</span>" : ""}` : "";
+    const eyeBadge = ` <span class="gsh" title="${t("gShown")}">${icon(EYE_IC)}</span>`;
+    sec(1).querySelector(".gr").innerHTML = st.step > 1 ? `= ${line1()}${st.shown.includes(1) ? eyeBadge : ""}` : "";
+    sec(2).querySelector(".gr").innerHTML = st.step > 2 ? (plan.normalized ? `<span class="gok">${t("gAlready")}</span>` : `= ${line2()}${st.shown.includes(2) ? eyeBadge : ""}`) : "";
+    sec(3).querySelector(".gr").innerHTML = st.step > 3 ? `= ${pow(plan.E, "c3")}${st.shown.includes(3) ? eyeBadge : ""}` : "";
   }
 
   function hint(k, html) {

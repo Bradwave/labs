@@ -29,7 +29,7 @@ test("placeholders match between languages", () => {
 test("every data-i18n key in index.html exists", () => {
   const used = [...html.matchAll(/data-i18n(?:-html|-title|-aria)?="([^"]+)"/g)].map((m) => m[1]);
   assert.ok(used.length > 50);
-  for (const k of used) assert.ok(DICT.en[k] !== undefined, `missing key ${k}`);
+  for (const k of used) if (!k.startsWith("kit.")) assert.ok(DICT.en[k] !== undefined, `missing key ${k}`);
 });
 
 test("every t('key') call in the code exists", () => {

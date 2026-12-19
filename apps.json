@@ -1,6 +1,6 @@
 {
   "$comment": "Registry of the labs: names, slugs, palettes, ports, test commands (run from the lab folder by tools/test-all.mjs; surface-lab-xr needs npm install in tests/ and is left out). Read by tools/*.mjs and, later, by the landing page. Palettes: current brand tokens; 'proposed' only where two apps clash today (DESIGN.md §2). 'kit' becomes true once an app has been migrated to the kit; 'hands': true for labs that use kit/hand (hand tracking: sync-kit precaches its code).",
-  "kitVersion": "0.9.9",
+  "kitVersion": "1.0.0",
   "apps": [
     {
       "slug": "attractor-lab",
@@ -8,7 +8,7 @@
       "kind": "2d",
       "subject": "mathematics",
       "port": 8101,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Costruisci frattali con i sistemi di funzioni iterate e guarda comparire l'attrattore.",
         "en": "Build fractals with iterated function systems and watch the attractor appear."
@@ -49,7 +49,8 @@
           }
         },
         "note": "orchid; teal accent (the attractor's points) (approved background 2026-11-08, full palette 2026-11-09)"
-      }
+      },
+      "test": "node --test 'tests/**/*.test.*'"
     },
     {
       "slug": "attractor-lab-xr",
@@ -72,7 +73,7 @@
       "kind": "2d",
       "subject": "physics",
       "port": 8102,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Due carrelli su una rotaia: urti, grafici x–t e v–t, conservazione della quantità di moto.",
         "en": "Two carts on a rail: collisions, x–t and v–t graphs, momentum conservation."
@@ -135,7 +136,7 @@
       "kind": "2d",
       "subject": "physics",
       "port": 8103,
-      "kit": false,
+      "kit": true,
       "coinedName": true,
       "description": {
         "it": "Videoanalisi per la fisica: calibra, segna l'oggetto fotogramma per fotogramma, misura e interpola.",
@@ -164,7 +165,7 @@
       "kind": "2d",
       "subject": "physics",
       "port": 8104,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Fotodistacco di un fascio di I₂⁻: dove e quando arrivano gli atomi, Galileo contro Einstein.",
         "en": "Photodetachment of an I₂⁻ beam: where and when the atoms land, Galileo vs Einstein."
@@ -205,7 +206,8 @@
           }
         },
         "note": "mint; raspberry accent (the laser) (approved background 2026-11-08, full palette 2026-11-09)"
-      }
+      },
+      "test": "node --test 'tests/**/*.test.*'"
     },
     {
       "slug": "force-lab-xr",
@@ -413,7 +415,7 @@
       "kind": "2d",
       "subject": "mathematics",
       "port": 8106,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Esplora e confronta diverse definizioni di distanza nel piano.",
         "en": "Explore and compare definitions of distance on the plane."
@@ -462,7 +464,7 @@
       "kind": "2d",
       "subject": "physics",
       "port": 8107,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Moto su una retta con i grafici s–t, v–t e a–t collegati.",
         "en": "Motion along a line with linked s–t, v–t and a–t graphs."
@@ -482,7 +484,8 @@
           "accent": "#FF6A4D",
           "tile2": "#F2C230"
         }
-      }
+      },
+      "test": "node --test 'tests/**/*.test.*'"
     },
     {
       "slug": "orbit-lab",
@@ -491,7 +494,7 @@
       "kind": "2d",
       "subject": "physics",
       "port": 8108,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Lancia una navicella attorno a un pianeta e scopri che cos'è un'orbita.",
         "en": "Launch a ship around a planet and discover what an orbit is."
@@ -583,7 +586,7 @@
       "kind": "2d",
       "subject": "mathematics",
       "port": 8111,
-      "kit": false,
+      "kit": true,
       "coinedName": true,
       "description": {
         "it": "Misura l'area di una figura contando i quadretti, e scopri quanto puoi esserne sicuro.",
@@ -604,7 +607,8 @@
           "accent": "#F2B632",
           "tile2": "#F2B632"
         }
-      }
+      },
+      "test": "node --test 'tests/**/*.test.*'"
     },
     {
       "slug": "relative-motion-lab",
@@ -612,7 +616,7 @@
       "kind": "2d",
       "subject": "physics",
       "port": 8112,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Un solo moto visto da due sistemi di riferimento.",
         "en": "One motion seen from two reference frames."
@@ -632,7 +636,8 @@
           "accent": "#5FD08A",
           "tile2": "#F2C230"
         }
-      }
+      },
+      "test": "node --test 'tests/**/*.test.*'"
     },
     {
       "slug": "surface-lab-xr",
@@ -670,7 +675,7 @@
       "kind": "2d",
       "subject": "physics",
       "port": 8114,
-      "kit": false,
+      "kit": true,
       "description": {
         "it": "Notazione scientifica ed equivalenze tra unità di misura, una risposta giusta alla volta.",
         "en": "Scientific notation and unit conversions, one correct answer at a time."

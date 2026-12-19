@@ -159,7 +159,7 @@ function save() {
 // ---------- canvas: sized only when it changes, drawn at once (DESIGN.md §4) ----------
 let W = 1, H = 1, C = readColors(), dirty = true;
 function layout() {
-  const dpr = devicePixelRatio || 1;
+  const dpr = Math.min(2, devicePixelRatio || 1);
   W = Math.max(60, wrap.clientWidth);
   H = Math.max(60, wrap.clientHeight);
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
@@ -190,6 +190,11 @@ onTheme(() => {
 // ---------- the loop ----------
 let last = performance.now(), nextStatus = 0;
 function frame(now) {
+  if (document.hidden) {
+    last = now;
+    requestAnimationFrame(frame);
+    return;
+  }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const hs = tracker.update(now);

@@ -1,4 +1,5 @@
-// Relative Motion Lab: 2D vector helpers and shared constants.
+// Relative Motion Lab · vec.js
+// 2D vector helpers and shared mathematical constants.
 
 export const PR = "\u2032",
   D2R = Math.PI / 180;

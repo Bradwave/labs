@@ -1,11 +1,19 @@
-// Relative Motion Lab: Predict, then reveal: sketching the expected path.
+// Relative Motion Lab · predict.js
+// Predict, then reveal: sketching the expected trajectory on the hidden frame panel.
+import { t, sound } from "../../kit/kit.js";
 import { $, $$ } from "./dom.js";
 import { ui, st } from "./state.js";
 import { pan } from "./canvas.js";
 import { resizeAll } from "./layout.js";
 import { updatePlay } from "./controls.js";
 
-export const pov = $("#pov");
+const pov = () => $("#pov");
+
+export function updatePredPrompt() {
+  const from = t(`pre.${st.id}.from${st.pred.panel}`);
+  $("#pmsg").textContent = t("pred.prompt", { from });
+}
+
 export function startPredict() {
   st.pred.on = true;
   st.pred.panel = st.obj.in === "S" ? "P" : "S";
@@ -14,19 +22,21 @@ export function startPredict() {
   st.playing = false;
   if (st.view !== "both") {
     st.view = "both";
-    $$("#viewSeg button").forEach((x) => x.setAttribute("aria-pressed", x.dataset.v === "both"));
+    $$("#viewSeg button").forEach((x) => {
+      const on = x.dataset.v === "both";
+      x.classList.toggle("on", on);
+      x.setAttribute("aria-pressed", String(on));
+    });
     $("#panels").dataset.view = "both";
   }
   const cv = pan[st.pred.panel].cv.parentElement;
-  cv.appendChild(pov);
+  cv.appendChild(pov());
   cv.classList.add("drawing");
-  $("#pmsg").textContent =
-    "Draw the path you expect, seen from " +
-    (st.id === "custom" ? (st.pred.panel === "S" ? "S" : "S′") : st.names[st.pred.panel === "S" ? 0 : 1]) +
-    ".";
+  updatePredPrompt();
   updPredUI();
   requestAnimationFrame(resizeAll);
 }
+
 export function endPredict(clear) {
   st.pred.on = false;
   if (clear) st.pred.strokes = [];
@@ -34,14 +44,26 @@ export function endPredict(clear) {
   updPredUI();
   ui.dirty = true;
 }
+
 export function updPredUI() {
-  pov.hidden = !st.pred.on;
-  $("#predBtn").setAttribute("aria-pressed", st.pred.on);
-  $("#clrPred").hidden = st.pred.on || !st.pred.strokes.length;
-  $("#pReveal").disabled = !st.pred.strokes.length;
-  $("#pReveal").style.opacity = st.pred.strokes.length ? 1 : 0.45;
+  const el = pov();
+  if (el) el.hidden = !st.pred.on;
+  const btn = $("#predBtn");
+  if (btn) {
+    btn.classList.toggle("on", st.pred.on);
+    btn.setAttribute("aria-pressed", String(st.pred.on));
+  }
+  const clr = $("#clrPred");
+  if (clr) clr.hidden = st.pred.on || !st.pred.strokes.length;
+  const rev = $("#pReveal");
+  if (rev) {
+    rev.disabled = !st.pred.strokes.length;
+    rev.style.opacity = st.pred.strokes.length ? 1 : 0.45;
+  }
 }
+
 export let drawingStroke = null;
+
 export function initPredict() {
   $("#predBtn").addEventListener("click", () => {
     if (st.pred.on) endPredict(true);
@@ -58,6 +80,7 @@ export function initPredict() {
     st.t = 0;
     st.playing = true;
     ui.last = 0;
+    sound("done");
     updatePlay();
   });
   $("#clrPred").addEventListener("click", () => {

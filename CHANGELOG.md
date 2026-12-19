@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.0.0 · 2026-12-19
+
+- **All 30 labs unified on Kit 1.0**:
+  - Upgraded the remaining 15 existing kit labs (5 2D + 10 XR host pages, plus `corridor-lab-xr`) to the joined stage (`.stage.card.joined`), `kit/phone.css` + `initCompositions()`, and `markDefaults()`.
+  - Migrated all 10 legacy 2D labs (`units-lab`, `metric-lab`, `carts-lab`, `orbit-lab`, `attractor-lab`, `quadrature`, `relative-motion-lab`, `detach-lab`, `motus1d-lab`, `crackler`) onto the shared kit and added unit test suites so **30/30 labs** have automated tests.
+  - Removed pre-1.0 compatibility shims (`kit/legacy-fonts.css`, `kit/legacy-icons.js`, and the deprecated `.word > span.xr` CSS rule).
+- **New Kit 1.0 modules** (precached in `labs-kit-<hash>`):
+  - `kit/plot.js`: shared 2D Canvas plot helper (`computeBounds`, `exportCSV`, `prepCanvas`, `drawPlot`, `bindPlotScrub`) following DESIGN.md §10.
+  - `kit/schema.js`: declarative control schema (`defaultState`, `isChanged`, `changedControls`, `encodeSchemaState`, `decodeSchemaState`, `toXRItems`, `renderControls`) with Essentials/More fold, changed-settings chips, and Basic/Full teacher lock.
+  - `kit/kit.css`: clear Core / Lab layer structure, default neo-brutalist styling for `input[type="color"]`, and fixed `--font-mono` token in `.kit-xr-diag`.
+- **Landing room & palette tooling**:
+  - Added bespoke 3D apparatuses for `transform-lab-xr` and `derivative-lab` (`home/apparatus3d.js`, now 30/30 labs) and placed all 30 labs onto named benches (`home/benches.js`, adding the `xr-analysis` room).
+  - Added `tools/apply-palettes.mjs` (`npm run palettes:apply`) and an interactive Palette Editor inside `demo.html` (live preview, WCAG contrast & hue-clash checks, 1-click `apps.json` snippet export).
+- **Templates & verification**:
+  - Updated `template/xr/`, `tools/build-single-file.mjs`, `template/single-file.html`, and `demo.html` (now powered by `kit/plot.js`).
+  - Extended `tools/check-app.mjs` with Kit 1.0 checks (dual light/dark `theme-color`, joined stage, `phone.css` + `initCompositions`, coinedName wordmark exemption, no bare emoji in buttons).
+
+## 0.9.10 · 2026-12-19
+
+- USB-C WebUSB-ADB spectator reliability (`kit/xr/adb.js`, `kit/xr/spectator.js`, `kit/xr/app.js`, `kit/kit.js`, `kit/kit.css`):
+  - Replaced unbuffered 24-byte/short bulk-IN reads in `AdbReverseWsHost` with a staging buffer that always reads multiples of `epIn.packetSize` (preventing xHCI USB `babble` drops), added USB RX/TX `stall` recovery via `clearHalt()`, checked `transferOut` statuses instead of swallowing failures, added handshake timeouts and stale-FIFO resync, fixed `A_OKAY`-after-`A_CLSE` and `WsOverStream` double-upgrade races, and guaranteed USB interface release/close when `connect()` fails mid-handshake.
+  - Added RFC 6455 Ping/Pong keepalive and dead-client timeout on `AdbReverseWsHost` (transitions cleanly back to `waiting` while keeping the ADB reverse tunnel open), fixed the early-client `onClientOpen` vs `waiting` race in `XRSpectator`, and hardened Quest `XRSender` (ignore `document.hidden` while presenting in XR, connect timeout, backpressure stall watchdog, faster retry cap, and `ping`/`pong`).
+  - Improved PWA vs browser device detection and multi-window handling in `XRApp`: re-probes permitted USB devices on `focus`, `visibilitychange`, QR open, and `+1.2 s` after USB `connect` (Quest ADB re-enumeration); releases the USB interface on `pagehide`; coordinates exclusive USB access across open tabs and installed PWA windows via `BroadcastChannel` (`yield`/`yielded`); tries silent reconnect first on **Follow headset**; surfaces unexpected drop reasons via `toast()`; and adds an opt-in `?debug=usb` diagnostic overlay (`xr.usbDiag()`).
+
 ## 0.9.9 · 2026-12-14
 
 - QR dialog with USB-C pairing (`kit/kit.css`, `kit/kit.js`, `kit/xr/app.js`): when an action button is shown under the QR code, `.qrbox` now scales down (`min(380px, 46dvh, 72vw)`) so the "Connect the headset over USB-C" button fits inside the dialog without clipping or scrolling, and keeps its text label visible on narrow screens.

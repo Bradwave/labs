@@ -1,6 +1,7 @@
 // Orbit Lab · render/bars.js
 // Energy bars (K solid, U hatched, E dotted outline).
 
+import { t } from "../../../kit/kit.js";
 import { clamp } from '../core/constants.js';
 import { CORE } from '../core/index.js';
 import { C, dpr, eb, ectx } from './canvas-view.js';
@@ -17,7 +18,7 @@ export function drawBars(q){
   const en=CORE.energy(q.x,q.y,q.vx,q.vy),Eu=0.5,K=en.K/Eu,U=en.U/Eu,E=en.E/Eu;
   const top=20,bot=h-18,lo=-2.6,hi=3.2,Y=v=>top+(hi-clamp(v,lo,hi))/(hi-lo)*(bot-top),y0=Y(0);
   c.font='700 10px "Space Mono",monospace';c.fillStyle=C.muted;c.textBaseline='alphabetic';
-  c.fillText('E=0 escape',4,y0+11);
+  c.fillText(t('bar.escape'),4,y0+11);
   const bw=Math.min(38,(w-24)/3.4),gx=(w-3*bw)/4,xs=[gx,2*gx+bw,3*gx+2*bw];
   // K: solid, U: hatched, E: dotted outline
   const bar=(i,v,kind)=>{

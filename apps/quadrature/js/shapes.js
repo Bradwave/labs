@@ -147,14 +147,14 @@ function randBlob(cx, cy, R, rough, N) {
 }
 function validAdd(ring, rings, kind, clear = 0) {
   for (const r of rings) {
-    if (ringsCross(ring, r)) return "That border would cross an existing one.";
-    if (clear && minDist(ring, r) < clear) return "Too close.";
-    if (pip(r[0], ring)) return "That would enclose another part of the shape.";
+    if (ringsCross(ring, r)) return "err.cross";
+    if (clear && minDist(ring, r) < clear) return "err.close";
+    if (pip(r[0], ring)) return "err.enclose";
   }
   let d = 0;
   for (const r of rings) if (pip(ring[0], r)) d++;
-  if (kind === "hole" && d % 2 === 0) return "Draw a hole inside the filled shape.";
-  if (kind === "part" && d % 2 === 1) return "Draw a new part outside the shape, or inside a hole.";
+  if (kind === "hole" && d % 2 === 0) return "err.holeOutside";
+  if (kind === "part" && d % 2 === 1) return "err.partInside";
   return null;
 }
 function tryAdd(rings, kind) {

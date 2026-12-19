@@ -40,7 +40,7 @@
 .imgwrap {
   position: relative;
   height: 260px;
-  border: 2px solid var(--ink);
+  border: 1.5px solid var(--ink);
   background: var(--surface);
 }
 .imgwrap canvas {
@@ -62,4 +62,15 @@
 .chips .lg.on {
   background: var(--accent);
   color: var(--onaccent);
+}
+html.kit-comp .imgwrap {
+  height: clamp(140px, 24dvh, 210px);
+}
+html.kit-comp[data-comp="edit"] .imgwrap {
+  height: 220px;
+}
+@media (max-width: 400px) {
+  .toolbar .num-t {
+    font-size: 12px;
+  }
 }
