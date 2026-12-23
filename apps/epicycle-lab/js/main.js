@@ -16,7 +16,7 @@ import { createHistory } from "./history.js";
 import { initEdit } from "./edit.js";
 import { addImage, saveImages, restoreImages, renderImages, put, warnFull } from "./images.js";
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const TURN = 16; // seconds for one turn at 1×
 const $ = (id) => document.getElementById(id);
 const $$ = (q) => [...document.querySelectorAll(q)];
@@ -739,6 +739,7 @@ document.addEventListener("keydown", (e) => {
     d: () => setMode("draw"),
     s: () => setMode("select"),
     e: () => setMode("erase"),
+    h: () => setMode("pan"),
     g: () => document.querySelector('[data-opt="grid"]').click(),
     0: fitView,
     "+": () => zoom(1.25),

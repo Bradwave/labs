@@ -20,6 +20,7 @@ export default {
     "mode.draw": "Disegna",
     "mode.select": "Seleziona",
     "mode.erase": "Gomma",
+    "mode.pan": "Sposta la vista",
     "opt.drawing": "Disegno",
     "opt.curve": "Curva",
     "opt.circles": "Cerchi",
@@ -31,6 +32,7 @@ export default {
     "hint.draw": "Disegna una curva: i cerchi la rifanno",
     "hint.select": "Trascina un tratto per spostarlo, l'angolo per ridimensionarlo",
     "hint.erase": "La gomma accorcia un tratto dalle estremità",
+    "hint.pan": "Trascina il foglio per spostare la vista",
     "tab.draw": "Disegno",
     "tab.circles": "Epicicli",
     "tab.spectrum": "Spettro",
@@ -133,7 +135,7 @@ export default {
     "menu.share": "Copia il link",
     "info.about": "Disegna a mano libera e guarda la serie di Fourier rifare il disegno con cerchi che ruotano; copia coordinate e coefficienti per usarli altrove.",
     "info.body":
-      "<h3>Come funziona</h3><ul><li><b>Disegno</b>: traccia una curva, oppure parti da un disegno pronto. Per continuare un tratto, riparti da una sua estremità. Puoi ricalcare un'immagine.</li><li><b>Epicicli</b>: ogni coefficiente è un vettore che gira a velocità costante. Messi in fila, i vettori ridisegnano la curva; con più coefficienti la somiglianza cresce.</li><li><b>Spettro</b>: mostra da dove viene ogni coefficiente. Il foglio gira nel verso opposto a n giri: il vettore di quella velocità resta fermo, gli altri si annullano, e la media dei punti è c<sub>n</sub>.</li><li><b>Dati</b>: coordinate, moduli e fasi pronti da incollare in JavaScript, p5.js o Desmos; file JSON, CSV, SVG e PNG.</li><li><b>Link e codice QR</b>, nelle impostazioni: contengono il disegno selezionato. Il codice QR ne porta solo i primi coefficienti, quindi una versione semplificata.</li></ul><h3>Sul foglio</h3><ul><li>Rotella o due dita: zoom e spostamento.</li><li>Ctrl e trascina, o tasto centrale: sposta la vista.</li></ul><h3>Tastiera</h3><p><kbd>Spazio</kbd> avvia o ferma · <kbd>←</kbd> <kbd>→</kbd> un passo · <kbd>R</kbd> azzera · <kbd>D</kbd> disegna · <kbd>S</kbd> seleziona · <kbd>E</kbd> gomma · <kbd>G</kbd> griglia · <kbd>V</kbd> cambia vista · <kbd>F</kbd> schermo intero · <kbd>Ctrl Z</kbd> annulla · <kbd>0</kbd> adatta · <kbd>Canc</kbd> elimina</p><h3>Crediti</h3><p>Unisce freehandfourier e DrawXY di Matteo Bramardi. Il pennello segue l'idea di Lazy Brush, di Dulnan.</p><p>Tutto resta su questo dispositivo: niente viene caricato in rete. Licenza MIT.</p>",
+      "<h3>Come funziona</h3><ul><li><b>Disegno</b>: traccia una curva, oppure parti da un disegno pronto. Per continuare un tratto, riparti da una sua estremità. Puoi ricalcare un'immagine.</li><li><b>Epicicli</b>: ogni coefficiente è un vettore che gira a velocità costante. Messi in fila, i vettori ridisegnano la curva; con più coefficienti la somiglianza cresce.</li><li><b>Spettro</b>: mostra da dove viene ogni coefficiente. Il foglio gira nel verso opposto a n giri: il vettore di quella velocità resta fermo, gli altri si annullano, e la media dei punti è c<sub>n</sub>.</li><li><b>Dati</b>: coordinate, moduli e fasi pronti da incollare in JavaScript, p5.js o Desmos; file JSON, CSV, SVG e PNG.</li><li><b>Link e codice QR</b>, nelle impostazioni: contengono il disegno selezionato. Il codice QR ne porta solo i primi coefficienti, quindi una versione semplificata.</li></ul><h3>Strumenti</h3><ul><li><b>Disegna</b>: traccia un tratto nuovo o prolunga quello selezionato da un'estremità.</li><li><b>Seleziona</b>: tocca un tratto o un'immagine; trascinalo per spostarlo, trascina il quadratino per ridimensionarlo (con <kbd>Maiusc</kbd> mantiene le proporzioni).</li><li><b>Gomma</b>: accorcia un tratto dalle estremità.</li><li><b>Mano</b>: sposta la vista senza toccare il disegno.</li><li><b>Disegno, Curva, Cerchi</b>: mostrano o nascondono il tratto, la curva della serie e gli epicicli. Il mirino segue la punta, gli assi mostrano la griglia.</li></ul><h3>Sul foglio</h3><ul><li>Rotella o due dita: zoom e spostamento.</li><li>Ctrl e trascina, o tasto centrale: sposta la vista.</li></ul><h3>Tastiera</h3><p><kbd>Spazio</kbd> avvia o ferma · <kbd>←</kbd> <kbd>→</kbd> un passo · <kbd>R</kbd> azzera · <kbd>D</kbd> disegna · <kbd>S</kbd> seleziona · <kbd>E</kbd> gomma · <kbd>H</kbd> mano · <kbd>G</kbd> griglia · <kbd>V</kbd> cambia vista · <kbd>F</kbd> schermo intero · <kbd>Ctrl Z</kbd> annulla · <kbd>0</kbd> adatta · <kbd>Canc</kbd> elimina</p><h3>Crediti</h3><p>Unisce freehandfourier e DrawXY di Matteo Bramardi. Il pennello segue l'idea di Lazy Brush, di Dulnan.</p><p>Tutto resta su questo dispositivo: niente viene caricato in rete. Licenza MIT.</p>",
   },
   en: {
     play: "Play",
@@ -154,6 +156,7 @@ export default {
     "mode.draw": "Draw",
     "mode.select": "Select",
     "mode.erase": "Eraser",
+    "mode.pan": "Move the view",
     "opt.drawing": "Drawing",
     "opt.curve": "Curve",
     "opt.circles": "Circles",
@@ -165,6 +168,7 @@ export default {
     "hint.draw": "Draw a curve: the circles redraw it",
     "hint.select": "Drag a stroke to move it, its corner to resize it",
     "hint.erase": "The eraser shortens a stroke from its ends",
+    "hint.pan": "Drag the sheet to move the view",
     "tab.draw": "Drawing",
     "tab.circles": "Epicycles",
     "tab.spectrum": "Spectrum",
@@ -267,6 +271,6 @@ export default {
     "menu.share": "Copy link",
     "info.about": "Draw freehand and watch the Fourier series redraw it with rotating circles; copy the coordinates and the coefficients to use them elsewhere.",
     "info.body":
-      "<h3>How it works</h3><ul><li><b>Drawing</b>: trace a curve, or start from a ready-made drawing. To continue a stroke, start again from one of its ends. You can trace over an image.</li><li><b>Epicycles</b>: each coefficient is a vector turning at constant speed. Placed end to end, the vectors redraw the curve; the more coefficients, the closer it gets.</li><li><b>Spectrum</b>: shows where each coefficient comes from. The sheet turns the other way n times: the vector of that speed stands still, the others cancel out, and the mean of the points is c<sub>n</sub>.</li><li><b>Data</b>: coordinates, moduli and phases ready to paste into JavaScript, p5.js or Desmos; JSON, CSV, SVG and PNG files.</li><li><b>Link and QR code</b>, in the settings: they hold the selected drawing. The QR code carries only its first coefficients, so a simplified version.</li></ul><h3>On the sheet</h3><ul><li>Wheel or two fingers: zoom and pan.</li><li>Ctrl and drag, or the middle button: move the view.</li></ul><h3>Keyboard</h3><p><kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> one step · <kbd>R</kbd> reset · <kbd>D</kbd> draw · <kbd>S</kbd> select · <kbd>E</kbd> eraser · <kbd>G</kbd> grid · <kbd>V</kbd> change view · <kbd>F</kbd> full screen · <kbd>Ctrl Z</kbd> undo · <kbd>0</kbd> fit · <kbd>Del</kbd> delete</p><h3>Credits</h3><p>Brings together freehandfourier and DrawXY by Matteo Bramardi. The brush follows the idea of Lazy Brush, by Dulnan.</p><p>Everything runs on this device; nothing is uploaded. MIT licence.</p>",
+      "<h3>How it works</h3><ul><li><b>Drawing</b>: trace a curve, or start from a ready-made drawing. To continue a stroke, start again from one of its ends. You can trace over an image.</li><li><b>Epicycles</b>: each coefficient is a vector turning at constant speed. Placed end to end, the vectors redraw the curve; the more coefficients, the closer it gets.</li><li><b>Spectrum</b>: shows where each coefficient comes from. The sheet turns the other way n times: the vector of that speed stands still, the others cancel out, and the mean of the points is c<sub>n</sub>.</li><li><b>Data</b>: coordinates, moduli and phases ready to paste into JavaScript, p5.js or Desmos; JSON, CSV, SVG and PNG files.</li><li><b>Link and QR code</b>, in the settings: they hold the selected drawing. The QR code carries only its first coefficients, so a simplified version.</li></ul><h3>Tools</h3><ul><li><b>Draw</b>: trace a new stroke, or continue the selected one from an end.</li><li><b>Select</b>: tap a stroke or an image; drag it to move it, drag the small square to resize it (with <kbd>Shift</kbd> it keeps its proportions).</li><li><b>Eraser</b>: shortens a stroke from its ends.</li><li><b>Hand</b>: moves the view without touching the drawing.</li><li><b>Drawing, Curve, Circles</b>: show or hide the stroke, the curve of the series and the epicycles. The target follows the tip, the axes show the grid.</li></ul><h3>On the sheet</h3><ul><li>Wheel or two fingers: zoom and pan.</li><li>Ctrl and drag, or the middle button: move the view.</li></ul><h3>Keyboard</h3><p><kbd>Space</kbd> play or pause · <kbd>←</kbd> <kbd>→</kbd> one step · <kbd>R</kbd> reset · <kbd>D</kbd> draw · <kbd>S</kbd> select · <kbd>E</kbd> eraser · <kbd>H</kbd> hand · <kbd>G</kbd> grid · <kbd>V</kbd> change view · <kbd>F</kbd> full screen · <kbd>Ctrl Z</kbd> undo · <kbd>0</kbd> fit · <kbd>Del</kbd> delete</p><h3>Credits</h3><p>Brings together freehandfourier and DrawXY by Matteo Bramardi. The brush follows the idea of Lazy Brush, by Dulnan.</p><p>Everything runs on this device; nothing is uploaded. MIT licence.</p>",
   },
 };

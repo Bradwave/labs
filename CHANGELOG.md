@@ -3,6 +3,7 @@
 ## Labs · 2026-12-23
 
 - **Epicycle Lab** (new, `apps/epicycle-lab/`): freehandfourier and DrawXY in one lab. Draw a curve or trace an image, rebuild it with epicycles, see the winding and the amplitudes, copy coordinates and coefficients. Undo and redo, SVG outlines as strokes, CSV, PNG and p5.js export, links and QR codes that hold the drawing, terms from the largest. Third mathematics bench in the landing room. Kit unchanged.
+- **Epicycle Lab 1.1.1**: a hand tool that only moves the view; the brush no longer stays behind while the view moves; every tool explained in the info dialog.
 
 ## 1.0.0 · 2026-12-19
 

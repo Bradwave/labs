@@ -21,6 +21,13 @@ export function initEdit(cv, h) {
     const [a, b] = [...down.values()];
     return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) };
   };
+  // while the view moves the brush is put away: it would stay behind, where the drag began
+  function startPan(p) {
+    S.brush = S.snap = null;
+    if (S.mode === "pan") h.used("pan"); // before the cursor: it redraws the controls
+    cv.style.cursor = "grabbing";
+    g = { type: "pan", last: p };
+  }
   // an end of the selected stroke close enough to continue it from there
   function findSnap(p) {
     const c = cur();
@@ -121,7 +128,7 @@ export function initEdit(cv, h) {
     const f = find(p);
     S.sel = f?.c ? S.curves.indexOf(f.c) : -1;
     S.img = f?.m ? S.images.indexOf(f.m) : -1;
-    if (!f) g = { type: "pan", last: p };
+    if (!f) startPan(p);
     else {
       const b = f.c ? bounds(f.c.points) : imageBox(f.m);
       g = { ...f, from: world(p.x, p.y), b, points: f.c?.points, moved: false };
@@ -172,12 +179,13 @@ export function initEdit(cv, h) {
     if (down.size === 2) {
       // a second finger: whatever the first one had begun is dropped
       S.stroke = S.snap = S.brush = null;
+      cv.style.cursor = "";
       g = { type: "pinch", last: pinch() };
       return h.view();
     }
     if (down.size > 2) return;
     S.pointer = p;
-    if (e.button === 1 || e.ctrlKey || e.metaKey) g = { type: "pan", last: p };
+    if (S.mode === "pan" || e.button === 1 || e.ctrlKey || e.metaKey) startPan(p);
     else if (S.mode === "draw") startStroke(p);
     else if (S.mode === "erase") {
       S.brush = p;
@@ -231,7 +239,9 @@ export function initEdit(cv, h) {
       else endStroke();
     }
     g = null;
+    if (type === "pan") cv.style.cursor = S.mode === "select" ? "grab" : "";
     if (e.pointerType !== "mouse") S.brush = S.pointer = null;
+    else if (type === "pan") S.brush = S.pointer = at(e);
     h.save();
     if (edited) h.record();
     h.view();

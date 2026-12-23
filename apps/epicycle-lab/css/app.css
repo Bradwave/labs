@@ -85,6 +85,9 @@
 .readout:empty {
   display: none;
 }
+#cv.pan {
+  cursor: grab;
+}
 #cv.draw,
 #cv.erase {
   cursor: crosshair;
@@ -228,5 +231,11 @@ textarea.field[aria-invalid="true"] {
 @media (max-width: 920px) and (orientation: portrait), (max-height: 600px) {
   #fullBtn {
     display: none;
+  }
+}
+/* the chips with only an icon are narrow, so the whole row fits next to the panel */
+@media (pointer: fine) {
+  .quick .lg:not(:has(span)) {
+    padding-inline: 7px;
   }
 }

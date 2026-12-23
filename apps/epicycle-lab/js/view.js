@@ -226,7 +226,7 @@ function drawBrush() {
   const erase = S.mode === "erase",
     b = S.brush,
     p = S.pointer;
-  if (!b || !p || S.mode === "select") return;
+  if (!b || !p || (!erase && S.mode !== "draw")) return;
   ctx.beginPath();
   ctx.arc(b.x, b.y, erase ? S.o.eraser : S.o.radius, 0, TAU);
   ctx.globalAlpha = 0.18;
@@ -271,7 +271,7 @@ export function draw() {
   // the strokes: the selected one in ink, the others fainter
   for (const q of S.curves) {
     const on = q === c;
-    if (on && !S.o.drawing && !busy && S.mode === "draw") continue;
+    if (on && !S.o.drawing && !busy && (S.mode === "draw" || S.mode === "pan")) continue;
     pen(C.ink, Math.max(1, q.size * S.view.k), on ? (wind ? 0.25 : 0.55) : 0.2);
     polyline(on ? S.pts : q.points, false);
     if (on && S.o.close && S.pts.length > 2) polyline([S.pts[S.pts.length - 1], S.pts[0]], false);
