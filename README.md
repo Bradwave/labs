@@ -68,10 +68,14 @@ By [matephis.com](https://matephis.com). Vibecoded with Claude, with <3.
 <td width="50%" valign="top"><a href="apps/transform-lab-xr/"><img src="apps/transform-lab-xr/docs/screenshot.png" alt="Transform Lab XR" width="400"></a><br><b><a href="https://labs.matephis.com/transform-lab-xr/">Transform Lab XR</a></b> · <a href="apps/transform-lab-xr/">code</a><br>Translations and dilations in augmented reality: grab the curve or the frame, stretch them with two hands and watch the equation change, from two points of view side by side.<br><i>Traslazioni e dilatazioni in realtà aumentata: afferra la curva o il riferimento, stirali con due mani e guarda l'equazione cambiare, da due punti di vista affiancati.</i><br><sub>mathematics · XR</sub></td>
 <td width="50%" valign="top"><a href="apps/derivative-lab/"><img src="apps/derivative-lab/docs/screenshot.png" alt="Derivative Lab" width="400"></a><br><b><a href="https://labs.matephis.com/derivative-lab/">Derivative Lab</a></b> · <a href="apps/derivative-lab/">code</a><br>The derivative with your hands, in front of the webcam: close your fingers and the secant becomes the tangent, tilt your hand along a curve, move and watch position and velocity.<br><i>La derivata con le mani, davanti alla webcam: chiudi le dita e la secante diventa tangente, inclina la mano lungo una curva, muoviti e guarda posizione e velocità.</i><br><sub>mathematics</sub></td>
 </tr>
+<tr>
+<td width="50%" valign="top"><a href="apps/epicycle-lab/"><img src="apps/epicycle-lab/docs/screenshot.png" alt="Epicycle Lab" width="400"></a><br><b><a href="https://labs.matephis.com/epicycle-lab/">Epicycle Lab</a></b> · <a href="apps/epicycle-lab/">code</a><br>Draw freehand and watch the Fourier series redraw it with rotating circles; copy the coordinates and the coefficients to use them elsewhere.<br><i>Disegna a mano libera e guarda la serie di Fourier rifare il disegno con cerchi che ruotano; copia coordinate e coefficienti per usarli altrove.</i><br><sub>mathematics</sub></td>
+<td width="50%" valign="top"></td>
+</tr>
 </table>
 <!-- labs:end -->
 
-All 30 labs run on the shared Kit 1.0 standard (`docs/DESIGN.md`).
+All 31 labs run on the shared Kit 1.0 standard (`docs/DESIGN.md`).
 
 ## How this repository works
 

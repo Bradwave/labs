@@ -1,5 +1,5 @@
 // Labs · home/benches.js
-// Rooms of the 3D lab: topical rooms of 4–8 apparatuses on two benches, grouped into wings by
+// Rooms of the 3D lab: topical rooms of 4–9 apparatuses on two or three benches, grouped into wings by
 // theme (physics, mathematics, XR, generic). A room is only data (title, theme, benches, a few
 // decoration choices); its furniture comes from its theme. New apps are placed automatically and
 // open annex rooms when their theme runs out of space (createLabPlan).
@@ -68,6 +68,12 @@ export const ROOMS = [
         code: "02",
         title: { it: "Frattali e analisi complessa", en: "Fractals & complex analysis" },
         slugs: ["attractor-lab", "sequence-lab", "series-lab", "zeta-lab"],
+      },
+      {
+        id: "curves-signals",
+        code: "03",
+        title: { it: "Curve e segnali", en: "Curves & signals" },
+        slugs: ["epicycle-lab"],
       },
     ],
   },

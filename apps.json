@@ -1040,6 +1040,40 @@
         },
         "note": "pale aqua graph paper; vermilion accent, away from the blue of f and the green of f′ (2026-12-13, to review)"
       }
+    },
+    {
+      "slug": "epicycle-lab",
+      "name": "Epicycle Lab",
+      "kind": "2d",
+      "subject": "mathematics",
+      "port": 8131,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Disegna a mano libera e guarda la serie di Fourier rifare il disegno con cerchi che ruotano; copia coordinate e coefficienti per usarli altrove.",
+        "en": "Draw freehand and watch the Fourier series redraw it with rotating circles; copy the coordinates and the coefficients to use them elsewhere."
+      },
+      "palette": {
+        "light": {
+          "bg": "#2C7ABA",
+          "surface": "#F0F7FC",
+          "ink": "#04141F",
+          "muted": "#45596A",
+          "accent": "#C81E5B",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFD23F"
+        },
+        "dark": {
+          "bg": "#0F3C62",
+          "surface": "#0E2639",
+          "ink": "#E8F4FD",
+          "muted": "#A3BFD4",
+          "accent": "#FF7AA2",
+          "onaccent": "#1F0410",
+          "tile2": "#E9B92A"
+        },
+        "note": "blueprint blue, the drawing sheet; raspberry accent, the curve drawn by the circles (2026-12-23, to review)"
+      }
     }
   ]
 }

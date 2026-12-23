@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Epicycle Lab</title>
+<meta name="description" content="Draw freehand and watch the Fourier series redraw it with rotating circles; copy the coordinates and the coefficients to use them elsewhere.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#2C7ABA">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F3C62">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Epicycle Lab"><span class="k">e</span><span>p</span><span class="a">i</span><span>c</span><span class="b">y</span><span>c</span><span class="a">l</span><span class="b spin">e</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
+      <button class="btn ic" type="button" id="backBtn" data-i18n-aria="back" data-i18n-title="back"></button>
+      <button class="btn ic" type="button" id="stepBtn" data-ic="step" data-i18n-aria="step" data-i18n-title="step"></button>
+      <button class="btn" type="button" id="resetBtn" data-ic="reset" data-i18n-aria="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
+      <div class="seg small" id="speedSeg" role="group" data-i18n-aria="speed"><button type="button" data-v="0.25">¼×</button><button type="button" data-v="1">1×</button><button type="button" data-v="4">4×</button></div>
+      <span class="grow"></span>
+      <div class="seg small" id="viewSeg" role="group" data-i18n-aria="view"><button type="button" data-v="circles" data-i18n="view.circles">Epicicli</button><button type="button" data-v="wind" data-i18n="view.wind">Avvolgimento</button></div>
+      <button class="btn ic" type="button" id="fullBtn" data-i18n-aria="full" data-i18n-title="full"></button>
+    </div>
+    <div class="canvas-wrap card" id="wrap">
+      <canvas id="cv" role="img" data-i18n-aria="canvas.aria"></canvas>
+      <div class="readout" id="readout"></div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div class="quick card slide" role="group" data-i18n-aria="quick.aria">
+      <div class="seg small" id="modeSeg" role="group" data-i18n-aria="mode"><button type="button" data-v="draw" data-ic="pencil"><span data-i18n="mode.draw">Disegna</span></button><button type="button" data-v="select" id="mSelect"><span data-i18n="mode.select">Seleziona</span></button><button type="button" data-v="erase" id="mErase"><span data-i18n="mode.erase">Gomma</span></button></div>
+      <button class="lg on" type="button" id="undoBtn" data-i18n-aria="undo" data-i18n-title="undo" disabled></button>
+      <button class="lg on" type="button" id="redoBtn" data-i18n-aria="redo" data-i18n-title="redo" disabled></button>
+      <button class="lg" type="button" data-opt="drawing"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="opt.drawing">Disegno</span></button>
+      <button class="lg" type="button" data-opt="curve"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="opt.curve">Curva</span></button>
+      <button class="lg" type="button" data-opt="circles"><i class="sw two"></i><span data-i18n="opt.circles">Cerchi</span></button>
+      <button class="lg" type="button" data-opt="track" data-ic="target" data-i18n-aria="opt.follow" data-i18n-title="opt.follow"></button>
+      <button class="lg" type="button" data-opt="grid" data-ic="axes" data-i18n-aria="opt.grid" data-i18n-title="opt.grid"></button>
+      <button class="lg on" type="button" id="zOut" data-i18n-aria="zoom.out" data-i18n-title="zoom.out"></button>
+      <button class="lg on" type="button" id="zIn" data-i18n-aria="zoom.in" data-i18n-title="zoom.in"></button>
+      <button class="lg on" type="button" id="zFit" data-i18n-aria="zoom.fit" data-i18n-title="zoom.fit"></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="draw" data-ic="pencil"><span class="t" data-i18n="tab.draw">Disegno</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="circles" data-ic="ball"><span class="t" data-i18n="tab.circles">Epicicli</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="spectrum" data-ic="chart"><span class="t" data-i18n="tab.spectrum">Spettro</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="table"><span class="t" data-i18n="tab.data">Dati</span></button>
+    </div>
+
+    <div class="tabpane card" role="tabpanel" id="pane-draw">
+      <h3 class="grp" data-i18n="g.start">Parti da</h3>
+      <div class="presets slide" id="presets"></div>
+      <h3 class="grp" data-i18n="g.brush">Pennello</h3>
+      <div class="ctl"><label for="radius"><span><span data-i18n="p.radius">Lunghezza del filo</span></span><b id="radiusOut"></b></label><input type="range" id="radius" min="0" max="100" step="1"></div>
+      <p class="note" data-i18n="brush.note">Il puntatore tira il pennello con un filo: più è lungo, più il tratto è regolare.</p>
+      <div class="ctl"><label for="size"><span><span data-i18n="p.size">Spessore del tratto</span></span><b id="sizeOut"></b></label><input type="range" id="size" min="1" max="20" step="1"></div>
+      <button class="tg" type="button" data-opt="close" aria-pressed="true"><span class="txt"><span data-i18n="tg.close">Chiudi la curva</span><small data-i18n="tg.closeHint">unisce la fine all’inizio con un segmento</small></span><span class="box"></span></button>
+      <div class="row">
+        <button class="btn" type="button" id="delBtn"><span data-i18n="btn.delete">Elimina</span></button>
+        <button class="btn" type="button" id="clearBtn" data-ic="reset"><span data-i18n="btn.clear">Cancella tutto</span></button>
+      </div>
+      <h3 class="grp" data-i18n="g.images">Immagini da ricalcare</h3>
+      <div id="images"></div>
+      <button class="btn" type="button" id="imgBtn" data-ic="image"><span data-i18n="btn.image">Aggiungi immagine</span></button>
+      <input type="file" id="imgFile" accept="image/*" multiple hidden>
+      <button class="more" type="button" aria-expanded="false" aria-controls="moreDraw"><span class="mt" data-i18n="moreDraw.t">Altro</span><span class="ms" data-i18n="moreDraw.s">gomma, inseguimento, foglio</span></button>
+      <div id="moreDraw" hidden>
+      <div class="ctl"><label for="eraser"><span><span data-i18n="p.eraser">Raggio della gomma</span></span><b id="eraserOut"></b></label><input type="range" id="eraser" min="5" max="50" step="1"></div>
+      <div class="ctl"><label for="follow"><span><span data-i18n="p.follow">Prontezza del pennello</span></span><b id="followOut"></b></label><input type="range" id="follow" min="0.05" max="1" step="0.05"></div>
+      <h3 class="grp" data-i18n="g.sheet">Foglio</h3>
+      <div class="row">
+        <label class="num"><span><span data-i18n="p.width">Largh.</span></span><input type="text" id="sheetW" data-min="50" data-max="5000"></label>
+        <label class="num"><span><span data-i18n="p.height">Alt.</span></span><input type="text" id="sheetH" data-min="50" data-max="5000"></label>
+      </div>
+      </div>
+    </div>
+
+    <div class="tabpane card" role="tabpanel" id="pane-circles" hidden>
+      <h3 class="grp" data-i18n="g.terms">Termini della serie</h3>
+      <p class="formula" data-math="z(t) = \Sigma c_n e^{i nt}"></p>
+      <div class="ctl"><label for="terms"><span><span data-i18n="p.terms">Coefficienti</span> <i>N</i></span><b id="termsOut"></b></label><input type="range" id="terms" min="0" max="1" step="0.001"></div>
+      <div class="row"><label class="num"><span><span data-i18n="p.exact">Valore esatto</span></span><input type="text" id="termsNum" data-step="1" data-min="1" data-digits="0"></label></div>
+      <div class="ctl"><label><span data-i18n="p.error">Distanza media dal disegno</span><b id="errorOut"></b></label></div>
+      <button class="tg" type="button" data-opt="largest" aria-pressed="false"><span class="txt"><span data-i18n="tg.largest">Prima i cerchi più grandi</span><small data-i18n="tg.largestHint">con pochi cerchi la curva somiglia di più</small></span><span class="box"></span></button>
+      <p class="note" id="termsNote"></p>
+      <div class="key"><span><i class="sw" style="--c: var(--ccw)"></i><span data-i18n="key.ccw">n &gt; 0: antiorario</span></span><span><i class="sw" style="--c: var(--cw)"></i><span data-i18n="key.cw">n &lt; 0: orario</span></span></div>
+      <h3 class="grp" data-i18n="g.time">Passo</h3>
+      <div class="ctl"><label for="dt"><span><span data-i18n="p.dt">Passo</span> <i>dt</i></span><b id="dtOut"></b></label><input type="range" id="dt" min="-1" max="1" step="0.01"></div>
+      <p class="note" data-i18n="dt.note">Con il passo standard, 2π diviso il numero di punti, la curva ripassa per i punti del disegno. Con un passo lungo diventa una spezzata.</p>
+    </div>
+
+    <div class="tabpane card" role="tabpanel" id="pane-spectrum" hidden>
+      <h3 class="grp" data-i18n="g.wind">Trasformata</h3>
+      <p class="formula" data-math="c_n = (1/M) \Sigma z_k e^{−2πi nk/M}"></p>
+      <div class="ctl"><label for="freq"><span><span data-i18n="p.freq">Frequenza</span> <i>n</i></span><b id="freqOut"></b></label><input type="range" id="freq" min="-1" max="1" step="0.001"></div>
+      <div class="row"><label class="num"><span><span data-i18n="p.exact">Valore esatto</span></span><input type="text" id="freqNum" data-step="1" data-digits="0"></label></div>
+      <p class="note" data-i18n-html="wind.note"></p>
+      <h3 class="grp" data-i18n="g.amps">Ampiezze</h3>
+      <div class="plot"><canvas id="amps" role="img" data-i18n-aria="amps.aria"></canvas></div>
+      <p class="note" data-i18n-html="amps.note"></p>
+    </div>
+
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <p class="note warnbox" id="noSel" data-i18n="data.none"></p>
+      <h3 class="grp" data-i18n="g.coords">Coordinate</h3>
+      <div class="ctl"><label><span data-i18n="p.origin">Origine</span></label><div class="seg small" id="originSeg" role="group" data-i18n-aria="p.origin"><button type="button" data-v="centre" data-i18n="origin.centre">Centro, y in su</button><button type="button" data-v="corner" data-i18n="origin.corner">Angolo, y in giù</button></div></div>
+      <div class="row"><label class="num"><span><span data-i18n="p.decimals">Decimali</span></span><input type="text" id="decimals" data-step="1" data-min="0" data-max="10" data-digits="0"></label></div>
+      <div class="out">
+        <div class="outhead"><label for="xOut">x</label><button class="btn small" type="button" data-copy="xOut" data-as="array" data-ic="copy" data-i18n-aria="copy.array" data-i18n-title="copy.array">[ ]</button><button class="btn small" type="button" data-copy="xOut" data-as="const" data-ic="copy" data-i18n-aria="copy.const" data-i18n-title="copy.const">const</button></div>
+        <textarea class="field" id="xOut" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div class="out">
+        <div class="outhead"><label for="yOut">y</label><button class="btn small" type="button" data-copy="yOut" data-as="array" data-ic="copy" data-i18n-aria="copy.array" data-i18n-title="copy.array">[ ]</button><button class="btn small" type="button" data-copy="yOut" data-as="const" data-ic="copy" data-i18n-aria="copy.const" data-i18n-title="copy.const">const</button></div>
+        <textarea class="field" id="yOut" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <p class="note" id="coordNote" data-i18n="coords.note">Puoi modificare i valori: il disegno cambia di conseguenza.</p>
+      <div class="ctl"><label for="points"><span><span data-i18n="p.points">Punti da campionare</span></span><b id="pointsOut"></b></label><input type="range" id="points" min="0" max="1" step="0.001"></div>
+      <div class="out">
+        <div class="outhead"><label for="pairsOut"><span data-i18n="out.pairs">(x, y), per Desmos</span></label><button class="btn small" type="button" data-copy="pairsOut" data-as="array" data-ic="copy" data-i18n-aria="copy.list" data-i18n-title="copy.list"></button></div>
+        <textarea class="field" id="pairsOut" rows="3" spellcheck="false" autocomplete="off" readonly></textarea>
+      </div>
+      <button class="tg" type="button" data-opt="poly" aria-pressed="false"><span class="txt"><span data-i18n="tg.poly">Mostra i punti campionati</span><small data-i18n="tg.polyHint">la spezzata che li unisce, sul disegno</small></span><span class="box"></span></button>
+      <button class="tg" type="button" data-opt="link" aria-pressed="false"><span class="txt"><span data-i18n="tg.link">Tanti punti quanti coefficienti</span><small data-i18n="tg.linkHint">i due numeri cambiano insieme</small></span><span class="box"></span></button>
+      <h3 class="grp" data-i18n="g.coeffs">Coefficienti</h3>
+      <p class="note" id="coeffsNote"></p>
+      <div class="row"><label class="num"><span><span data-i18n="p.decimals">Decimali</span></span><input type="text" id="cdecimals" data-step="1" data-min="0" data-max="10" data-digits="0"></label></div>
+      <div class="row">
+        <button class="btn" type="button" data-as="all" data-ic="copy"><span data-i18n="copy.all">v, R e phi insieme</span></button>
+        <button class="btn" type="button" data-as="p5" data-ic="copy"><span data-i18n="copy.p5">Programma p5.js</span></button>
+      </div>
+      <div class="out">
+        <div class="outhead"><label for="vOut"><span data-i18n="out.v">Velocità angolari v = n</span></label><button class="btn small" type="button" data-copy="vOut" data-as="array" data-ic="copy" data-i18n-aria="copy.array" data-i18n-title="copy.array">[ ]</button><button class="btn small" type="button" data-copy="vOut" data-as="const" data-ic="copy" data-i18n-aria="copy.const" data-i18n-title="copy.const">const</button></div>
+        <textarea class="field" id="vOut" rows="3" spellcheck="false" autocomplete="off" readonly></textarea>
+      </div>
+      <div class="out">
+        <div class="outhead"><label for="rOut"><span data-i18n="out.r">Moduli R</span></label><button class="btn small" type="button" data-copy="rOut" data-as="array" data-ic="copy" data-i18n-aria="copy.array" data-i18n-title="copy.array">[ ]</button><button class="btn small" type="button" data-copy="rOut" data-as="const" data-ic="copy" data-i18n-aria="copy.const" data-i18n-title="copy.const">const</button></div>
+        <textarea class="field" id="rOut" rows="3" spellcheck="false" autocomplete="off" readonly></textarea>
+      </div>
+      <div class="out">
+        <div class="outhead"><label for="phiOut"><span data-i18n="out.phi">Fasi phi (rad)</span></label><button class="btn small" type="button" data-copy="phiOut" data-as="array" data-ic="copy" data-i18n-aria="copy.array" data-i18n-title="copy.array">[ ]</button><button class="btn small" type="button" data-copy="phiOut" data-as="const" data-ic="copy" data-i18n-aria="copy.const" data-i18n-title="copy.const">const</button></div>
+        <textarea class="field" id="phiOut" rows="3" spellcheck="false" autocomplete="off" readonly></textarea>
+      </div>
+      <button class="more" type="button" aria-expanded="false" aria-controls="moreData"><span class="mt" data-i18n="moreData.t">File e importazione</span><span class="ms" data-i18n="moreData.s">JSON, da coordinate</span></button>
+      <div id="moreData" hidden>
+      <div class="row">
+        <button class="btn" type="button" id="saveBtn" data-ic="download"><span data-i18n="btn.save">Salva tutto</span></button>
+        <button class="btn" type="button" id="saveOneBtn" data-ic="download"><span data-i18n="btn.saveOne">Salva il tratto</span></button>
+        <button class="btn" type="button" id="loadBtn" data-ic="folder"><span data-i18n="btn.load">Apri file</span></button>
+      </div>
+      <p class="note" data-i18n="file.note"></p>
+      <div class="row">
+        <button class="btn" type="button" id="csvXY" data-ic="table"><span data-i18n="btn.csvXY">CSV punti</span></button>
+        <button class="btn" type="button" id="csvC" data-ic="table"><span data-i18n="btn.csvC">CSV coefficienti</span></button>
+        <button class="btn" type="button" id="pngBtn" data-ic="image"><span data-i18n="btn.png">Immagine PNG</span></button>
+      </div>
+      <input type="file" id="jsonFile" accept=".json,application/json,.svg,image/svg+xml" hidden>
+      <h3 class="grp" data-i18n="g.import">Nuovo tratto da coordinate</h3>
+      <div class="out"><div class="outhead"><label for="xIn">x</label></div><textarea class="field" id="xIn" rows="2" spellcheck="false" placeholder="[0, 10, 20]"></textarea></div>
+      <div class="out"><div class="outhead"><label for="yIn">y</label></div><textarea class="field" id="yIn" rows="2" spellcheck="false" placeholder="[0, 15, 5]"></textarea></div>
+      <button class="btn" type="button" id="addBtn" disabled><span data-i18n="btn.add">Aggiungi il tratto</span></button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="k">e</span><span>p</span><span class="a">i</span><span>c</span><span class="b">y</span><span>c</span><span class="a">l</span><span class="b">e</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Disegna a mano libera e guarda la serie di Fourier rifare il disegno con cerchi che ruotano; copia coordinate e coefficienti per usarli altrove.</p>
+  <div data-i18n-html="info.body"></div>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

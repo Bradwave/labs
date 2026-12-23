@@ -27,7 +27,7 @@ function walkCode(dir, out = []) {
   return out;
 }
 
-test("no external CDN, font, or remote script URLs anywhere in root, home, kit, or all 30 labs", () => {
+test("no external CDN, font, or remote script URLs anywhere in root, home, kit, or all labs", () => {
   const files = [
     join(KIT_ROOT, "index.html"),
     ...walkCode(join(KIT_ROOT, "home")),
@@ -74,7 +74,7 @@ test("detach-lab local TeX→MathML renderer converts every formula cleanly with
   }
 });
 
-test("root suite PWA and all 30 singular lab PWAs share matching kit and per-lab cache names and valid files", () => {
+test("root suite PWA and all singular lab PWAs share matching kit and per-lab cache names and valid files", () => {
   const apps = loadApps();
   assert.ok(existsSync(join(KIT_ROOT, "manifest.webmanifest")), "root manifest.webmanifest missing");
   assert.ok(existsSync(join(KIT_ROOT, "sw.js")), "root sw.js missing");

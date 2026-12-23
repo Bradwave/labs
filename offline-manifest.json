@@ -800,6 +800,33 @@
         "./derivative-lab/js/tangent.js",
         "./derivative-lab/manifest.webmanifest"
       ]
+    },
+    {
+      "slug": "epicycle-lab",
+      "cache": "epicycle-lab-12a7b1d142",
+      "files": [
+        "./epicycle-lab/",
+        "./epicycle-lab/apple-touch-icon.png",
+        "./epicycle-lab/css/app.css",
+        "./epicycle-lab/favicon.svg",
+        "./epicycle-lab/icon-192.png",
+        "./epicycle-lab/icon-512.png",
+        "./epicycle-lab/icon-maskable-512.png",
+        "./epicycle-lab/index.html",
+        "./epicycle-lab/js/curve.js",
+        "./epicycle-lab/js/drawings.js",
+        "./epicycle-lab/js/edit.js",
+        "./epicycle-lab/js/formats.js",
+        "./epicycle-lab/js/fourier.js",
+        "./epicycle-lab/js/history.js",
+        "./epicycle-lab/js/images.js",
+        "./epicycle-lab/js/main.js",
+        "./epicycle-lab/js/state.js",
+        "./epicycle-lab/js/strings.js",
+        "./epicycle-lab/js/svg.js",
+        "./epicycle-lab/js/view.js",
+        "./epicycle-lab/manifest.webmanifest"
+      ]
     }
   ]
 }

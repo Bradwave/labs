@@ -1,5 +1,5 @@
 // Labs · home/apparatus3d.js
-// 24 bespoke, physically accurate 3D animated lab apparatuses + modular fallback console.
+// Bespoke, physically accurate 3D animated lab apparatuses + modular fallback console.
 // Built for Three.js r128 with stepped cel/toon shading, watertight inverted-hull shell ink
 // silhouettes, sharp box creases, tabletop mats, 3D selection rings and bouncing beacons.
 
@@ -1512,6 +1512,55 @@ const BUILDERS = {
       lim.scale.setScalar(settled ? 1.28 + Math.sin(t * 10) * 0.08 : 0.92);
       limMat.emissiveIntensity = settled ? 1.05 : 0.35;
       knob.rotation.y = Math.sin(t * 0.9) * 1.1;
+    };
+  },
+
+  // Epicycle Lab: a drawing board where a large and a small wheel, turning opposite ways, carry a pen along the curve
+  // z(t) = R e^{it} + r e^{-2it} already inked on the sheet
+  "epicycle-lab": (root, m) => {
+    addBox(root, 1.2, 0.1, 0.86, m.brand, 0, 0.05, 0);
+    addBox(root, 0.86, 0.07, 0.2, m.ink, 0, 0.13, -0.2);
+
+    // The board leans back; everything on it lives in its own plane (x across, y up)
+    const board = new THREE.Group();
+    board.position.set(0, 0.64, -0.16);
+    board.rotation.x = -0.16;
+    root.add(board);
+    addBox(board, 1.12, 1.0, 0.07, m.brand, 0, 0, 0);
+    addBox(board, 1.0, 0.88, 0.02, m.surface, 0, 0, 0.04, false);
+    // T-square along the lower edge
+    addBox(board, 1.12, 0.05, 0.03, m.tile2, 0, -0.41, 0.06);
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(board);
+
+    const R = 0.25;
+    const r = 0.12;
+    const at = (a) => new THREE.Vector3(R * Math.cos(a) + r * Math.cos(2 * a), 0.03 + R * Math.sin(a) - r * Math.sin(2 * a), 0.065);
+    const curvePts = Array.from({ length: 60 }, (_, i) => at((i / 60) * Math.PI * 2));
+    const curve = new THREE.CatmullRomCurve3(curvePts, true);
+    board.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 90, 0.012, 6, true), m.accent));
+
+    // Fixed ring of the large wheel, its arm, then the small wheel and its arm
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.008, 6, 40), m.ink);
+    ring.position.set(0, 0.03, 0.06);
+    board.add(ring);
+    const big = new THREE.Group();
+    big.position.set(0, 0.03, 0.1);
+    board.add(big);
+    addBox(big, R, 0.03, 0.02, m.ink, R / 2, 0, 0);
+    addCyl(big, 0.035, 0.035, 0.05, m.tile2, 0, 0, 0, 12).rotation.x = Math.PI / 2;
+    const small = new THREE.Group();
+    small.position.set(R, 0, 0.025);
+    big.add(small);
+    addCyl(small, r, r, 0.025, m.tile2, 0, 0, 0, 24).rotation.x = Math.PI / 2;
+    addBox(small, r, 0.022, 0.02, m.ink, r / 2, 0, 0.02);
+    addSphere(small, 0.036, m.accent, r, 0, 0.02, 12);
+
+    return (t) => {
+      const a = (t * Math.PI * 2) / 6;
+      big.rotation.z = a;
+      // the small arm keeps its own angle, -2a, whatever carries it
+      small.rotation.z = -3 * a;
     };
   },
 

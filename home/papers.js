@@ -300,5 +300,15 @@ export default {
       "bg": "#0A4C4E",
       "line": "rgba(185, 243, 245, 0.15)"
     }
+  },
+  "epicycle-lab": {
+    "light": {
+      "bg": "#2C7ABA",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#0F3C62",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
   }
 };
