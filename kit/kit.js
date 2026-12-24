@@ -3,7 +3,9 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-export const KIT_VERSION = "1.0.0";
+import { setupStage, stageToast } from "./stage.js";
+
+export const KIT_VERSION = "1.1.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -26,6 +28,17 @@ const KIT_STRINGS = {
     "kit.updated": "Nuova versione pronta: ricarica la pagina",
     "kit.offline": "Pronta anche offline",
     "kit.close": "Chiudi",
+    "kit.tools": "Strumenti",
+    "kit.views": "Viste",
+    "kit.console": "Comandi",
+    "kit.shown": "Cosa si vede",
+    "kit.others": "Altre {n}",
+    "kit.less": "Mostra meno",
+    "kit.show": "Mostra",
+    "kit.fold": "Riduci i riquadri",
+    "kit.unfold": "Apri i riquadri",
+    "kit.wide": "Allarga la vista",
+    "kit.narrow": "Riapri il pannello",
     "kit.badNumber": "Numero non valido: usa per esempio 0,5 oppure -2,25",
     "kit.privacy": "Tutto avviene su questo dispositivo: nessun dato viene inviato.",
     "kit.license": "Licenza MIT",
@@ -78,6 +91,17 @@ const KIT_STRINGS = {
     "kit.updated": "New version ready: reload the page",
     "kit.offline": "Ready to work offline",
     "kit.close": "Close",
+    "kit.tools": "Tools",
+    "kit.views": "Views",
+    "kit.console": "Controls",
+    "kit.shown": "What is shown",
+    "kit.others": "{n} more",
+    "kit.less": "Show less",
+    "kit.show": "Show",
+    "kit.fold": "Fold what lies on the view",
+    "kit.unfold": "Open what lies on the view",
+    "kit.wide": "Widen the view",
+    "kit.narrow": "Bring back the panel",
     "kit.badNumber": "Not a number: try for example 0.5 or -2.25",
     "kit.privacy": "Everything runs on this device: no data is sent anywhere.",
     "kit.license": "MIT licence",
@@ -158,6 +182,27 @@ const ICONS = {
   still: '<rect x="8" y="3" width="8" height="18"/><rect class="f" x="10.5" y="16" width="3" height="2.5"/>',
   rec: '<rect x="3" y="3" width="18" height="18"/><circle class="f" cx="12" cy="12" r="4.5"/>',
   hand: '<path d="M8 12.5V4.5h2.5v7M10.5 11V3h3v8M13.5 11V4h3v8M16.5 12V6.5H19v8.5a6 6 0 0 1-6 6h-1.5c-2 0-3.2-.8-4.3-2.4L3.5 13l2-1.5L8 14.5"/>',
+  // stage controls: transport, tools, view
+  back: '<path class="f" d="M19 4L9 12l10 8z"/><path class="f" d="M5 4h3v16H5z"/>',
+  arrow: '<path class="f" d="M6 3l12 10.5h-6L9 20z"/>',
+  move: '<path d="M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/>',
+  eraser: '<path d="M8.5 20L3 14.5 14 3.5l7 7L11.5 20z"/><path d="M8.5 9l7 7M8 20h13"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  fit: '<path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><rect class="f" x="8" y="9" width="8" height="6"/>',
+  follow: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  aside: '<path d="M5 5l7 7-7 7M13 5l7 7-7 7"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  equal: '<path d="M4 9h16M4 15h16"/>',
+  spiral: '<path d="M12 12c0-1.500 2.200-1.500 2.500 0.200 0.400 2.300-2.200 3.800-4.300 2.900-3-1.200-3.500-5-1.500-7.300 2.700-3 7.600-2.600 10 .6 2.900 3.900 1.600 9.300-2.400 11.900"/>',
+  curve: '<path d="M3 19c4 0 5-14 9-14s4 9 9 9"/>',
+  secant: '<path d="M3 18L21 6"/><circle class="f" cx="8" cy="14.7" r="2.6"/><circle class="f" cx="16.5" cy="9" r="2.6"/>',
+  tangent: '<path d="M3 5c1 16 17 16 18 0M3 17h18"/><circle class="f" cx="12" cy="17" r="2.6"/>',
+  steps: '<path d="M3 20h5v-5h5v-5h5V4"/><path d="M3 20L20 3"/>',
+  split: '<rect x="3" y="4" width="18" height="16"/><path d="M12 4v16"/>',
+  grid: '<rect x="3" y="3" width="18" height="18"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
   help: '<rect x="3" y="3" width="18" height="18"/><path d="M9 9.5a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V15"/><rect class="f" x="10.75" y="16.5" width="2.5" height="2.5"/>',
 };
 export function icon(name, cls = "ki") {
@@ -508,9 +553,9 @@ function releaseToast() {
 }
 // kind: "info" (default), "ok" (something done), "warn" (a limit or a refusal) or "error" (something failed).
 // ms may also be { ms, kind, title, at }: a title (a preset's name, say) goes on its own line in the display face, msg
-// below it. Where: on a wide screen a toast lands at the top of the experiment (the stage's canvas), where the eye is;
+// below it. Where: a toast lands on the experiment, just over the console (stage.js), or at its top without one;
 // at: an element puts it over that one instead (a toast about something done in the panel), at: "page" at the top of the
-// window (about the app: installed, updated). Phones in a composition keep the top of the screen, already the experiment
+// window (about the app: installed, updated)
 export function toast(msg, ms = 2400, kind = "info") {
   if (toastHeld) {
     heldToast = [msg, ms, kind];
@@ -547,6 +592,9 @@ export function toast(msg, ms = 2400, kind = "info") {
 function placeToast(at) {
   const st = toastEl.style;
   st.left = st.top = st.maxWidth = "";
+  toastEl.classList.remove("low");
+  // over the console of the stage, where the hint is: never on the numbers
+  if (at !== "page" && !(at instanceof Element && !at.closest(".stage")) && stageToast(toastEl)) return;
   if (at === "page" || document.documentElement.classList.contains("kit-comp")) return;
   const host = at instanceof Element ? at : document.querySelector(".stage .canvas-wrap") || document.querySelector(".stage");
   if (!host) return;
@@ -1531,6 +1579,146 @@ function enter() {
   );
 }
 
+// ---------- around the stage (DESIGN.md §4; the stage itself is stage.js): the wide view, names for icon-only buttons ----------
+export const WIDE_QUERY = "(min-width: 921px) and (min-height: 601px), (orientation: landscape) and (min-height: 601px)";
+const CELLS = ".console button, .console select, .palette button, .kit-widen, .kit-wide .tabs .tab";
+let wideMedia = null;
+let wideBtn = null;
+export const isWide = () => document.documentElement.classList.contains("kit-wide");
+// the panel folds into its strip of tabs and the stage takes the whole window; remembered per lab
+export function setWide(on, { quiet = false } = {}) {
+  document.documentElement.classList.toggle("kit-wide", on);
+  store.set("wide", on ? "1" : "0");
+  faceWide();
+  if (quiet) return;
+  sound(on ? "close" : "open");
+  dispatchEvent(new Event("resize")); // for a lab that only listens to the window
+}
+function faceWide() {
+  if (!wideBtn) return;
+  wideBtn.innerHTML = icon("aside");
+  wideBtn.setAttribute("aria-label", t(isWide() ? "kit.narrow" : "kit.wide"));
+  wideBtn.setAttribute("aria-pressed", String(isWide()));
+}
+function setupWide(tabs) {
+  wideMedia = matchMedia(WIDE_QUERY);
+  const key = "l"; // free in every lab (F is taken in several)
+  wideBtn = document.createElement("button");
+  wideBtn.type = "button";
+  wideBtn.className = "kit-widen";
+  wideBtn.setAttribute("aria-keyshortcuts", key.toUpperCase());
+  wideBtn.addEventListener("click", () => setWide(!isWide()));
+  tabs.after(wideBtn); // at the end of the row of tabs, and not one of them
+  // the same grammar as on a phone: a tab brings the panel back on that page, the open tab folds it away
+  tabs.addEventListener(
+    "click",
+    (e) => {
+      const b = e.target.closest(".tab");
+      if (!b || !wideMedia.matches) return;
+      if (isWide()) setWide(false);
+      else if (b.matches('.on, [aria-selected="true"]')) {
+        e.stopPropagation();
+        setWide(true);
+      }
+    },
+    true,
+  );
+  document.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() !== key || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !wideMedia.matches) return;
+    if (e.target.matches?.("input:not([type=range]), textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
+    setWide(!isWide());
+  });
+  if (store.get("wide") === "1") setWide(true, { quiet: true });
+  faceWide();
+  onLang(faceWide);
+}
+// an icon-only button is named by the word it hides, or by its title
+function nameCells(root) {
+  for (const b of root.querySelectorAll("button")) {
+    const word = b.querySelector(".lbl, .t")?.textContent.trim() || (!b.getAttribute("aria-label") && b.title);
+    if (word && b.getAttribute("aria-label") !== word) b.setAttribute("aria-label", word);
+  }
+}
+const KEYS = { Space: "␣", ArrowRight: "→", ArrowLeft: "←", ArrowUp: "↑", ArrowDown: "↓" };
+// the name of a cell (and its key) next to it, at once: the native title is slow and has no key. Mouse and keyboard only
+function setupTips() {
+  const tip = document.createElement("div");
+  tip.className = "kit-tip";
+  tip.setAttribute("aria-hidden", "true");
+  tip.hidden = true;
+  document.body.append(tip);
+  let at = null,
+    timer = 0,
+    warm = 0,
+    title = null;
+  const hide = () => {
+    clearTimeout(timer);
+    if (at && title && !at.title) at.title = title;
+    if (!tip.hidden) warm = performance.now();
+    at = title = null;
+    tip.hidden = true;
+  };
+  const place = () => {
+    if (!at || !at.isConnected) return hide();
+    const text = title || at.getAttribute("aria-label") || at.textContent.trim();
+    if (!text) return;
+    const keys = at.getAttribute("aria-keyshortcuts");
+    if (!keys && at.innerText.trim() === text) return; // the word is already there
+    tip.textContent = text;
+    if (keys) {
+      const k = document.createElement("kbd");
+      k.textContent = KEYS[keys] || keys;
+      tip.append(k);
+    }
+    tip.hidden = false;
+    const r = at.getBoundingClientRect(),
+      w = tip.offsetWidth,
+      h = tip.offsetHeight,
+      side = at.closest(".palette") ? 1 : at.closest(".panel") ? -1 : 0;
+    const x = side > 0 ? r.right + 8 : side < 0 ? r.left - w - 8 : r.left + r.width / 2 - w / 2,
+      y = side ? r.top + r.height / 2 - h / 2 : r.top - h - 10;
+    tip.style.left = Math.round(Math.max(6, Math.min(innerWidth - w - 6, x))) + "px";
+    tip.style.top = Math.round(Math.max(6, Math.min(innerHeight - h - 6, y))) + "px";
+  };
+  const show = (el) => {
+    if (el === at) return;
+    hide();
+    if (!el) return;
+    at = el;
+    title = el.title;
+    if (title) el.removeAttribute("title");
+    timer = setTimeout(place, performance.now() - warm < 400 ? 0 : 320);
+  };
+  document.addEventListener("pointerover", (e) => e.pointerType === "mouse" && show(e.target.closest?.(CELLS) || null));
+  document.addEventListener("pointerdown", () => hide(), true);
+  document.addEventListener("focusin", (e) => e.target.matches?.(CELLS) && e.target.matches(":focus-visible") && show(e.target));
+  document.addEventListener("focusout", hide);
+  document.documentElement.addEventListener("pointerleave", hide);
+}
+function setupAround() {
+  const s = setupStage(),
+    tabs = document.querySelector(".layout > .panel > .tabs");
+  if (tabs) setupWide(tabs);
+  const zones = s ? [s.desk, ...s.stage.querySelectorAll(".palette, .cells")] : [];
+  if (tabs) zones.push(tabs);
+  for (const z of zones) {
+    nameCells(z);
+    new MutationObserver(() => nameCells(z)).observe(z, { childList: true, subtree: true, characterData: true });
+  }
+  if (s) {
+    const name = () => {
+      for (const [sel, k, role] of [[".console", "kit.console", "toolbar"], [".palette.hand", "kit.tools", "toolbar"], [".palette.views, .pics", "kit.views", "group"], [".kit-list", "kit.shown", "group"]])
+        for (const z of s.stage.querySelectorAll(sel)) {
+          z.setAttribute("role", role);
+          z.setAttribute("aria-label", t(k));
+        }
+    };
+    name();
+    onLang(name);
+  }
+  setupTips();
+}
+
 // ---------- init ----------
 // initKit({ slug, name, version, strings: { it, en }, menu: [{ icon, label, onClick, value?, hidden?, keepOpen? }] })
 export function initKit(options = {}) {
@@ -1552,6 +1740,7 @@ export function initKit(options = {}) {
   sliders();
   document.querySelectorAll(".slide").forEach(slide);
   document.querySelectorAll(".tabs").forEach(fitTabs);
+  setupAround();
   setupPWA();
   holdToasts();
   enter();

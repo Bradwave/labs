@@ -10,7 +10,7 @@ const M2={
   view(){ return AREA.view==='int'?'int':'rect'; },
   init(){
     const self=this, p=this.p;
-    this.su=hostFor('#setupHost','draw'); this.sh=hostFor('#showHost','draw'); this.qk=hostFor('#quick','draw'); this.qk.className='quickset'; this.tb=hostFor('#tables','draw');
+    this.su=hostFor('#setupHost','draw'); this.sh=hostFor('#showHost','draw'); this.qk=legendFor(); this.tb=hostFor('#tables','draw');
     this.PF=new Plot(cv,{l:48,r:12,t:26,b:26}); this.PP=new Plot(g1,{l:58});
     layers(this,[
       {k:'vel',col:'vel',quick:true},{k:'force',col:'force',quick:true},{k:'area',col:'imp',kind:'dot',quick:true},{k:'mean',col:'accent',kind:'dot',quick:true,sub:true},

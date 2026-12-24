@@ -96,7 +96,7 @@ One commit ("<Name>: migrate to the lab kit", with a bullet list); kit changes i
 ## Adopting kit 0.3 (a lab already on the kit)
 
 What a lab gets for free from kit 0.3: the entrance, sounds and haptics, toasts, the slider look and sticker, the tab fold, the press rule, the home link. What it opts into, one step at a time (Pendulum Lab has all of them):
-- **Joined stage**: `<section class="stage card joined">`; a row of the lab's own under the canvas (quick chips) gets `padding-inline: var(--stage-pad)` so it lines up with the toolbar.
+- **Joined stage**: `<section class="stage card joined">`. From kit 1.1 the kit moves the toolbar, the timeline, the tools, the readout and the switches onto the view: DESIGN.md §4, The stage.
 - **Phone compositions**: link `../kit/phone.css` after `kit.css` and call `initCompositions({ rest, split })` from `../../kit/phone.js` after `initKit()`. Check that the canvas survives a resize without a blank frame (DESIGN.md §4).
 - **Slider defaults**: `markDefaults()` once the starting values are set (or `data-default` in the markup).
 - **Setup**: `.presets.slide` with a stamp on the one in use, `.changed` chips, `.more` (DESIGN.md §6).

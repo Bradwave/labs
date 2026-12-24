@@ -99,6 +99,9 @@
   min-height: 200px;
   touch-action: none;
 }
+.kit-nums .full {
+  color: var(--app);
+}
 #cv {
   cursor: grab;
 }
@@ -108,56 +111,6 @@
 #cv.locked {
   cursor: default;
 }
-.readout {
-  left: 10px;
-  right: auto;
-  font-size: 11.5px;
-  line-height: 1.5;
-  padding: 6px 9px;
-  max-width: 58%;
-}
-.readout span:nth-child(odd) {
-  color: var(--muted);
-}
-.readout .full {
-  grid-column: 1 / -1;
-  color: var(--app) !important;
-  font-weight: 700;
-}
-#ebars {
-  position: absolute;
-  right: 10px;
-  top: 10px;
-  left: auto;
-  width: 196px;
-  height: 128px;
-  inset: 10px 10px auto auto;
-  background: var(--surface);
-  border: 1.5px solid var(--ink);
-  pointer-events: none;
-}
-
-/* quick toggles under the stage: chips with a small arrow in the quantity's colour */
-.quick {
-  padding: 8px var(--stage-pad); /* the kit's toolbar inset: chips line up with the buttons */
-  flex: none;
-}
-.lg .vs {
-  width: 16px;
-  height: 0;
-  border-top: 3px solid currentColor;
-  position: relative;
-  flex: none;
-}
-.lg .vs::after {
-  content: "";
-  position: absolute;
-  right: -3px;
-  top: -6px;
-  border: 4.5px solid transparent;
-  border-left: 6px solid currentColor;
-}
-
 /* swatches inside the switch rows: an arrow for vectors, a dot for the rest */
 .tg .sw {
   width: 26px;
@@ -270,17 +223,6 @@
   .panel {
     height: clamp(250px, 40dvh, 560px);
   }
-  #ebars {
-    width: 150px;
-    height: 104px;
-  }
-  .readout {
-    font-size: 10.5px;
-    padding: 4px 7px;
-  }
-  .quick {
-    padding-block: 6px;
-  }
   #gcv {
     height: 220px;
   }
@@ -348,43 +290,13 @@ html.kit-comp #pane-graphs {
 html.kit-comp #gcv {
   height: max(150px, calc(100cqh - 46px));
 }
-/* the phone dock: the four speeds become one button that cycles them, so the dock fits in one row */
-#speedBtn {
-  display: none;
-  min-width: 52px;
-}
-html.kit-comp #speedBtn {
-  display: inline-flex;
-  justify-content: center;
-}
-html.kit-comp #speedSeg {
-  display: none;
-}
-/* Edit: the stage is a monitor, the energy bars would cover it */
-html.kit-comp[data-comp="edit"] #ebars {
-  display: none;
-}
 @media (max-height: 600px) and (orientation: landscape) {
-  .quick {
-    display: none;
-  }
-  #ebars {
-    width: 150px;
-    height: 104px;
-  }
   #gcv {
     height: 200px;
   }
 }
 @media (max-width: 440px) {
-  /* Lab / Ball keep their words (the way back to the lab must be obvious); the icons go */
-  .seg.view .ki {
-    display: none;
-  }
-  #stepBtn {
-    display: none;
-  }
-  .readout .wide {
+  .kit-nums .wide {
     display: none !important;
   }
 }

@@ -411,11 +411,1101 @@ html {
   border: 0;
   box-shadow: none;
 }
-.stage.joined > .toolbar {
-  border-bottom: 1.5px solid var(--ink);
-}
 .stage.joined > :not(.toolbar):not(.canvas-wrap) {
   border-top: 1.5px solid var(--ink);
+}
+/* ---------- the stage (DESIGN.md §4, laid out by stage.js): the view is the card, and what you press lies on it.
+   Bottom: the console (what runs, when, where you look). Top left: the other views and what the hand does. Top right: the
+   legend (how much, what is shown). One shadow, on the button you press first; the rest is flat, with thin lines inside. ---------- */
+:root {
+  --v-soft: color-mix(in srgb, var(--ink) 64%, var(--surface));
+  --v-line: color-mix(in srgb, var(--ink) 26%, var(--surface));
+  --v-wash: color-mix(in srgb, var(--ink) 9%, transparent);
+  --v-cell: 42px;
+  --v-high: 46px;
+}
+.stage.joined {
+  position: relative;
+  background: var(--surface);
+}
+.stage [hidden],
+.stage .attic {
+  display: none !important;
+}
+.stage.joined > .canvas-wrap {
+  --edge: 14px;
+  background: var(--surface);
+  container: view / inline-size;
+}
+/* until stage.js has run, nothing of it shows */
+.stage.joined > :is(.toolbar, .timeline, .quick),
+.stage.joined > .canvas-wrap > :is(.tools, .viewctl) {
+  visibility: hidden;
+}
+.stage button {
+  -webkit-tap-highlight-color: transparent;
+}
+.stage :is(.console, .palette, .kit-legend) :is(button, select):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -4px;
+}
+
+/* the console */
+.stage .console {
+  all: unset;
+  position: absolute;
+  left: 50%;
+  bottom: var(--base, calc(var(--edge) + 2px));
+  translate: -50% 0;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+}
+.stage .console .main {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex: none;
+  min-width: 78px;
+  min-height: calc(var(--v-high) + 4px);
+  padding: 0 18px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 2px solid var(--cast, var(--ink));
+  background: var(--accent);
+  color: var(--onaccent, #fff);
+  --lift: 4px;
+  box-shadow: var(--lift) var(--lift) 0 var(--cast, var(--ink)); /* --cast: white on a view that is dark in both themes */
+  transition:
+    transform 0.06s,
+    box-shadow 0.06s;
+}
+.stage .console .main:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--onaccent, #fff));
+}
+.stage .console .main:active:not(:disabled) {
+  transform: translate(var(--lift), var(--lift));
+  box-shadow: 0 0 0 var(--ink);
+}
+.stage .console .main:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.stage .console .main:disabled {
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  cursor: default;
+}
+.console .main :is(.ki, .ms, .ms svg, svg) {
+  width: 25px;
+  height: 25px;
+  font-size: 25px;
+}
+.stage .console .btn:not(.says) .lbl {
+  display: none;
+}
+.stage .console .btn.says .lbl {
+  display: inline;
+}
+.deck {
+  display: flex;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+.deck > .g {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  align-items: stretch;
+  min-height: var(--v-high);
+  border: solid var(--v-line);
+  border-width: 1.5px 0 0 1.5px;
+  margin: -1.5px 0 0 -1.5px;
+}
+.deck:not(:has(> .g > :not([hidden]))),
+.deck > .g:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.stage :is(.deck, .palette) button {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: var(--v-cell);
+  min-height: var(--v-high);
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stage .deck button.says {
+  width: auto;
+  padding: 0 14px 0 11px;
+}
+.stage :is(.deck, .palette) button:hover:not(:disabled) {
+  background: var(--v-wash);
+}
+.stage :is(.deck, .palette) button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.stage :is(.deck, .palette) button:is(.on, [aria-pressed="true"]) {
+  background: var(--ink);
+  color: var(--surface);
+}
+.stage :is(.deck, .palette) button:disabled {
+  cursor: default;
+}
+.stage :is(.deck, .palette) button:disabled > * {
+  opacity: 0.3;
+}
+.stage :is(.deck, .palette) button > span:has(> svg) {
+  display: grid;
+}
+.stage :is(.deck, .palette) :is(.ki, .ms, .ms svg, button svg) {
+  width: 21px;
+  height: 21px;
+  font-size: 21px;
+}
+.deck .t,
+.palette.hand .t {
+  display: none;
+}
+/* speed: a box of one size, a mark for each stop */
+.stage .deck .pace {
+  contain: inline-size;
+  min-width: 48px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 0;
+  width: 58px;
+  padding: 0 0 9px;
+}
+.pace b {
+  font-size: 13px;
+  line-height: 1;
+  align-self: center;
+  padding-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.pace > i {
+  display: flex;
+  height: 3px;
+  gap: 3px;
+}
+.pace > i > u {
+  display: block;
+  width: 7px;
+  height: 3px;
+  background: var(--v-line);
+  text-decoration: none;
+}
+.pace > i > u.on {
+  background: var(--ink);
+}
+/* time */
+.deck > .g.g-time {
+  flex: 1 1 auto;
+}
+.deck .scrub {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 0;
+  box-shadow: none;
+}
+.deck .scrub :is(input, .kit-sl) {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.deck .scrub > [data-ic] {
+  display: none;
+}
+.deck .scrub > :is(b, span.num-t) {
+  flex: none;
+  min-width: 9ch;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stage .console:has(.g-time) {
+  width: min(100% - 2 * var(--edge), 760px);
+}
+.console:has(.g-time) .deck {
+  flex: 1;
+}
+/* recording */
+.deck .g-rec :is(.ki, .ms) {
+  color: #d3003f;
+}
+.stage .deck .g-rec button.on {
+  background: #d3003f;
+  color: #fff;
+}
+.deck .g-rec button.on :is(.ki, .ms) {
+  color: #fff;
+}
+/* lists */
+.stage .deck .sel {
+  position: relative;
+  display: flex;
+  max-width: 190px;
+}
+.stage .deck .sel select,
+.stage .deck .sel select:active {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--v-high);
+  line-height: calc(var(--v-high) - 10px);
+  padding: 0 27px 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage .deck .sel:hover {
+  background: var(--v-wash);
+}
+.stage .deck .sel::after {
+  translate: none !important;
+}
+
+/* the left side */
+.canvas-wrap > .left {
+  position: absolute;
+  left: var(--edge);
+  top: var(--edge);
+  z-index: 4;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  pointer-events: none;
+}
+.canvas-wrap > .left > * {
+  pointer-events: auto;
+}
+.side > .left {
+  grid-auto-flow: column;
+  align-items: start;
+}
+.stage .palette {
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+.stage .palette > .g {
+  display: grid;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.stage .palette > .g + .g {
+  border-top: 1.5px solid var(--v-line);
+}
+.stage .palette button {
+  min-height: var(--v-cell);
+}
+.stage .palette.views:has(.tools[hidden]) {
+  display: none;
+}
+.stage .palette.views button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 0 14px 0 9px;
+}
+.stage .palette.views button:not(:has(svg, .ms)) {
+  padding-inline: 13px;
+}
+.stage .palette.views button > .ki {
+  width: 19px;
+  height: 19px;
+}
+
+/* the legend */
+.canvas-wrap > .kit-legend {
+  position: absolute;
+  top: var(--edge);
+  right: var(--edge);
+  z-index: 4;
+  box-sizing: border-box;
+  width: var(--legend-w, 192px);
+  margin: 0;
+  padding: 7px 0;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.3;
+  max-height: calc(100% - 2 * var(--edge) - var(--up, 78px));
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  --fold: 12px;
+  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+}
+.kit-legend:not(:has(> :not(.ear, .kit-fold, [hidden], .source, .kit-nums:empty, .kit-list:empty, .kit-lead:empty))) {
+  display: none;
+}
+.kit-legend > * {
+  flex: none;
+}
+/* the corner of the paper, as on the open tab. Its target is bigger than it looks */
+.stage .kit-legend .ear {
+  all: unset;
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 34px;
+  height: 30px;
+  cursor: pointer;
+  z-index: 1;
+}
+.kit-legend .ear::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-sizing: border-box;
+  width: calc(var(--fold) + 2px);
+  height: calc(var(--fold) + 2px);
+  border: solid var(--ink);
+  border-width: 0 0 2px 2px;
+  background: linear-gradient(to top right, color-mix(in srgb, var(--surface) 78%, var(--ink)) calc(50% - 1.2px), var(--ink) calc(50% - 1.2px) calc(50% + 1.2px), transparent 0);
+}
+.canvas-wrap > .kit-legend:has(.ear:hover, .kit-nums:hover, .raw:hover, .kit-lead:hover),
+.quiet > .kit-legend:hover {
+  --fold: 17px;
+}
+.stage .kit-legend .ear:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.kit-legend :is(.kit-nums, .raw, .kit-lead) {
+  cursor: pointer;
+}
+.kit-legend > .source {
+  display: none !important;
+}
+.kit-legend > .kit-lead {
+  display: block;
+  padding: 2px 24px 5px 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kit-legend > .kit-lead:empty,
+.kit-legend > .kit-nums:empty,
+.kit-legend > .raw:empty {
+  display: none !important;
+}
+.stage .kit-legend > :is(.kit-nums, .raw) {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  padding: 2px 11px 6px;
+}
+.stage .kit-legend > :is(.kit-nums, .raw) > span {
+  color: var(--v-soft);
+}
+.stage .kit-legend > :is(.kit-nums, .raw) > b {
+  align-self: end;
+  color: inherit;
+}
+.stage .kit-legend > :is(.kit-nums, .raw) > b,
+.kit-legend .val {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kit-legend .kit-nums > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 700;
+  font-size: 11.5px;
+}
+.kit-legend .kit-nums > p[data-alert] {
+  color: var(--danger, #d3322a);
+}
+.stage .kit-legend > .kit-list {
+  all: unset;
+  display: grid;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.stage .kit-list .lg {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  padding: 0 11px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stage .kit-list .lg > span:not(.sw, .vs, .dot) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kit-list .lg .val {
+  margin-left: auto;
+  color: var(--ink);
+}
+.stage .kit-list .lg:hover,
+.kit-legend .kit-fold:hover {
+  background: var(--v-wash);
+}
+.stage .kit-list .lg:not(.on) {
+  font-weight: 400;
+}
+.stage .kit-list .lg:not(.on),
+.kit-list .lg:not(.on) span:not(.sw, .vs, .dot),
+.kit-list .lg:not(.on) .val {
+  color: var(--v-soft) !important;
+}
+.stage .kit-list .lg:is([disabled], .na) {
+  opacity: 0.42;
+  cursor: default;
+}
+/* the box of a switch: in the colour of the thing, full when it is shown */
+.stage .kit-list .lg :is(.sw, .vs, .dot),
+.stage .kit-list .lg:not(:has(.sw, .vs, .dot))::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  position: static;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  opacity: 1;
+  transform: none;
+  background: var(--c, currentColor);
+}
+.stage .kit-list .lg .vs {
+  background: currentColor;
+}
+.stage .kit-list .lg :is(.sw, .vs, .dot):is(::after, ::before) {
+  content: none;
+}
+.stage .kit-list .lg:not(:has(.sw, .vs, .dot))::before {
+  background: var(--ink);
+}
+.stage .kit-list .lg:not(.on) :is(.sw, .vs, .dot),
+.stage .kit-list .lg:not(.on):not(:has(.sw, .vs, .dot))::before {
+  background: var(--surface) !important;
+  border-color: var(--v-soft);
+}
+.stage .kit-list .lg > .ki {
+  display: none;
+}
+.stage .kit-legend .kit-fold {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 11px;
+  cursor: pointer;
+  color: var(--v-soft);
+  font-weight: 700;
+}
+.kit-legend .kit-fold::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 3.5px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.kit-legend .kit-fold[aria-expanded="true"]::before {
+  transform: translateY(2px) rotate(225deg);
+}
+.kit-legend[data-state="brief"] .lg:is(:not(.on), .na, [disabled]):not(.stay) {
+  display: none;
+}
+.kit-legend[data-state="shut"] > :is(.kit-list, [data-legend]) {
+  display: none !important;
+}
+.stage .kit-legend > canvas[data-legend] {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 92px;
+  margin-top: 4px;
+  border: 0;
+  background: none;
+}
+
+/* the other views, as pictures */
+.canvas-wrap .pics {
+  display: grid;
+  gap: 8px;
+}
+.stage .pic {
+  all: unset;
+  --cap: 23px;
+  box-sizing: border-box;
+  position: relative;
+  width: 144px;
+  height: 113px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  overflow: hidden;
+  cursor: pointer;
+}
+.stage .pic canvas {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: calc(100% - var(--cap));
+  display: block;
+  image-rendering: pixelated;
+}
+.pic span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  height: var(--cap);
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.pic:hover span {
+  background: var(--ink);
+  color: var(--surface);
+}
+.pic:active span {
+  background: var(--accent);
+  color: var(--onaccent, #fff);
+}
+.stage .pic:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.stage .pics:has(.pic:nth-child(3)) .pic {
+  width: 112px;
+  height: 91px;
+}
+.canvas-wrap > canvas.dissolve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+/* a view with something to read or click down to its bottom edge ends above the console: <div class="canvas-wrap above"> */
+.stage.joined > .canvas-wrap.above > canvas:not(.dissolve) {
+  height: calc(100% - var(--up, 78px));
+}
+
+/* hint and messages, over the console */
+.stage.joined > .canvas-wrap > .hint {
+  left: 50%;
+  right: auto;
+  bottom: var(--up, 78px);
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+  text-align: center;
+  transition: opacity 0.2s;
+}
+.stage.joined > .canvas-wrap > .hint.done,
+.stage.joined > .canvas-wrap.told > .hint {
+  opacity: 0;
+}
+.kit-toast.low {
+  top: auto;
+  bottom: var(--low);
+}
+.told > .kit-legend {
+  max-height: calc(100% - 2 * var(--edge) - var(--up, 78px) - var(--told, 46px));
+}
+
+/* a drag */
+.canvas-wrap > :is(.console, .kit-legend),
+.canvas-wrap > .left > * {
+  transition: opacity 0.14s;
+}
+.dragged > :is(.console, .kit-legend),
+.dragged > .left > * {
+  pointer-events: none;
+}
+.dragged .near {
+  opacity: 0.18;
+}
+
+/* a narrow view: time takes a line of its own, and the main button is as tall as the two */
+@container view (max-width: 700px) {
+  .stage .console:has(.g-time) {
+    width: calc(100% - 2 * var(--edge));
+  }
+  .console:has(.g-time) .deck {
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .console:has(.g-time) .deck > .g {
+    flex: 1 1 auto;
+  }
+  .console:has(.g-time) .deck button {
+    flex: 1 1 var(--v-cell);
+  }
+  .console .deck > .g.g-time {
+    order: -1;
+    flex: 1 0 100%;
+    min-height: 34px;
+  }
+}
+@container view (max-width: 480px) {
+  .stage .console {
+    gap: 11px;
+  }
+  .console .deck {
+    flex: 0 1 auto;
+  }
+  .console .deck > .g {
+    flex: 0 1 auto;
+  }
+  .console:has(.g-time, .g-rec) .deck {
+    flex: 1 1 0;
+  }
+  .stage .console .deck button {
+    flex: 1 1 36px;
+    width: 36px;
+    min-width: 36px;
+    padding-inline: 0;
+  }
+  .stage .console .deck button.says {
+    flex: 1 1 auto;
+    width: auto;
+    padding-inline: 9px;
+  }
+  .stage .console .main {
+    min-width: 66px;
+    padding: 0 12px;
+  }
+  .stage .console:has(.g-time, .g-rec) .main.says {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .canvas-wrap > .kit-legend {
+    width: calc(var(--legend-w, 172px) - 14px);
+    font-size: 12px;
+  }
+  .canvas-wrap > .kit-legend[data-state="all"] {
+    width: calc(var(--legend-w, 204px) - 14px);
+  }
+  .stage .pic,
+  .stage .pics:has(.pic:nth-child(3)) .pic {
+    width: 96px;
+    height: 80px;
+    --cap: 20px;
+  }
+  .pic span {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .stage .deck .sel select,
+  .stage .deck .sel select:active {
+    padding: 0 22px 0 7px;
+  }
+}
+/* a low view (a phone with its panel open, or on its side): the palette takes two columns */
+.stage .low .palette.hand > .g {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* quiet: folded to what you would miss most. By a press on the numbers, or by itself where a phone's view is low */
+.quiet > .kit-legend {
+  width: auto;
+  min-width: 118px;
+  max-width: 62%;
+  cursor: pointer;
+}
+.stage .quiet > .kit-legend > :is(.kit-list, [data-legend]),
+.stage .quiet .kit-legend :is(.kit-nums, .raw) > :nth-child(n + 5),
+.stage .quiet .kit-legend .kit-lead ~ :is(.kit-nums, .raw) > :nth-child(n + 3) {
+  display: none !important;
+}
+.stage .quiet .kit-legend:has(.kit-nums > *, .raw > *, .kit-lead:not(:empty)) .kit-fold {
+  display: none !important;
+}
+.stage .quiet .kit-legend .kit-fold {
+  padding-right: 26px;
+}
+.stage .quiet .kit-legend > :is(.kit-nums, .raw) {
+  padding-right: 18px;
+}
+.stage .quiet .palette:not(.open) > .g {
+  grid-template-columns: 1fr;
+}
+.stage .quiet .palette:not(.open):has(.tools) > .history,
+.stage .quiet .palette:not(.open) .tools button:not(.on, [aria-pressed="true"]) {
+  display: none;
+}
+/* the small triangle that says: more under this one */
+.stage .quiet .palette:not(.open) .tools button {
+  position: relative;
+}
+.stage .quiet .palette:not(.open) .tools button::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  border: solid transparent;
+  border-width: 0 0 6px 6px;
+  border-bottom-color: currentColor;
+}
+.names .pics {
+  gap: 0;
+}
+.stage .names .pics .pic.pic {
+  width: auto;
+  min-width: 84px;
+  height: 34px;
+  overflow: visible;
+}
+.names .pic + .pic {
+  margin-top: -2px;
+}
+.names .pic span {
+  position: static;
+  height: 100%;
+}
+/* point at a name and its picture shows beside it */
+.stage .names .pic canvas {
+  display: none;
+}
+@media (hover: hover) {
+  .stage .names .pic:is(:hover, :focus-visible) canvas {
+    display: block;
+    left: calc(100% + 8px);
+    top: -2px;
+    width: 144px;
+    height: 90px;
+    border: 2px solid var(--ink);
+    background: var(--surface);
+  }
+}
+
+/* a strip of cells of its own, over a second view in the same card (the graphs of Carts): legend entries, then tools */
+.stage .cells {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 6px;
+}
+.stage .cells .kit-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.stage .cells .kit-list .lg {
+  padding: 0 8px;
+  min-height: 36px;
+}
+.stage .cells .seg {
+  all: unset;
+  display: flex;
+}
+.stage .cells :is(.seg button, .btn) {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.stage .cells :is(.seg button, .btn):hover {
+  background: var(--v-wash);
+}
+.stage .cells :is(.seg button, .btn):is(.on, [aria-pressed="true"]) {
+  background: var(--ink);
+  color: var(--surface);
+}
+.stage .cells :is(.seg button, .btn) :is(.t, .lbl) {
+  display: none;
+}
+
+/* the button that folds the panel, at the end of the row of tabs and not one of them. A row with many tabs squeezes its
+   icons, never runs under it */
+.tabs.tight > .tab:not(.on, [aria-selected="true"]) {
+  flex: 0 1 auto;
+  min-width: 30px;
+  padding-inline: 0;
+  width: 46px;
+  justify-content: center;
+}
+.tabs.tight > .tab:has(+ .kit-max) {
+  margin-right: 8px;
+}
+.tabs.tight > .kit-max,
+.tabs.tight > .tab:is(.on, [aria-selected="true"]) {
+  flex: none;
+}
+.layout > .panel {
+  position: relative;
+}
+.panel > .kit-widen {
+  all: unset;
+  box-sizing: border-box;
+  display: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.panel > .kit-widen:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.panel > .kit-widen:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.kit-widen .ki {
+  width: 20px;
+  height: 20px;
+}
+/* wide view: the panel folds into its strip of tabs, the stage takes the window */
+@media (min-width: 921px) and (min-height: 601px), (orientation: landscape) and (min-height: 601px) {
+  .panel > .kit-widen {
+    display: grid;
+  }
+  html:not(.kit-wide) .panel:has(> .kit-widen) > .tabs {
+    margin-right: 48px;
+  }
+  .kit-wide .panel > .tabs {
+    margin-top: 52px;
+  }
+  .kit-wide .kit-widen .ki {
+    transform: scaleX(-1);
+  }
+  .kit-wide :is(.top, .layout) {
+    max-width: none;
+  }
+  .kit-wide .layout {
+    grid-template-columns: minmax(0, 1fr) 48px;
+    gap: 18px;
+  }
+  .kit-wide .panel > :not(.tabs, .kit-widen),
+  .kit-wide .panel > .tabs > :not(.tab) {
+    display: none;
+  }
+  .kit-wide .panel > .tabs {
+    flex-direction: column;
+    align-items: stretch;
+    border: 2px solid var(--ink);
+    background: var(--surface);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .kit-wide .panel > .tabs > .tab {
+    margin: 0;
+    padding: 0;
+    min-height: 46px;
+    justify-content: center;
+    border: 0;
+    clip-path: none;
+    background: none;
+    color: var(--ink);
+  }
+  .kit-wide .panel > .tabs > .tab + .tab {
+    border-top: 1.5px solid var(--ink);
+  }
+  .kit-wide .panel > .tabs > .tab:hover {
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .kit-wide .panel > .tabs > .tab::after,
+  .kit-wide .panel > .tabs > .tab .t {
+    display: none;
+  }
+}
+
+/* fingers */
+@media (pointer: coarse) {
+  :root {
+    --v-cell: 44px;
+  }
+  .stage .kit-list .lg,
+  .stage .kit-legend .kit-fold {
+    min-height: 40px;
+  }
+}
+@media (max-width: 920px) and (orientation: portrait) {
+  .stage.joined > .canvas-wrap {
+    --edge: 10px;
+  }
+}
+/* a phone on its side */
+@media (max-height: 600px) and (orientation: landscape) {
+  :root {
+    --v-cell: 32px;
+    --v-high: 36px;
+  }
+  .stage.joined > .canvas-wrap {
+    --edge: 8px;
+  }
+  .stage .console {
+    gap: 9px;
+  }
+  .stage .console .main {
+    min-width: 48px;
+    padding: 0 8px;
+    --lift: 3px;
+  }
+  .stage .console .btn.says:has(.ki, .ms, svg) .lbl {
+    display: none;
+  }
+  .stage .console .deck button {
+    flex: 1 1 30px;
+    min-width: 0;
+  }
+  .stage .console .deck button.says:has(.ki, .ms, svg) {
+    padding: 0;
+  }
+  .console .deck > .g.g-time {
+    min-height: 26px;
+  }
+  .stage .deck .pace {
+    padding-bottom: 5px;
+  }
+  .pace b {
+    padding-top: 5px;
+  }
+  .canvas-wrap > .kit-legend {
+    width: calc(var(--legend-w, 172px) - 22px);
+    font-size: 11.5px;
+    padding: 4px 0;
+  }
+  .stage .kit-list .lg,
+  .stage .kit-legend .kit-fold {
+    min-height: 32px;
+    font-size: 11.5px;
+  }
+  .stage .pic,
+  .stage .pics:has(.pic:nth-child(3)) .pic {
+    width: 84px;
+    height: 67px;
+    --cap: 17px;
+  }
+  .canvas-wrap .pics {
+    gap: 4px;
+  }
+  .pic span {
+    font-size: 10.5px;
+    padding: 0 5px;
+  }
+  .stage.joined > .canvas-wrap > .hint {
+    display: none;
+  }
+}
+/* Edit on a phone (phone.js): the view is a small monitor, with its main button only */
+html.kit-comp[data-comp="edit"] .canvas-wrap :is(.left, .kit-legend, .deck) {
+  display: none;
+}
+html.kit-comp[data-comp="edit"] .stage .console {
+  left: 8px;
+  bottom: 10px;
+  translate: none;
+  width: auto;
+  z-index: 6;
+}
+html.kit-comp[data-comp="edit"] .stage .console .main {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 8px;
+  --lift: 3px;
+}
+html.kit-comp[data-comp="edit"] .stage .console .main:has(.ki, .ms, svg) .lbl {
+  display: none;
+}
+
+/* the name of a cell, next to it */
+.kit-tip {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 260px;
+  padding: 5px 9px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.kit-tip kbd {
+  padding: 0 5px;
+  border: 1.5px solid currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  box-shadow: none;
 }
 .grow {
   flex: 1;

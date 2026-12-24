@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0 · 2026-12-23
+
+- **The view is the card** (`kit/stage.js`, `docs/DESIGN.md` §4): the bars around the main view are gone and the controls lie on it. Bottom, the console: one raised button, then one flat strip with steps, reset, speed (one key), time and fit. Left, the other views and a palette of tools. Right, the legend: the numbers and what is shown. A lab keeps its markup and ids; the kit lays them out.
+- **Pictures of the other views** (`kit/dither.js`, `stageViews()`): live, dithered in the lab's colours. Epicycle, Pendulum, Orbit, Sequence, Series, Debt, Derivative, Detach.
+- **Folding**: a press on the numbers folds what lies on the view; remembered per lab.
+- **Wide stage**: » in the tab row or **L** folds the panel into its tab icons and gives the stage the window. All labs with a panel.
+- `stageRoom()`, `onStageRoom()` and `--up`: the height the console covers. Messages have one place, over it.
+- Orbit's Launch is the main button; Epicycle's number of circles and Quadrature's grid size are sliders of the console.
+- Setup choices that sat in the bars moved to the panel: trail (Relative Motion), realistic or simplified scene (Detach), field and parameter options (Sequence, Series). Epicycle's full screen is in the settings menu; Motus's share, already there, left the toolbar.
+- Fixed: Crackler and Motus 1D did not start and Detach ignored the language since 1.0.0; Carts did not start on phones; Motus 1D uses the phone compositions; Metric keeps its centre when resized.
+
 ## Labs · 2026-12-23
 
 - **Epicycle Lab** (new, `apps/epicycle-lab/`): freehandfourier and DrawXY in one lab. Draw a curve or trace an image, rebuild it with epicycles, see the winding and the amplitudes, copy coordinates and coefficients. Undo and redo, SVG outlines as strokes, CSV, PNG and p5.js export, links and QR codes that hold the drawing, terms from the largest. Third mathematics bench in the landing room. Kit unchanged.

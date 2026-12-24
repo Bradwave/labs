@@ -26,32 +26,37 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="playBtn"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
-      <button class="btn ic" type="button" id="backBtn" data-i18n-aria="back" data-i18n-title="back"></button>
-      <button class="btn ic" type="button" id="stepBtn" data-ic="step" data-i18n-aria="step" data-i18n-title="step"></button>
-      <button class="btn" type="button" id="resetBtn" data-ic="reset" data-i18n-aria="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
-      <div class="seg small" id="speedSeg" role="group" data-i18n-aria="speed"><button type="button" data-v="0.25">¼×</button><button type="button" data-v="1">1×</button><button type="button" data-v="4">4×</button></div>
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
+      <button class="btn ic" type="button" id="backBtn" data-ic="back" aria-keyshortcuts="ArrowLeft" data-i18n-aria="back" data-i18n-title="back"></button>
+      <button class="btn ic" type="button" id="stepBtn" aria-keyshortcuts="ArrowRight" data-ic="step" data-i18n-aria="step" data-i18n-title="step"></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-aria="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
+      <div class="seg small" id="speedSeg" data-menu role="group" data-i18n-aria="speed"><button type="button" data-v="0.25">¼×</button><button type="button" data-v="1">1×</button><button type="button" data-v="4">4×</button></div>
       <span class="grow"></span>
-      <div class="seg small" id="viewSeg" role="group" data-i18n-aria="view"><button type="button" data-v="circles" data-i18n="view.circles">Epicicli</button><button type="button" data-v="wind" data-i18n="view.wind">Avvolgimento</button></div>
-      <button class="btn ic" type="button" id="fullBtn" data-i18n-aria="full" data-i18n-title="full"></button>
+      <div class="seg" id="viewSeg" data-views role="group" data-i18n-aria="view"><button type="button" data-v="circles" data-ic="ball"><span class="t" data-i18n="view.circles">Epicicli</span></button><button type="button" data-v="wind" data-ic="spiral"><span class="t" data-i18n="view.wind">Avvolgimento</span></button></div>
     </div>
     <div class="canvas-wrap card" id="wrap">
       <canvas id="cv" role="img" data-i18n-aria="canvas.aria"></canvas>
       <div class="readout" id="readout"></div>
       <div class="hint" id="hint"></div>
+      <div class="tools">
+        <div class="seg small" id="modeSeg" role="group" data-i18n-aria="mode"><button type="button" data-v="draw" aria-keyshortcuts="D" data-ic="pencil"><span class="t" data-i18n="mode.draw">Disegna</span></button><button type="button" data-v="select" aria-keyshortcuts="S" id="mSelect" data-ic="arrow"><span class="t" data-i18n="mode.select">Seleziona</span></button><button type="button" data-v="erase" aria-keyshortcuts="E" id="mErase" data-ic="eraser"><span class="t" data-i18n="mode.erase">Gomma</span></button><button type="button" data-v="pan" aria-keyshortcuts="H" data-ic="hand" data-i18n-aria="mode.pan" data-i18n-title="mode.pan"></button></div>
+        <button type="button" id="undoBtn" data-ic="undo" data-i18n-aria="undo" data-i18n-title="undo" disabled></button>
+        <button type="button" id="redoBtn" data-ic="redo" data-i18n-aria="redo" data-i18n-title="redo" disabled></button>
+      </div>
+      <div class="viewctl">
+        <button class="zoom" type="button" id="zIn" data-ic="plus" data-i18n-aria="zoom.in" data-i18n-title="zoom.in" aria-keyshortcuts="+"></button>
+        <button class="zoom" type="button" id="zOut" data-ic="minus" data-i18n-aria="zoom.out" data-i18n-title="zoom.out" aria-keyshortcuts="-"></button>
+        <button type="button" id="zFit" data-ic="fit" data-i18n-aria="zoom.fit" data-i18n-title="zoom.fit" aria-keyshortcuts="0"></button>
+        <button type="button" data-opt="track" data-ic="follow" data-i18n-aria="opt.follow" data-i18n-title="opt.follow"></button>
+      </div>
     </div>
-    <div class="quick card slide" role="group" data-i18n-aria="quick.aria">
-      <div class="seg small" id="modeSeg" role="group" data-i18n-aria="mode"><button type="button" data-v="draw" data-ic="pencil"><span data-i18n="mode.draw">Disegna</span></button><button type="button" data-v="select" id="mSelect"><span data-i18n="mode.select">Seleziona</span></button><button type="button" data-v="erase" id="mErase"><span data-i18n="mode.erase">Gomma</span></button><button type="button" data-v="pan" data-ic="hand" data-i18n-aria="mode.pan" data-i18n-title="mode.pan"></button></div>
-      <button class="lg on" type="button" id="undoBtn" data-i18n-aria="undo" data-i18n-title="undo" disabled></button>
-      <button class="lg on" type="button" id="redoBtn" data-i18n-aria="redo" data-i18n-title="redo" disabled></button>
+    <!-- how many circles; in the winding view, the frequency being tried. The exact value is in the panel -->
+    <div class="timeline card"><input type="range" id="terms" data-i18n-aria="p.terms" min="0" max="1" step="0.001"><input type="range" id="freq" data-i18n-aria="p.freq" min="-1" max="1" step="0.001"><b id="manyLbl"></b></div>
+    <div class="quick card slide">
       <button class="lg" type="button" data-opt="drawing"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="opt.drawing">Disegno</span></button>
       <button class="lg" type="button" data-opt="curve"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="opt.curve">Curva</span></button>
       <button class="lg" type="button" data-opt="circles"><i class="sw two"></i><span data-i18n="opt.circles">Cerchi</span></button>
-      <button class="lg" type="button" data-opt="track" data-ic="target" data-i18n-aria="opt.follow" data-i18n-title="opt.follow"></button>
-      <button class="lg" type="button" data-opt="grid" data-ic="axes" data-i18n-aria="opt.grid" data-i18n-title="opt.grid"></button>
-      <button class="lg on" type="button" id="zOut" data-i18n-aria="zoom.out" data-i18n-title="zoom.out"></button>
-      <button class="lg on" type="button" id="zIn" data-i18n-aria="zoom.in" data-i18n-title="zoom.in"></button>
-      <button class="lg on" type="button" id="zFit" data-i18n-aria="zoom.fit" data-i18n-title="zoom.fit"></button>
+      <button class="lg" type="button" data-opt="grid"><span data-i18n="opt.grid">Griglia</span></button>
     </div>
   </section>
 
@@ -94,7 +99,7 @@
     <div class="tabpane card" role="tabpanel" id="pane-circles" hidden>
       <h3 class="grp" data-i18n="g.terms">Termini della serie</h3>
       <p class="formula" data-math="z(t) = \Sigma c_n e^{i nt}"></p>
-      <div class="ctl"><label for="terms"><span><span data-i18n="p.terms">Coefficienti</span> <i>N</i></span><b id="termsOut"></b></label><input type="range" id="terms" min="0" max="1" step="0.001"></div>
+      <div class="ctl"><label for="terms"><span><span data-i18n="p.terms">Coefficienti</span> <i>N</i></span><b id="termsOut"></b></label></div>
       <div class="row"><label class="num"><span><span data-i18n="p.exact">Valore esatto</span></span><input type="text" id="termsNum" data-step="1" data-min="1" data-digits="0"></label></div>
       <div class="ctl"><label><span data-i18n="p.error">Distanza media dal disegno</span><b id="errorOut"></b></label></div>
       <button class="tg" type="button" data-opt="largest" aria-pressed="false"><span class="txt"><span data-i18n="tg.largest">Prima i cerchi più grandi</span><small data-i18n="tg.largestHint">con pochi cerchi la curva somiglia di più</small></span><span class="box"></span></button>
@@ -108,7 +113,7 @@
     <div class="tabpane card" role="tabpanel" id="pane-spectrum" hidden>
       <h3 class="grp" data-i18n="g.wind">Trasformata</h3>
       <p class="formula" data-math="c_n = (1/M) \Sigma z_k e^{−2πi nk/M}"></p>
-      <div class="ctl"><label for="freq"><span><span data-i18n="p.freq">Frequenza</span> <i>n</i></span><b id="freqOut"></b></label><input type="range" id="freq" min="-1" max="1" step="0.001"></div>
+      <div class="ctl"><label for="freq"><span><span data-i18n="p.freq">Frequenza</span> <i>n</i></span><b id="freqOut"></b></label></div>
       <div class="row"><label class="num"><span><span data-i18n="p.exact">Valore esatto</span></span><input type="text" id="freqNum" data-step="1" data-digits="0"></label></div>
       <p class="note" data-i18n-html="wind.note"></p>
       <h3 class="grp" data-i18n="g.amps">Ampiezze</h3>

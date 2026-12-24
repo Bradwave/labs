@@ -102,10 +102,26 @@ Breakpoints are fixed for every app:
 | narrow | `(max-width: 540px)` | tighter tabs; buttons with an icon hide their `.lbl` |
 | touch | `(pointer: coarse)` | every hit target at least 44 × 44 px |
 
-- **Stage column**: toolbar card → canvas card (`flex: 1`) → optional control bar card.
+- **Stage column**: one card, filled by the view; the controls lie on it (see The stage).
 - **Panel column**: folder tabs (`.tabs`) over one `.tabpane.card` that scrolls internally (`overscroll-behavior: contain`). The page itself does not scroll on desktop or in short landscape.
 - **Phone compositions (kit 0.3, opt-in, piloted on Pendulum Lab)**: link `../kit/phone.css` and call `initCompositions({ rest, split })` from `../kit/phone.js`. In phone portrait there is no app bar (the gear ends the tab row, after ⤢; the menu carries the wordmark and About), the play controls sit right under the experiment inside the stage card, and the screen takes one of three compositions: **Watch** (stage only), **Work** (stage and the open panel, one split for every tab, so switching tabs never changes the panel's height), **Edit** (the panel, with the stage as a 96 px live monitor). A tab opens the panel and tapping the open tab again closes it (no mark: the chevron only means "expand here", as on More and on a graph header); the full-screen button ⤢ at the end of the tab row moves to Edit and, as ⤡, back (tapping the monitor also comes back); a text field moves to Edit; Back steps down. Scrolling never changes the composition. In Watch the tabs close into a row of their own; the settings sheet sits on a scrim. A lab's canvas must survive a resize without a blank frame: set its size only when it changes, and redraw at once (Pendulum's `view.js`). Keep a tab's first screen useful in Work: the main content (a graph) first, its options folded behind one header row (on every screen size). A lab that rests in Watch raises the panel once on the first visit. Design notes: `docs/kit-v1/ui_audit_claude.md` §0.1.
-- **Joined stage (kit 0.3, opt-in)**: `<section class="stage card joined">` makes one card of the toolbar, the canvas and the quick chips, divided by 1.5 px ink lines instead of gaps and separate frames, so a lab shows two cards: the experiment and the panel. Every row of the stage takes its side padding from `--stage-pad` (the toolbar does), so the first chip sits under the first button. Inside a card, frames are 1.5 px with no shadow (readouts, overlays, graphs, header rows); 2 px and a shadow are for cards and buttons.
+- **Joined stage**: `<section class="stage card joined">`. The view is the card: no frame inside the frame. A lab shows two cards: the experiment and the panel. Inside a card, frames are 1.5 px with no shadow (graphs, header rows); 2 px and a shadow are for cards and buttons.
+- **The stage (kit 1.1)**: each side of the view has one job. The lab writes plain blocks in its HTML and `kit/stage.js` lays them out when `initKit()` runs; elements and ids stay the lab's.
+
+  | Side | Question | What the lab writes | Never |
+  |---|---|---|---|
+  | bottom, the **console** | what happens now? | `.toolbar`: one `.primary` button, then step, Reset, the speed (`.seg[data-menu]`: one key that goes through the speeds), a choice that is not a speed (`.seg[data-menu="list"]`: a list). `.timeline`: the slider and its `<b>`. `.viewctl` in the canvas: fit, follow | switches, tools, + and − (class `zoom`: hidden; the wheel, a pinch and the keys do it) |
+  | left, the **other views** and the **palette** | where do I look from, what does my hand do? | `.seg[data-views]` in the toolbar; `.tools` in the canvas: draw, select, erase, move, then undo and redo | commands that run the experiment |
+  | right, the **legend** | what am I looking at? | `.readout` (`<span>` name, `<b>` value) and `.quick`: switches (`.lg`) only, each with a swatch in the colour of the thing (`--c`) | commands, setup |
+  | panel | how is it set up? | everything else | |
+
+  - **One raised button.** `.primary` is the only thing on the view with a hard shadow (`--cast`: white on a view that is always dark). Everything else in the console is one flat strip, in groups; `data-group` (`rec run set speed time look xr`) puts a button in another group, `data-away` hides one that something else stands for. Buttons are icons; `.says` keeps the word of an action no icon can say (Launch, Next zero).
+  - **The legend** shows the numbers and the switches that are on; the others are behind "3 more". `data-num="v"` on a switch puts the number called v on its line; `data-for="id"` makes an entry stand for a switch or a choice in the panel (`data-on="value"`); `data-legend` brings in any other block; `data-raw` keeps the lab's own markup, `data-free` leaves the readout where it is. Width: `--legend-w`. A number beside the slider is not repeated.
+  - **Folding.** One press on the numbers or on the folded corner folds all that lies on the view, and one opens it. Remembered per lab. A low view on a phone starts folded. The console never folds.
+  - **Pictures of the other views**: `stageViews({ draw, playing, inks })` prints them as a dither in the lab's colours, ten times a second while the lab runs. Views that look alike, or that cannot be drawn small, stay a list of names.
+  - **Room.** `stageRoom()` and `onStageRoom(fn)` give the height the console covers, also in CSS as `--up`. Axes, scale bars and anything to press must stay above it: class `above` on `.canvas-wrap` ends the canvas there, or the lab fits its drawing in what is left. Register `onStageRoom` after the lab can draw.
+  - **Messages** (the hint, toasts) have one place, over the console. During a drag only what the pointer comes close to fades.
+- **Wide stage (kit 1.1)**: » at the end of the tab row, or **L**, folds the panel into its strip of tab icons and gives the stage the window; a tab brings the panel back on its page, the open tab folds it. Remembered per lab. The key L is the kit's in every lab. A canvas must follow a resize (`ResizeObserver`) and keep the middle of its view in the middle.
 - **Show, don't explain**: what does not apply is hidden (a switch's settings while it is off) or faded (`.na`), a swatch only marks a quantity drawn in that colour, and a note never repeats what a preset, a hint on the canvas or a label already says.
 - Safe areas: side padding is `max(16px, env(safe-area-inset-left))` (8 px on phones); top and bottom use `env(safe-area-inset-*)`.
 - Apps whose main view is a form or a game (Units Lab) may scroll the page, but keep the header, cards and components.
@@ -154,13 +170,13 @@ All classes below are defined in `kit/kit.css`; `demo.html` shows each one in bo
 | Switch | `button.tg[aria-pressed]` with `.txt` and `.box` | every on/off setting in panels. Label + optional `<small>` hint |
 | Checkbox | `label.chk > input[type=checkbox] + span` | only inside lists and tables where a switch row is too big. Square box, ink tick, accent fill when checked |
 | Unavailable here | `.tg.na`, `.lg.na` | a switch or chip that cannot show in the current view or setup: faded, still switchable. Say it with the state, not with a hint such as "lab view only" |
-| Slide row | `.slide` (any row of chips) | one row that slides sideways: the quick toggles under the stage, the presets. `kit.js` fades the edge that has more (`slide(el)` for rows added later); no scrollbar: it slides by swipe, trackpad or mouse wheel |
+| Slide row | `.slide` (any row of chips) | one row that slides sideways: the presets. `kit.js` fades the edge that has more (`slide(el)` for rows added later); no scrollbar: it slides by swipe, trackpad or mouse wheel |
 | Presets | `.presets.slide > button.btn` | ready-made setups at the top of Setup (≤ 6, short names), chips shaped like `.lg` but solid (actions, not toggles): each starts from the default and shows a toast |
 | Changed chips | `.changed > .chg` (label, `<b>value</b>`, ✕ button) | below the essentials: one dashed chip for every setting not at its default, even when it is folded under More; ✕ puts it back. Empty = hidden |
 | More | `button.more[aria-expanded] > .mt + .ms + chevron`, then a `hidden` box | folds everything beyond the essentials (≤ 5–6 controls stay open). `.ms` lists what is inside |
 | Slider | `.ctl > label (text + <b>value</b>) + input[type=range]` | 10 px groove filled with the accent up to the value, fat 16 × 28 accent cap with a grip line, a ruler of 20 ticks, an arrow at the default (`data-default` or `kit.markDefaults()`). While it is dragged (finger, pen or mouse, not the keyboard), the value rides above the cap as a sticker (it copies the label's `<b>`) and the label's value steps back. Must be guarded (below). Value shown bold on the right with units |
 | Number | `.num > span + input[type=text][inputmode=decimal]` (+ `data-step`) | **never `type=number`**. Accepts comma or point, Unicode minus, spaces. With `data-step` the kit adds − / + buttons. Invalid input: red border, value kept, toast with the reason |
-| Chip | `button.lg` (+ `.on`) | legends and quick toggles; on, it stands up on a hard shadow; off, a dashed edge and a faint swatch (unavailable is `.na`, faded) |
+| Chip | `button.lg` (+ `.on`) | legends and toggles (in the stage: a row of the legend, §4); elsewhere: on, it stands up on a hard shadow; off, a dashed edge and a faint swatch (unavailable is `.na`, faded) |
 | Tabs | `.tabs > button.tab[role=tab][data-tab=<id>]` + `.tabpane.card#pane-<id>[role=tabpanel]`, wired by `initTabs()` | icon + `.t` label; tabs never drop their icon: a row that does not fit becomes `.tabs.tight` (set by `kit.js`, at any width): icons only, and the open tab keeps its label. In an XR lab the page has the same tabs as the headset window. The open tab (`aria-selected="true"` or `.on`) is the page in front: it joins the pane and its top corner is folded down; the closed ones are the pages behind: a 25 % veil of the card over the page colour, words at 65 % ink (at least 3:1 on every palette, kit 0.6.3; the XR window's tabs too). A tab turns a page (paper sound) |
 | Toast | `kit.toast(msg, ms \| { ms, kind, title, at })` | a sticker shaped like an equipment label, 2.4 s. `kind`: `info` (`i`, default), `ok` (`✓`), `warn` (`!`, a limit or a refusal), `error` (hazard stripes, something failed). `title` (a preset's name) goes on its own line in the display face. Where: top of the canvas on a wide screen; `at: el` over that element (the panel, for something done there); `at: "page"` top of the window (installed, updated) |
 | Hint | `.hint` | a note with a folded corner at the bottom left of the canvas, teaching one gesture; the lab adds `.away` once the gesture has been used and it falls off. Hidden on phones |
@@ -239,8 +255,8 @@ Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas
 
 ## 12. Animation and simulation controls
 
-- Transport in the toolbar, left side, always in this order: **Play/Pause** (primary), **Step**, **Reset**, then a speed segmented control (`¼× ½× 1× 2×` or similar), then the time readout `t = 1,25 s`.
-- Keyboard: Space play/pause, → step, R reset (shown as `<kbd>` hints, hidden on touch).
+- Transport in the console, always in this order: **Play/Pause** (primary), **Step**, **Reset**, the speed (`.seg[data-menu]`: `¼× ½× 1× 2×` or similar), the time slider with `t = 1,25 s`. Without a slider the time is a number of the legend.
+- Keyboard: Space play/pause, → step, R reset, L wide stage (put the key in `aria-keyshortcuts`: the tooltip shows it; in panels, shown as `<kbd>` hints, hidden on touch).
 - Simulation time is separate from screen time (fixed physics step, rendering at display rate); the time shown is simulation time.
 - UI transitions 150 ms (controls) and 250 ms (panels, toasts), `ease-out`; the entrance (§6, Feel) about a second. Under `prefers-reduced-motion`: no UI transitions, no wordmark animation, the entrance only fades; the simulation itself still runs.
 
@@ -254,7 +270,7 @@ Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas
 
 ## 14. Storage and links
 
-- localStorage keys: `<slug>.<name>` (`metric-lab.lang`, `units-lab.v2`). Every access goes through `kit.store` (try/catch, the app works without storage).
+- localStorage keys: `<slug>.<name>` (`metric-lab.lang`, `units-lab.v2`). The kit uses `lang`, `theme`, `wide`, `quiet` and `quietLow` in each lab. Every access goes through `kit.store` (try/catch, the app works without storage).
 - Shareable state lives in the URL hash (`#v=10&L=30`) and is parsed defensively; the settings menu offers "Copy link" when an app supports it, and next to it "Show QR code" (`showQR()` from the kit, offline, kit 0.2).
 - A new hash key never changes what an old link opens: read keys with defaults that reproduce the old state, and write them only when they differ from the default.
 
@@ -351,6 +367,9 @@ Existing labs are brought in line with `MIGRATION.md` (one lab per session).
 - [ ] ★ LICENSE, README, `.gitignore`, `CLAUDE.md`, `tests/` (not `test/`)
 - [ ] ★ no leftover `x-` classes
 - [ ] works at 375 × 812 portrait, 812 × 375 landscape and 1440 × 900, both themes
+- [ ] ★ stage controls in their places (§4): `.quick` holds only switches, one `.primary`, no tools or zoom in the toolbar (`tests/stage-controls.test.mjs`)
+- [ ] nothing to read or press is under the console, also with the panel open on a phone
+- [ ] the stage redraws when it is widened (L)
 - [ ] sliders can be scrolled past on a phone without changing
 - [ ] installs and opens offline
 - [ ] Italian strings read naturally (reviewed by Matteo)

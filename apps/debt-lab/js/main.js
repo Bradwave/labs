@@ -16,6 +16,7 @@ import {
   markDefaults,
 } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
+import { stageViews } from "../../kit/stage.js";
 import STRINGS from "./strings.js";
 import { DEFAULTS, PRESETS, factor, fixedPoint, minSurplus, simulate, classify, toCSV } from "./model.js";
 import { drawStage, computeCobwebBounds } from "./plot.js";
@@ -169,7 +170,7 @@ function syncInputs() {
   step5.classList.toggle("on", S.cobwebStep5);
   step5.setAttribute("aria-pressed", String(S.cobwebStep5));
   const zoom = $("chipZoom");
-  zoom.classList.toggle("na", S.view !== "cobweb");
+  zoom.hidden = S.view !== "cobweb";
   zoom.classList.toggle("on", S.cobwebAutoZoom);
   zoom.setAttribute("aria-pressed", String(S.cobwebAutoZoom));
 }
@@ -209,12 +210,11 @@ function updateLabelsAndPanels(series, fp, status) {
   // Stage readout
   const curVal = series[S.shown];
   const badgeClass = status === "converges" ? "ok" : status === "falls" || status === "steady" ? "mid" : "bad";
-  const fpSummary = fp.value === null ? "d* = —" : `d* = ${pct(fp.value, 1)}`;
   $("readout").innerHTML =
-    `<span>d<sub>0</sub> = <b>${pct(S.d0, 0)}</b></span>` +
-    `<span>d<sub>${S.shown}</sub> = <b>${pct(curVal, 1)}</b></span>` +
-    `<span><b>${fpSummary}</b></span>` +
-    `<span class="badge ${badgeClass}">${t(`status.${status}`)}</span>`;
+    `<span>d<sub>0</sub></span><b>${pct(S.d0, 0)}</b>` +
+    `<span>d<sub>${S.shown}</sub></span><b>${pct(curVal, 1)}</b>` +
+    `<span>d*</span><b>${fp.value === null ? "—" : pct(fp.value, 1)}</b>` +
+    `<p class="badge ${badgeClass}">${t(`status.${status}`)}</p>`;
 
   // Hint
   const hint = $("hint");
@@ -549,3 +549,23 @@ onLang(() => render());
 render();
 markDefaults();
 initCompositions({ rest: "watch", split: 0.5 });
+
+// ---------- the other view as a picture (kit: stageViews), cut to the plot ----------
+const shot = document.createElement("canvas");
+stageViews({
+  playing: () => S.running,
+  inks: { time: [1.7, ["--force", "--vel", "--pos", "--ek"]], cobweb: [1.7, ["--force", "--vel", "--pos", "--ek"]] },
+  draw(view, to) {
+    const size = { width: to.clientWidth * 2.4 + 64, height: to.clientHeight * 2.4 + 66 },
+      f = drawStage(shot, { ...S, view, hoverYear: null, cobwebView: null, cobwebAutoZoom: true }, C, size);
+    if (!f) return null;
+    const { x0, y0, pw, ph } = f.layout,
+      k = shot.width / size.width,
+      c = document.createElement("canvas");
+    // as wide as the picture, on the middle of the plot
+    c.width = Math.max(pw, (ph * to.clientWidth) / to.clientHeight) * k;
+    c.height = ph * k;
+    c.getContext("2d").drawImage(shot, c.width / 2 - (x0 + pw / 2) * k, -y0 * k);
+    return c;
+  },
+});

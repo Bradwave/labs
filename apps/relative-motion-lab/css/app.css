@@ -60,7 +60,7 @@
 .p {
   color: var(--pC);
 }
-.f {
+.f:not(svg *) {
   color: var(--fC);
 }
 i.q {
@@ -104,31 +104,29 @@ dialog .word {
   font-size: clamp(11px, 3vw, 14px);
 }
 
-/* ---------- toolbar & transport ---------- */
-.toolbar .scrub {
-  flex: 1 1 110px;
-  min-width: 72px;
-  height: 34px;
-}
-.tread {
-  font-weight: 700;
-  font-size: 13px;
-  min-width: 8.5ch;
-  white-space: nowrap;
-}
-#speedBtn {
-  display: none;
-  min-width: 48px;
-}
-.speed-sel select {
-  min-height: 36px;
-}
 
 /* ---------- dual-frame stage ---------- */
+/* the scenario takes a line of its own where the console is narrow */
+@container view (max-width: 480px) {
+  .console .deck > .g.g-set {
+    order: 9;
+    flex: 1 0 100%;
+  }
+}
 .canvas-wrap {
   min-height: 200px;
   display: flex;
   flex-direction: column;
+}
+/* the two frames end above the console; what lies on the view starts under their titles */
+.stage.joined > .canvas-wrap {
+  padding-bottom: var(--up, 78px);
+}
+.stage.joined > .canvas-wrap > :is(.left, .kit-legend) {
+  top: 44px;
+}
+.stage.joined > .canvas-wrap > .kit-legend {
+  max-height: calc(100% - var(--up, 78px) - 48px);
 }
 .panels {
   flex: 1;
@@ -212,20 +210,6 @@ dialog .word {
 }
 
 /* ---------- quick chips row & stage footer ---------- */
-.quick {
-  padding: 8px var(--stage-pad) 10px;
-  align-items: center;
-  flex: none;
-}
-.quick .sel select {
-  min-height: 32px;
-  padding: 4px 28px 4px 8px;
-  font-size: 12px;
-  --lift: 2px;
-}
-.preset-sel {
-  max-width: 240px;
-}
 .stage-foot {
   padding: 7px var(--stage-pad) 9px;
   flex: none;
@@ -457,11 +441,11 @@ code {
     font-size: 10px;
     padding: 0 5px;
   }
+  .stage.joined > .canvas-wrap > :is(.left, .kit-legend) {
+    top: 34px;
+  }
   .stage-foot {
     display: none;
-  }
-  .quick {
-    padding: 6px var(--stage-pad) 8px;
   }
   .vcv {
     height: 170px;
@@ -471,23 +455,6 @@ code {
   }
 }
 
-html.kit-comp .toolbar {
-  padding: 6px var(--stage-pad);
-  gap: 6px;
-}
-html.kit-comp .speed-sel {
-  display: none;
-}
-html.kit-comp #speedBtn {
-  display: inline-flex;
-}
-html.kit-comp .toolbar .btn .lbl {
-  display: none;
-}
-html.kit-comp .tread {
-  font-size: 12px;
-  min-width: 0;
-}
 /* Edit mode (96 px monitor): show S and S′ side-by-side and keep the dock to a single clean transport row */
 html.kit-comp[data-comp="edit"] .panels[data-view="both"] {
   grid-template-columns: 1fr 1fr;
@@ -500,24 +467,11 @@ html.kit-comp[data-comp="edit"] .panels[data-view="both"] .pnl[data-f="P"] {
 html.kit-comp[data-comp="edit"] .ph span:first-child {
   display: none;
 }
-html.kit-comp[data-comp="edit"] #viewSeg,
-html.kit-comp[data-comp="edit"] #predBtn,
-html.kit-comp[data-comp="edit"] #backBtn,
-html.kit-comp[data-comp="edit"] #fwdBtn {
-  display: none;
-}
 
 /* ---------- short landscape ---------- */
 @media (max-height: 600px) and (orientation: landscape) {
   .stage-foot {
     display: none;
-  }
-  .toolbar {
-    padding: 6px var(--stage-pad);
-    gap: 6px;
-  }
-  .quick {
-    padding: 6px var(--stage-pad) 8px;
   }
   .ph {
     padding: 3px 8px;

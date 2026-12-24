@@ -34,21 +34,22 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" id="playBtn" type="button" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl"></span></button>
+      <button class="btn primary" id="playBtn" aria-keyshortcuts="Space" type="button" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl"></span></button>
       <button class="btn" id="stepBtn" type="button" data-ic="step" data-i18n-title="step_t" data-i18n-aria="step_t"><span class="lbl" data-i18n="step">Passo</span></button>
-      <button class="btn" id="resetBtn" type="button" data-ic="reset" data-i18n-title="reset_t" data-i18n-aria="reset_t"><span class="lbl" data-i18n="restart">Da capo</span></button>
-      <div class="seg small" id="speedSeg" data-i18n-aria="speed"></div>
+      <button class="btn" id="resetBtn" aria-keyshortcuts="R" type="button" data-ic="reset" data-i18n-title="reset_t" data-i18n-aria="reset_t"><span class="lbl" data-i18n="restart">Da capo</span></button>
+      <div class="seg small" id="speedSeg" data-menu data-i18n-aria="speed"></div>
       <span class="grow"></span>
-      <div class="seg view" id="sceneSeg" data-i18n-aria="scene"></div>
+      <div class="seg" id="sceneSeg" data-views data-i18n-aria="scene"></div>
     </div>
 
-    <div class="canvas-wrap card" id="wrap">
+    <div class="canvas-wrap card above" id="wrap">
       <canvas id="cv" data-i18n-aria="canvas"></canvas>
-      <canvas id="ebars" data-i18n-aria="bars"></canvas>
+      <div class="readout" id="readout"></div>
+      <canvas id="ebars" data-legend data-i18n-aria="bars"></canvas>
       <div class="hint" id="hint"></div>
     </div>
 
-    <div class="quick card slide" id="quick"></div>
+    <div class="quick card" id="quick"></div>
   </section>
 
   <aside class="panel">

@@ -26,14 +26,22 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="zeroBtn" data-ic="step"><span class="lbl" data-i18n="zero.next">Zero successivo</span></button>
-      <button class="btn" type="button" id="homeBtn" data-ic="reset"><span class="lbl" data-i18n="view.reset">Vista iniziale</span></button>
-      <span class="grow"></span>
+      <button class="btn primary says" type="button" id="zeroBtn" data-ic="step"><span class="lbl" data-i18n="zero.next">Zero successivo</span></button>
       <span class="num-t" id="sOut"></span>
+      <span class="grow"></span>
     </div>
     <div class="canvas-wrap card">
       <canvas id="cv" data-i18n-aria="stage.map">Mappa di ζ(s)</canvas>
       <div class="hint" data-i18n="hint">Clic per scegliere s · trascina per spostare · rotella per zoomare</div>
+      <div class="viewctl">
+        <button type="button" id="homeBtn" data-ic="fit"><span class="t" data-i18n="view.reset">Vista iniziale</span></button>
+      </div>
+    </div>
+    <!-- the same switches as in the panel -->
+    <div class="quick card">
+      <button class="lg" type="button" data-for="tgLine"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="tg.line"></span></button>
+      <button class="lg" type="button" data-for="tgZeros"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="tg.zeros"></span></button>
+      <button class="lg" type="button" data-for="tgBands"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="tg.bands"></span></button>
     </div>
   </section>
 

@@ -27,17 +27,14 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" id="playBtn" type="button" data-i18n-aria="tb.play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="tb.play">Avvia</span></button>
+      <button class="btn primary" id="playBtn" aria-keyshortcuts="Space" type="button" data-i18n-aria="tb.play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="tb.play">Avvia</span></button>
       <button class="btn" id="stepBtn" type="button" data-ic="step" data-i18n-title="tb.stepTip" data-i18n-aria="tb.stepTip"><span class="lbl" data-i18n="tb.step">Passo</span></button>
-      <button class="btn" id="resetBtn" type="button" data-ic="reset" data-i18n-title="tb.resetTip" data-i18n-aria="tb.resetTip"><span class="lbl" data-i18n="tb.reset">Azzera</span></button>
-      <div class="seg small" id="speedSeg" role="group" data-i18n-aria="tb.speed">
+      <button class="btn" id="resetBtn" aria-keyshortcuts="R" type="button" data-ic="reset" data-i18n-title="tb.resetTip" data-i18n-aria="tb.resetTip"><span class="lbl" data-i18n="tb.reset">Azzera</span></button>
+      <div class="seg small" id="speedSeg" data-menu role="group" data-i18n-aria="tb.speed">
         <button type="button" data-v="0.25">¼×</button><button type="button" data-v="0.5">½×</button><button type="button" data-v="1" class="on">1×</button><button type="button" data-v="2">2×</button><button type="button" data-v="4">4×</button><button type="button" data-v="8">8×</button><button type="button" data-v="16">16×</button><button type="button" data-v="32">32×</button>
       </div>
-      <button class="btn" id="speedBtn" type="button" data-i18n-aria="tb.speed">1×</button>
       <span class="grow"></span>
-      <button class="btn" id="fitBtn" type="button" data-ic="fit" data-i18n-title="tb.fitTip" data-i18n-aria="tb.fitTip"><span class="lbl" data-i18n="tb.fit">Adatta</span></button>
-      <button class="btn" id="followBtn" type="button" data-ic="target" data-i18n-title="tb.followTip" data-i18n-aria="tb.followTip" aria-pressed="false"><span class="lbl" data-i18n="tb.follow">Segui</span></button>
-      <div class="seg view" id="viewSeg" role="group" data-i18n-aria="tb.view" data-feat="shipcam">
+      <div class="seg" id="viewSeg" data-views role="group" data-i18n-aria="tb.view" data-feat="shipcam">
         <button type="button" data-v="planet" class="on" data-ic="planet" data-i18n-title="tb.planetTip"><span class="t" data-i18n="tb.planet">Pianeta</span></button>
         <button type="button" data-v="ship" data-ic="ship" data-i18n-title="tb.shipTip"><span class="t" data-i18n="tb.ship">Navicella</span></button>
       </div>
@@ -47,12 +44,16 @@
       <canvas id="cv" data-i18n-aria="canvas.main"></canvas>
       <div id="camwrap" data-feat="shipcam"><canvas id="camcv" data-i18n-aria="canvas.cam"></canvas></div>
       <div class="readout" id="readout"></div>
-      <canvas id="ebars" data-i18n-aria="canvas.bars"></canvas>
+      <canvas id="ebars" data-legend data-i18n-aria="canvas.bars"></canvas>
       <div class="hint" id="hint"></div>
       <div class="status" id="status" hidden></div>
+      <div class="viewctl">
+        <button id="fitBtn" aria-keyshortcuts="F" type="button" data-ic="fit" data-i18n-title="tb.fitTip" data-i18n-aria="tb.fitTip"><span class="t" data-i18n="tb.fit">Adatta</span></button>
+        <button id="followBtn" type="button" data-ic="follow" data-i18n-title="tb.followTip" data-i18n-aria="tb.followTip" aria-pressed="false"><span class="t" data-i18n="tb.follow">Segui</span></button>
+      </div>
     </div>
 
-    <div class="scrub card"><span data-ic="history" data-i18n-title="tb.rewind"></span><input type="range" id="scrub" min="0" max="0" step="1" value="0" data-i18n-aria="tb.scrub"><b id="tLabel">t = 0,00</b></div>
+    <div class="timeline card"><input type="range" id="scrub" min="0" max="0" step="1" value="0" data-i18n-aria="tb.scrub"><b id="tLabel">t = 0,00</b></div>
     <div class="quick card slide" id="quick" role="group" data-i18n-aria="tab.show"></div>
   </section>
 
@@ -101,7 +102,6 @@
       </div>
 
       <div class="row" style="margin-top:14px">
-        <button class="btn primary" id="launchBtn" type="button" data-ic="launch"><span id="launchLbl" data-i18n="btn.launch">Lancia</span></button>
         <button class="btn" id="resetBtn2" type="button" data-ic="reset"><span data-i18n="btn.reset">Azzera</span></button>
       </div>
     </div>

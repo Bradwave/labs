@@ -23,8 +23,8 @@ function haloText(ctx, text, x, y, C, align = "left", baseline = "middle", size 
 }
 
 /** Resize the canvas only when its CSS size or DPR changes (DESIGN.md §4). */
-export function ensureCanvasSize(cv) {
-  const rect = cv.getBoundingClientRect();
+export function ensureCanvasSize(cv, size) {
+  const rect = size || cv.getBoundingClientRect();
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   const w = Math.max(1, Math.round(rect.width * dpr));
   const h = Math.max(1, Math.round(rect.height * dpr));
@@ -65,7 +65,7 @@ export function getPlotLayout(w, h, S, series, fp) {
   const pad = {
     l: compact ? 44 : 56,
     r: compact ? 20 : 34,
-    t: compact ? 54 : 58,
+    t: 30,
     b: compact ? 36 : 44,
   };
 
@@ -122,8 +122,9 @@ export function getPlotLayout(w, h, S, series, fp) {
   };
 }
 
-export function drawStage(cv, S, C) {
-  const { w, h, dpr } = ensureCanvasSize(cv);
+// size: { width, height } of a canvas that is not in the page (the picture of the other view)
+export function drawStage(cv, S, C, size) {
+  const { w, h, dpr } = ensureCanvasSize(cv, size);
   if (w < 10 || h < 10) return null;
   const ctx = cv.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

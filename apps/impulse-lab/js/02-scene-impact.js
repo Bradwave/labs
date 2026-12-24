@@ -59,7 +59,7 @@ const M1={
   },
   init(){
     const self=this, p=this.p;
-    this.su=hostFor('#setupHost','impact'); this.sh=hostFor('#showHost','impact'); this.qk=hostFor('#quick','impact'); this.qk.className='quickset'; this.tb=hostFor('#tables','impact');
+    this.su=hostFor('#setupHost','impact'); this.sh=hostFor('#showHost','impact'); this.qk=legendFor(); this.tb=hostFor('#tables','impact');
     this.PF=new Plot(g1,{l:58}); this.PP=new Plot(g2,{l:58});
     layers(this,[
       {k:'vel',col:'vel',quick:true},{k:'force',col:'force',quick:true},{k:'pair',col:'force',quick:true,sub:true},
@@ -205,8 +205,11 @@ const M1={
     }
     // display del sensore
     const lcdW=92*u, lcdH=26*u, lx=Math.min(W-lcdW-6,sx+sw/2-lcdW/2);
-    ctx.fillStyle=c.surface; ctx.strokeStyle=c.ink; ctx.lineWidth=2; ctx.fillRect(lx,gy-sh-lcdH-14*u,lcdW,lcdH); ctx.strokeRect(lx+1,gy-sh-lcdH-14*u+1,lcdW-2,lcdH-2);
-    label(ctx,si(F,'N',3),lx+lcdW/2,gy-sh-lcdH-14*u+lcdH*.7,F>0?c.force:c.muted,'center',Math.max(11,13*u));
+    const ly=gy-sh-lcdH-14*u, cov=covers();
+    if(!(ly<cov.b+4&&lx+lcdW>W-cov.r)){ // sotto la legenda non serve: F è già fra i suoi numeri
+      ctx.fillStyle=c.surface; ctx.strokeStyle=c.ink; ctx.lineWidth=2; ctx.fillRect(lx,ly,lcdW,lcdH); ctx.strokeRect(lx+1,ly+1,lcdW-2,lcdH-2);
+      label(ctx,si(F,'N',3),lx+lcdW/2,ly+lcdH*.7,F>0?c.force:c.muted,'center',Math.max(11,13*u));
+    }
     label(ctx,st.phase>0?'t = '+si(tau,'s',3):'t = 0',12,H-10,c.muted,'left',11);
     label(ctx,T('prof_'+p.prof),W-10,H-10,c.muted,'right',10.5);
     timeStrip(ctx,W,H,{A:t.A,D:t.D,B:t.B},this.clk,st.phase,S.rt,t.D/s.T);

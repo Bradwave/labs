@@ -69,7 +69,6 @@ function setHint() {
 function syncTrueBtn() {
   $("#trueBtn").classList.toggle("on", st.reveal);
   $("#trueBtn").setAttribute("aria-pressed", String(st.reveal));
-  $("#trueIcon").innerHTML = ic(st.reveal ? "eye" : "eyeOff");
 }
 function toggleTrue() {
   st.reveal = !st.reveal;
@@ -84,7 +83,8 @@ function pickRandomShape() {
 }
 function updN() {
   const n = NS[st.nIdx];
-  $("#nLbl").textContent = t("grid.val", { n, s: fTrim(10 / n, 3) });
+  $("#nLbl").textContent = `${n} × ${n}`;
+  $("#nRange").title = t("grid.val", { n, s: fTrim(10 / n, 3) });
 }
 
 $("#modeSeg").addEventListener("click", (e) => {
@@ -144,7 +144,7 @@ $("#thrRange").addEventListener("input", (e) => {
   remeasure(false);
 });
 $("#legend").addEventListener("click", (e) => {
-  const b = e.target.closest(".lg");
+  const b = e.target.closest(".lg[data-l]");
   if (!b) return;
   const l = b.dataset.l;
   st.layers[l] = !st.layers[l];

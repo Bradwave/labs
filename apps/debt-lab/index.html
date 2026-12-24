@@ -26,28 +26,30 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="playBtn" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
-      <button class="btn" type="button" id="stepBtn" data-ic="step" data-i18n-title="stepTip" data-i18n-aria="stepTip"><span class="lbl" data-i18n="step">Passo</span></button>
-      <button class="btn" type="button" id="resetBtn" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"><span class="lbl" data-i18n="reset">Azzera</span></button>
-      <span class="grow"></span>
-      <div class="seg small" role="group" id="viewSeg" data-i18n-aria="view.aria" aria-label="Modalità grafico">
-        <button type="button" data-view="time" class="on" data-i18n="view.time">Nel tempo</button><button type="button" data-view="cobweb" data-i18n="view.cobweb">Ragnatela</button>
-      </div>
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
+      <button class="btn" type="button" id="stepBtn" aria-keyshortcuts="ArrowRight" data-ic="step" data-i18n-title="stepTip" data-i18n-aria="stepTip"><span class="lbl" data-i18n="step">Passo</span></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"><span class="lbl" data-i18n="reset">Azzera</span></button>
       <span class="num-t" id="clock">Anno 20</span>
+      <span class="grow"></span>
+      <div class="seg small" role="group" id="viewSeg" data-views data-i18n-aria="view.aria" aria-label="Modalità grafico">
+        <button type="button" data-view="time" class="on" data-ic="chart"><span class="t" data-i18n="view.time">Nel tempo</span></button><button type="button" data-view="cobweb" data-ic="steps"><span class="t" data-i18n="view.cobweb">Ragnatela</span></button>
+      </div>
     </div>
 
-    <div class="canvas-wrap card" id="wrap">
+    <div class="canvas-wrap card above" id="wrap">
       <canvas id="cv" data-i18n-aria="stage" aria-label="Grafico dell'evoluzione del rapporto Debito/PIL"></canvas>
       <div class="readout" id="readout"></div>
       <div class="hint" id="hint" data-i18n="hint.time">Passa sul grafico per leggere i valori anno per anno</div>
+      <div class="viewctl">
+        <button type="button" id="chipZoom" data-ic="fit" aria-pressed="true"><span class="t" data-i18n="chip.zoom">Zoom auto</span></button>
+      </div>
     </div>
 
-    <div class="quick card slide" id="quick" role="group" data-i18n-aria="quick.aria" aria-label="Livelli del grafico">
+    <div class="quick card" id="quick">
       <button class="lg" type="button" id="chipCompare" aria-pressed="false"><span class="sw" style="background:var(--accent)"></span><span data-i18n="chip.compare">Confronta A–C*</span></button>
       <button class="lg on" type="button" id="chipFixed" aria-pressed="true"><span class="sw" style="background:var(--ek)"></span><span data-i18n="chip.fixed">Punto fisso d*</span></button>
       <button class="lg" type="button" id="chipRefs" aria-pressed="false"><span class="sw" style="background:var(--muted)"></span><span data-i18n="chip.refs">Soglie 60% / 100%</span></button>
       <button class="lg on na" type="button" id="chipStep5" aria-pressed="true"><span class="sw" style="background:var(--pos)"></span><span data-i18n="chip.step5">Passo 5 anni (f⁵)</span></button>
-      <button class="lg on na" type="button" id="chipZoom" aria-pressed="true"><span class="sw" style="background:var(--ep)"></span><span data-i18n="chip.zoom">Zoom auto</span></button>
     </div>
   </section>
 

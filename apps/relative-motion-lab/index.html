@@ -27,24 +27,23 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" id="playBtn" type="button" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
-      <button class="btn ic" id="backBtn" type="button" data-i18n-title="stepBack" data-i18n-aria="stepBack"></button>
-      <button class="btn ic" id="fwdBtn" type="button" data-ic="step" data-i18n-title="stepFwd" data-i18n-aria="stepFwd"></button>
-      <button class="btn ic" id="resetBtn" type="button" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"></button>
-      <input type="range" class="scrub" id="scrub" min="0" max="1000" value="0" data-i18n-aria="scrub.aria">
-      <span class="tread num-t" id="tRead">t = 0,00 s</span>
-      <label class="sel speed-sel"><select id="speedSel" data-i18n-aria="speed.aria">
+      <button class="btn primary" id="playBtn" aria-keyshortcuts="Space" type="button" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
+      <button class="btn ic" id="backBtn" aria-keyshortcuts="ArrowLeft" type="button" data-i18n-title="stepBack" data-i18n-aria="stepBack"></button>
+      <button class="btn ic" id="fwdBtn" aria-keyshortcuts="ArrowRight" type="button" data-ic="step" data-i18n-title="stepFwd" data-i18n-aria="stepFwd"></button>
+      <button class="btn ic" id="resetBtn" aria-keyshortcuts="R" type="button" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"></button>
+      <label class="sel speed-sel"><select id="speedSel" data-menu data-i18n-aria="speed.aria">
         <option value="0.1">0.1×</option>
         <option value="0.25">0.25×</option>
         <option value="0.5">0.5×</option>
         <option value="1" selected>1×</option>
         <option value="2">2×</option>
       </select></label>
-      <button class="btn" id="speedBtn" type="button" data-i18n-aria="speed.aria">1×</button>
-      <div class="seg small" id="viewSeg" role="group" data-i18n-aria="view.aria">
+      <label class="sel preset-sel"><select id="presetSel" data-i18n-aria="preset.aria"></select></label>
+      <span class="grow"></span>
+      <button class="btn" id="predBtn" data-group="look" type="button" data-ic="pencil" aria-pressed="false" data-i18n-title="pred.tip"><span class="lbl" data-i18n="pred.btn">Prevedi</span></button>
+      <div class="seg small" id="viewSeg" data-views role="group" data-i18n-aria="view.aria">
         <button type="button" data-v="S" aria-pressed="false" data-i18n="view.S">S</button><button type="button" data-v="both" class="on" aria-pressed="true" data-i18n="view.both">Entrambi</button><button type="button" data-v="P" aria-pressed="false" data-i18n="view.P">S′</button>
       </div>
-      <button class="btn" id="predBtn" type="button" data-ic="pencil" aria-pressed="false" data-i18n-title="pred.tip"><span class="lbl" data-i18n="pred.btn">Prevedi</span></button>
     </div>
 
     <div class="canvas-wrap card" id="wrap">
@@ -67,19 +66,17 @@
       </div>
     </div>
 
-    <div class="quick card slide" id="quick" role="group" data-i18n-aria="quick.aria">
-      <label class="sel preset-sel"><select id="presetSel" data-i18n-aria="preset.aria"></select></label>
-      <button class="lg on" type="button" data-k="dr" aria-pressed="true" data-i18n="chip.dr">Δr</button>
-      <button class="lg on" type="button" data-k="v" aria-pressed="true" data-i18n="chip.v">v</button>
-      <button class="lg" type="button" data-k="a" aria-pressed="false" data-i18n="chip.a">a</button>
-      <button class="lg on" type="button" data-k="frame" aria-pressed="true" data-i18n="chip.frame">moto sist.</button>
-      <button class="lg on" type="button" data-k="grid" aria-pressed="true" data-i18n="chip.grid">griglie</button>
-      <button class="lg" type="button" data-k="same" aria-pressed="false" data-i18n="chip.same">stessa scala</button>
-      <label class="sel trail-sel"><select id="trailSel" data-i18n-aria="trail.aria">
-        <option value="line" data-i18n="trail.line">scia: linea</option>
-        <option value="strobe" data-i18n="trail.strobe">scia: strobo</option>
-        <option value="off" data-i18n="trail.off">scia: nessuna</option>
-      </select></label>
+    <div class="timeline card">
+      <input type="range" id="scrub" min="0" max="1000" value="0" data-i18n-aria="scrub.aria">
+      <b id="tRead">t = 0,00 s</b>
+    </div>
+    <div class="quick card" id="quick">
+      <button class="lg on" type="button" data-k="dr" aria-pressed="true"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="chip.dr">Δr</span></button>
+      <button class="lg on" type="button" data-k="v" aria-pressed="true"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="chip.v">v</span></button>
+      <button class="lg" type="button" data-k="a" aria-pressed="false"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="chip.a">a</span></button>
+      <button class="lg on" type="button" data-k="frame" aria-pressed="true"><i class="sw" style="--c: var(--fC)"></i><span data-i18n="chip.frame">moto sist.</span></button>
+      <button class="lg on" type="button" data-k="grid" aria-pressed="true"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="chip.grid">griglie</span></button>
+      <button class="lg" type="button" data-k="same" aria-pressed="false"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="chip.same"></span></button>
       <button class="lg on" id="clrPred" type="button" data-ic="close" hidden><span data-i18n="pred.remove">previsione</span></button>
     </div>
 
@@ -138,6 +135,12 @@
     </div>
 
     <div class="tabpane card" id="pane-set" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="trail.aria">Traiettoria</h3>
+      <label class="sel full-sel"><select id="trailSel" data-i18n-aria="trail.aria">
+        <option value="line" data-i18n="trail.line">scia: linea</option>
+        <option value="strobe" data-i18n="trail.strobe">scia: strobo</option>
+        <option value="off" data-i18n="trail.off">scia: nessuna</option>
+      </select></label>
       <p class="edited" id="edited" hidden>
         <span data-i18n="set.edited">Modificato rispetto allo scenario.</span>
         <button class="linkbtn" id="restoreBtn" type="button" data-i18n="set.restore">Ripristina</button>

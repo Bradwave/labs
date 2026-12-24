@@ -19,7 +19,7 @@ const M4={
   v0FromV(V){ const p=this.p, m=p.m/1000, M=p.M, mu=m*M/(m+M); return M*V/(mu*(1+(this.emb()?0:p.e))); },
   init(){
     const self=this, p=this.p;
-    this.su=hostFor('#setupHost','ball'); this.sh=hostFor('#showHost','ball'); this.qk=hostFor('#quick','ball'); this.qk.className='quickset'; this.tb=hostFor('#tables','ball');
+    this.su=hostFor('#setupHost','ball'); this.sh=hostFor('#showHost','ball'); this.qk=legendFor(); this.tb=hostFor('#tables','ball');
     this.PF=new Plot(g1,{l:58}); this.PP=new Plot(g2,{l:58});
     layers(this,[
       {k:'vel',col:'vel',quick:true},{k:'force',col:'force',quick:true},{k:'area',col:'imp',kind:'dot',quick:true},
@@ -123,7 +123,7 @@ const M4={
     const bw=clamp(26+Math.cbrt(M)*14,28,66)*u, bh=bw*0.9;
     ctx.clearRect(0,0,W,H); ctx.fillStyle=c.surface; ctx.fillRect(0,0,W,H);
     const Hu=H-58, py=this.tall?Hu*0.5+8:26*u;
-    const xl=(this.ro?this.ro.offsetWidth:150)+22, xr=W-(insetOn()?eb.clientWidth+22:12);
+    const cov=covers(), xl=cov.l+12, xr=W-cov.r-12;
     const px=xr-xl>60?clamp(W/2,xl+30,xr-30):W/2;
     const Ldm=this.tall?Math.min(px-20,W-px-20,Hu*0.42):Math.min(W/2-34*u,Hu-py-bh/2-8);
     const Ld=Math.max(40,Ldm*clamp(0.75+0.25*(p.L-0.3)/2.7,0.75,1)), ppm=Ld/p.L, y0=py+Ld;
@@ -142,7 +142,7 @@ const M4={
       const sgn=th>=0?1:-1;
       ctx.save(); ctx.strokeStyle=c.mom; ctx.lineWidth=2.5; ctx.beginPath(); if(sgn>0) ctx.arc(px,py,r,Math.PI/2-a,Math.PI/2,false); else ctx.arc(px,py,r,Math.PI/2,Math.PI/2+a,false); ctx.stroke(); ctx.restore();
       const lx=px+sgn*(r+8)*Math.sin(Math.max(a/2,0.25)); let ly=py+(r+8)*Math.cos(Math.max(a/2,0.25))+6;
-      if(insetOn()&&lx>W-eb.clientWidth-90) ly=Math.max(ly,eb.offsetTop+eb.offsetHeight+16);
+      if(lx>W-cov.r-80) ly=Math.max(ly,cov.b+16);
       label(ctx,'θ = '+num(th*180/Math.PI,3)+'°',lx,ly,c.mom,sgn>0?'left':'right',11);
     }
     // asta e perno

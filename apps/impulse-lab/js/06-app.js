@@ -6,8 +6,8 @@
 for(const b of $$('[data-ic]')) b.prepend(icn(b.dataset.ic));
 let AS=1;
 function mkSeg(id,opts,val,cb){
-  const ph=$('#'+id), par=ph.parentNode, s=seg(par,opts,val,cb), cls=ph.className, al=ph.getAttribute('aria-label');
-  s.el.className='seg '+cls; par.replaceChild(s.el,ph); s.el.id=id; if(al) s.el.setAttribute('aria-label',al); return s;
+  const ph=$('#'+id), s=seg(h('div'),opts,val,cb); // i pulsanti vanno nell'elemento della pagina: il kit lo conosce
+  ph.classList.add('seg'); ph.append(...s.el.children); s.el=ph; return s;
 }
 function applyLang(){
   LANG=KIT.getLang(); document.documentElement.lang=LANG;
@@ -70,7 +70,7 @@ function exportImage(btn){
   const out=document.createElement('canvas'); out.width=Math.round(W*d); out.height=Math.round(Ht*d); const x=out.getContext('2d'); x.scale(d,d);
   x.fillStyle=c.bg; x.fillRect(0,0,W,Ht); x.font='700 14px "Space Mono",ui-monospace,monospace'; x.fillStyle=c.ink; x.textBaseline='middle';
   x.fillText('Impulse Lab · '+T('sc_'+active.id),10,top/2);
-  let y=top; for(const e of parts){ x.drawImage(e,0,y,e.clientWidth,e.clientHeight); if(e===cv&&!eb.hidden) x.drawImage(eb,eb.offsetLeft,y+eb.offsetTop,eb.clientWidth,eb.clientHeight); y+=e.clientHeight+gap; }
+  let y=top; for(const e of parts){ x.drawImage(e,0,y,e.clientWidth,e.clientHeight); if(e===cv&&!eb.hidden&&eb.clientWidth) x.drawImage(eb,W-eb.clientWidth-10,y+10,eb.clientWidth,eb.clientHeight); y+=e.clientHeight+gap; }
   setTab(prev);
   const sp=btn&&btn.querySelector('span:last-child'), old=sp&&sp.textContent, fb=()=>{ imgDlg.innerHTML=''; imgDlg.append(h('h2',{text:T('img_t')}),h('img',{src:out.toDataURL('image/png'),style:'max-width:100%;border:2px solid var(--ink)'}),h('p',{class:'note',text:T('img_n')})); const cl=h('button',{class:'btn primary',type:'button',text:T('close')}); cl.addEventListener('click',()=>imgDlg.close()); imgDlg.append(cl); try{ imgDlg.showModal(); }catch(e){ imgDlg.setAttribute('open',''); } };
   const ok=()=>{ if(sp){ sp.textContent=T('copied'); setTimeout(()=>{ sp.textContent=T('sh_img'); },1400); } else toast(T('img_copied')); };

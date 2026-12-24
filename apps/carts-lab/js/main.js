@@ -598,7 +598,8 @@ function paneData() {
 // ---------------------------------------------------------------- tabs + phone placement
 const mqPhone = window.matchMedia("(max-width: 920px) and (orientation: portrait)");
 let comp = null;
-const tabsApi = initTabs(document, (id) => {
+let tabsApi = null; // the first tab opens inside initTabs(), before it returns
+tabsApi = initTabs(document, (id) => {
   S.tab = id;
   renderPane();
   dirty = true;
@@ -610,13 +611,13 @@ function placeGraphs() {
     stage = $(".stage");
   if (mqPhone.matches) {
     if (g.parentElement !== paneG) paneG.appendChild(g);
-    if (!S.phoneInit) {
+    if (tabsApi && !S.phoneInit) {
       S.phoneInit = true;
       tabsApi.set("graphs");
     }
   } else {
     if (g.parentElement !== stage) stage.appendChild(g);
-    if (S.tab === "graphs") tabsApi.set("setup");
+    if (S.tab === "graphs") tabsApi?.set("setup");
   }
   if (comp) comp.relayout(true);
 }
@@ -781,10 +782,7 @@ $("#TSel").addEventListener("change", (e) => {
 $("#speedSeg").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (mqPhone.matches) {
-    const v = [1, 0.5, 0.25];
-    S.speed = v[(v.indexOf(S.speed) + 1) % v.length];
-  } else S.speed = Number(b.dataset.v);
+  S.speed = Number(b.dataset.v);
   syncToolbar();
 });
 $("#toolSeg").addEventListener("click", (e) => {

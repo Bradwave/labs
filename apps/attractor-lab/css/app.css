@@ -69,34 +69,12 @@
 #ov {
   cursor: grab;
 }
-.readout {
-  left: 10px;
-  right: auto;
-  max-width: 62%;
-  font-size: 11.5px;
-  line-height: 1.5;
-  padding: 6px 9px;
+/* night: the view is dark, the main button keeps its edge and its shadow in white */
+.stage:has(#quick [data-opt="night"].on) {
+  --cast: #fff;
 }
-.readout span:nth-child(odd) {
-  color: var(--muted);
-}
-.readout .full {
-  grid-column: 1 / -1;
-  font-weight: 700;
-}
-.readout .warn {
+.kit-nums .warn {
   color: var(--bad) !important;
-}
-
-.quick {
-  display: flex;
-  gap: 6px;
-  padding: 8px var(--stage-pad, 10px);
-  flex: none;
-  align-items: center;
-}
-.qsep {
-  flex: 1;
 }
 
 /* ---------- colour picker (DESIGN.md / MIGRATION.md: 36 px square with ink border) ---------- */
@@ -245,22 +223,8 @@ input[type="color"]::-webkit-color-swatch {
 }
 
 /* ---------- responsive overrides ---------- */
-@media (max-width: 920px) and (orientation: portrait) {
-  .readout {
-    font-size: 10.5px;
-    padding: 4px 7px;
-  }
-  .quick {
-    padding-block: 6px;
-  }
-}
-@media (max-height: 600px) and (orientation: landscape) {
-  .quick {
-    display: none;
-  }
-}
 @media (max-width: 440px) {
-  .readout .wide {
+  .kit-nums .wide {
     display: none !important;
   }
 }

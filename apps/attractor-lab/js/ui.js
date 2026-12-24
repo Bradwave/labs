@@ -206,9 +206,9 @@ export function relabel() {
 export function initUI() {
   // kit icons on static markup
   for (const b of $$('[data-ic]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.ic));
-  $('#zOut').innerHTML = ic('minus');
-  $('#zIn').innerHTML = ic('plus');
-  $('#zFit').insertAdjacentHTML('afterbegin', ic('fit'));
+  $('#zOut').innerHTML = icon('minus');
+  $('#zIn').innerHTML = icon('plus');
+  $('#zFit').insertAdjacentHTML('afterbegin', icon('fit'));
   $('#addMap').insertAdjacentHTML('afterbegin', ic('plus'));
   $('#randBtn').insertAdjacentHTML('afterbegin', ic('dice'));
   $('#wEqual').insertAdjacentHTML('afterbegin', ic('equal'));

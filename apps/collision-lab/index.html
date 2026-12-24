@@ -26,15 +26,15 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="playBtn"><span id="playIc"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
-      <button class="btn" type="button" id="stepBtn" data-ic="step" data-i18n-title="stepTip" data-i18n-aria="stepTip"><span class="lbl" data-i18n="step">Passo</span></button>
-      <button class="btn" type="button" id="resetBtn" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"><span class="lbl" data-i18n="reset">Azzera</span></button>
-      <div class="seg small" id="speedSeg" role="group" data-i18n-aria="speed">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"><span id="playIc"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
+      <button class="btn" type="button" id="stepBtn" aria-keyshortcuts="ArrowRight" data-ic="step" data-i18n-title="stepTip" data-i18n-aria="stepTip"><span class="lbl" data-i18n="step">Passo</span></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"><span class="lbl" data-i18n="reset">Azzera</span></button>
+      <div class="seg small" id="speedSeg" data-menu role="group" data-i18n-aria="speed">
         <button type="button" data-v="0.25" aria-pressed="false">¼×</button><button type="button" data-v="0.5" aria-pressed="false">½×</button><button type="button" data-v="1" class="on" aria-pressed="true">1×</button>
       </div>
       <span class="num-t" id="clock">t = 0,00 s</span>
       <span class="grow"></span>
-      <div class="seg small" id="frameSeg" role="group" data-i18n-aria="frame.label">
+      <div class="seg small" id="frameSeg" data-views role="group" data-i18n-aria="frame.label">
         <button type="button" data-v="lab" class="on" aria-pressed="true" data-ic="axes" data-i18n-title="frame.labTip"><span class="t" data-i18n="frame.lab">Lab</span></button><button type="button" data-v="cm" aria-pressed="false" data-ic="target" data-i18n-title="frame.cmTip"><span class="t" data-i18n="frame.cm">CM</span></button>
       </div>
     </div>
@@ -44,10 +44,18 @@
       <button class="btn" type="button" id="backBtn" hidden data-ic="reset" data-i18n-title="lock.backTip" data-i18n-aria="lock.backTip"><span class="lbl" data-i18n="lock.back">Torna alla scena del link</span></button>
       <button class="btn" type="button" id="unlockBtn" hidden data-i18n-title="lock.unlockTip" data-i18n-aria="lock.unlockTip"><span id="unlockIc"></span><span class="lbl" data-i18n="lock.unlock">Sblocca</span></button>
     </div>
-    <div class="canvas-wrap card" id="wrap">
+    <div class="canvas-wrap card above" id="wrap">
       <canvas id="cv" data-i18n-aria="stage"></canvas>
       <div class="readout" id="readout"></div>
       <div class="hint" id="hint"></div>
+    </div>
+    <!-- the same switches as in the panel -->
+    <div class="quick card">
+      <button class="lg" type="button" data-for="tgMom"><i class="sw" style="--c: var(--mom)"></i><span data-i18n="tg.mom"></span></button>
+      <button class="lg" type="button" data-for="tgVel"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="tg.vel"></span></button>
+      <button class="lg" type="button" data-for="tgCm"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="tg.cm"></span></button>
+      <button class="lg" type="button" data-for="tgTrail"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="tg.trail"></span></button>
+      <button class="lg" type="button" data-for="tgStrobe"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="tg.strobe"></span></button>
     </div>
   </section>
 
@@ -110,11 +118,11 @@
       <button class="tg" type="button" id="tgWalls" aria-pressed="false"><span class="txt"><span data-i18n="tg.walls">Sponde elastiche</span><small data-i18n="tg.wallsHint">una forza esterna</small></span><span class="box"></span></button>
 
       <h3 class="grp" data-i18n="g.show">Mostra</h3>
-      <button class="tg vecsw" type="button" data-show="mom" aria-pressed="true"><span class="sw" style="color:var(--mom)"></span><span class="txt"><span data-i18n="tg.mom">Quantità di moto</span><small data-i18n="tg.momHint"></small></span><span class="box"></span></button>
-      <button class="tg vecsw" type="button" data-show="vel" aria-pressed="false"><span class="sw" style="color:var(--vel)"></span><span class="txt"><span data-i18n="tg.vel">Velocità</span><small data-i18n="tg.velHint"></small></span><span class="box"></span></button>
-      <button class="tg" type="button" data-show="cm" aria-pressed="true"><span class="sw dot cmdot"></span><span class="txt"><span data-i18n="tg.cm">Centro di massa</span><small data-i18n="tg.cmHint"></small></span><span class="box"></span></button>
-      <button class="tg" type="button" data-show="trail" aria-pressed="false"><span class="txt"><span data-i18n="tg.trail">Scie</span><small data-i18n="tg.trailHint"></small></span><span class="box"></span></button>
-      <button class="tg" type="button" data-show="strobe" aria-pressed="true"><span class="txt"><span data-i18n="tg.strobe">Foto stroboscopica</span><small data-i18n="tg.strobeHint"></small></span><span class="box"></span></button>
+      <button class="tg vecsw" type="button" id="tgMom" data-show="mom" aria-pressed="true"><span class="sw" style="color:var(--mom)"></span><span class="txt"><span data-i18n="tg.mom">Quantità di moto</span><small data-i18n="tg.momHint"></small></span><span class="box"></span></button>
+      <button class="tg vecsw" type="button" id="tgVel" data-show="vel" aria-pressed="false"><span class="sw" style="color:var(--vel)"></span><span class="txt"><span data-i18n="tg.vel">Velocità</span><small data-i18n="tg.velHint"></small></span><span class="box"></span></button>
+      <button class="tg" type="button" id="tgCm" data-show="cm" aria-pressed="true"><span class="sw dot cmdot"></span><span class="txt"><span data-i18n="tg.cm">Centro di massa</span><small data-i18n="tg.cmHint"></small></span><span class="box"></span></button>
+      <button class="tg" type="button" id="tgTrail" data-show="trail" aria-pressed="false"><span class="txt"><span data-i18n="tg.trail">Scie</span><small data-i18n="tg.trailHint"></small></span><span class="box"></span></button>
+      <button class="tg" type="button" id="tgStrobe" data-show="strobe" aria-pressed="true"><span class="txt"><span data-i18n="tg.strobe">Foto stroboscopica</span><small data-i18n="tg.strobeHint"></small></span><span class="box"></span></button>
     </div>
   </aside>
 </main>

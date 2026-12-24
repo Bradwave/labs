@@ -33,12 +33,8 @@ export function segSet(id, v) {
   });
 }
 
-const SPEEDS = [0.25, 0.5, 1, 2, 4, 8, 16, 32];
-const SPEED_LBL = { 0.25: "¼×", 0.5: "½×", 1: "1×", 2: "2×", 4: "4×", 8: "8×", 16: "16×", 32: "32×" };
 export function syncSpeed() {
   segSet("#speedSeg", S.speed);
-  const b = $("#speedBtn");
-  if (b) b.textContent = SPEED_LBL[S.speed] || `${S.speed}×`;
 }
 
 /* ---- launch controls ---- */
@@ -69,7 +65,7 @@ export function syncLaunchUI() {
   segSet("#modeSeg", S.mode);
   $("#cannonBox").hidden = S.mode !== "cannon";
   $("#progBox").hidden = S.mode !== "program";
-  $("#launchLbl").textContent = S.phase === "prep" ? t("btn.launch") : t("btn.relaunch");
+  syncPlay();
   buildMarks();
   $("#hNote").textContent = S.h <= 0.0001 ? t("h.zero") : t("h.tower");
 }
@@ -172,12 +168,6 @@ export function bindLaunch() {
     S.prog.burn = +$("#bR").value;
     launchChanged();
   };
-  $("#launchBtn").onclick = () => {
-    launch();
-    syncPlay();
-    syncLaunchUI();
-    setTab("launch");
-  };
   $("#resetBtn2").onclick = doReset;
 }
 export function doReset() {
@@ -273,8 +263,11 @@ export function setTab(id) {
 }
 export function syncPlay() {
   const p = S.playing;
-  $("#playIcon").innerHTML = ic(p ? "pause" : "play");
-  const lbl = p ? t("tb.pause") : t("tb.play");
+  // before the flight the main button launches, so it says so
+  const prep = S.phase === "prep";
+  $("#playBtn").classList.toggle("says", prep);
+  $("#playIcon").innerHTML = ic(prep ? "launch" : p ? "pause" : "play");
+  const lbl = t(prep ? "btn.launch" : p ? "tb.pause" : "tb.play");
   $("#playLbl").textContent = lbl;
   $("#playBtn").setAttribute("aria-label", lbl);
 }
@@ -311,12 +304,6 @@ export function bindTime() {
     syncSpeed();
     persist();
   });
-  $("#speedBtn").onclick = () => {
-    const idx = SPEEDS.indexOf(S.speed);
-    S.speed = SPEEDS[(idx + 1) % SPEEDS.length];
-    syncSpeed();
-    persist();
-  };
   $("#scrub").oninput = () => {
     setCursor(+$("#scrub").value);
     syncPlay();
@@ -345,7 +332,7 @@ export function syncFollow() {
   $("#followBtn").classList.toggle("on", V.follow);
 }
 export function updateCamVisibility() {
-  const show = feat("shipcam") && (S.show.cam || V.main === "ship");
+  const show = feat("shipcam");
   $("#camwrap").hidden = !show;
   $("#camwrap").classList.toggle("big", V.main === "ship");
   if (!feat("shipcam") && V.main === "ship") {
@@ -472,7 +459,6 @@ export const SHOWS = [
       ["ghosts", "show.ghosts", "muted"],
       ["nog", "show.nog", "muted", "show.nog.s"],
       ["grid", "show.grid", "muted"],
-      ["cam", "show.cam", "vel", "show.cam.s", "shipcam"],
     ],
   ],
   [
@@ -490,9 +476,8 @@ export const QUICK = [
   ["net", "q.net", "net"],
   ["orbit", "q.orbit", "c-ellipse"],
   ["nog", "q.nog", "muted"],
-  ["cam", "q.cam", "vel"],
 ];
-const DOT_SHOWS = new Set(["trail", "ghosts", "grid", "cam", "orbit", "bars", "nog", "strobe", "wedge"]);
+const DOT_SHOWS = new Set(["trail", "ghosts", "grid", "orbit", "bars", "nog", "strobe", "wedge"]);
 
 export function rebuildShow() {
   const list = $("#showList");
@@ -513,7 +498,6 @@ export function rebuildShow() {
       b.onclick = () => {
         S.show[k] = !S.show[k];
         syncShow();
-        if (k === "cam") updateCamVisibility();
         persist();
       };
       list.appendChild(b);
@@ -527,11 +511,9 @@ export function rebuildShow() {
     b.className = "lg";
     b.dataset.show = k;
     b.innerHTML = (["vel", "grav", "thr", "net"].includes(k) ? `<span class="vs" style="color:var(--${col})"></span>` : "") + t(labelKey);
-    if (k === "cam") b.dataset.feat = "shipcam";
     b.onclick = () => {
       S.show[k] = !S.show[k];
       syncShow();
-      if (k === "cam") updateCamVisibility();
       persist();
     };
     q.appendChild(b);

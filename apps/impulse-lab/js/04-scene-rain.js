@@ -12,7 +12,7 @@ const M3={
   presets:{hail:{m:15,h:3,R:6,e:0.5,d:30},sand:{m:0.5,h:1,R:250,e:0,d:20},bouncy:{m:20,h:1.5,R:20,e:0.9,d:40},water:{m:2,h:2.5,R:120,e:0.1,d:25}},
   init(){
     const self=this, p=this.p;
-    this.su=hostFor('#setupHost','rain'); this.sh=hostFor('#showHost','rain'); this.qk=hostFor('#quick','rain'); this.qk.className='quickset'; this.tb=hostFor('#tables','rain');
+    this.su=hostFor('#setupHost','rain'); this.sh=hostFor('#showHost','rain'); this.qk=legendFor(); this.tb=hostFor('#tables','rain');
     this.PF=new Plot(g1,{l:58});
     layers(this,[{k:'pair',col:'force',quick:true,sub:true},{k:'th',col:'accent',quick:true},{k:'e0',col:'muted',kind:'dot',quick:true},{k:'ms',col:'imp',kind:'dot',quick:true},{k:'avg',col:'mom',quick:true}]);
     readoutFor(this,[['F','F'],['n','n']]);

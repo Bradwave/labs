@@ -27,13 +27,13 @@
   <section class="stage card joined">
     <div class="toolbar card">
       <button class="btn" type="button" id="resetall" data-ic="reset" data-i18n-title="t.resetallHint"><span class="lbl" data-i18n="t.resetall">Ripristina tutto</span></button>
-      <button class="btn" type="button" id="undoBtn" disabled><span class="lbl" data-i18n="t.undo">Annulla</span></button>
       <span class="grow"></span>
       <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="kit.xr.ar">Entra in AR</span></button>
       <button class="btn" type="button" id="vrBtn" hidden><span class="lbl" data-i18n="kit.xr.vr">Entra in VR</span></button>
       <button class="btn" type="button" id="headsetBtn" data-ic="qr" hidden><span class="lbl" data-i18n="kit.xr.headset">Apri nel visore</span></button>
     </div>
     <div class="canvas-wrap card" id="view">
+      <div class="tools"><button type="button" id="undoBtn" data-ic="undo" disabled><span class="t" data-i18n="t.undo">Annulla</span></button></div>
       <canvas id="cv" tabindex="0" data-i18n-aria="stage">Scena 3D</canvas>
       <div class="hint" data-i18n="hint">Trascina per ruotare · rotella o due dita per lo zoom</div>
       <div class="seccard" id="secbox">

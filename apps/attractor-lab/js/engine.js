@@ -1,7 +1,7 @@
 // Attractor Lab · engine.js
 // Chaos-game accumulation buffer, tone-mapped presentation, and level-by-level (Hutchinson) drawing.
 import { readColors } from '../../kit/kit.js';
-import { S, kCss } from './state.js';
+import { S, kCss, midY } from './state.js';
 import { linear, rgbOf } from './ifs.js';
 
 export const B = {
@@ -71,7 +71,7 @@ function compile() {
 }
 
 function plot(x, y, t, k, vx, vy) {
-  const fx = (x - vx) * k + B.W / 2, fy = (y - vy) * k + B.H / 2;
+  const fx = (x - vx) * k + B.W / 2, fy = (y - vy) * k + midY() * B.q;
   if (fx < 0 || fx >= B.W || fy < 0 || fy >= B.H) return;
   const idx = ((fy | 0) * B.W) + (fx | 0);
   B.cnt[idx]++;
@@ -85,7 +85,7 @@ export function runBatch(n) {
   const m = compile();
   if (!m) return;
   const { T, cum } = m, last = T.length - 1;
-  const k = kCss() * B.q, vx = S.view.cx, vy = S.view.cy, hw = B.W / 2, hh = B.H / 2, W = B.W, H = B.H;
+  const k = kCss() * B.q, vx = S.view.cx, vy = S.view.cy, hw = B.W / 2, hh = midY() * B.q, W = B.W, H = B.H;
   const mode = S.o.color, blend = mode === 'blend', col = mode !== 'ink' && B.rgb, cnt = B.cnt, rgb = B.rgb;
   const burn = B.burnLeft;
   let x = B.x, y = B.y, cr = B.cr, cg = B.cg, cb = B.cb;
@@ -174,7 +174,7 @@ export function drawLevels() {
       rec(d + 1, a * t.a + b * t.c, a * t.b + b * t.d, c * t.a + dd * t.c, c * t.b + dd * t.d, a * t.e + b * t.f + e, c * t.e + dd * t.f + f, d === 0 ? j : top);
     }
   };
-  rec(0, k, 0, 0, k, B.W / 2 - S.view.cx * k, B.H / 2 - S.view.cy * k, 0);
+  rec(0, k, 0, 0, k, B.W / 2 - S.view.cx * k, midY() * B.q - S.view.cy * k, 0);
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
   B.dirty = false;
 }

@@ -21,6 +21,7 @@ export const S = {
   mode: "draw",
   view: { x: 0, y: 0, k: 1 }, // the world point at the centre of the canvas, px per unit
   size: { w: 600, h: 600 },
+  up: 0, // px at the bottom of the canvas covered by the console: the middle of the view is the middle of the rest
   t: 0,
   playing: true,
   // derived from the selected stroke (main.js)
@@ -35,16 +36,19 @@ export const maxFreq = () => Math.max(0, Math.floor((S.coeffs.length - 1) / 2));
 export const samples = () => (S.o.points > 0 ? Math.min(S.o.points, S.pts.length) : S.pts.length);
 
 export const X = (x) => (x - S.view.x) * S.view.k + S.size.w / 2;
-export const Y = (y) => (S.view.y - y) * S.view.k + S.size.h / 2;
-export const world = (px, py) => ({ x: (px - S.size.w / 2) / S.view.k + S.view.x, y: S.view.y - (py - S.size.h / 2) / S.view.k });
+const midY = () => (S.size.h - S.up) / 2;
+export const Y = (y) => (S.view.y - y) * S.view.k + midY();
+export const world = (px, py) => ({ x: (px - S.size.w / 2) / S.view.k + S.view.x, y: S.view.y - (py - midY()) / S.view.k });
 // zoom by f keeping the world point under (px, py) where it is
-export function zoomAt(f, px = S.size.w / 2, py = S.size.h / 2) {
+export function zoomAt(f, px = S.size.w / 2, py = midY()) {
   const a = world(px, py);
   S.view.k = Math.max(0.05, Math.min(60, S.view.k * f));
   const b = world(px, py);
   S.view.x += a.x - b.x;
   S.view.y += a.y - b.y;
 }
+const fitK = () => Math.max(0.05, Math.min((S.size.w - 32) / S.sheet.w, (S.size.h - S.up - 32) / S.sheet.h));
+export const isFit = () => !S.view.x && !S.view.y && Math.abs(S.view.k - fitK()) < 1e-6;
 export function fit() {
-  S.view = { x: 0, y: 0, k: Math.max(0.05, Math.min((S.size.w - 32) / S.sheet.w, (S.size.h - 32) / S.sheet.h)) };
+  S.view = { x: 0, y: 0, k: fitK() };
 }

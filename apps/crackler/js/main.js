@@ -42,7 +42,7 @@ const kit = initKit({
 });
 
 // ---------- language & theme ----------
-setLang(kit.lang());
+setLang(kit.getLang());
 onLang((l) => setLang(l));
 onLangChange(() => {
   updateHint();

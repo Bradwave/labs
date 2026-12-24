@@ -389,7 +389,7 @@ export function drawPanel(key) {
     txt(
       ctx,
       t("panel.grid", { step: fmtN(step), unit: dispUnit(st.units[0]) }),
-      w - 8,
+      w - (!isS && st.view === "both" ? 54 : 8), // clear of the "same scale" button
       h - 11,
       C.muted,
       "right",

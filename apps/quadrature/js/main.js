@@ -3,7 +3,7 @@
 import { getLang, icon, initKit, initTabs, markDefaults, onLang, onTheme, t } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
-import { focusCell, readColors, req, resize, wrap } from "./canvas.js";
+import { readColors, req, resize, wrap } from "./canvas.js";
 import { ic, pickRandomShape, setHint, syncTrueBtn, toggleTrue, updN } from "./controls.js";
 import { $, $$ } from "./dom.js";
 import { setFormatLang } from "./format.js";
@@ -101,24 +101,6 @@ setHint();
 updateMeasure();
 updateSeries();
 phScaleUI();
-
-const mqC = matchMedia(
-  "(max-width:920px) and (orientation:portrait), (max-height:600px) and (orientation:landscape)",
-);
-function arrange() {
-  const gb = $(".gridbar"),
-    gc = $("#gridCtl");
-  if (mqC.matches) {
-    $("#headSlot").appendChild(gc);
-    $("#pane-measure").insertBefore(gb, $("#nl"));
-  } else {
-    gb.insertBefore(gc, gb.firstChild);
-    $(".stage").appendChild(gb);
-  }
-  if (st.mode === "manual" && st.man && !st.man.done) focusCell(true);
-}
-mqC.addEventListener("change", arrange);
-arrange();
 
 markDefaults();
 initCompositions({ rest: "watch", split: 0.5 });

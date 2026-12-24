@@ -37,23 +37,10 @@
 }
 
 /* ---------- app-specific styles ---------- */
-/* the quick chips under the stage line up with the toolbar */
-.quick {
-  display: flex;
-  gap: 8px;
-  padding: 8px var(--stage-pad, 10px);
-}
 /* the canvas takes the keyboard (arrows) when focused: the kit's focus outline, inside the card */
 #cv:focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: -4px;
-}
-.canvas-wrap .hint {
-  left: 50px;
-  bottom: 30px;
-}
-.readout span {
-  color: var(--muted);
 }
 .presets .btn .m {
   font-weight: 700;
@@ -78,10 +65,5 @@
   }
   100% {
     transform: rotate(0deg);
-  }
-}
-@media (max-width: 540px), (max-height: 600px) and (orientation: landscape) {
-  .readout {
-    font-size: 10.5px;
   }
 }

@@ -110,6 +110,35 @@ async function check(app) {
   const src = htmlPath ? sources(join(dir, htmlPath === "src/index.html" ? "src" : "")) : [];
   const all = src.map((s) => s.text).join("\n");
 
+  // what the lab asks of the kit object exists: a member initKit() doesn't return is a crash at start-up, or, behind an
+  // "if (kit.x)", a feature silently off. No lab page is loaded by the tests, so only this check sees it
+  const kitSrc = readFileSync(join(app.kitCopy ? dir : KIT_ROOT, "kit/kit.js"), "utf8");
+  const api = (kitSrc.match(/export function initKit[\s\S]*?\n  return \{([^}]*)\}/) || [])[1]?.match(/[\w$]+/g) || [];
+  ok(api.length, "could not read what initKit() returns in kit/kit.js (update this check)");
+  // XR labs hand the object on with more in it: startApp({ ...kit, icon, sound, version: VERSION })
+  const added = [...all.matchAll(/\{\s*\.\.\.kit\s*,([^{}]*)\}/g)].flatMap((m) => m[1].split(",").map((x) => x.split(":")[0].trim()));
+  const unknown = new Set();
+  for (const s of src) {
+    if (!/\.m?js$/.test(s.rel)) continue;
+    // the variable "kit" only: not the string keys ("kit.qr"), nor file names (kit.css)
+    const code = s.text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
+    for (const [, m] of code.matchAll(/(?<![\w$.\/"'`-])kit\??\.(?!(?:m?js|css)\b)([\w$]+)/g)) if (!api.includes(m) && !added.includes(m)) unknown.add(`kit.${m} (${s.rel})`);
+  }
+  ok(!unknown.size, `not returned by initKit(): ${[...unknown].join(", ")}; it returns ${api.join(", ")}`);
+
+  // the files named by url() in the stylesheets exist, at the address they are served from (/<slug>/…, /kit/…)
+  const lost = [];
+  for (const s of src) {
+    if (!s.rel.endsWith(".css")) continue;
+    for (const [, u] of s.text.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/url\(\s*["']?([^"')]+)/g)) {
+      if (/^(data:|https?:|#)/.test(u)) continue;
+      const path = decodeURIComponent(new URL(u, `http://labs/${app.slug}/${s.rel}`).pathname);
+      const own = `/${app.slug}/`;
+      if (!existsSync(path.startsWith(own) ? join(dir, path.slice(own.length)) : join(KIT_ROOT, path))) lost.push(`${u} (${s.rel})`);
+    }
+  }
+  ok(!lost.length, `url() to missing files: ${lost.join(", ")}`);
+
   // no external resources (§15)
   const ext = [];
   for (const s of src) {

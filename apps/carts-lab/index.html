@@ -28,17 +28,17 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card" id="bar">
-      <button class="btn rec" id="recBtn" type="button"><span id="recIcon"></span><span class="lbl" id="recLbl" data-i18n="record">Registra</span></button>
-      <button class="btn primary" id="launchBtn" type="button" data-ic="launch"><span class="lbl" data-i18n="launch">Lancia</span></button>
-      <button class="btn" id="fireBtn" type="button" data-ic="fire" hidden><span class="lbl" data-i18n="fire">Scatta</span></button>
+      <button class="btn rec says" id="recBtn" data-group="rec" aria-keyshortcuts="Space" type="button"><span id="recIcon"></span><span class="lbl" id="recLbl" data-i18n="record">Registra</span></button>
+      <label class="sel" data-group="rec" data-i18n-title="freq_t"><select id="fSel" aria-label="Hz"></select></label>
+      <label class="sel" data-group="rec" data-i18n-title="dur_t"><select id="TSel" aria-label="s"></select></label>
+      <button class="btn primary says" id="launchBtn" type="button" data-ic="launch"><span class="lbl" data-i18n="launch">Lancia</span></button>
+      <button class="btn says" id="fireBtn" type="button" data-ic="fire" hidden><span class="lbl" data-i18n="fire">Scatta</span></button>
       <button class="btn" id="homeBtn" type="button" data-ic="home" data-i18n-title="home_t" data-i18n-aria="home_t"><span class="lbl" data-i18n="home">Riposiziona</span></button>
+      <div class="seg small" id="speedSeg" data-menu role="group" data-i18n-title="speed_t" data-i18n-aria="speed_t"></div>
       <span class="grow"></span>
-      <label class="sel" data-i18n-title="freq_t"><select id="fSel" aria-label="Hz"></select></label>
-      <label class="sel" data-i18n-title="dur_t"><select id="TSel" aria-label="s"></select></label>
-      <div class="seg small" id="speedSeg" role="group" data-i18n-title="speed_t" data-i18n-aria="speed_t"></div>
     </div>
 
-    <div class="canvas-wrap card" id="sceneWrap">
+    <div class="canvas-wrap card above" id="sceneWrap">
       <canvas id="scene" data-i18n-aria="rail_aria"></canvas>
       <div class="hud">
         <span class="badge" id="recBadge" hidden><i></i><span id="recTxt"></span></span>
@@ -47,20 +47,28 @@
     </div>
 
     <div class="graphs card" id="graphsBox">
-      <div class="gtools">
+      <!-- what the graphs show, then their tools; the lab's own buttons for the first three are in the attic -->
+      <div class="gtools cells">
+        <div class="kit-list">
+          <button class="lg" type="button" data-for="viewSeg" data-on="joined"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="g_line"></span></button>
+          <button class="lg" type="button" data-for="bBtn"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="g_b"></span></button>
+          <button class="lg" type="button" data-for="truthBtn"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="g_truth"></span></button>
+        </div>
         <div class="seg small" id="toolSeg" role="group">
           <button type="button" data-tool="probe" data-ic="probe" data-i18n-title="tool_probe" data-i18n-aria="tool_probe"></button>
           <button type="button" data-tool="select" data-feat="select" data-ic="select" data-i18n-title="tool_select" data-i18n-aria="tool_select"></button>
           <button type="button" data-tool="pan" data-ic="pan" data-i18n-title="tool_pan" data-i18n-aria="tool_pan"></button>
         </div>
-        <button class="btn" id="autoBtn" type="button" data-ic="autoscale" data-i18n-title="autoscale" data-i18n-aria="autoscale"><span class="lbl" data-i18n="autoscale_s">Scala</span></button>
+        <button class="btn" id="uncropBtn" type="button" data-ic="uncrop" hidden data-i18n-title="uncrop_t" data-i18n-aria="uncrop_t"><span class="lbl" data-i18n="uncrop">Ripristina</span></button>
+        <button class="btn" id="autoBtn" type="button" data-ic="fit" aria-keyshortcuts="A" data-i18n-title="autoscale" data-i18n-aria="autoscale"><span class="lbl" data-i18n="autoscale_s">Scala</span></button>
+        <div class="attic" hidden>
         <div class="seg small" id="viewSeg" role="group">
           <button type="button" data-view="points" data-ic="points" data-i18n-title="v_points" data-i18n-aria="v_points"></button>
           <button type="button" data-view="joined" data-ic="joined" data-i18n-title="v_joined" data-i18n-aria="v_joined"></button>
         </div>
         <button class="btn" id="bBtn" type="button" data-feat="B" data-ic="delta" data-i18n-title="cursor_b" data-i18n-aria="cursor_b"><span class="lbl">B</span></button>
         <button class="btn" id="truthBtn" type="button" data-feat="truth" data-ic="truth" data-i18n-title="truth_t" data-i18n-aria="truth_t"><span class="lbl" data-i18n="truth">Reale</span></button>
-        <button class="btn" id="uncropBtn" type="button" data-ic="uncrop" hidden data-i18n-title="uncrop_t" data-i18n-aria="uncrop_t"><span class="lbl" data-i18n="uncrop">Ripristina</span></button>
+        </div>
       </div>
       <div class="gstack" id="gstack" data-tool="probe">
         <div class="gwrap" id="wx"><canvas id="gx" aria-label="x(t)"></canvas>

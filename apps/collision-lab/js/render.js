@@ -50,7 +50,9 @@ export function createStage(canvas) {
     view.dpr = dpr;
     view.k = Math.min(r.width / (TABLE.W + 2 * MARGIN), r.height / (TABLE.H + 2 * MARGIN));
     view.ox = (r.width - TABLE.W * view.k) / 2;
-    view.oy = (r.height - TABLE.H * view.k) / 2;
+    // what is left goes above the table, where the numbers lie
+    view.oy = r.height - (TABLE.H + MARGIN) * view.k;
+    if (view.oy > r.height * 0.3) view.oy = (r.height - TABLE.H * view.k) / 2;
   }
   // world (metres, y up) → screen (px); shift: the displacement of the frame (centre-of-mass frame)
   const X = (x) => view.ox + (x - view.sx) * view.k;

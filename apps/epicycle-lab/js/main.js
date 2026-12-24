@@ -4,9 +4,11 @@ import { initKit, initTabs, t, icon, onTheme, onLang, fmtNum, parseNum, store, t
 import { toHTML } from "../../kit/mathtext.js";
 import { bindPlotScrub, exportCSV } from "../../kit/plot.js";
 import { initCompositions } from "../../kit/phone.js";
+import { onStageRoom, stageRoom } from "../../kit/stage.js";
+import { initPictures } from "./pictures.js";
 import STRINGS from "./strings.js";
 import DRAWINGS from "./drawings.js";
-import { S, DEFAULTS, TAU, cur, terms, maxFreq, samples, zoomAt, fit } from "./state.js";
+import { S, DEFAULTS, TAU, cur, terms, maxFreq, samples, zoomAt, fit, isFit } from "./state.js";
 import { close, sample, fromBezier } from "./curve.js";
 import { dft, byAmplitude, residual, trace, wind, evaluate, termsAt, termsPos, freqAt, freqPos } from "./fourier.js";
 import { toOutput, fromOutput, array, constant, pairs, parsePoints, toFile, fromFile, packPoints, unpackPoints, packCoeffs, unpackCoeffs, p5Sketch } from "./formats.js";
@@ -32,27 +34,19 @@ initKit({
     { icon: "qr", label: "kit.qr", onClick: () => cur() ? showQR(link(true)) : toast(t("toast.empty"), { kind: "warn" }) },
     { icon: "download", label: "btn.save", onClick: () => saveFile(S.curves) },
     { icon: "folder", label: "btn.load", onClick: () => $("jsonFile").click() },
+    ...(document.fullscreenEnabled ? [{ icon: "full", label: "full", onClick: () => full() }] : []),
     { icon: "reset", label: "menu.reset", onClick: startOver },
   ],
 });
 
 // ---------- icons ----------
 const ICONS = {
-  back: '<path class="f" d="M19 4L9 12l10 8z"/><path class="f" d="M5 4h3v16H5z"/>',
-  arrow: '<path class="f" d="M5 3l14 8-6 1.8L9.5 19z"/>',
-  eraser: '<path d="M9 20l-6-6L14 3l7 7-10 10zM8 9l7 7M9 20h12"/>',
   trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>',
-  minus: '<path d="M5 12h14"/>',
-  fit: '<rect x="3" y="5" width="18" height="14"/><path d="M7 12h10M9.5 9.5L7 12l2.5 2.5M14.5 9.5L17 12l-2.5 2.5"/>',
-  full: '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>',
-  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
-  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
   chev: '<path d="M5 9l7 7 7-7"/>',
 };
 for (const b of $$("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
-for (const [id, name] of [["backBtn", "back"], ["mSelect", "arrow"], ["mErase", "eraser"], ["delBtn", "trash"], ["zIn", "plus"], ["zOut", "minus"], ["zFit", "fit"], ["fullBtn", "full"], ["undoBtn", "undo"], ["redoBtn", "redo"], ["addBtn", "plus"]])
-  $(id).insertAdjacentHTML("afterbegin", icon(ICONS[name]));
+for (const [id, name] of [["delBtn", ICONS.trash], ["addBtn", "plus"]])
+  $(id).insertAdjacentHTML("afterbegin", icon(name));
 for (const el of $$("[data-math]")) el.innerHTML = toHTML(el.dataset.math);
 for (const b of $$(".more")) {
   b.insertAdjacentHTML("beforeend", icon(ICONS.chev));
@@ -124,13 +118,22 @@ function syncSeries() {
   setText("errorOut", M ? fmtNum(residual(S.pts, S.coeffs, N), 2) : "–");
   $("termsNum").dataset.max = max;
   setValue($("termsNum"), N);
+  many();
   $("dt").value = S.o.dt;
   setText("dtOut", fmtNum(S.dt, 4));
   const n = samples();
   if (termsAt(+$("points").value, Math.max(1, M)) !== n) $("points").value = termsPos(n, Math.max(1, M));
   setText("pointsOut", t("terms.of", { n, max: M }));
 }
+// the slider of the console: how many circles, or the frequency in the winding view
+function many() {
+  const w = S.o.view === "wind";
+  $("terms").closest(".scrub > *").hidden = w;
+  $("freq").closest(".scrub > *").hidden = !w;
+  setText("manyLbl", w ? `n = ${fmtNum(S.o.freq, 0)}` : `N = ${terms()}`);
+}
 function syncFreq() {
+  many();
   const max = maxFreq();
   if (freqAt(+$("freq").value, max) !== S.o.freq) $("freq").value = freqPos(S.o.freq, max);
   setText("freqOut", fmtNum(S.o.freq, 0));
@@ -149,9 +152,10 @@ function sync() {
   }
   const windOn = S.o.view === "wind";
   for (const id of ["termsNote", "coeffsNote"]) $(id).innerHTML = (t((id === "termsNote" ? "terms.note" : "coeffs.note") + (S.o.largest ? "2" : "")));
-  for (const o of ["circles", "curve", "track"]) document.querySelector(`.lg[data-opt="${o}"]`).classList.toggle("na", windOn);
+  for (const o of ["circles", "curve", "track"]) document.querySelector(`.stage [data-opt="${o}"]`).classList.toggle("na", windOn);
   press("#modeSeg", S.mode);
   press("#viewSeg", S.o.view);
+  many();
   press("#speedSeg", S.o.speed);
   press("#originSeg", S.o.origin);
   setValue($("decimals"), S.o.decimals);
@@ -714,11 +718,9 @@ for (const [id, dir] of [["backBtn", -1], ["stepBtn", 1]]) {
   $(id).addEventListener("click", () => step(dir));
 }
 
-// the stage alone on the whole screen, for a projector (on phones the kit has its own)
+// the stage alone on the whole screen, for a projector (F; the kit's ⤢ only folds the panel)
 const stage = document.querySelector(".stage");
 const full = () => (document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen())?.catch(() => {});
-if (!document.fullscreenEnabled) $("fullBtn").remove();
-else $("fullBtn").addEventListener("click", full);
 
 document.addEventListener("keydown", (e) => {
   const slider = e.target.matches("input[type=range]");
@@ -797,7 +799,7 @@ initEdit(cv, {
   selected,
   view: (moved) => {
     mark("view");
-    if (moved && document.querySelector('.lg[data-opt="track"]').classList.contains("on") !== S.o.track) sync();
+    if (moved && document.querySelector('.stage [data-opt="track"]').classList.contains("on") !== S.o.track) sync();
   },
   save,
   record,
@@ -815,17 +817,20 @@ let fitted = false;
 function measure() {
   const r = cv.getBoundingClientRect();
   if (r.width < 4 || r.height < 4) return;
-  // the same piece of the sheet stays in sight
-  if (fitted && r.width === S.size.w && r.height === S.size.h) return;
+  // the same piece of the sheet stays in sight, or the whole of it
+  if (fitted && r.width === S.size.w && r.height === S.size.h && S.up === stageRoom()) return;
+  const whole = !fitted || isFit();
   const k = Math.min(r.width, r.height) / Math.min(S.size.w, S.size.h);
   S.size = { w: r.width, h: r.height };
-  if (fitted) S.view.k *= k;
-  else fit();
+  S.up = stageRoom();
+  if (whole) fit();
+  else S.view.k *= k;
   fitted = true;
   draw();
 }
 measure();
 new ResizeObserver(measure).observe(cv);
+onStageRoom(measure);
 new ResizeObserver(() => mark("view")).observe($("amps"));
 
 // the arrow at a slider's default is its first value, so the saved state comes after markDefaults(); N, n and the
@@ -859,6 +864,7 @@ onLang(() => {
 sync();
 images();
 initCompositions({ rest: "watch", split: 0.5 });
+initPictures();
 past.record(S);
 syncSelection();
 restoreImages().then(() => {

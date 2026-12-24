@@ -21,11 +21,17 @@ function sync() {
   const count = frameList(st.clip).length;
   range.max = Math.max(0, count - 1);
   range.value = Math.max(0, gridIndex(st.clip, st.frame));
-  $("#frameLbl").textContent = t("frameLbl", {
+  const said = t("frameLbl", {
     n: st.frame,
     last: st.src.frameCount - 1,
     t: fmt(timeAt(st.frame), 4),
   });
+  // the word "frame" goes where the console is narrow (app.css)
+  const word = document.createElement("span"),
+    cut = said.indexOf(" ") + 1;
+  word.className = "fr-word";
+  word.textContent = said.slice(0, cut);
+  $("#frameLbl").replaceChildren(word, said.slice(cut));
   $("#playIcon").textContent = st.playing ? "pause" : "play_arrow";
 }
 function setPlaying(p) {

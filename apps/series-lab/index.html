@@ -26,30 +26,27 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="playBtn" data-ic="play"><span class="lbl" data-i18n="play">Avvia</span></button>
-      <button class="btn" type="button" id="stepBtn" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
-      <button class="btn" type="button" id="resetBtn" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
-      <div class="seg small" role="group" id="speedSeg" data-i18n-aria="speed.aria" aria-label="Velocità: termini al secondo">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space" data-ic="play"><span class="lbl" data-i18n="play">Avvia</span></button>
+      <button class="btn" type="button" id="stepBtn" aria-keyshortcuts="ArrowRight" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
+      <div class="seg small" role="group" id="speedSeg" data-menu data-i18n-aria="speed.aria" aria-label="Velocità: termini al secondo">
         <button type="button" data-speed="1">1×</button><button type="button" data-speed="4" class="on">4×</button><button type="button" data-speed="16">16×</button><button type="button" data-speed="64">64×</button>
       </div>
       <span class="grow"></span>
-      <span class="num-t" id="clock">n = 0</span>
+      <div class="seg" role="group" id="viewSeg" data-views data-i18n-aria="view.aria" aria-label="Grafico">
+        <button type="button" data-view="plane" class="on" data-ic="axes"><span class="t" data-i18n="view.plane">Piano</span></button><button type="button" data-view="parts" data-ic="waves"><span class="t" data-i18n="view.parts">Parti</span></button><button type="button" data-view="mod" data-ic="level"><span class="t" data-i18n="view.mod">Moduli</span></button><button type="button" data-view="field" data-ic="grid"><span class="t" data-i18n="view.field">Campo</span></button>
+      </div>
     </div>
-    <div class="canvas-wrap card">
+    <div class="canvas-wrap card above">
       <canvas id="cv" data-i18n-aria="stage" aria-label="Piano complesso con le somme parziali"></canvas>
       <div class="readout" id="readout"></div>
       <div class="hint" id="hint" data-i18n="hint.plane">Trascina per spostare · rotella o pizzico per ingrandire · doppio clic per inquadrare</div>
-    </div>
-    <div class="ctlbar card">
-      <div class="seg small" role="group" id="viewSeg" data-i18n-aria="view.aria" aria-label="Grafico">
-        <button type="button" data-view="plane" class="on" data-i18n="view.plane">Piano</button><button type="button" data-view="parts" data-i18n="view.parts">Parti</button><button type="button" data-view="mod" data-i18n="view.mod">Moduli</button><button type="button" data-view="field" data-i18n="view.field">Campo</button>
+      <div class="viewctl">
+        <button type="button" id="fitBtn" data-ic="fit" data-i18n-aria="view.fit" data-i18n-title="view.fit"></button>
       </div>
-      <div class="seg small" role="group" id="kindSeg" hidden data-i18n-aria="field.kind" aria-label="Rappresentazione">
-        <button type="button" data-kind="map" data-i18n="field.kindMap">Mappa</button><button type="button" data-kind="paths" class="on" data-i18n="field.kindPaths">Spezzate</button>
-      </div>
-      <div class="chips" id="legend"></div>
-      <div class="ctl grow nctl"><label for="nSlider"><span data-i18n="p.n">Termini sommati</span><b id="nOut"></b></label><input type="range" id="nSlider" min="0" max="100" step="1" value="0"></div>
     </div>
+    <div class="timeline card"><input type="range" id="nSlider" min="0" max="100" step="1" value="0" data-i18n-aria="p.n"><b id="clock">n = 0</b></div>
+    <div class="quick card slide" id="legend"></div>
   </section>
 
   <section class="panel">
@@ -78,6 +75,9 @@
       <h3 class="grp" data-i18n="g.frame">Inquadratura</h3>
       <div class="seg" role="group" id="frameSeg">
         <button type="button" data-frame="follow" class="on" data-i18n="frame.follow">Segui</button><button type="button" data-frame="all" data-i18n="frame.all">Intera</button><button type="button" data-frame="free" data-i18n="frame.free">Libera</button>
+      </div>
+    <div class="seg small" role="group" id="kindSeg" hidden data-i18n-aria="field.kind" aria-label="Rappresentazione">
+        <button type="button" data-kind="map" data-i18n="field.kindMap">Mappa</button><button type="button" data-kind="paths" class="on" data-i18n="field.kindPaths">Spezzate</button>
       </div>
       <div id="grpMap" hidden>
         <h3 class="grp" data-i18n="g.map">Mappa a colori</h3>

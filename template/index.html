@@ -26,15 +26,18 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="playBtn" data-ic="play"><span class="lbl" data-i18n="play">Avvia</span></button>
-      <button class="btn" type="button" id="stepBtn" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
-      <button class="btn" type="button" id="resetBtn" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
-      <span class="grow"></span>
-      <span class="num-t" id="clock">t = 0,00 s</span>
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space" data-ic="play"><span class="lbl" data-i18n="play">Avvia</span></button>
+      <button class="btn" type="button" id="stepBtn" aria-keyshortcuts="ArrowRight" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
     </div>
-    <div class="canvas-wrap card">
+    <div class="canvas-wrap card above">
       <canvas id="cv" data-i18n-aria="stage">Scena</canvas>
       <div class="hint" data-i18n="hint">Trascina per cambiare la posizione iniziale</div>
+      <div class="readout"><span>t</span><b id="clock"></b></div>
+    </div>
+    <!-- the legend: what can be shown or hidden; this one stands for the switch in the panel -->
+    <div class="quick card">
+      <button class="lg" type="button" data-for="tgVec"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="tg.vectors">Vettori</span></button>
     </div>
   </section>
 

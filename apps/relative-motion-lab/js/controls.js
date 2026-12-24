@@ -1,6 +1,6 @@
 // Relative Motion Lab · controls.js
 // Toolbar, view switch, quick chips, kit tabs, transport, relabelling and keyboard shortcuts.
-import { t, icon, fmtNum, initTabs, slide } from "../../kit/kit.js";
+import { t, icon, fmtNum, initTabs } from "../../kit/kit.js";
 import { $, $$ } from "./dom.js";
 import { PRESETS } from "./presets.js";
 import { ui, st, loadPreset, dispUnit } from "./state.js";
@@ -31,8 +31,6 @@ function populateInfoExtras() {
 export function syncSpeedUI() {
   const sel = $("#speedSel");
   if (sel) sel.value = String(st.speed);
-  const btn = $("#speedBtn");
-  if (btn) btn.textContent = fmtNum(st.speed, st.speed < 1 ? (st.speed === 0.25 ? 2 : 1) : 0) + "×";
 }
 
 export function syncUI() {
@@ -115,11 +113,12 @@ export function initControls() {
       x.setAttribute("aria-pressed", String(on));
     });
     $("#panels").dataset.view = st.view;
+    $('[data-k="same"]').hidden = st.view !== "both"; // only two panels can share a scale
     requestAnimationFrame(resizeAll);
   });
 
-  $("#quick").addEventListener("click", (e) => {
-    const b = e.target.closest(".lg[data-k]");
+  $(".stage").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-k]");
     if (!b) return;
     const k = b.dataset.k;
     st.show[k] = !st.show[k];
@@ -128,7 +127,6 @@ export function initControls() {
     if (k === "same") layout();
     ui.dirty = true;
   });
-  slide($("#quick"));
 
   $("#trailSel").addEventListener("change", (e) => {
     st.trail = e.target.value;
@@ -166,11 +164,6 @@ export function initControls() {
 
   $("#speedSel").addEventListener("change", (e) => {
     st.speed = +e.target.value;
-    syncSpeedUI();
-  });
-  $("#speedBtn").addEventListener("click", () => {
-    const i = SPEEDS.indexOf(st.speed);
-    st.speed = SPEEDS[(i + 1) % SPEEDS.length];
     syncSpeedUI();
   });
 

@@ -29,7 +29,7 @@ const v0 = $("v0"),
   x0 = $("x0");
 function syncUI() {
   $("v0Out").textContent = fmtNum(+v0.value, 1, "m/s");
-  $("clock").textContent = `t = ${fmtNum(S.t, 2, "s")}`;
+  $("clock").textContent = fmtNum(S.t, 2, "s");
   $("playBtn").querySelector(".lbl").textContent = t(S.running ? "pause" : "play");
 }
 v0.addEventListener("input", () => { S.v = +v0.value; syncUI(); draw(); });

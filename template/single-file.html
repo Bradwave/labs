@@ -423,11 +423,1101 @@ html {
   border: 0;
   box-shadow: none;
 }
-.stage.joined > .toolbar {
-  border-bottom: 1.5px solid var(--ink);
-}
 .stage.joined > :not(.toolbar):not(.canvas-wrap) {
   border-top: 1.5px solid var(--ink);
+}
+/* ---------- the stage (DESIGN.md §4, laid out by stage.js): the view is the card, and what you press lies on it.
+   Bottom: the console (what runs, when, where you look). Top left: the other views and what the hand does. Top right: the
+   legend (how much, what is shown). One shadow, on the button you press first; the rest is flat, with thin lines inside. ---------- */
+:root {
+  --v-soft: color-mix(in srgb, var(--ink) 64%, var(--surface));
+  --v-line: color-mix(in srgb, var(--ink) 26%, var(--surface));
+  --v-wash: color-mix(in srgb, var(--ink) 9%, transparent);
+  --v-cell: 42px;
+  --v-high: 46px;
+}
+.stage.joined {
+  position: relative;
+  background: var(--surface);
+}
+.stage [hidden],
+.stage .attic {
+  display: none !important;
+}
+.stage.joined > .canvas-wrap {
+  --edge: 14px;
+  background: var(--surface);
+  container: view / inline-size;
+}
+/* until stage.js has run, nothing of it shows */
+.stage.joined > :is(.toolbar, .timeline, .quick),
+.stage.joined > .canvas-wrap > :is(.tools, .viewctl) {
+  visibility: hidden;
+}
+.stage button {
+  -webkit-tap-highlight-color: transparent;
+}
+.stage :is(.console, .palette, .kit-legend) :is(button, select):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -4px;
+}
+
+/* the console */
+.stage .console {
+  all: unset;
+  position: absolute;
+  left: 50%;
+  bottom: var(--base, calc(var(--edge) + 2px));
+  translate: -50% 0;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+}
+.stage .console .main {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  flex: none;
+  min-width: 78px;
+  min-height: calc(var(--v-high) + 4px);
+  padding: 0 18px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 2px solid var(--cast, var(--ink));
+  background: var(--accent);
+  color: var(--onaccent, #fff);
+  --lift: 4px;
+  box-shadow: var(--lift) var(--lift) 0 var(--cast, var(--ink)); /* --cast: white on a view that is dark in both themes */
+  transition:
+    transform 0.06s,
+    box-shadow 0.06s;
+}
+.stage .console .main:hover {
+  background: color-mix(in srgb, var(--accent) 88%, var(--onaccent, #fff));
+}
+.stage .console .main:active:not(:disabled) {
+  transform: translate(var(--lift), var(--lift));
+  box-shadow: 0 0 0 var(--ink);
+}
+.stage .console .main:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.stage .console .main:disabled {
+  background: color-mix(in srgb, var(--accent) 45%, var(--surface));
+  cursor: default;
+}
+.console .main :is(.ki, .ms, .ms svg, svg) {
+  width: 25px;
+  height: 25px;
+  font-size: 25px;
+}
+.stage .console .btn:not(.says) .lbl {
+  display: none;
+}
+.stage .console .btn.says .lbl {
+  display: inline;
+}
+.deck {
+  display: flex;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+.deck > .g {
+  display: flex;
+  flex: none;
+  min-width: 0;
+  align-items: stretch;
+  min-height: var(--v-high);
+  border: solid var(--v-line);
+  border-width: 1.5px 0 0 1.5px;
+  margin: -1.5px 0 0 -1.5px;
+}
+.deck:not(:has(> .g > :not([hidden]))),
+.deck > .g:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.stage :is(.deck, .palette) button {
+  all: unset;
+  box-sizing: border-box;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: var(--v-cell);
+  min-height: var(--v-high);
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stage .deck button.says {
+  width: auto;
+  padding: 0 14px 0 11px;
+}
+.stage :is(.deck, .palette) button:hover:not(:disabled) {
+  background: var(--v-wash);
+}
+.stage :is(.deck, .palette) button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.stage :is(.deck, .palette) button:is(.on, [aria-pressed="true"]) {
+  background: var(--ink);
+  color: var(--surface);
+}
+.stage :is(.deck, .palette) button:disabled {
+  cursor: default;
+}
+.stage :is(.deck, .palette) button:disabled > * {
+  opacity: 0.3;
+}
+.stage :is(.deck, .palette) button > span:has(> svg) {
+  display: grid;
+}
+.stage :is(.deck, .palette) :is(.ki, .ms, .ms svg, button svg) {
+  width: 21px;
+  height: 21px;
+  font-size: 21px;
+}
+.deck .t,
+.palette.hand .t {
+  display: none;
+}
+/* speed: a box of one size, a mark for each stop */
+.stage .deck .pace {
+  contain: inline-size;
+  min-width: 48px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 0;
+  width: 58px;
+  padding: 0 0 9px;
+}
+.pace b {
+  font-size: 13px;
+  line-height: 1;
+  align-self: center;
+  padding-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.pace > i {
+  display: flex;
+  height: 3px;
+  gap: 3px;
+}
+.pace > i > u {
+  display: block;
+  width: 7px;
+  height: 3px;
+  background: var(--v-line);
+  text-decoration: none;
+}
+.pace > i > u.on {
+  background: var(--ink);
+}
+/* time */
+.deck > .g.g-time {
+  flex: 1 1 auto;
+}
+.deck .scrub {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  border: 0;
+  box-shadow: none;
+}
+.deck .scrub :is(input, .kit-sl) {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+.deck .scrub > [data-ic] {
+  display: none;
+}
+.deck .scrub > :is(b, span.num-t) {
+  flex: none;
+  min-width: 9ch;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stage .console:has(.g-time) {
+  width: min(100% - 2 * var(--edge), 760px);
+}
+.console:has(.g-time) .deck {
+  flex: 1;
+}
+/* recording */
+.deck .g-rec :is(.ki, .ms) {
+  color: #d3003f;
+}
+.stage .deck .g-rec button.on {
+  background: #d3003f;
+  color: #fff;
+}
+.deck .g-rec button.on :is(.ki, .ms) {
+  color: #fff;
+}
+/* lists */
+.stage .deck .sel {
+  position: relative;
+  display: flex;
+  max-width: 190px;
+}
+.stage .deck .sel select,
+.stage .deck .sel select:active {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--v-high);
+  line-height: calc(var(--v-high) - 10px);
+  padding: 0 27px 0 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stage .deck .sel:hover {
+  background: var(--v-wash);
+}
+.stage .deck .sel::after {
+  translate: none !important;
+}
+
+/* the left side */
+.canvas-wrap > .left {
+  position: absolute;
+  left: var(--edge);
+  top: var(--edge);
+  z-index: 4;
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  pointer-events: none;
+}
+.canvas-wrap > .left > * {
+  pointer-events: auto;
+}
+.side > .left {
+  grid-auto-flow: column;
+  align-items: start;
+}
+.stage .palette {
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+.stage .palette > .g {
+  display: grid;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.stage .palette > .g + .g {
+  border-top: 1.5px solid var(--v-line);
+}
+.stage .palette button {
+  min-height: var(--v-cell);
+}
+.stage .palette.views:has(.tools[hidden]) {
+  display: none;
+}
+.stage .palette.views button {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 0 14px 0 9px;
+}
+.stage .palette.views button:not(:has(svg, .ms)) {
+  padding-inline: 13px;
+}
+.stage .palette.views button > .ki {
+  width: 19px;
+  height: 19px;
+}
+
+/* the legend */
+.canvas-wrap > .kit-legend {
+  position: absolute;
+  top: var(--edge);
+  right: var(--edge);
+  z-index: 4;
+  box-sizing: border-box;
+  width: var(--legend-w, 192px);
+  margin: 0;
+  padding: 7px 0;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12.5px;
+  line-height: 1.3;
+  max-height: calc(100% - 2 * var(--edge) - var(--up, 78px));
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  overflow: hidden;
+  --fold: 12px;
+  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+}
+.kit-legend:not(:has(> :not(.ear, .kit-fold, [hidden], .source, .kit-nums:empty, .kit-list:empty, .kit-lead:empty))) {
+  display: none;
+}
+.kit-legend > * {
+  flex: none;
+}
+/* the corner of the paper, as on the open tab. Its target is bigger than it looks */
+.stage .kit-legend .ear {
+  all: unset;
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 34px;
+  height: 30px;
+  cursor: pointer;
+  z-index: 1;
+}
+.kit-legend .ear::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  box-sizing: border-box;
+  width: calc(var(--fold) + 2px);
+  height: calc(var(--fold) + 2px);
+  border: solid var(--ink);
+  border-width: 0 0 2px 2px;
+  background: linear-gradient(to top right, color-mix(in srgb, var(--surface) 78%, var(--ink)) calc(50% - 1.2px), var(--ink) calc(50% - 1.2px) calc(50% + 1.2px), transparent 0);
+}
+.canvas-wrap > .kit-legend:has(.ear:hover, .kit-nums:hover, .raw:hover, .kit-lead:hover),
+.quiet > .kit-legend:hover {
+  --fold: 17px;
+}
+.stage .kit-legend .ear:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
+}
+.kit-legend :is(.kit-nums, .raw, .kit-lead) {
+  cursor: pointer;
+}
+.kit-legend > .source {
+  display: none !important;
+}
+.kit-legend > .kit-lead {
+  display: block;
+  padding: 2px 24px 5px 11px;
+  font-size: 12.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kit-legend > .kit-lead:empty,
+.kit-legend > .kit-nums:empty,
+.kit-legend > .raw:empty {
+  display: none !important;
+}
+.stage .kit-legend > :is(.kit-nums, .raw) {
+  all: unset;
+  cursor: pointer;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 10px;
+  padding: 2px 11px 6px;
+}
+.stage .kit-legend > :is(.kit-nums, .raw) > span {
+  color: var(--v-soft);
+}
+.stage .kit-legend > :is(.kit-nums, .raw) > b {
+  align-self: end;
+  color: inherit;
+}
+.stage .kit-legend > :is(.kit-nums, .raw) > b,
+.kit-legend .val {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.kit-legend .kit-nums > p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-weight: 700;
+  font-size: 11.5px;
+}
+.kit-legend .kit-nums > p[data-alert] {
+  color: var(--danger, #d3322a);
+}
+.stage .kit-legend > .kit-list {
+  all: unset;
+  display: grid;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.stage .kit-list .lg {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 28px;
+  padding: 0 11px;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.stage .kit-list .lg > span:not(.sw, .vs, .dot) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kit-list .lg .val {
+  margin-left: auto;
+  color: var(--ink);
+}
+.stage .kit-list .lg:hover,
+.kit-legend .kit-fold:hover {
+  background: var(--v-wash);
+}
+.stage .kit-list .lg:not(.on) {
+  font-weight: 400;
+}
+.stage .kit-list .lg:not(.on),
+.kit-list .lg:not(.on) span:not(.sw, .vs, .dot),
+.kit-list .lg:not(.on) .val {
+  color: var(--v-soft) !important;
+}
+.stage .kit-list .lg:is([disabled], .na) {
+  opacity: 0.42;
+  cursor: default;
+}
+/* the box of a switch: in the colour of the thing, full when it is shown */
+.stage .kit-list .lg :is(.sw, .vs, .dot),
+.stage .kit-list .lg:not(:has(.sw, .vs, .dot))::before {
+  content: "";
+  flex: none;
+  box-sizing: border-box;
+  position: static;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  opacity: 1;
+  transform: none;
+  background: var(--c, currentColor);
+}
+.stage .kit-list .lg .vs {
+  background: currentColor;
+}
+.stage .kit-list .lg :is(.sw, .vs, .dot):is(::after, ::before) {
+  content: none;
+}
+.stage .kit-list .lg:not(:has(.sw, .vs, .dot))::before {
+  background: var(--ink);
+}
+.stage .kit-list .lg:not(.on) :is(.sw, .vs, .dot),
+.stage .kit-list .lg:not(.on):not(:has(.sw, .vs, .dot))::before {
+  background: var(--surface) !important;
+  border-color: var(--v-soft);
+}
+.stage .kit-list .lg > .ki {
+  display: none;
+}
+.stage .kit-legend .kit-fold {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 11px;
+  cursor: pointer;
+  color: var(--v-soft);
+  font-weight: 700;
+}
+.kit-legend .kit-fold::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 3.5px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.kit-legend .kit-fold[aria-expanded="true"]::before {
+  transform: translateY(2px) rotate(225deg);
+}
+.kit-legend[data-state="brief"] .lg:is(:not(.on), .na, [disabled]):not(.stay) {
+  display: none;
+}
+.kit-legend[data-state="shut"] > :is(.kit-list, [data-legend]) {
+  display: none !important;
+}
+.stage .kit-legend > canvas[data-legend] {
+  position: static;
+  display: block;
+  width: 100%;
+  height: 92px;
+  margin-top: 4px;
+  border: 0;
+  background: none;
+}
+
+/* the other views, as pictures */
+.canvas-wrap .pics {
+  display: grid;
+  gap: 8px;
+}
+.stage .pic {
+  all: unset;
+  --cap: 23px;
+  box-sizing: border-box;
+  position: relative;
+  width: 144px;
+  height: 113px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  overflow: hidden;
+  cursor: pointer;
+}
+.stage .pic canvas {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: calc(100% - var(--cap));
+  display: block;
+  image-rendering: pixelated;
+}
+.pic span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  height: var(--cap);
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--surface);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.pic:hover span {
+  background: var(--ink);
+  color: var(--surface);
+}
+.pic:active span {
+  background: var(--accent);
+  color: var(--onaccent, #fff);
+}
+.stage .pic:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.stage .pics:has(.pic:nth-child(3)) .pic {
+  width: 112px;
+  height: 91px;
+}
+.canvas-wrap > canvas.dissolve {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+  image-rendering: pixelated;
+}
+
+/* a view with something to read or click down to its bottom edge ends above the console: <div class="canvas-wrap above"> */
+.stage.joined > .canvas-wrap.above > canvas:not(.dissolve) {
+  height: calc(100% - var(--up, 78px));
+}
+
+/* hint and messages, over the console */
+.stage.joined > .canvas-wrap > .hint {
+  left: 50%;
+  right: auto;
+  bottom: var(--up, 78px);
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--edge));
+  text-align: center;
+  transition: opacity 0.2s;
+}
+.stage.joined > .canvas-wrap > .hint.done,
+.stage.joined > .canvas-wrap.told > .hint {
+  opacity: 0;
+}
+.kit-toast.low {
+  top: auto;
+  bottom: var(--low);
+}
+.told > .kit-legend {
+  max-height: calc(100% - 2 * var(--edge) - var(--up, 78px) - var(--told, 46px));
+}
+
+/* a drag */
+.canvas-wrap > :is(.console, .kit-legend),
+.canvas-wrap > .left > * {
+  transition: opacity 0.14s;
+}
+.dragged > :is(.console, .kit-legend),
+.dragged > .left > * {
+  pointer-events: none;
+}
+.dragged .near {
+  opacity: 0.18;
+}
+
+/* a narrow view: time takes a line of its own, and the main button is as tall as the two */
+@container view (max-width: 700px) {
+  .stage .console:has(.g-time) {
+    width: calc(100% - 2 * var(--edge));
+  }
+  .console:has(.g-time) .deck {
+    flex: 1;
+    flex-wrap: wrap;
+  }
+  .console:has(.g-time) .deck > .g {
+    flex: 1 1 auto;
+  }
+  .console:has(.g-time) .deck button {
+    flex: 1 1 var(--v-cell);
+  }
+  .console .deck > .g.g-time {
+    order: -1;
+    flex: 1 0 100%;
+    min-height: 34px;
+  }
+}
+@container view (max-width: 480px) {
+  .stage .console {
+    gap: 11px;
+  }
+  .console .deck {
+    flex: 0 1 auto;
+  }
+  .console .deck > .g {
+    flex: 0 1 auto;
+  }
+  .console:has(.g-time, .g-rec) .deck {
+    flex: 1 1 0;
+  }
+  .stage .console .deck button {
+    flex: 1 1 36px;
+    width: 36px;
+    min-width: 36px;
+    padding-inline: 0;
+  }
+  .stage .console .deck button.says {
+    flex: 1 1 auto;
+    width: auto;
+    padding-inline: 9px;
+  }
+  .stage .console .main {
+    min-width: 66px;
+    padding: 0 12px;
+  }
+  .stage .console:has(.g-time, .g-rec) .main.says {
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+  }
+  .canvas-wrap > .kit-legend {
+    width: calc(var(--legend-w, 172px) - 14px);
+    font-size: 12px;
+  }
+  .canvas-wrap > .kit-legend[data-state="all"] {
+    width: calc(var(--legend-w, 204px) - 14px);
+  }
+  .stage .pic,
+  .stage .pics:has(.pic:nth-child(3)) .pic {
+    width: 96px;
+    height: 80px;
+    --cap: 20px;
+  }
+  .pic span {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .stage .deck .sel select,
+  .stage .deck .sel select:active {
+    padding: 0 22px 0 7px;
+  }
+}
+/* a low view (a phone with its panel open, or on its side): the palette takes two columns */
+.stage .low .palette.hand > .g {
+  grid-template-columns: 1fr 1fr;
+}
+
+/* quiet: folded to what you would miss most. By a press on the numbers, or by itself where a phone's view is low */
+.quiet > .kit-legend {
+  width: auto;
+  min-width: 118px;
+  max-width: 62%;
+  cursor: pointer;
+}
+.stage .quiet > .kit-legend > :is(.kit-list, [data-legend]),
+.stage .quiet .kit-legend :is(.kit-nums, .raw) > :nth-child(n + 5),
+.stage .quiet .kit-legend .kit-lead ~ :is(.kit-nums, .raw) > :nth-child(n + 3) {
+  display: none !important;
+}
+.stage .quiet .kit-legend:has(.kit-nums > *, .raw > *, .kit-lead:not(:empty)) .kit-fold {
+  display: none !important;
+}
+.stage .quiet .kit-legend .kit-fold {
+  padding-right: 26px;
+}
+.stage .quiet .kit-legend > :is(.kit-nums, .raw) {
+  padding-right: 18px;
+}
+.stage .quiet .palette:not(.open) > .g {
+  grid-template-columns: 1fr;
+}
+.stage .quiet .palette:not(.open):has(.tools) > .history,
+.stage .quiet .palette:not(.open) .tools button:not(.on, [aria-pressed="true"]) {
+  display: none;
+}
+/* the small triangle that says: more under this one */
+.stage .quiet .palette:not(.open) .tools button {
+  position: relative;
+}
+.stage .quiet .palette:not(.open) .tools button::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  border: solid transparent;
+  border-width: 0 0 6px 6px;
+  border-bottom-color: currentColor;
+}
+.names .pics {
+  gap: 0;
+}
+.stage .names .pics .pic.pic {
+  width: auto;
+  min-width: 84px;
+  height: 34px;
+  overflow: visible;
+}
+.names .pic + .pic {
+  margin-top: -2px;
+}
+.names .pic span {
+  position: static;
+  height: 100%;
+}
+/* point at a name and its picture shows beside it */
+.stage .names .pic canvas {
+  display: none;
+}
+@media (hover: hover) {
+  .stage .names .pic:is(:hover, :focus-visible) canvas {
+    display: block;
+    left: calc(100% + 8px);
+    top: -2px;
+    width: 144px;
+    height: 90px;
+    border: 2px solid var(--ink);
+    background: var(--surface);
+  }
+}
+
+/* a strip of cells of its own, over a second view in the same card (the graphs of Carts): legend entries, then tools */
+.stage .cells {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 6px;
+}
+.stage .cells .kit-list {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+.stage .cells .kit-list .lg {
+  padding: 0 8px;
+  min-height: 36px;
+}
+.stage .cells .seg {
+  all: unset;
+  display: flex;
+}
+.stage .cells :is(.seg button, .btn) {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 36px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.stage .cells :is(.seg button, .btn):hover {
+  background: var(--v-wash);
+}
+.stage .cells :is(.seg button, .btn):is(.on, [aria-pressed="true"]) {
+  background: var(--ink);
+  color: var(--surface);
+}
+.stage .cells :is(.seg button, .btn) :is(.t, .lbl) {
+  display: none;
+}
+
+/* the button that folds the panel, at the end of the row of tabs and not one of them. A row with many tabs squeezes its
+   icons, never runs under it */
+.tabs.tight > .tab:not(.on, [aria-selected="true"]) {
+  flex: 0 1 auto;
+  min-width: 30px;
+  padding-inline: 0;
+  width: 46px;
+  justify-content: center;
+}
+.tabs.tight > .tab:has(+ .kit-max) {
+  margin-right: 8px;
+}
+.tabs.tight > .kit-max,
+.tabs.tight > .tab:is(.on, [aria-selected="true"]) {
+  flex: none;
+}
+.layout > .panel {
+  position: relative;
+}
+.panel > .kit-widen {
+  all: unset;
+  box-sizing: border-box;
+  display: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.panel > .kit-widen:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+.panel > .kit-widen:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.kit-widen .ki {
+  width: 20px;
+  height: 20px;
+}
+/* wide view: the panel folds into its strip of tabs, the stage takes the window */
+@media (min-width: 921px) and (min-height: 601px), (orientation: landscape) and (min-height: 601px) {
+  .panel > .kit-widen {
+    display: grid;
+  }
+  html:not(.kit-wide) .panel:has(> .kit-widen) > .tabs {
+    margin-right: 48px;
+  }
+  .kit-wide .panel > .tabs {
+    margin-top: 52px;
+  }
+  .kit-wide .kit-widen .ki {
+    transform: scaleX(-1);
+  }
+  .kit-wide :is(.top, .layout) {
+    max-width: none;
+  }
+  .kit-wide .layout {
+    grid-template-columns: minmax(0, 1fr) 48px;
+    gap: 18px;
+  }
+  .kit-wide .panel > :not(.tabs, .kit-widen),
+  .kit-wide .panel > .tabs > :not(.tab) {
+    display: none;
+  }
+  .kit-wide .panel > .tabs {
+    flex-direction: column;
+    align-items: stretch;
+    border: 2px solid var(--ink);
+    background: var(--surface);
+    box-shadow: 4px 4px 0 var(--ink);
+  }
+  .kit-wide .panel > .tabs > .tab {
+    margin: 0;
+    padding: 0;
+    min-height: 46px;
+    justify-content: center;
+    border: 0;
+    clip-path: none;
+    background: none;
+    color: var(--ink);
+  }
+  .kit-wide .panel > .tabs > .tab + .tab {
+    border-top: 1.5px solid var(--ink);
+  }
+  .kit-wide .panel > .tabs > .tab:hover {
+    background: color-mix(in srgb, var(--ink) 10%, transparent);
+  }
+  .kit-wide .panel > .tabs > .tab::after,
+  .kit-wide .panel > .tabs > .tab .t {
+    display: none;
+  }
+}
+
+/* fingers */
+@media (pointer: coarse) {
+  :root {
+    --v-cell: 44px;
+  }
+  .stage .kit-list .lg,
+  .stage .kit-legend .kit-fold {
+    min-height: 40px;
+  }
+}
+@media (max-width: 920px) and (orientation: portrait) {
+  .stage.joined > .canvas-wrap {
+    --edge: 10px;
+  }
+}
+/* a phone on its side */
+@media (max-height: 600px) and (orientation: landscape) {
+  :root {
+    --v-cell: 32px;
+    --v-high: 36px;
+  }
+  .stage.joined > .canvas-wrap {
+    --edge: 8px;
+  }
+  .stage .console {
+    gap: 9px;
+  }
+  .stage .console .main {
+    min-width: 48px;
+    padding: 0 8px;
+    --lift: 3px;
+  }
+  .stage .console .btn.says:has(.ki, .ms, svg) .lbl {
+    display: none;
+  }
+  .stage .console .deck button {
+    flex: 1 1 30px;
+    min-width: 0;
+  }
+  .stage .console .deck button.says:has(.ki, .ms, svg) {
+    padding: 0;
+  }
+  .console .deck > .g.g-time {
+    min-height: 26px;
+  }
+  .stage .deck .pace {
+    padding-bottom: 5px;
+  }
+  .pace b {
+    padding-top: 5px;
+  }
+  .canvas-wrap > .kit-legend {
+    width: calc(var(--legend-w, 172px) - 22px);
+    font-size: 11.5px;
+    padding: 4px 0;
+  }
+  .stage .kit-list .lg,
+  .stage .kit-legend .kit-fold {
+    min-height: 32px;
+    font-size: 11.5px;
+  }
+  .stage .pic,
+  .stage .pics:has(.pic:nth-child(3)) .pic {
+    width: 84px;
+    height: 67px;
+    --cap: 17px;
+  }
+  .canvas-wrap .pics {
+    gap: 4px;
+  }
+  .pic span {
+    font-size: 10.5px;
+    padding: 0 5px;
+  }
+  .stage.joined > .canvas-wrap > .hint {
+    display: none;
+  }
+}
+/* Edit on a phone (phone.js): the view is a small monitor, with its main button only */
+html.kit-comp[data-comp="edit"] .canvas-wrap :is(.left, .kit-legend, .deck) {
+  display: none;
+}
+html.kit-comp[data-comp="edit"] .stage .console {
+  left: 8px;
+  bottom: 10px;
+  translate: none;
+  width: auto;
+  z-index: 6;
+}
+html.kit-comp[data-comp="edit"] .stage .console .main {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 0 8px;
+  --lift: 3px;
+}
+html.kit-comp[data-comp="edit"] .stage .console .main:has(.ki, .ms, svg) .lbl {
+  display: none;
+}
+
+/* the name of a cell, next to it */
+.kit-tip {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  max-width: 260px;
+  padding: 5px 9px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.35;
+  pointer-events: none;
+}
+.kit-tip kbd {
+  padding: 0 5px;
+  border: 1.5px solid currentColor;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 11px;
+  box-shadow: none;
 }
 .grow {
   flex: 1;
@@ -2288,15 +3378,18 @@ html.kit-comp-instant .kit-comp-stage {
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="playBtn" data-ic="play"><span class="lbl" data-i18n="play">Avvia</span></button>
-      <button class="btn" type="button" id="stepBtn" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
-      <button class="btn" type="button" id="resetBtn" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
-      <span class="grow"></span>
-      <span class="num-t" id="clock">t = 0,00 s</span>
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space" data-ic="play"><span class="lbl" data-i18n="play">Avvia</span></button>
+      <button class="btn" type="button" id="stepBtn" aria-keyshortcuts="ArrowRight" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
     </div>
-    <div class="canvas-wrap card">
+    <div class="canvas-wrap card above">
       <canvas id="cv" data-i18n-aria="stage">Scena</canvas>
       <div class="hint" data-i18n="hint">Trascina per cambiare la posizione iniziale</div>
+      <div class="readout"><span>t</span><b id="clock"></b></div>
+    </div>
+    <!-- the legend: what can be shown or hidden; this one stands for the switch in the panel -->
+    <div class="quick card">
+      <button class="lg" type="button" data-for="tgVec"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="tg.vectors">Vettori</span></button>
     </div>
   </section>
 
@@ -2336,7 +3429,8 @@ html.kit-comp-instant .kit-comp-stage {
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-const KIT_VERSION = "1.0.0";
+
+const KIT_VERSION = "1.1.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -2359,6 +3453,17 @@ const KIT_STRINGS = {
     "kit.updated": "Nuova versione pronta: ricarica la pagina",
     "kit.offline": "Pronta anche offline",
     "kit.close": "Chiudi",
+    "kit.tools": "Strumenti",
+    "kit.views": "Viste",
+    "kit.console": "Comandi",
+    "kit.shown": "Cosa si vede",
+    "kit.others": "Altre {n}",
+    "kit.less": "Mostra meno",
+    "kit.show": "Mostra",
+    "kit.fold": "Riduci i riquadri",
+    "kit.unfold": "Apri i riquadri",
+    "kit.wide": "Allarga la vista",
+    "kit.narrow": "Riapri il pannello",
     "kit.badNumber": "Numero non valido: usa per esempio 0,5 oppure -2,25",
     "kit.privacy": "Tutto avviene su questo dispositivo: nessun dato viene inviato.",
     "kit.license": "Licenza MIT",
@@ -2411,6 +3516,17 @@ const KIT_STRINGS = {
     "kit.updated": "New version ready: reload the page",
     "kit.offline": "Ready to work offline",
     "kit.close": "Close",
+    "kit.tools": "Tools",
+    "kit.views": "Views",
+    "kit.console": "Controls",
+    "kit.shown": "What is shown",
+    "kit.others": "{n} more",
+    "kit.less": "Show less",
+    "kit.show": "Show",
+    "kit.fold": "Fold what lies on the view",
+    "kit.unfold": "Open what lies on the view",
+    "kit.wide": "Widen the view",
+    "kit.narrow": "Bring back the panel",
     "kit.badNumber": "Not a number: try for example 0.5 or -2.25",
     "kit.privacy": "Everything runs on this device: no data is sent anywhere.",
     "kit.license": "MIT licence",
@@ -2491,6 +3607,27 @@ const ICONS = {
   still: '<rect x="8" y="3" width="8" height="18"/><rect class="f" x="10.5" y="16" width="3" height="2.5"/>',
   rec: '<rect x="3" y="3" width="18" height="18"/><circle class="f" cx="12" cy="12" r="4.5"/>',
   hand: '<path d="M8 12.5V4.5h2.5v7M10.5 11V3h3v8M13.5 11V4h3v8M16.5 12V6.5H19v8.5a6 6 0 0 1-6 6h-1.5c-2 0-3.2-.8-4.3-2.4L3.5 13l2-1.5L8 14.5"/>',
+  // stage controls: transport, tools, view
+  back: '<path class="f" d="M19 4L9 12l10 8z"/><path class="f" d="M5 4h3v16H5z"/>',
+  arrow: '<path class="f" d="M6 3l12 10.5h-6L9 20z"/>',
+  move: '<path d="M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/>',
+  eraser: '<path d="M8.5 20L3 14.5 14 3.5l7 7L11.5 20z"/><path d="M8.5 9l7 7M8 20h13"/>',
+  undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  redo: '<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  minus: '<path d="M5 12h14"/>',
+  fit: '<path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><rect class="f" x="8" y="9" width="8" height="6"/>',
+  follow: '<circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
+  aside: '<path d="M5 5l7 7-7 7M13 5l7 7-7 7"/>',
+  full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  equal: '<path d="M4 9h16M4 15h16"/>',
+  spiral: '<path d="M12 12c0-1.500 2.200-1.500 2.500 0.200 0.400 2.300-2.200 3.800-4.300 2.900-3-1.200-3.500-5-1.500-7.300 2.700-3 7.600-2.600 10 .6 2.900 3.900 1.600 9.300-2.400 11.900"/>',
+  curve: '<path d="M3 19c4 0 5-14 9-14s4 9 9 9"/>',
+  secant: '<path d="M3 18L21 6"/><circle class="f" cx="8" cy="14.7" r="2.6"/><circle class="f" cx="16.5" cy="9" r="2.6"/>',
+  tangent: '<path d="M3 5c1 16 17 16 18 0M3 17h18"/><circle class="f" cx="12" cy="17" r="2.6"/>',
+  steps: '<path d="M3 20h5v-5h5v-5h5V4"/><path d="M3 20L20 3"/>',
+  split: '<rect x="3" y="4" width="18" height="16"/><path d="M12 4v16"/>',
+  grid: '<rect x="3" y="3" width="18" height="18"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
   help: '<rect x="3" y="3" width="18" height="18"/><path d="M9 9.5a3 3 0 1 1 4 2.8c-.7.3-1 .8-1 1.5V15"/><rect class="f" x="10.75" y="16.5" width="2.5" height="2.5"/>',
 };
 function icon(name, cls = "ki") {
@@ -2841,9 +3978,9 @@ function releaseToast() {
 }
 // kind: "info" (default), "ok" (something done), "warn" (a limit or a refusal) or "error" (something failed).
 // ms may also be { ms, kind, title, at }: a title (a preset's name, say) goes on its own line in the display face, msg
-// below it. Where: on a wide screen a toast lands at the top of the experiment (the stage's canvas), where the eye is;
+// below it. Where: a toast lands on the experiment, just over the console (stage.js), or at its top without one;
 // at: an element puts it over that one instead (a toast about something done in the panel), at: "page" at the top of the
-// window (about the app: installed, updated). Phones in a composition keep the top of the screen, already the experiment
+// window (about the app: installed, updated)
 function toast(msg, ms = 2400, kind = "info") {
   if (toastHeld) {
     heldToast = [msg, ms, kind];
@@ -2880,6 +4017,9 @@ function toast(msg, ms = 2400, kind = "info") {
 function placeToast(at) {
   const st = toastEl.style;
   st.left = st.top = st.maxWidth = "";
+  toastEl.classList.remove("low");
+  // over the console of the stage, where the hint is: never on the numbers
+  if (at !== "page" && !(at instanceof Element && !at.closest(".stage")) && stageToast(toastEl)) return;
   if (at === "page" || document.documentElement.classList.contains("kit-comp")) return;
   const host = at instanceof Element ? at : document.querySelector(".stage .canvas-wrap") || document.querySelector(".stage");
   if (!host) return;
@@ -3864,6 +5004,146 @@ function enter() {
   );
 }
 
+// ---------- around the stage (DESIGN.md §4; the stage itself is stage.js): the wide view, names for icon-only buttons ----------
+const WIDE_QUERY = "(min-width: 921px) and (min-height: 601px), (orientation: landscape) and (min-height: 601px)";
+const CELLS = ".console button, .console select, .palette button, .kit-widen, .kit-wide .tabs .tab";
+let wideMedia = null;
+let wideBtn = null;
+const isWide = () => document.documentElement.classList.contains("kit-wide");
+// the panel folds into its strip of tabs and the stage takes the whole window; remembered per lab
+function setWide(on, { quiet = false } = {}) {
+  document.documentElement.classList.toggle("kit-wide", on);
+  store.set("wide", on ? "1" : "0");
+  faceWide();
+  if (quiet) return;
+  sound(on ? "close" : "open");
+  dispatchEvent(new Event("resize")); // for a lab that only listens to the window
+}
+function faceWide() {
+  if (!wideBtn) return;
+  wideBtn.innerHTML = icon("aside");
+  wideBtn.setAttribute("aria-label", t(isWide() ? "kit.narrow" : "kit.wide"));
+  wideBtn.setAttribute("aria-pressed", String(isWide()));
+}
+function setupWide(tabs) {
+  wideMedia = matchMedia(WIDE_QUERY);
+  const key = "l"; // free in every lab (F is taken in several)
+  wideBtn = document.createElement("button");
+  wideBtn.type = "button";
+  wideBtn.className = "kit-widen";
+  wideBtn.setAttribute("aria-keyshortcuts", key.toUpperCase());
+  wideBtn.addEventListener("click", () => setWide(!isWide()));
+  tabs.after(wideBtn); // at the end of the row of tabs, and not one of them
+  // the same grammar as on a phone: a tab brings the panel back on that page, the open tab folds it away
+  tabs.addEventListener(
+    "click",
+    (e) => {
+      const b = e.target.closest(".tab");
+      if (!b || !wideMedia.matches) return;
+      if (isWide()) setWide(false);
+      else if (b.matches('.on, [aria-selected="true"]')) {
+        e.stopPropagation();
+        setWide(true);
+      }
+    },
+    true,
+  );
+  document.addEventListener("keydown", (e) => {
+    if (e.key.toLowerCase() !== key || e.metaKey || e.ctrlKey || e.altKey || e.repeat || !wideMedia.matches) return;
+    if (e.target.matches?.("input:not([type=range]), textarea, select, [contenteditable]") || document.querySelector("dialog[open]")) return;
+    setWide(!isWide());
+  });
+  if (store.get("wide") === "1") setWide(true, { quiet: true });
+  faceWide();
+  onLang(faceWide);
+}
+// an icon-only button is named by the word it hides, or by its title
+function nameCells(root) {
+  for (const b of root.querySelectorAll("button")) {
+    const word = b.querySelector(".lbl, .t")?.textContent.trim() || (!b.getAttribute("aria-label") && b.title);
+    if (word && b.getAttribute("aria-label") !== word) b.setAttribute("aria-label", word);
+  }
+}
+const KEYS = { Space: "␣", ArrowRight: "→", ArrowLeft: "←", ArrowUp: "↑", ArrowDown: "↓" };
+// the name of a cell (and its key) next to it, at once: the native title is slow and has no key. Mouse and keyboard only
+function setupTips() {
+  const tip = document.createElement("div");
+  tip.className = "kit-tip";
+  tip.setAttribute("aria-hidden", "true");
+  tip.hidden = true;
+  document.body.append(tip);
+  let at = null,
+    timer = 0,
+    warm = 0,
+    title = null;
+  const hide = () => {
+    clearTimeout(timer);
+    if (at && title && !at.title) at.title = title;
+    if (!tip.hidden) warm = performance.now();
+    at = title = null;
+    tip.hidden = true;
+  };
+  const place = () => {
+    if (!at || !at.isConnected) return hide();
+    const text = title || at.getAttribute("aria-label") || at.textContent.trim();
+    if (!text) return;
+    const keys = at.getAttribute("aria-keyshortcuts");
+    if (!keys && at.innerText.trim() === text) return; // the word is already there
+    tip.textContent = text;
+    if (keys) {
+      const k = document.createElement("kbd");
+      k.textContent = KEYS[keys] || keys;
+      tip.append(k);
+    }
+    tip.hidden = false;
+    const r = at.getBoundingClientRect(),
+      w = tip.offsetWidth,
+      h = tip.offsetHeight,
+      side = at.closest(".palette") ? 1 : at.closest(".panel") ? -1 : 0;
+    const x = side > 0 ? r.right + 8 : side < 0 ? r.left - w - 8 : r.left + r.width / 2 - w / 2,
+      y = side ? r.top + r.height / 2 - h / 2 : r.top - h - 10;
+    tip.style.left = Math.round(Math.max(6, Math.min(innerWidth - w - 6, x))) + "px";
+    tip.style.top = Math.round(Math.max(6, Math.min(innerHeight - h - 6, y))) + "px";
+  };
+  const show = (el) => {
+    if (el === at) return;
+    hide();
+    if (!el) return;
+    at = el;
+    title = el.title;
+    if (title) el.removeAttribute("title");
+    timer = setTimeout(place, performance.now() - warm < 400 ? 0 : 320);
+  };
+  document.addEventListener("pointerover", (e) => e.pointerType === "mouse" && show(e.target.closest?.(CELLS) || null));
+  document.addEventListener("pointerdown", () => hide(), true);
+  document.addEventListener("focusin", (e) => e.target.matches?.(CELLS) && e.target.matches(":focus-visible") && show(e.target));
+  document.addEventListener("focusout", hide);
+  document.documentElement.addEventListener("pointerleave", hide);
+}
+function setupAround() {
+  const s = setupStage(),
+    tabs = document.querySelector(".layout > .panel > .tabs");
+  if (tabs) setupWide(tabs);
+  const zones = s ? [s.desk, ...s.stage.querySelectorAll(".palette, .cells")] : [];
+  if (tabs) zones.push(tabs);
+  for (const z of zones) {
+    nameCells(z);
+    new MutationObserver(() => nameCells(z)).observe(z, { childList: true, subtree: true, characterData: true });
+  }
+  if (s) {
+    const name = () => {
+      for (const [sel, k, role] of [[".console", "kit.console", "toolbar"], [".palette.hand", "kit.tools", "toolbar"], [".palette.views, .pics", "kit.views", "group"], [".kit-list", "kit.shown", "group"]])
+        for (const z of s.stage.querySelectorAll(sel)) {
+          z.setAttribute("role", role);
+          z.setAttribute("aria-label", t(k));
+        }
+    };
+    name();
+    onLang(name);
+  }
+  setupTips();
+}
+
 // ---------- init ----------
 // initKit({ slug, name, version, strings: { it, en }, menu: [{ icon, label, onClick, value?, hidden?, keepOpen? }] })
 function initKit(options = {}) {
@@ -3885,6 +5165,7 @@ function initKit(options = {}) {
   sliders();
   document.querySelectorAll(".slide").forEach(slide);
   document.querySelectorAll(".tabs").forEach(fitTabs);
+  setupAround();
   setupPWA();
   holdToasts();
   enter();
@@ -3896,6 +5177,725 @@ function initKit(options = {}) {
 // for tests in Node
 const _test = { KIT_STRINGS, setLangForTest: (l) => (lang = l) };
 
+// ===== kit/dither.js + stage.js =====
+const { ditherPrint, ditherAway, stageRoom, onStageRoom, setupStage, stageToast, drawSmall, stageViews } = (() => {
+// lab-kit · kit/dither.js
+// Ordered dither in the lab's own colours, for the two moments a view changes state (DESIGN.md §4): a printed picture of
+// another view, and one view turning into another. No dependencies; loaded by stage.js.
+const BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
+const bayer = (x, y) => (BAYER[(y & 7) * 8 + (x & 7)] + 0.5) / 64;
+
+let probe = null;
+const rgb = (name) => {
+  probe ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  probe.canvas.width = 1;
+  probe.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#000";
+  probe.fillRect(0, 0, 1, 1);
+  return [...probe.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+};
+const mix = (a, b, k) => a.map((v, i) => Math.round(v * k + b[i] * (1 - k)));
+const light = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b;
+function themeInks() {
+  const ink = rgb("--ink"),
+    surface = rgb("--surface"),
+    bg = rgb("--bg"),
+    dark = light(ink) > light(surface);
+  // the page's colour, brought half way to the ink where the theme makes it too dark to be seen
+  const page = dark ? mix(bg, ink, 0.55) : bg;
+  return { ink, surface, page, accent: rgb("--accent"), tile: rgb("--tile2"), paper: mix(bg, surface, dark ? 0.4 : 0.18) };
+}
+
+// the picture in the five colours of the theme, plus those its own lines are drawn with (own): each dot takes the nearest
+// one, after the pattern has pushed it a little. A dot that has a colour never becomes ink, or a coloured line would turn
+// black, or white in the dark. force makes thin lines hold: it moves every colour away from the paper
+function ditherPrint(to, src, force = 1, own = []) {
+  const w = to.clientWidth,
+    h = to.clientHeight;
+  if (!w || !h) return;
+  to.width = w;
+  to.height = h;
+  const x = to.getContext("2d", { willReadFrequently: true });
+  x.imageSmoothingQuality = "high";
+  x.drawImage(src, 0, 0, w, h);
+  const im = x.getImageData(0, 0, w, h),
+    d = im.data,
+    { ink, surface, page, accent, tile, paper } = themeInks(),
+    all = [paper, ink, ...(own.length ? own.map(rgb) : [page, accent, tile])],
+    chroma = (c) => Math.max(...c) - Math.min(...c);
+  for (let i = 0, p = 0; p < w * h; p++, i += 4) {
+    const k = (d[i + 3] / 255) * force,
+      push = (bayer(p % w, (p / w) | 0) - 0.5) * 90;
+    const [r, g, b] = [0, 1, 2].map((n) => Math.max(0, Math.min(255, surface[n] + (d[i + n] - surface[n]) * k)) + push);
+    const tint = own.length && chroma([d[i], d[i + 1], d[i + 2]]) * k > 60;
+    let best = Infinity,
+      c;
+    for (const q of all) {
+      if (tint && q === ink) continue;
+      const e = (q[0] - r) ** 2 * 0.3 + (q[1] - g) ** 2 * 0.59 + (q[2] - b) ** 2 * 0.2;
+      if (e < best) (best = e), (c = q);
+    }
+    d[i] = c[0];
+    d[i + 1] = c[1];
+    d[i + 2] = c[2];
+    d[i + 3] = 255;
+  }
+  x.putImageData(im, 0, 0);
+}
+
+// the old view breaks up into dots, from the picture you pressed outwards, and leaves the new one. The front of the wave
+// is in the colour of the page
+function ditherAway(host, old, tall, [ox, oy], { cell = 5, time = 560, front = 0.16 } = {}) {
+  host.querySelector(".dissolve")?.remove();
+  const w = host.clientWidth,
+    h = tall,
+    mw = Math.ceil(w / cell),
+    mh = Math.ceil(h / cell),
+    c = document.createElement("canvas"),
+    m = document.createElement("canvas"),
+    { page } = themeInks();
+  c.className = "dissolve";
+  c.style.height = `${h}px`;
+  c.width = old.width;
+  c.height = old.height;
+  m.width = mw;
+  m.height = mh;
+  const x = c.getContext("2d"),
+    y = m.getContext("2d"),
+    im = y.createImageData(mw, mh),
+    d = im.data,
+    when = new Float32Array(mw * mh),
+    far = Math.hypot(Math.max(ox, 1 - ox) * w, Math.max(oy, 1 - oy) * h);
+  for (let j = 0, i = 0; j < mh; j++) for (let k = 0; k < mw; k++, i++) when[i] = (1 - front) * (0.62 * (Math.hypot(k * cell - ox * w, j * cell - oy * h) / far) + 0.38 * bayer(k, j));
+  x.drawImage(old, 0, 0);
+  x.imageSmoothingEnabled = false;
+  host.append(c);
+  const t0 = performance.now(),
+    lay = (from, to) => {
+      for (let i = 0; i < when.length; i++) {
+        d[i * 4] = page[0];
+        d[i * 4 + 1] = page[1];
+        d[i * 4 + 2] = page[2];
+        d[i * 4 + 3] = when[i] <= from && when[i] > to ? 255 : 0;
+      }
+      y.putImageData(im, 0, 0);
+      x.drawImage(m, 0, 0, (mw * cell * c.width) / w, (mh * cell * c.height) / h);
+    };
+  (function step(now) {
+    const p = Math.max(0, (now - t0) / time);
+    if (p >= 1 || !c.isConnected) return c.remove();
+    x.globalCompositeOperation = "source-over";
+    lay(p, p - front);
+    x.globalCompositeOperation = "destination-out";
+    lay(p - front, -1);
+    requestAnimationFrame(step);
+  })(t0);
+}
+
+// lab-kit · kit/stage.js
+// The stage (DESIGN.md §4): the view is the card, and what you press lies on it. A lab writes plain blocks in its HTML and
+// this file lays them out when initKit() runs, before the page comes in:
+//   .toolbar   → the console at the bottom: the .primary button raised, the rest in one flat strip (.deck) of groups
+//   .timeline  → the slider of the console            .viewctl → its last group (where you look: fit, follow)
+//   .seg[data-menu], select[data-menu] → one key that goes through the speeds
+//   .seg[data-views] → the other views, top left: named, or pictures when the lab draws them (stageViews)
+//   .tools     → the palette under them: what the pointer does, then undo and redo
+//   .readout, .quick, [data-legend] → the legend, top right: how much it is and what is shown
+// The lab keeps its elements and its ids: blocks are moved, never copied.
+
+
+const one = (s, r = document) => r.querySelector(s);
+const every = (s, r = document) => [...r.querySelectorAll(s)];
+const lit = (b) => b.classList.contains("on") || b.getAttribute("aria-pressed") === "true";
+const box = (cls, ...kids) => {
+  const d = document.createElement("div");
+  d.className = cls;
+  d.append(...kids.filter(Boolean));
+  return d;
+};
+const key = (cls) => Object.assign(document.createElement("button"), { type: "button", className: cls });
+const watch = (el, fn, what) => new MutationObserver(fn).observe(el, what);
+// the word of a button, without the ligature of an icon font
+const word = (b) => {
+  const c = b.cloneNode(true);
+  every(".ms, svg", c).forEach((i) => i.remove());
+  return c.textContent.trim();
+};
+const setText = (el, s) => el.textContent !== s && (el.textContent = s);
+
+// the stage of this page, once it is laid out: { stage, screen, desk, legend, left, attic, up }
+let S = null;
+const calmly = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const roomFns = new Set();
+
+// how much of the view the console covers, from the bottom edge, in CSS px: a lab that fits something in its view leaves
+// this much out. The function is called now and whenever it changes
+const stageRoom = () => S?.up || 0;
+function onStageRoom(fn) {
+  roomFns.add(fn);
+  if (S) fn(S.up);
+}
+
+// ---------- layout ----------
+const GROUPS = ["rec", "run", "set", "speed", "time", "look", "xr"];
+const groupOf = (k) => k.dataset.group || (k.matches(".sel, select") ? "set" : k.matches("#arBtn, #vrBtn, #headsetBtn") ? "xr" : "run");
+
+function setupStage() {
+  const stage = one(".layout > .stage.joined"),
+    bar = stage && one(":scope > .toolbar", stage),
+    screen = stage && one(":scope > .canvas-wrap", stage);
+  if (!bar || !screen || S) return null;
+  const attic = box("attic"); // the lab's own selectors that something else stands for: they still do the work
+  attic.hidden = true;
+
+  // ---- the console
+  const main = one(":scope > .primary", bar),
+    groups = Object.fromEntries(GROUPS.map((g) => [g, []])),
+    views = one("[data-views]", bar),
+    leads = [];
+  main?.classList.add("main");
+  for (const k of [...bar.children]) {
+    if (k === main || k === views || k.classList.contains("grow")) continue;
+    const menu = k.matches("[data-menu]") ? k : one(":scope > select[data-menu]", k);
+    if (k.hasAttribute("data-away")) attic.append(k);
+    else if (menu) {
+      if (menu.dataset.menu === "list") groups.set.push(listKey(menu));
+      else groups.speed.push(speedKey(menu));
+      attic.append(k);
+    } else if (k.matches(".num-t")) leads.push(k); // a reading is not a control: it goes with the numbers
+    else groups[groupOf(k)].push(k);
+  }
+  const look = one(":scope > .viewctl", screen);
+  for (const k of [...(look?.children || [])]) (k.classList.contains("zoom") ? attic.append(k) : groups.look.push(k)); // wheel, pinch, + and − zoom
+  look?.remove();
+  for (const time of every(":scope > .timeline", stage)) {
+    time.className = "scrub";
+    groups.time.push(time);
+  }
+  const deck = box("deck", ...GROUPS.filter((g) => groups[g].length).map((g) => box(`g g-${g}`, ...groups[g])));
+  for (const b of every("button.btn", deck)) if (!one(".ki, .ms, svg, span:empty", b) && !b.dataset.ic && one(".lbl", b)?.textContent.trim() && !b.classList.contains("ic")) b.classList.add("says");
+  bar.className = "toolbar console";
+  bar.replaceChildren(...[main, deck].filter(Boolean));
+
+  // ---- the left side: where else to look from, then what the hand does
+  const tools = one(":scope > .tools", screen),
+    left = box("left"),
+    palettes = [];
+  if (views) palettes.push(palette("views", views));
+  if (tools) {
+    const seg = one(":scope > .seg", tools);
+    palettes.push(palette("hand", seg, [...tools.children].filter((k) => k !== seg)));
+    tools.remove();
+  }
+  left.append(...palettes);
+
+  // ---- the legend
+  const read = one(":scope > .readout:not([data-free])", screen),
+    list = one(":scope > .quick", stage),
+    more = every("[data-legend]", screen);
+  let legend = null;
+  if (read || list || more.length || leads.length) {
+    const ear = key("ear"),
+      fold = key("kit-fold"),
+      nums = box("kit-nums");
+    leads.forEach((l) => l.classList.add("kit-lead"));
+    if (list) list.className = "quick kit-list";
+    if (read) read.classList.add(read.hasAttribute("data-raw") ? "raw" : "source");
+    legend = box("kit-legend", ear, ...leads, read && !read.hasAttribute("data-raw") && nums, read, list, ...more, fold);
+  }
+  screen.append(...[left.childElementCount && left, legend, bar].filter(Boolean));
+  stage.append(attic);
+  S = { stage, screen, desk: bar, main, legend, left: left.isConnected ? left : null, attic, views, up: 0 };
+  if (views) viewClicks();
+  standIns();
+  roomLoop();
+  if (legend) legendLoop();
+  hintLoop();
+  dragLoop();
+  return S;
+}
+
+function palette(cls, seg, rest = []) {
+  const p = box(`palette ${cls}`);
+  if (seg) {
+    seg.className = `g tools${seg.classList.contains("seg") ? " seg" : ""}`;
+    p.append(seg);
+  }
+  if (rest.length) p.append(box("g history", ...rest));
+  return p;
+}
+
+// an entry of the legend can stand for a switch somewhere else: <button class="lg" data-for="id">; with data-on="value" it
+// is on when that choice of the group is the one in use
+function standIns() {
+  for (const b of every(".lg[data-for]")) {
+    const from = document.getElementById(b.dataset.for);
+    if (!from) continue;
+    const want = () => (b.dataset.on ? every("button", from).find((x) => [x.dataset.view, x.dataset.v].includes(b.dataset.on)) : null);
+    const sync = () => {
+      const on = lit(want() || from);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on);
+      b.disabled = from.disabled === true;
+      b.hidden = from.hidden;
+    };
+    b.addEventListener("click", () => {
+      const w = want();
+      (w ? every("button", from).find((x) => (x === w) !== lit(w)) : from)?.click();
+    });
+    watch(from, sync, { attributes: true, subtree: true, childList: true });
+    sync();
+  }
+}
+
+// ---------- room ----------
+function roomLoop() {
+  const { screen, desk, left } = S;
+  const measure = () => {
+    const s = screen.getBoundingClientRect(),
+      d = desk.getBoundingClientRect(),
+      up = d.height ? Math.round(s.bottom - d.top) + 10 : 0;
+    screen.classList.toggle("low", screen.clientHeight < 430);
+    if (left) {
+      // pictures and tools one above the other; side by side where the console is in the way
+      screen.classList.remove("side");
+      screen.classList.toggle("side", left.childElementCount > 1 && left.getBoundingClientRect().bottom > d.top - 8);
+    }
+    if (up === S.up) return;
+    S.up = up;
+    screen.style.setProperty("--up", `${up}px`);
+    roomFns.forEach((fn) => fn(up));
+  };
+  S.measure = () => requestAnimationFrame(measure);
+  measure();
+  for (const el of [screen, desk]) new ResizeObserver(S.measure).observe(el);
+}
+
+// ---------- the legend, and folding what lies on the view ----------
+function legendLoop() {
+  const { screen, desk, legend, left } = S,
+    list = one(".kit-list", legend) || box("kit-list"),
+    fold = one(".kit-fold", legend),
+    ear = one(".ear", legend),
+    read = one(".source", legend),
+    nums = one(".kit-nums", legend),
+    palettes = left ? every(".palette", left) : [],
+    upright = matchMedia("(orientation: portrait)");
+  let small = false,
+    open = false,
+    auto = false,
+    chosen = null;
+  // quiet: two numbers, the tool in use, the names of the other views. One press on the numbers folds it all, one opens
+  // it; remembered per lab. A low view on a phone starts folded, and remembers its own choice
+  const slot = () => (auto ? "quietLow" : "quiet");
+  const quiet = () => chosen ?? auto;
+  const face = () => {
+    const off = every(".lg", list).filter((b) => !b.hidden && (!lit(b) || b.disabled || b.classList.contains("na"))).length,
+      state = open ? "all" : small ? "shut" : "brief";
+    if (legend.dataset.state !== state) legend.dataset.state = state;
+    fold.hidden = !every(".lg", list).some((b) => !b.hidden) || (!off && !small);
+    fold.setAttribute("aria-expanded", open);
+    setText(fold, open && !quiet() ? t("kit.less") : small || quiet() ? t("kit.show") : t("kit.others", { n: off }));
+    pour();
+  };
+  const pour = () => {
+    if (!read) return;
+    nums.hidden = read.hidden || !read.innerHTML;
+    const rows = [],
+      seen = new Set(),
+      said = one(".g-time b", desk)?.textContent.split(" = ")[0]; // the number beside the slider is not said twice
+    let left = "",
+      html = "";
+    for (const c of read.children) {
+      if (c.tagName === "SPAN" && !c.classList.contains("full")) rows.push([c.innerHTML, "", c.className, c.textContent.trim()]);
+      else if (c.tagName === "B" && rows.length) rows.at(-1)[1] = c.innerHTML;
+      else left += `<p class="${c.className}"${c.style.color ? ' data-alert' : ""}>${c.innerHTML}</p>`;
+    }
+    for (const [k, v, cls, name] of rows) {
+      // a number goes on the line of its switch (data-num, the same word as in the readout)
+      const at = legend.dataset.state !== "shut" && name && every(".lg[data-num]", list).find((b) => b.dataset.num === name);
+      if (said && name === said) continue;
+      if (at) {
+        seen.add(at);
+        let s = one(".val", at);
+        if (!s) at.append((s = Object.assign(document.createElement("b"), { className: "val" })));
+        if (s.innerHTML !== v) s.innerHTML = v;
+      } else html += `<span class="${cls}">${k}</span><b class="${cls}">${v}</b>`;
+    }
+    for (const s of every(".val", list)) if (!seen.has(s.parentElement)) s.remove();
+    html += left;
+    if (nums._html !== html) nums.innerHTML = nums._html = html;
+  };
+  const still = () => {
+    screen.classList.toggle("quiet", quiet());
+    screen.classList.toggle("names", quiet() || auto); // in a low view the other views are always just names
+    palettes.forEach((p) => p.classList.remove("open"));
+    ear.setAttribute("aria-expanded", !quiet());
+    ear.title = t(quiet() ? "kit.unfold" : "kit.fold");
+    ear.setAttribute("aria-label", ear.title);
+    face();
+    S.measure();
+  };
+  legend.addEventListener("click", (e) => {
+    if (!getSelection().isCollapsed) return; // copying a number
+    if (!quiet() && !e.target.closest(".ear, .kit-nums, .raw, .kit-lead")) return;
+    if (!quiet() && e.target.closest("button:not(.ear), input, select, a")) return;
+    chosen = !quiet();
+    store.set(slot(), chosen ? "1" : "0");
+    still();
+  });
+  fold.addEventListener("click", () => {
+    if (quiet()) return;
+    open = !open;
+    face();
+  });
+  // a switch you have just turned off stays where it is until you leave the legend: it may be a mistake
+  list.addEventListener("click", (e) => e.target.closest(".lg")?.classList.add("stay"), true);
+  legend.addEventListener("pointerleave", () => every(".stay", list).forEach((b) => b.classList.remove("stay")));
+  // folded, a palette is the one in use: press it to see the others, choose one and it folds again
+  for (const p of palettes)
+    p.addEventListener(
+      "click",
+      (e) => {
+        if (!quiet() || !one(".tools", p)) return;
+        const shut = !p.classList.contains("open");
+        if (shut) e.stopPropagation();
+        if (shut || e.target.closest(".tools")) p.classList.toggle("open", shut);
+      },
+      true,
+    );
+  addEventListener("pointerdown", (e) => palettes.forEach((p) => !p.contains(e.target) && p.classList.remove("open")), true);
+  const saved = () => ({ 1: true, 0: false })[store.get(slot())] ?? null;
+  const low = () => {
+    const now = screen.classList.contains("low") && upright.matches;
+    if (now === auto) return;
+    auto = now;
+    chosen = saved();
+    still();
+  };
+  watch(screen, low, { attributes: true, attributeFilter: ["class"] });
+  if (read) watch(read, pour, { childList: true, subtree: true, characterData: true, attributes: true });
+  watch(list, face, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "aria-pressed", "disabled", "hidden"] });
+  onLang(still);
+  new ResizeObserver(([e]) => {
+    const now = e.contentRect.width < 480 || e.contentRect.height < 420;
+    requestAnimationFrame(() => {
+      if (now !== small) {
+        small = now;
+        open = false;
+      }
+      face();
+    });
+  }).observe(screen);
+  chosen = saved();
+  still();
+  low();
+}
+
+// ---------- speed: one press, next speed. The box never changes size ----------
+function speedKey(from) {
+  const b = key("pace"),
+    sel = from instanceof HTMLSelectElement,
+    all = () => every(sel ? "option" : "button", from),
+    now = () => (sel ? from.selectedOptions[0] : all().find(lit)),
+    rate = (o) => parseFloat(sel ? o.dataset.v ?? o.value : o.dataset.v ?? o.dataset.speed);
+  // the lab's own word, unless it is a fraction, too small to read here
+  const name = (o) => {
+    const s = o?.textContent.trim() || "";
+    return /[¼½¾⅒⅛⅕]|1\/\d/.test(s) && rate(o) ? `${String(rate(o)).replace(".", getLang() === "it" ? "," : ".")}×` : s;
+  };
+  const stops = () => {
+    const b = all().sort((x, y) => (rate(x) || 0) - (rate(y) || 0));
+    return b.length > 5 ? b.filter((x) => [0.25, 1, 4, 16].includes(rate(x))) : b;
+  };
+  const sync = () => {
+    const s = stops(),
+      at = now();
+    b.hidden = from.hidden;
+    const html = `<b></b><i>${s.map((o) => `<u${o === at ? ' class="on"' : ""}></u>`).join("")}</i>`;
+    if (b._html !== html) b.innerHTML = b._html = html;
+    setText(b.firstChild, name(at));
+    b.setAttribute("aria-label", `${from.getAttribute("aria-label") || from.title || ""} ${name(at)}`.trim());
+  };
+  b.addEventListener("click", (e) => {
+    const s = stops();
+    if (!s.length) return;
+    // where 1× is the fastest, the next is a slower one: slow motion is what you are looking for
+    const step = (rate(s.at(-1)) <= 1) !== e.shiftKey ? -1 : 1,
+      next = s[(Math.max(0, s.indexOf(now())) + step + s.length) % s.length];
+    if (sel) {
+      from.value = next.value;
+      from.dispatchEvent(new Event("input", { bubbles: true }));
+      from.dispatchEvent(new Event("change", { bubbles: true }));
+      sync();
+    } else next.click();
+  });
+  watch(from, sync, { subtree: true, childList: true, attributes: true, characterData: true });
+  if (sel) from.addEventListener("change", sync);
+  onLang(() => setTimeout(sync));
+  sync();
+  return b;
+}
+
+// .seg[data-menu="list"]: a choice that is not a speed opens as a list; the lab keeps its own buttons
+function listKey(seg) {
+  const cell = document.createElement("label"),
+    sel = document.createElement("select");
+  cell.className = "sel kit-menu";
+  cell.append(sel);
+  const sync = () => {
+    const bs = [...seg.querySelectorAll("button")],
+      names = bs.map((b) => word(b) + b.hidden).join("|");
+    if (sel.dataset.names !== names) {
+      sel.dataset.names = names;
+      sel.replaceChildren(
+        ...bs.map((b, i) => {
+          const o = new Option(word(b), i);
+          o.hidden = o.disabled = b.hidden;
+          return o;
+        }),
+      );
+    }
+    const at = bs.findIndex((b) => b.classList.contains("on") || b.getAttribute("aria-pressed") === "true");
+    if (sel.selectedIndex !== at) sel.selectedIndex = at;
+    cell.hidden = seg.hidden;
+    sel.setAttribute("aria-label", seg.getAttribute("aria-label") || seg.title || "");
+  };
+  sel.addEventListener("change", () => seg.querySelectorAll("button")[sel.value]?.click());
+  new MutationObserver(sync).observe(seg, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "aria-pressed", "aria-label", "hidden"] });
+  sync();
+  return cell;
+}
+
+// ---------- messages: the hint and the lab's toasts take one place, over the console, never on the numbers ----------
+function hintLoop() {
+  const { screen, main } = S,
+    hint = one(":scope > .hint", screen);
+  if (!hint) return;
+  // it stays until you act on the view; a new hint (another tool) shows again
+  let said = hint.textContent;
+  const done = () => hint.classList.add("done");
+  screen.addEventListener("pointerdown", (e) => e.target.tagName === "CANVAS" && done(), true);
+  screen.addEventListener("wheel", done, { passive: true, capture: true });
+  main?.addEventListener("click", done);
+  watch(
+    hint,
+    () => {
+      if (hint.textContent === said) return;
+      said = hint.textContent;
+      hint.classList.remove("done");
+    },
+    { childList: true, characterData: true, subtree: true },
+  );
+}
+// kit.js asks: true when this toast has its place on the stage
+let told = null;
+function stageToast(el) {
+  if (!S || !S.up) return false;
+  const place = () => {
+    const s = S.screen.getBoundingClientRect(),
+      low = s.width >= 240 && s.bottom > 60 && s.top < innerHeight - 60;
+    el.classList.toggle("low", low);
+    if (low) {
+      el.style.left = `${s.left + s.width / 2}px`;
+      el.style.maxWidth = `${Math.min(480, s.width - 24)}px`;
+      el.style.setProperty("--low", `${Math.max(12, innerHeight - s.bottom + S.up)}px`);
+    }
+    S.screen.style.setProperty("--told", `${el.offsetHeight + 12}px`); // the legend gives way to it
+    S.screen.classList.toggle("told", low && el.classList.contains("show"));
+    return low;
+  };
+  if (!told) {
+    onStageRoom(place);
+    new ResizeObserver(place).observe(S.screen);
+    addEventListener("scroll", place, { passive: true });
+    watch(el, place, { attributes: true, attributeFilter: ["class"] });
+  }
+  told = place;
+  return place();
+}
+
+// ---------- a drag passes under what lies on the view: only what the pointer comes close to steps back ----------
+function dragLoop() {
+  const { screen, desk, legend, left } = S;
+  let from = null;
+  const over = () => [desk, legend, ...(left?.children || [])].filter(Boolean);
+  const drop = () => {
+    if (!from) return;
+    from = null;
+    screen.classList.remove("dragged");
+    over().forEach((p) => p.classList.remove("near"));
+  };
+  screen.addEventListener("pointerdown", (e) => (from = e.target.tagName === "CANVAS" ? [e.clientX, e.clientY] : null), true);
+  addEventListener(
+    "pointermove",
+    (e) => {
+      if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 6) return;
+      screen.classList.add("dragged");
+      for (const p of over()) {
+        const r = p.getBoundingClientRect(),
+          dx = Math.max(r.left - e.clientX, 0, e.clientX - r.right),
+          dy = Math.max(r.top - e.clientY, 0, e.clientY - r.bottom);
+        p.classList.toggle("near", Math.hypot(dx, dy) < 28);
+      }
+    },
+    true,
+  );
+  for (const n of ["pointerup", "pointercancel", "blur"]) addEventListener(n, drop, true);
+}
+
+// ---------- the other views ----------
+const viewName = (b) => b?.dataset.view ?? b?.dataset.v ?? b?.dataset.act ?? b?.dataset.f;
+// what is on the view now, all its canvases in one; null when it cannot be read (WebGL)
+function photo() {
+  const { screen } = S,
+    k = Math.min(2, devicePixelRatio || 1),
+    c = document.createElement("canvas"),
+    x = c.getContext("2d");
+  c.width = Math.round(screen.clientWidth * k);
+  c.height = Math.round(screen.clientHeight * k);
+  if (!c.width || !c.height) return null;
+  const s = screen.getBoundingClientRect();
+  for (const cv of every(":scope canvas", screen)) {
+    if (cv.closest(".kit-legend, .left") || cv.classList.contains("dissolve") || !cv.width || !cv.clientWidth) continue;
+    if (cv.checkVisibility?.({ opacityProperty: true }) === false) continue; // drawn only for its picture
+    if (cv.getContext && !cv.getContext("2d")) return null;
+    const r = cv.getBoundingClientRect();
+    x.drawImage(cv, (r.left - s.left) * k, (r.top - s.top) * k, r.width * k, r.height * k);
+  }
+  return c;
+}
+// one view breaks up into dots and leaves the next one, from the place you pressed
+function wave(el) {
+  if (calmly()) return;
+  const old = photo(),
+    r = el.getBoundingClientRect(),
+    s = S.screen.getBoundingClientRect();
+  if (old) ditherAway(S.screen, old, S.screen.clientHeight, [(r.x + r.width / 2 - s.x) / s.width, (r.y + r.height / 2 - s.y) / s.height]);
+}
+// data-views="fly": the lab's own camera moves from one view to the other, nothing to add
+function viewClicks() {
+  S.views.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (e.isTrusted && b && !lit(b) && S.views.dataset.views !== "fly") wave(b);
+  }, true);
+}
+
+// Draws a view of the lab with the lab's own canvas, at the size of a picture, and puts everything back before the browser
+// paints. begin(w, h) → what to give back to end(); draw() draws. zoom: draw bigger and keep the middle part, cy its height
+function drawSmall(cv, to, { begin, draw, end, zoom = 1, cy = 0.5 }) {
+  const w = Math.round(to.clientWidth * zoom),
+    h = Math.round(to.clientHeight * zoom),
+    css = cv.style.cssText;
+  if (!w || !h) return null;
+  cv.style.cssText = `${css};width:${w}px!important;height:${h}px!important`;
+  const old = begin(w, h),
+    c = document.createElement("canvas");
+  try {
+    draw(true);
+    c.width = cv.width / zoom;
+    c.height = cv.height / zoom;
+    c.getContext("2d").drawImage(cv, -(cv.width - c.width) / 2, -(cv.height * cy - c.height / 2));
+  } finally {
+    cv.style.cssText = css;
+    end(old);
+    draw(false);
+  }
+  return c;
+}
+
+// Pictures instead of names. draw(view, to) → a canvas with that view drawn for the size of the element to (null: nothing
+// yet); playing(): true while it moves; inks: { view: [force, ["--colour", …]] }, the colours each picture is printed in
+// and how much to strengthen its thin lines. Returns { refresh }
+function stageViews({ draw, playing = () => false, inks = {} }) {
+  if (!S?.views) return null;
+  const { views, left, screen, attic } = S,
+    pics = box("pics");
+  views.closest(".palette").replaceWith(pics);
+  attic.append(views);
+  const now = () => viewName(every("button", views).find(lit));
+  const paint = (p, colour) => {
+    if (p.b.hidden || !p.c.clientWidth || document.hidden) return;
+    const src = draw(p.view, p.c);
+    if (!src || !src.width) return;
+    if (!colour) return ditherPrint(p.c, src, ...(inks[p.view] ?? [1.1]));
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    p.c.width = p.c.clientWidth * dpr;
+    p.c.height = p.c.clientHeight * dpr;
+    const x = p.c.getContext("2d");
+    x.imageSmoothingQuality = "high";
+    x.drawImage(src, 0, 0, p.c.width, p.c.height);
+  };
+  const all = every("button", views).map((from) => {
+    const b = key("pic"),
+      p = { b, from, c: document.createElement("canvas"), view: viewName(from), live: 0 };
+    b.dataset.view = p.view;
+    b.append(p.c, document.createElement("span"));
+    pics.append(b);
+    // printed until you point at it: then in full colour and at full speed
+    const start = () => {
+      if (p.live || calmly()) return;
+      let last = 0;
+      const tick = (at) => {
+        if (b.hidden) return void (p.live = 0);
+        p.live = requestAnimationFrame(tick);
+        if (at - last < 40) return;
+        last = at;
+        paint(p, true);
+      };
+      p.live = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      cancelAnimationFrame(p.live);
+      p.live = 0;
+      paint(p);
+    };
+    b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && start());
+    b.addEventListener("pointerleave", stop);
+    b.addEventListener("focus", () => b.matches(":focus-visible") && start());
+    b.addEventListener("blur", stop);
+    b.addEventListener("click", () => {
+      const keep = b.contains(document.activeElement);
+      if (views.dataset.views !== "fly") wave(b);
+      from.click();
+      sync();
+      if (keep) all.find((q) => !q.b.hidden)?.b.focus({ preventScroll: true });
+      requestAnimationFrame(() => requestAnimationFrame(refresh));
+    });
+    return p;
+  });
+  const refresh = () => all.forEach((p) => p.live || paint(p));
+  const sync = () => {
+    pics.hidden = views.hidden;
+    for (const { b, from, view } of all) {
+      const s = word(from);
+      setText(b.lastElementChild, s);
+      b.setAttribute("aria-label", s);
+      b.hidden = from.hidden || view === now();
+    }
+    S.measure();
+  };
+  watch(views, sync, { subtree: true, childList: true, attributes: true, characterData: true });
+  sync();
+  // the prints move with the lab, ten times a second (2 to 3 ms each); they stop with it, or when the page is hidden
+  setInterval(() => !document.hidden && !calmly() && playing() && refresh(), 100);
+  // and there is a new one when something has been done
+  let soon = 0;
+  const later = (ms = 260) => {
+    clearTimeout(soon);
+    soon = setTimeout(refresh, ms);
+  };
+  for (const n of ["pointerup", "change", "keyup"]) addEventListener(n, () => later(), true);
+  watch(document.documentElement, () => later(60), { attributes: true, attributeFilter: ["data-theme", "data-comp"] });
+  watch(screen, () => later(60), { attributes: true, attributeFilter: ["class"] });
+  onTheme(() => later(60));
+  requestAnimationFrame(() => requestAnimationFrame(refresh));
+  setTimeout(refresh, 900);
+  left.classList.add("has-pics");
+  return { refresh };
+}
+
+return { ditherPrint, ditherAway, stageRoom, onStageRoom, setupStage, stageToast, drawSmall, stageViews };
+})();
 // ===== kit/mathtext.js =====
 // lab-kit · mathtext.js
 // Tiny maths markup (from Crackler): v_x, a_{max}, m/s^2, \theta. Renders to HTML, SVG, plain text and canvas.
@@ -4232,8 +6232,11 @@ function initCompositions(options = {}) {
   // first visit of a lab that rests in Watch: the panel rises for a moment, so the tabs are seen to hold something
   if (active && o.firstVisit && restPos === 1 && !store.get("compSeen")) {
     store.set("compSeen", "1");
-    setTimeout(() => pos === 1 && setPos(2), 700);
-    setTimeout(() => pos === 2 && !pushed && setPos(1), 2000);
+    // unless somebody is already at work: then it stays where they put it
+    let busy = false;
+    addEventListener("pointerdown", () => (busy = true), { capture: true, once: true });
+    setTimeout(() => !busy && pos === 1 && setPos(2), 700);
+    setTimeout(() => !busy && pos === 2 && !pushed && setPos(1), 2000);
   }
   return {
     get pos() {
@@ -4325,7 +6328,7 @@ const v0 = $("v0"),
   x0 = $("x0");
 function syncUI() {
   $("v0Out").textContent = fmtNum(+v0.value, 1, "m/s");
-  $("clock").textContent = `t = ${fmtNum(S.t, 2, "s")}`;
+  $("clock").textContent = fmtNum(S.t, 2, "s");
   $("playBtn").querySelector(".lbl").textContent = t(S.running ? "pause" : "play");
 }
 v0.addEventListener("input", () => { S.v = +v0.value; syncUI(); draw(); });

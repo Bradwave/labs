@@ -54,6 +54,13 @@ const strip = (code) =>
     .replace(/^export\s+\{[^}]*\};?\s*$/gm, "")
     .replace(/^export\s+(const|let|function|class|async function)/gm, "$1");
 const kitJs = strip(read(join(kitDir, "kit.js")));
+// a module with short names of its own stays in its own scope: only what it exports is seen by the lab
+const scoped = (...files) => {
+  const code = files.map((f) => read(join(kitDir, f))).join("\n");
+  const names = [...code.matchAll(/^export\s+(?:const|let|function|class|async function)\s+(\w+)/gm)].map((m) => m[1]);
+  return `const { ${names.join(", ")} } = (() => {\n${strip(code)}\nreturn { ${names.join(", ")} };\n})();`;
+};
+const stageJs = scoped("dither.js", "stage.js");
 const mathJs = strip(read(join(kitDir, "mathtext.js")));
 const phoneJs = usesPhone ? strip(read(join(kitDir, "phone.js"))) : "";
 const mainSrc = read(join(src, "js", "main.js"));
@@ -65,6 +72,7 @@ const stringsJs = existsSync(join(src, "js", "strings.js")) ? read(join(src, "js
 const mainJs = strip(mainSrc).replace(/initKit\(\{/, "initKit({ sw: false,"); // prototypes: no service worker
 const script = [
   "// ===== kit/kit.js =====", kitJs,
+  "// ===== kit/dither.js + stage.js =====", stageJs,
   "// ===== kit/mathtext.js =====", mathJs,
   ...(usesPhone ? ["// ===== kit/phone.js =====", phoneJs] : []),
   ...(usesPlot ? ["// ===== kit/plot.js =====", plotJs] : []),

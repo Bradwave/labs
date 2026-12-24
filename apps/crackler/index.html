@@ -31,14 +31,42 @@
     <main class="layout">
       <section class="stage card joined">
         <div class="toolbar card">
-          <button class="btn primary" id="openBtn" data-i18n-title="openVideoTip">
-            <span class="ms">video_file</span><span class="lbl" data-i18n="openVideo"></span>
-          </button>
-          <button class="btn" id="sessBtn" hidden data-i18n-title="sessionsTip">
+          <button class="btn primary" id="playBtn" aria-keyshortcuts="Space" data-i18n-aria="play" data-i18n-title="play">
+              <span class="ms" id="playIcon">play_arrow</span>
+            </button>
+          <button class="btn ic" id="prevBtn" data-i18n-aria="prev" data-i18n-title="prev">
+              <span class="ms">chevron_left</span>
+            </button>
+          <button class="btn ic" id="nextBtn" data-i18n-aria="next" data-i18n-title="next">
+              <span class="ms">chevron_right</span>
+            </button>
+          <button class="btn ic xs-hide" id="firstBtn" data-i18n-aria="first" data-i18n-title="first">
+              <span class="ms">first_page</span>
+            </button>
+          <button class="btn ic xs-hide" id="lastBtn" data-away data-i18n-aria="last" data-i18n-title="last">
+              <span class="ms">last_page</span>
+            </button>
+          <div class="seg small" id="speedSeg" data-menu data-i18n-aria="speed">
+              <button data-v="0.1">0.1×</button><button data-v="0.25">¼×</button
+              ><button data-v="0.5">½×</button><button data-v="1" class="on">1×</button>
+            </div>
+          <span class="grow"></span>
+          <button class="btn ic xs-hide" id="snapBtn" data-away data-i18n-aria="snapshot" data-i18n-title="snapshot">
+              <span class="ms">photo_camera</span>
+            </button>
+          <button class="btn" id="sessBtn" data-away hidden data-i18n-title="sessionsTip">
             <span class="ms">folder_special</span><span class="lbl" data-i18n="sessions"></span>
           </button>
-          <span class="grow"></span>
-          <div class="seg tools" id="toolSeg" data-i18n-aria="tools">
+          <button class="btn" id="openBtn" data-away data-i18n-title="openVideoTip">
+            <span class="ms">video_file</span><span class="lbl" data-i18n="openVideo"></span>
+          </button>
+        </div>
+
+        <div class="canvas-wrap card above" id="wrap">
+          <canvas id="cv" data-i18n-aria="canvasLabel"></canvas>
+          <div class="readout" id="readout" data-free hidden></div>
+          <div class="tools">
+          <div class="seg" id="toolSeg" data-i18n-aria="tools">
             <button data-v="mark" class="on" data-i18n-title="toolMark">
               <span class="ms">ads_click</span><span class="t" data-i18n="toolMarkShort"></span>
             </button>
@@ -49,26 +77,24 @@
               <span class="ms">pan_tool</span><span class="t" data-i18n="toolViewShort"></span>
             </button>
           </div>
-          <button class="btn ic" id="undoBtn" data-i18n-aria="undo" data-i18n-title="undo">
+          <button id="undoBtn" data-i18n-aria="undo" data-i18n-title="undo">
             <span class="ms">undo</span>
           </button>
-          <button class="btn ic" id="redoBtn" data-i18n-aria="redo" data-i18n-title="redo">
+          <button id="redoBtn" data-i18n-aria="redo" data-i18n-title="redo">
             <span class="ms">redo</span>
           </button>
-          <button class="btn ic zoom-x" id="zoomOutBtn" data-i18n-aria="zoomOut" data-i18n-title="zoomOut">
-            <span class="ms">zoom_out</span>
+          </div>
+          <div class="viewctl">
+          <button class="zoom" id="zoomInBtn" data-i18n-aria="zoomIn" data-i18n-title="zoomIn">
+            <span class="ms">add</span>
           </button>
-          <button class="btn ic zoom-x" id="zoomInBtn" data-i18n-aria="zoomIn" data-i18n-title="zoomIn">
-            <span class="ms">zoom_in</span>
+          <button class="zoom" id="zoomOutBtn" data-i18n-aria="zoomOut" data-i18n-title="zoomOut">
+            <span class="ms">remove</span>
           </button>
-          <button class="btn ic" id="zoomFitBtn" data-i18n-aria="zoomFit" data-i18n-title="zoomFit">
+          <button id="zoomFitBtn" data-i18n-aria="zoomFit" data-i18n-title="zoomFit">
             <span class="ms">fit_screen</span>
           </button>
-        </div>
-
-        <div class="canvas-wrap card" id="wrap">
-          <canvas id="cv" data-i18n-aria="canvasLabel"></canvas>
-          <div class="readout" id="readout" hidden></div>
+          </div>
           <div class="hint" id="hint"></div>
           <div class="toast" id="toast" role="status"></div>
           <div class="empty" id="empty">
@@ -110,34 +136,17 @@
           </div>
         </div>
 
-        <div class="transport card" id="transport">
+        <div class="timeline card">
           <input type="range" id="frameRange" min="0" max="0" step="1" value="0" data-i18n-aria="frameSlider" />
-          <div class="trow">
-            <button class="btn ic xs-hide" id="firstBtn" data-i18n-aria="first" data-i18n-title="first">
-              <span class="ms">first_page</span>
-            </button>
-            <button class="btn ic" id="prevBtn" data-i18n-aria="prev" data-i18n-title="prev">
-              <span class="ms">chevron_left</span>
-            </button>
-            <button class="btn primary ic" id="playBtn" data-i18n-aria="play" data-i18n-title="play">
-              <span class="ms" id="playIcon">play_arrow</span>
-            </button>
-            <button class="btn ic" id="nextBtn" data-i18n-aria="next" data-i18n-title="next">
-              <span class="ms">chevron_right</span>
-            </button>
-            <button class="btn ic xs-hide" id="lastBtn" data-i18n-aria="last" data-i18n-title="last">
-              <span class="ms">last_page</span>
-            </button>
-            <div class="seg small" id="speedSeg" data-i18n-aria="speed">
-              <button data-v="0.1">0.1×</button><button data-v="0.25">¼×</button
-              ><button data-v="0.5">½×</button><button data-v="1" class="on">1×</button>
-            </div>
-            <button class="btn ic xs-hide" id="snapBtn" data-i18n-aria="snapshot" data-i18n-title="snapshot">
-              <span class="ms">photo_camera</span>
-            </button>
-            <span class="grow"></span>
-            <span class="flbl" id="frameLbl"></span>
-          </div>
+          <b id="frameLbl"></b>
+        </div>
+        <!-- the same switches as in the panel -->
+        <div class="quick card">
+          <button class="lg" type="button" data-for="ovV"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="ovVel"></span></button>
+          <button class="lg" type="button" data-for="ovA"><i class="sw" style="--c: var(--acc)"></i><span data-i18n="ovAcc"></span></button>
+          <button class="lg" type="button" data-for="ovF"><i class="sw" style="--c: var(--force)"></i><span data-i18n="ovForce"></span></button>
+          <button class="lg" type="button" data-for="ovTrail"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="ovTrail"></span></button>
+          <button class="lg" type="button" data-for="ovLabels"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="ovLabels"></span></button>
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 /* Motus 1D Lab: state, panels and wiring. Drawing is in views.js, the motion model in model.js.
    Coordinates: equations are written in the current frame ("view"); recordings, drawings, free fall
    and challenge targets live in the fixed world coordinate w. The frame is x = dir·(w − o). */
-import { initKit, initTabs, onLang, onTheme, store as kitStore, markDefaults, showQR } from '../../kit/kit.js';
+import { initKit, initTabs, onLang, onTheme, store as kitStore, markDefaults, showQR, toast as kitToast } from '../../kit/kit.js';
 import { initCompositions } from '../../kit/phone.js';
 import STRINGS from './strings.js';
 import { initPDC } from './pdc.js';
@@ -576,8 +576,7 @@ function slider(host, o) {
   inp.addEventListener('input', () => { o.set(+inp.value); out.textContent = o.fmt(o.get()); });
   host.append(box); sync(); box.sync = sync; return box;
 }
-const toastEl = $('#toast'); let toastT = 0;
-function toast(msg, ms = 2600) { toastEl.textContent = msg; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); }
+const toast = (msg, ms = 2600) => kitToast(msg, { ms });
 
 /* ================================================================ sections panel */
 const secList = $('#secList');
@@ -1473,12 +1472,9 @@ function buildToolbar() {
     { v: 'drag', icon: 'touch_app', text: T('src_drag'), title: T('src_drag_t'), feat: 'drag' },
     { v: 'chal', icon: 'sports_score', text: T('src_chal'), title: T('src_chal_t'), feat: 'chal' }
   ], S.src, setSrc);
-  seg($('#speedSeg'), speeds.map(v => ({ v, text: speedTxt(v) })), S.speed, v => { S.speed = v; syncSpeed(); });
-  syncSpeed();
+  seg($('#speedSeg'), speeds.map(v => ({ v, text: speedTxt(v) })), S.speed, v => { S.speed = v; });
 }
 const speedTxt = v => (v === 0.25 ? '¼×' : v === 0.5 ? '½×' : v + '×');
-function syncSpeed() { $('#speedBtn').textContent = speedTxt(S.speed); $$('#speedSeg button').forEach(b => b.classList.toggle('on', +b.dataset.v === S.speed)); }
-$('#speedBtn').onclick = () => { S.speed = speeds[(speeds.indexOf(S.speed) + 1) % speeds.length]; syncSpeed(); };
 $('#playBtn').onclick = () => { const M = model(); if (!M) return; if (S.t >= M.T - 1e-9) S.t = 0; S.playing = !S.playing; ballFree = false; PH.free = false; dirty = true; };
 $('#stepBtn').onclick = () => { const M = model(); if (!M) return; S.playing = false; ballFree = false; S.t = Math.min(M.T, S.t + 1 / 30); dirty = true; };
 $('#resetBtn').onclick = () => { S.playing = false; S.t = 0; ballFree = false; dirty = true; };
@@ -1975,7 +1971,6 @@ function openShare(mode) {
   }
   shareDlg.showModal();
 }
-$('#shareBtn').onclick = () => openShare('make');
 $('#shareBtn2').onclick = () => openShare('make');
 $('#importBtn').onclick = () => openShare('import');
 $('#mkLink').onclick = async () => {
@@ -2078,7 +2073,7 @@ async function boot() {
       { icon: 'reset', label: 'reset_all_b', onClick: () => wipe($('#wipeNote')) },
     ],
   });
-  setLang(kit.lang());
+  setLang(kit.getLang());
   onLang(l => { setLang(l); renderAll(); });
   onTheme(() => applyTheme());
   load();

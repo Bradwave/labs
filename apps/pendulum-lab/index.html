@@ -27,15 +27,14 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" id="playBtn" type="button" data-i18n-aria="pause"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
+      <button class="btn primary" id="playBtn" aria-keyshortcuts="Space" type="button" data-i18n-aria="pause"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
       <button class="btn" id="stepBtn" type="button" data-ic="step" data-i18n-title="stepTip" data-i18n-aria="stepTip"><span class="lbl" data-i18n="step">Passo</span></button>
-      <button class="btn" id="resetBtn" type="button" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"><span class="lbl" data-i18n="reset">Azzera</span></button>
-      <div class="seg small" id="speedSeg" role="group" data-i18n-aria="speed">
+      <button class="btn" id="resetBtn" aria-keyshortcuts="R" type="button" data-ic="reset" data-i18n-title="resetTip" data-i18n-aria="resetTip"><span class="lbl" data-i18n="reset">Azzera</span></button>
+      <div class="seg small" id="speedSeg" data-menu role="group" data-i18n-aria="speed">
         <button type="button" data-v="0.1">⅒×</button><button type="button" data-v="0.25">¼×</button><button type="button" data-v="0.5">½×</button><button type="button" data-v="1" class="on">1×</button>
       </div>
-      <button class="btn" id="speedBtn" type="button">1×</button>
       <span class="grow"></span>
-      <div class="seg view" id="viewSeg" role="group" data-i18n-aria="view">
+      <div class="seg" id="viewSeg" data-views="fly" role="group" data-i18n-aria="view">
         <button type="button" data-v="lab" class="on" data-ic="axes" data-i18n-title="view.labTip"><span class="t" data-i18n="view.lab">Lab</span></button>
         <button type="button" data-v="ball" data-ic="target" data-i18n-title="view.ballTip"><span class="t" data-i18n="view.ball">Pallina</span></button>
       </div>
@@ -44,7 +43,7 @@
     <div class="canvas-wrap card" id="wrap">
       <canvas id="cv" data-i18n-aria="canvas"></canvas>
       <div class="readout" id="readout"></div>
-      <canvas id="ebars" data-i18n-aria="ebars"></canvas>
+      <canvas id="ebars" data-legend data-i18n-aria="ebars"></canvas>
       <div class="hint" id="hint"></div>
     </div>
 

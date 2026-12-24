@@ -26,14 +26,14 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="playBtn"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="launch">Lancia</span></button>
+      <button class="btn primary says" type="button" id="playBtn"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="launch">Lancia</span></button>
       <button class="btn" type="button" id="resetBtn" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
       <button class="btn" type="button" id="stepBtn" data-ic="step"><span class="lbl" data-i18n="step">Passo</span></button>
-      <div class="seg" id="viewSeg" role="group" data-i18n-aria="x.view">
-        <button type="button" data-v="planet" class="on" aria-pressed="true"><span data-i18n="view.planet">Pianeta</span></button>
-        <button type="button" data-v="ship" aria-pressed="false"><span data-i18n="view.ship">Nave</span></button>
-      </div>
       <span class="grow"></span>
+      <div class="seg" id="viewSeg" data-views role="group" data-i18n-aria="x.view">
+        <button type="button" data-v="planet" class="on" aria-pressed="true"><span class="t" data-i18n="view.planet">Pianeta</span></button>
+        <button type="button" data-v="ship" aria-pressed="false"><span class="t" data-i18n="view.ship">Nave</span></button>
+      </div>
       <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="kit.xr.ar">Entra in AR</span></button>
       <button class="btn" type="button" id="vrBtn" hidden><span class="lbl" data-i18n="kit.xr.vr">Entra in VR</span></button>
       <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="kit.xr.headset">Apri nel visore</span></button>
@@ -41,22 +41,20 @@
     <div class="canvas-wrap card" id="view">
       <canvas id="cv" tabindex="0" data-i18n-aria="stage">Scena 3D</canvas>
       <div class="hint" data-i18n="hint">Trascina per girare attorno · le maniglie gialla e verde regolano il lancio · W A S D propulsori · spazio avvia</div>
-      <div class="ovl" id="ovl">
-        <div class="readout" id="readout"></div>
-        <canvas id="ebars" data-i18n-aria="ebars"></canvas>
-      </div>
+      <div class="readout" id="readout"></div>
+      <canvas id="ebars" data-legend data-i18n-aria="ebars"></canvas>
       <div id="pipbox"><canvas id="camcv" data-i18n-aria="camcv"></canvas></div>
       <div class="pad mini" id="padView"></div>
     </div>
     <!-- interruttori rapidi: gli stessi della scheda Mostra -->
-    <div class="quick card slide" id="quick" role="group" data-i18n-aria="quick">
+    <div class="quick card" id="quick" role="group" data-i18n-aria="quick">
       <button class="lg" type="button" data-show="bars" aria-pressed="false"><span class="sw" style="background:var(--ek)"></span><span data-i18n="show.bars">Energia</span></button>
-      <button class="lg" type="button" data-show="cam" aria-pressed="false"><span data-i18n="show.cam">Camera</span></button>
+      <button class="lg" type="button" data-show="cam" aria-pressed="false"><span class="sw" style="background:var(--muted)"></span><span data-i18n="show.cam">Camera</span></button>
       <button class="lg" type="button" data-show="vel" aria-pressed="false"><span class="sw" style="background:var(--vel)"></span><span data-i18n="show.vel">Velocità</span></button>
       <button class="lg" type="button" data-show="grav" aria-pressed="false"><span class="sw" style="background:var(--pos)"></span><span data-i18n="show.grav">Gravità</span></button>
       <button class="lg" type="button" data-show="thr" aria-pressed="false"><span class="sw" style="background:var(--acc)"></span><span data-i18n="show.thr">Spinta</span></button>
-      <button class="lg" type="button" data-show="orbit" aria-pressed="false"><span data-i18n="show.orbit">Orbita</span></button>
-      <button class="lg" type="button" data-show="trail" aria-pressed="false"><span data-i18n="show.trail">Scia</span></button>
+      <button class="lg" type="button" data-show="orbit" aria-pressed="false"><span class="sw" style="background:var(--ink)"></span><span data-i18n="show.orbit">Orbita</span></button>
+      <button class="lg" type="button" data-show="trail" aria-pressed="false"><span class="sw" style="background:var(--muted)"></span><span data-i18n="show.trail">Scia</span></button>
     </div>
     <p class="note" id="xrnote"></p>
   </section>

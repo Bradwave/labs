@@ -29,22 +29,19 @@
       <button class="btn primary" id="playBtn"><span class="ms" id="playIcon">play_arrow</span><span class="lbl" id="playLbl"></span></button>
       <button class="btn" id="stepBtn" data-i18n-title="step_t"><span class="ms">skip_next</span></button>
       <button class="btn" id="resetBtn" data-i18n-title="reset_t"><span class="ms">replay</span></button>
-      <button class="btn" id="pickBtn" data-i18n-title="pick_t" aria-pressed="false"><span class="ms">arrow_selector_tool</span></button>
-      <div class="seg small" id="speedSeg"></div>
-      <button class="btn" id="speedBtn" data-i18n-title="speed">1×</button>
+      <button class="btn" id="pickBtn" data-group="look" data-i18n-title="pick_t" aria-pressed="false"><span class="ms">arrow_selector_tool</span></button>
+      <div class="seg small" id="speedSeg" data-menu data-i18n-aria="speed"></div>
       <span class="grow"></span>
-      <div class="seg src" id="srcSeg"></div>
-      <button class="btn" id="shareBtn" data-i18n-title="share"><span class="ms">share</span></button>
+      <div class="seg src" id="srcSeg" data-menu="list"></div>
     </div>
 
     <div class="task card" id="task" hidden><span class="ms">assignment</span><div class="txt" id="taskTxt"></div><button class="mini" id="taskClose" data-i18n-title="close"><span class="ms">close</span></button></div>
 
-    <div class="arena" id="arena">
+    <div class="arena canvas-wrap card" id="arena">
     <div class="trackwrap card" id="trackWrap">
       <canvas id="trk"></canvas>
       <button class="fab" id="recBtn" hidden><span class="ms" id="recIcon">fiber_manual_record</span></button>
       <div class="count" id="count" hidden></div>
-      <div class="toast" id="toast" role="status"></div>
     </div>
 
     <div class="graphs card" id="graphs">
@@ -56,13 +53,8 @@
     </div>
     </div>
 
-    <div class="quick card">
-      <div class="scrub">
-        <input type="range" id="tRange" min="0" max="1" step="0.0005" value="0" data-i18n-aria="time">
-        <span class="tl" id="tLbl"></span>
-      </div>
-      <div class="vrow"><div class="vtwrap"><table class="vt" id="vt"></table></div><span class="qtools" id="qtools"></span></div>
-    </div>
+    <div class="timeline card"><input type="range" id="tRange" min="0" max="1" step="0.0005" value="0" data-i18n-aria="time"><b id="tLbl"></b></div>
+    <div class="vstrip card"><div class="vrow"><div class="vtwrap"><table class="vt" id="vt"></table></div><span class="qtools" id="qtools"></span></div></div>
   </section>
 
   <aside class="panel">

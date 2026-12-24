@@ -32,7 +32,7 @@ function syncUI(){
   $('#th').value=P.th/DEG;$('#th-o').textContent=nf(P.th/DEG,1)+'°';
   $('#th-tan').disabled=P.v<=P.up;
   $$('#seg-model button').forEach(b=>b.classList.toggle('on',b.dataset.m===P.model));
-  $$('#seg-frame button').forEach(b=>b.classList.toggle('on',b.dataset.f===P.frame&&!P.split));
+  $$('#seg-frame button').forEach(b=>b.classList.toggle('on',b.dataset.f===(P.split?'both':P.frame)));
   $$('#seg-spd button').forEach(b=>b.classList.toggle('on',+b.dataset.v===P.speed));
   $$('#seg-setup button').forEach(b=>b.classList.toggle('on',b.dataset.s===P.setup));
   $$('#quick .lg').forEach(b=>b.classList.toggle('on',!!P[b.dataset.q]));
@@ -90,7 +90,7 @@ function tick(ts){
 }
 function bind(){
   $$('#seg-model button').forEach(b=>b.addEventListener('click',()=>{P.model=b.dataset.m;syncUI();dirty=true;eqDirty=true;}));
-  $$('#seg-frame button').forEach(b=>b.addEventListener('click',()=>{P.frame=b.dataset.f;P.split=false;syncUI();dirty=true;}));
+  $$('#seg-frame button').forEach(b=>b.addEventListener('click',()=>{P.split=b.dataset.f==='both';if(!P.split)P.frame=b.dataset.f;syncUI();dirty=true;}));
   $$('#seg-spd button').forEach(b=>b.addEventListener('click',()=>{P.speed=+b.dataset.v;syncUI();}));
   $$('#seg-setup button').forEach(b=>b.addEventListener('click',()=>{P.setup=b.dataset.s;syncUI();dirty=true;}));
   $$('#quick .lg').forEach(b=>b.addEventListener('click',()=>{P[b.dataset.q]=!P[b.dataset.q];if(b.dataset.q==='flow'){P.pick=null;renderPick();}syncUI();dirty=true;}));
@@ -153,8 +153,9 @@ function bindPick(){
   });
 }
 window.detachBoot=function(kit){
-  if(kit&&kit.lang)LANG=kit.lang();
   loadHash();P.pick=null;
+  // after the link: the labels follow the reader's interface language, not the language of whoever copied the link
+  if(kit)LANG=kit.getLang();
   buildSliders();bind();bindPick();applyLang();
   const tabBtn=document.querySelector('.tab[data-tab="'+P.tab+'"]');
   if(tabBtn&&P.tab!=='vel')tabBtn.click();

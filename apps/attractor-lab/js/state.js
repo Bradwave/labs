@@ -8,7 +8,7 @@ export const MAX_MAPS = 12;
 export const S = {
   maps: [], sel: 0,
   view: { cx: 0.5, cy: 0.5, z: 1 },
-  size: { w: 600, h: 600 },
+  size: { w: 600, h: 600, up: 0 }, // up: what the console covers at the bottom
   o: {
     points: 200000, alpha: 0.35, burn: 20, color: 'ink', night: false,
     maps: true, glyph: true, frame: true,
@@ -23,13 +23,15 @@ export const S = {
 // callbacks installed by main.js
 export const H = {};
 
-export const baseCss = () => 0.84 * Math.min(S.size.w, S.size.h);
+// the middle of the part of the canvas that the console leaves free
+export const midY = () => (S.size.h - S.size.up) / 2;
+export const baseCss = () => 0.84 * Math.min(S.size.w, S.size.h - S.size.up);
 export const kCss = () => baseCss() * S.view.z;
 export function toScreen(x, y) {
   const k = kCss();
-  return [(x - S.view.cx) * k + S.size.w / 2, (y - S.view.cy) * k + S.size.h / 2];
+  return [(x - S.view.cx) * k + S.size.w / 2, (y - S.view.cy) * k + midY()];
 }
 export function toWorld(px, py) {
   const k = kCss();
-  return [(px - S.size.w / 2) / k + S.view.cx, (py - S.size.h / 2) / k + S.view.cy];
+  return [(px - S.size.w / 2) / k + S.view.cx, (py - midY()) / k + S.view.cy];
 }

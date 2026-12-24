@@ -6,6 +6,7 @@ import STRINGS from './strings.js';
 import { S, H, LIMIT, RATES } from './state.js';
 import { fromPreset, toJSON, fromJSON, encodeHash, decodeHash } from './ifs.js';
 import { B, alloc, clearBuf, ensureColorBuffer, runBatch, traceStep, present, drawLevels, maxLevel, refreshColors } from './engine.js';
+import { stageRoom, onStageRoom } from '../../kit/stage.js';
 import { initView, drawOverlay, fitView } from './view.js';
 import { setTarget, updateScore } from './challenge.js';
 import { initUI, renderMaps, renderPresets, renderTarget, syncMaps, syncControls, analysis, readout, relabel, toast } from './ui.js';
@@ -138,18 +139,20 @@ H.settings = soft => {
 // ---- layout (resize without blank frame, DESIGN.md §4) --------------------------------------
 function layout() {
   const r = wrap.getBoundingClientRect();
-  S.size = { w: Math.max(50, r.width), h: Math.max(50, r.height) };
+  const moved = S.size.up !== stageRoom();
+  S.size = { w: Math.max(50, r.width), h: Math.max(50, r.height), up: stageRoom() };
   const changed = alloc(S.size.w, S.size.h, cv.getContext('2d'));
   if (changed) {
     cv.width = ov.width = B.W;
     cv.height = ov.height = B.H;
     regen();
-  }
+  } else if (moved) regen();
   if (B.dirty) (S.o.method === 'levels' ? drawLevels : present)();
   drawOverlay();
 }
 let rafLayout;
 new ResizeObserver(() => { cancelAnimationFrame(rafLayout); rafLayout = requestAnimationFrame(layout); }).observe(wrap);
+onStageRoom(() => { cancelAnimationFrame(rafLayout); rafLayout = requestAnimationFrame(layout); });
 
 // ---- toolbar -----------------------------------------------------------------------------------
 function step() {

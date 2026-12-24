@@ -200,16 +200,6 @@
   min-height: 36px;
   cursor: pointer;
 }
-.sel::after {
-  content: "";
-  position: absolute;
-  right: 10px;
-  top: 50%;
-  margin-top: -2px;
-  border: 5px solid transparent;
-  border-top-color: var(--ink);
-  pointer-events: none;
-}
 
 /* ---------- video stage ---------- */
 .canvas-wrap {
@@ -351,26 +341,6 @@
   background: var(--accent);
 }
 
-/* ---------- transport ---------- */
-.transport {
-  padding: 6px 10px 10px;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.trow {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.flbl {
-  font-size: 11.5px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
@@ -726,12 +696,8 @@ kbd {
   .seg.tools .t {
     display: none;
   }
-  .hint,
-  #speedSeg {
+  .hint {
     display: none;
-  }
-  .transport {
-    padding: 2px 8px 6px;
   }
   .canvas-wrap {
     min-height: 90px;
@@ -764,9 +730,8 @@ kbd {
     height: 44px;
   }
 }
-@media (max-width: 1280px), (max-height: 600px) and (orientation: landscape) {
-  .zoom-x,
-  .xs-hide {
+@media (max-width: 640px) {
+  .toolbar .xs-hide {
     display: none;
   }
 }
@@ -1025,16 +990,6 @@ kbd {
   .tabs .panel-grow {
     display: none !important;
   }
-  .tabs .panel-grow + 
-  .transport {
-    flex-direction: row;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0 8px;
-  }
-  .transport input[type="range"] {
-    flex: 1 1 100%;
-  }
 }
 
 /* ---------- foldable sections ---------- */
@@ -1196,12 +1151,26 @@ details.fold[open] summary::after {
 /* Kit 0.3+ joined stage & phone compositions integration */
 .ms { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; }
 .ms svg { width: 18px; height: 18px; display: block; }
-.stage.joined > .transport { border: none; border-top: 2px solid var(--ink); box-shadow: none; padding: 8px var(--stage-pad); }
 .stage.joined > .canvas-wrap { background: var(--stage); }
-.transport .trow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.transport .flbl { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stage-notice { position: absolute; }
-html.kit-comp .transport { order: 2; border-top: 2px solid var(--ink); padding: 6px var(--stage-pad); }
-html.kit-comp[data-comp="edit"] .transport,
 html.kit-comp[data-comp="edit"] .empty { display: none; }
 label.chk.keep { margin-top: 8px; }
+/* the view is dark in both themes: the main button keeps its edge and its shadow in white */
+.stage {
+  --cast: #fff;
+}
+.canvas-wrap > .hint {
+  color: #1f1600;
+}
+/* where the pointer is, at the foot of the video */
+.canvas-wrap > .readout {
+  left: var(--edge);
+  top: auto;
+  bottom: calc(var(--up, 78px) + 4px);
+  z-index: 3;
+}
+@container view (max-width: 480px) {
+  .fr-word {
+    display: none;
+  }
+}

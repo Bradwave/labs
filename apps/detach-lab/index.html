@@ -26,24 +26,20 @@
 <main class="layout" id="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <div class="trow">
-        <button class="btn primary" id="play" type="button" data-i18n-aria="pause"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
-        <button class="btn" id="stepBtn" type="button" data-ic="step" data-i18n-aria="stepTip"><span class="lbl" data-i18n="step">Passo</span></button>
-        <button class="btn" id="resetBtn" type="button" data-ic="reset" data-i18n-aria="resetTip"><span class="lbl" data-i18n="restart">Da capo</span></button>
-        <div class="seg small" id="seg-spd" role="group" data-i18n-aria="speedAria">
-          <button type="button" data-v="0.25">¼×</button><button type="button" data-v="0.5">½×</button><button type="button" data-v="1" class="on">1×</button><button type="button" data-v="2">2×</button>
-        </div>
-        <span class="grow"></span>
-        <div class="seg" id="seg-frame" role="group" data-i18n-aria="frameAria">
-          <button type="button" data-f="lab" class="on" data-ic="axes"><span class="t">Lab</span></button>
-          <button type="button" data-f="ion" data-ic="target"><span class="t" data-i18n="ion">Ione</span></button>
-        </div>
+      <button class="btn primary" id="play" type="button" data-i18n-aria="pause"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="pause">Pausa</span></button>
+      <button class="btn" id="stepBtn" type="button" data-ic="step" data-i18n-aria="stepTip"><span class="lbl" data-i18n="step">Passo</span></button>
+      <button class="btn" id="resetBtn" type="button" data-ic="reset" data-i18n-aria="resetTip"><span class="lbl" data-i18n="restart">Da capo</span></button>
+      <div class="seg small" id="seg-spd" data-menu role="group" data-i18n-aria="speedAria">
+        <button type="button" data-v="0.25">¼×</button><button type="button" data-v="0.5">½×</button><button type="button" data-v="1" class="on">1×</button><button type="button" data-v="2">2×</button>
       </div>
-      <div class="trow trow-sec">
-        <div class="seg" id="seg-model" role="group" data-i18n-aria="modelAria">
+        <div class="seg" id="seg-model" data-menu="list" role="group" data-i18n-aria="modelAria">
           <button type="button" data-m="gal" class="on">Galileo</button><button type="button" data-m="rel">Einstein</button><button type="button" data-m="both" data-i18n="compare">Confronto</button>
         </div>
-        <div class="tlrow"><input type="range" id="tl" min="0" max="1000" value="0" data-i18n-aria="timeAria"><span class="clock" id="clock"></span></div>
+      <span class="grow"></span>
+      <div class="seg" id="seg-frame" data-views role="group" data-i18n-aria="frameAria">
+        <button type="button" data-f="lab" class="on" data-ic="axes"><span class="t">Lab</span></button>
+        <button type="button" data-f="ion" data-ic="target"><span class="t" data-i18n="ion">Ione</span></button>
+        <button type="button" data-f="both" data-ic="split"><span class="t" data-i18n="both">Entrambi</span></button>
       </div>
     </div>
 
@@ -54,18 +50,13 @@
       <div class="stage-notice" id="hint"></div>
     </div>
 
-    <div class="quick card slide" id="quick">
-      <span class="qlabel" data-i18n="setup">Setup</span>
-      <div class="seg small" id="seg-setup" role="group">
-        <button type="button" data-s="real" class="on" data-i18n="real">Realistico</button><button type="button" data-s="simple" data-i18n="simple">Semplificato</button>
-      </div>
-      <span class="qlabel" data-i18n="show">Mostra</span>
-      <button class="lg on" type="button" data-q="anions" data-i18n="q.anions">Fascio di anioni</button>
-      <button class="lg on" type="button" data-q="fan" data-i18n="q.fan">Raggi di emissione</button>
-      <button class="lg on" type="button" data-q="partner" data-i18n="q.partner">Atomo partner</button>
-      <button class="lg on" type="button" data-q="exag" data-i18n="q.exag">Scena esagerata</button>
-      <button class="lg" type="button" data-q="flow" data-i18n="q.flow">Flusso continuo</button>
-      <button class="lg" type="button" data-q="split" data-i18n="q.split">Vista affiancata</button>
+    <div class="timeline card"><input type="range" id="tl" min="0" max="1000" value="0" data-i18n-aria="timeAria"><b id="clock"></b></div>
+    <div class="quick card" id="quick">
+      <button class="lg on" type="button" data-q="anions"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="q.anions">Fascio di anioni</span></button>
+      <button class="lg on" type="button" data-q="fan"><i class="sw" style="--c: var(--gal)"></i><span data-i18n="q.fan">Raggi di emissione</span></button>
+      <button class="lg on" type="button" data-q="partner"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="q.partner">Atomo partner</span></button>
+      <button class="lg on" type="button" data-q="exag"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="q.exag">Scena esagerata</span></button>
+      <button class="lg" type="button" data-q="flow"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="q.flow">Flusso continuo</span></button>
     </div>
   </section>
 
@@ -106,6 +97,10 @@
     </div>
 
     <div class="tabpane card" id="pane-setup" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="grp.scene">Scena</h3>
+      <div class="seg small" id="seg-setup" role="group">
+        <button type="button" data-s="real" class="on" data-i18n="real">Realistico</button><button type="button" data-s="simple" data-i18n="simple">Semplificato</button>
+      </div>
       <h3 class="grp" data-i18n="grp.apparatus">Apparato</h3>
       <div id="sliders"></div>
       <p class="note" id="umin-note"></p>

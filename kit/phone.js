@@ -204,8 +204,11 @@ export function initCompositions(options = {}) {
   // first visit of a lab that rests in Watch: the panel rises for a moment, so the tabs are seen to hold something
   if (active && o.firstVisit && restPos === 1 && !store.get("compSeen")) {
     store.set("compSeen", "1");
-    setTimeout(() => pos === 1 && setPos(2), 700);
-    setTimeout(() => pos === 2 && !pushed && setPos(1), 2000);
+    // unless somebody is already at work: then it stays where they put it
+    let busy = false;
+    addEventListener("pointerdown", () => (busy = true), { capture: true, once: true });
+    setTimeout(() => !busy && pos === 1 && setPos(2), 700);
+    setTimeout(() => !busy && pos === 2 && !pushed && setPos(1), 2000);
   }
   return {
     get pos() {

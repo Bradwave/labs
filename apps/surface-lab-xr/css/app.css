@@ -42,7 +42,7 @@
 #cv.held { cursor: grabbing; }
 
 /* la sezione piana: una scheda sopra la scena, in basso a destra (nel visore è la scheda accanto alla finestra) */
-.seccard { position: absolute; right: 10px; bottom: 10px; width: clamp(150px, 24%, 230px); border: 1.5px solid var(--ink); background: var(--surface); pointer-events: none; }
+.seccard { position: absolute; right: var(--edge); bottom: var(--up, 78px); width: clamp(150px, 24%, 230px); border: 1.5px solid var(--ink); background: var(--surface); pointer-events: none; }
 .canvas-wrap .seccard canvas { position: static; inset: auto; display: block; width: 100%; height: auto; }
 @media (max-width: 540px) { .seccard { width: 34%; } }
 /* Edit (telefono): il palco è un piccolo monitor, la scheda della sezione lo coprirebbe */

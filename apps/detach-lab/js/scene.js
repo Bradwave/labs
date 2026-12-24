@@ -4,6 +4,17 @@
 /* ---------- space scene ---------- */
 const HITS={};   // clickable marks per canvas, rebuilt at every draw
 const isPick=(m,thx,j)=>!!P.pick&&P.pick.m===m&&P.pick.j===j&&Math.abs(P.pick.thx-thx)<1e-9;
+// the free part of the top edge of a canvas, clear of what the kit lays on the view
+function freeTop(cv,w){
+  let a=10,b=w-10;
+  if(cv.isConnected){
+    const r=cv.getBoundingClientRect(),over=s=>{const q=document.querySelector('.canvas-wrap > '+s)?.getBoundingClientRect();return q&&q.height&&q.top<r.top+24&&q.bottom>r.top?q:null;};
+    const l=over('.left'),g=over('.kit-legend');
+    if(l)a=l.right-r.left+10;
+    if(g)b=g.left-r.left-10;
+  }
+  return [a,b];
+}
 function drawSpace(cv,frame){
   const pp=prep(cv);if(!pp)return;const {ctx,w,h}=pp;
   const hits=HITS[cv.id]=[];
@@ -212,8 +223,12 @@ function drawSpace(cv,frame){
   }
   ctx.restore();
   // labels
-  text(ctx,frame==='lab'?_('Sistema del laboratorio','Laboratory frame'):_('Sistema dello ione','Ion frame'),10,14,C.ink,12,'left');
-  text(ctx,clockStr(frame),w-10,14,C.ink,12,'right');
+  // between the pictures and the legend; what does not fit is left out (the clock is beside the slider too)
+  const [topA,topB]=freeTop(cv,w),name=frame==='lab'?_('Sistema del laboratorio','Laboratory frame'):_('Sistema dello ione','Ion frame'),clock=clockStr(frame);
+  ctx.font='12px '+FM;
+  const nw=ctx.measureText(name).width,cw=ctx.measureText(clock).width;
+  if(nw<topB-topA)text(ctx,name,topA,14,C.ink,12,'left');
+  if(P.split&&nw+cw+16<topB-topA)text(ctx,clock,topB,14,C.ink,12,'right');
   const bar=sX*5>36?5:10;
   line(ctx,10,h-14,10+bar*sX,h-14,C.ink,2);
   text(ctx,bar+' cm',10+bar*sX+6,h-14,C.muted,10.5);

@@ -75,16 +75,6 @@
 }
 
 /* ---------- stage ---------- */
-.quick {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  padding: 8px var(--stage-pad);
-  flex: none;
-}
-.readout:empty {
-  display: none;
-}
 #cv.pan {
   cursor: grab;
 }
@@ -92,12 +82,12 @@
 #cv.erase {
   cursor: crosshair;
 }
-/* swatches: the kit's short line on the chips, a square in the key of the two directions */
-.quick .lg .sw {
+/* swatches: a square in the key of the two directions */
+.lg .sw {
   background: var(--c);
 }
-.quick .lg .sw.two {
-  background: linear-gradient(90deg, var(--ccw) 50%, var(--cw) 50%);
+.lg .sw.two {
+  background: linear-gradient(135deg, var(--ccw) 50%, var(--cw) 50%);
 }
 .key .sw {
   width: 12px;
@@ -194,22 +184,6 @@ textarea.field[aria-invalid="true"] {
   cursor: pointer;
 }
 
-@media (max-width: 920px) and (orientation: portrait) {
-  .quick {
-    padding-block: 6px;
-  }
-}
-/* the tabs Circles and Spectrum change the view on a phone */
-@media (max-width: 540px) {
-  #viewSeg {
-    display: none;
-  }
-}
-@media (max-height: 600px) and (orientation: landscape) {
-  .quick {
-    padding-block: 5px;
-  }
-}
 @media (pointer: coarse) {
   .btn.small {
     min-height: 44px;
@@ -224,18 +198,4 @@ textarea.field[aria-invalid="true"] {
   max-height: none;
   border: 0;
   box-shadow: none;
-}
-.quick .lg:disabled {
-  opacity: 0.4;
-}
-@media (max-width: 920px) and (orientation: portrait), (max-height: 600px) {
-  #fullBtn {
-    display: none;
-  }
-}
-/* the chips with only an icon are narrow, so the whole row fits next to the panel */
-@media (pointer: fine) {
-  .quick .lg:not(:has(span)) {
-    padding-inline: 7px;
-  }
 }

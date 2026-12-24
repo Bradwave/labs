@@ -5,7 +5,7 @@ import { FL } from './fluid.js';
 import { LY, P, S, coupled } from './state.js';
 import { TAU, clamp, ease, fmt, lerp, mag } from './util.js';
 import { t } from '../../kit/kit.js';
-import { C, H, W, cam, ctx, dpr, eb, ectx, rbBall, rbLab, s2w, updateCam, v2s, w2s } from './view.js';
+import { C, H, W, cam, ctx, dpr, eb, ectx, rbBall, rbLab, room, s2w, updateCam, v2s, w2s } from './view.js';
 
 // ---------- drawing helpers ----------
 export const FONT='700 11px "Space Mono",ui-monospace,monospace';
@@ -126,7 +126,7 @@ export function drawGrid(){
   for(let j=Math.floor(y0/sp);j<=Math.ceil(y1/sp);j++){const a=w2s(x0,j*sp),b=w2s(x1,j*sp);ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);}
   ctx.strokeStyle=C.gridline;ctx.lineWidth=1;ctx.stroke();
   if(S.vt<.5&&H>200&&!LY.polygon){
-    const L=[.05,.1,.2,.5,1,2].find(v=>v*cam.s>=50)||2,bx=12,by=H-14,bw=L*cam.s;
+    const L=[.05,.1,.2,.5,1,2].find(v=>v*cam.s>=50)||2,bx=12,by=W<620&&room()?H-room()+28:H-14,bw=L*cam.s;
     ctx.strokeStyle=C.ink;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(bx,by-5);ctx.lineTo(bx,by);ctx.lineTo(bx+bw,by);ctx.lineTo(bx+bw,by-5);ctx.stroke();
     ctx.fillStyle=C.ink;ctx.font=FONT;ctx.fillText(L<1?Math.round(L*100)+' cm':fmt(L,0)+' m',bx+bw+6,by+1);
   }

@@ -112,34 +112,16 @@
   cursor: crosshair;
   touch-action: none;
 }
-.readout {
-  left: 10px;
-  right: auto;
-  border-width: 2px;
-  font-size: 11.5px;
-  line-height: 1.5;
-  padding: 6px 9px;
-  width: 158px;
-  grid-template-columns: auto 1fr;
-}
-.readout span:nth-child(odd) {
-  color: var(--muted);
-}
-.readout b {
-  white-space: nowrap;
-}
-#ebars {
-  position: absolute;
-  inset: 10px 10px auto auto;
-  width: 196px;
+/* the bars lie in the legend; a press goes from momentum to energy */
+.stage .kit-legend > #ebars {
   height: 128px;
-  background: var(--surface);
-  border: 2px solid var(--ink);
   cursor: pointer;
 }
-#ebars.big {
-  width: 248px;
-  height: 164px;
+.stage .kit-legend > #ebars.big {
+  height: 150px;
+}
+.kit-legend {
+  --legend-w: 204px;
 }
 /* small profile drawings inside segmented buttons */
 .seg .mini svg {
@@ -190,41 +172,6 @@ textarea.ta {
   cursor: crosshair;
   outline: 3px dashed var(--accent);
   outline-offset: -3px;
-}
-
-/* quick toggles under the stage */
-.quick {
-  padding: 8px var(--stage-pad); /* the kit's toolbar inset: chips line up with the buttons */
-  flex: none;
-}
-.quickset {
-  display: flex;
-  gap: 6px;
-}
-.quick .lg {
-  flex: none;
-}
-.lg .vs {
-  width: 16px;
-  height: 0;
-  border-top: 3px solid currentColor;
-  position: relative;
-  flex: none;
-}
-.lg .vs::after {
-  content: "";
-  position: absolute;
-  right: -3px;
-  top: -6px;
-  border: 4.5px solid transparent;
-  border-left: 6px solid currentColor;
-}
-.lg i {
-  width: 11px;
-  height: 11px;
-  border: 1.5px solid var(--ink);
-  display: inline-block;
-  flex: none;
 }
 
 /* swatches inside the switch rows */
@@ -344,58 +291,12 @@ textarea.ta {
   .panel {
     height: clamp(250px, 40dvh, 560px);
   }
-  #ebars {
-    width: 150px;
-    height: 104px;
-  }
-  #ebars.big {
-    width: 196px;
-    height: 136px;
-  }
-  .readout {
-    font-size: 10.5px;
-    padding: 4px 7px;
-    width: 132px;
-  }
-  .quick {
-    padding-block: 6px;
-  }
   .gc {
     height: 200px;
   }
 }
-/* Edit: the stage is a monitor, the inset bars would cover it */
-html.kit-comp[data-comp="edit"] #ebars {
-  display: none;
-}
 @media (max-height: 600px) and (orientation: landscape) {
-  .quick {
-    display: none;
-  }
-  #ebars {
-    width: 150px;
-    height: 104px;
-  }
-  #ebars.big {
-    width: 196px;
-    height: 136px;
-  }
   .gc {
     height: 190px;
-  }
-}
-@media (max-width: 440px) {
-  .seg.view .t {
-    display: none;
-  }
-  #stepBtn {
-    display: none;
-  }
-}
-
-/* the scene picker has four long labels: when the stage is narrow, only the current scene keeps its label */
-@media (max-width: 1180px) {
-  .seg.view button:not(.on) .t {
-    display: none;
   }
 }

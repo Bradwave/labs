@@ -69,8 +69,15 @@ html.kit-comp .imgwrap {
 html.kit-comp[data-comp="edit"] .imgwrap {
   height: 220px;
 }
-@media (max-width: 400px) {
-  .toolbar .num-t {
-    font-size: 12px;
+.kit-legend {
+  --legend-w: 216px;
+}
+/* the numbers of the horizontal axis stay in sight, under the console */
+.stage {
+  --base: 46px;
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .stage {
+    --base: 34px;
   }
 }

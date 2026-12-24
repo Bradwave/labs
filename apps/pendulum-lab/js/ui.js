@@ -35,13 +35,14 @@ export const SHOW=[
 // rows that are not a quantity drawn in a colour get no swatch (an empty slot keeps the column)
 const NOSW=new Set(['readout','energy','ropeColor','grid','rotate','pairs','values','polygon']);
 export const DOT=new Set(['trail','values','pairs','rotate','fluid','readout','energy','ropeColor','grid','speed','polygon','phone','phoneG']);
-export const QUICK=[['vel','q.vel','vel'],['acc','q.acc','acc'],['W,R,D,S','q.forces','ten'],['decomp','q.decomp','ink'],['polygon','q.polygon','ink'],['ropeEnds,support,earth','q.third','wt'],['app','q.app','app'],['fluid','q.fluid','liquid'],['phone','q.phone','acc'],['energy','q.energy','vel'],['trail','q.trail','muted']];
+// the last word: the reading that belongs on the line of this switch (data-num, kit)
+export const QUICK=[['vel','q.vel','vel','|v|'],['acc','q.acc','acc','|a|'],['W,R,D,S','q.forces','ten','T'],['decomp','q.decomp','ink'],['polygon','q.polygon','ink'],['ropeEnds,support,earth','q.third','wt'],['app','q.app','app'],['fluid','q.fluid','liquid'],['phone','q.phone','acc'],['energy','q.energy','vel'],['trail','q.trail','muted']];
 const hasKey=k=>t(k)!==k;
 // lists rebuilt on start and on every language change
 export function buildLists(){
   $('#showList').innerHTML=SHOW.map(([g,items])=>`<h3 class="grp">${t(g)}</h3>`+items.map(([k,c])=>
     `<button class="tg" type="button" data-ly="${k}"><span class="sw${NOSW.has(k)?' none':DOT.has(k)?' dot':''}" style="${NOSW.has(k)?'':DOT.has(k)?`background:var(--${c})`:`color:var(--${c})`}"></span><span class="txt">${t('ly.'+k)}${hasKey('ly.'+k+'.s')?`<small>${t('ly.'+k+'.s')}</small>`:''}</span><span class="box"></span></button>`).join('')).join('');
-  $('#quick').innerHTML=QUICK.map(([k,l,c])=>`<button class="lg" type="button" data-ly="${k}" style="color:var(--${c})"><span class="vs"></span><span style="color:var(--ink)">${t(l)}</span></button>`).join('');
+  $('#quick').innerHTML=QUICK.map(([k,l,c,n])=>`<button class="lg" type="button" data-ly="${k}"${n?` data-num="${n}"`:''} style="color:var(--${c})"><span class="vs"></span><span style="color:var(--ink)">${t(l)}</span></button>`).join('');
   $('#gchips').innerHTML=VARS.map(v=>`<button class="lg" type="button" data-g="${v.k}"><i style="background:var(--${v.c})"></i>${vl(v)}</button>`).join('');
   $$('[data-g]').forEach(b=>b.onclick=()=>{const k=b.dataset.g;if(gSel.has(k))gSel.delete(k);else{const n=VARS.filter(v=>gSel.has(v.k)&&vAv(v)).length;if(n>=5){toast(t('t.max5'),{kind:'warn',at:$('#pane-graphs')});return;}gSel.add(k);}syncG();});
 }
@@ -96,10 +97,7 @@ for(const b of $$('[data-ic]'))b.insertAdjacentHTML('afterbegin',icon(b.dataset.
 $('#playBtn').onclick=()=>setPlaying(!S.playing);
 $('#stepBtn').onclick=()=>{setPlaying(false);const n=40,h=.02/n;let A;for(let i=0;i<n;i++){A=step(h);if(P.liquid==='simple')fluidStep(h,A[0].geff);S.samp+=h;if(S.samp>=.01){S.samp=0;sample(A);}}if(P.liquid==='particles')liquidAdvance(.02,A[0].geff);};
 $('#resetBtn').onclick=()=>{resetToRelease();toast(t('t.reset'),2400,'ok');};
-segBind('#speedSeg',v=>{S.speed=+v;syncSpeed();});
-// phone dock: one button that cycles the same four speeds (the segmented control does not fit in one row)
-$('#speedBtn').onclick=()=>{const vs=$$('#speedSeg button').map(b=>+b.dataset.v),i=vs.indexOf(S.speed);S.speed=vs[(i+vs.length-1)%vs.length];segSet('#speedSeg',S.speed);syncSpeed();};
-syncSpeed();
+segBind('#speedSeg',v=>{S.speed=+v;});
 segBind('#viewSeg',v=>pickView(v));
 // layers: show list, quick chips, graph chips
 buildLists();
@@ -165,7 +163,6 @@ const info=$('#info');
 document.addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea')||info.open||e.ctrlKey||e.metaKey||e.altKey)return;
   if(e.code==='Space'){if(e.target.closest('button'))return;e.preventDefault();setPlaying(!S.playing);}else if(e.key==='r'||e.key==='R')resetToRelease();else if(e.key==='v'||e.key==='V')pickView(S.view==='lab'?'ball':'lab');});
 }
-export function syncSpeed(){const b=$('#speedBtn'),on=$$('#speedSeg button').find(x=>+x.dataset.v===S.speed);b.textContent=on?on.textContent:S.speed+'×';b.setAttribute('aria-label',t('speed')+': '+b.textContent);b.title=t('speed');}
 const CHG=[
   ['c',()=>P.c>0,()=>nf(P.c,3,'kg/m'),()=>{P.c=0;}],
   ['b',()=>P.b>0,()=>nf(P.b,2,'kg/s'),()=>{P.b=0;}],
@@ -177,4 +174,4 @@ export function syncChanged(){const el=$('#changed');if(!el)return;
   el.innerHTML=CHG.filter(c=>c[1]()).map(([k,,v])=>{const l=t('chg.'+k),x=t('chg.off',{x:l}),val=v();return `<span class="chg">${l}${val?` <b>${val}</b>`:''}<button type="button" data-chg="${k}" aria-label="${x}" title="${x}">${icon('close')}</button></span>`;}).join('');}
 export function syncPlanet(){const s=$('#gSel');const m=[...s.options].find(o=>o.value!==''&&Math.abs(+o.value-P.g)<1e-9);s.value=m?m.value:'';}
 // called when the language changes: rebuild generated labels, refresh values
-export function relabel(){buildLists();syncChanged();syncSpeed();syncLayers();syncG();syncSetup();updateHint();syncBinds();setPlaying(S.playing);}
+export function relabel(){buildLists();syncChanged();syncLayers();syncG();syncSetup();updateHint();syncBinds();setPlaying(S.playing);}

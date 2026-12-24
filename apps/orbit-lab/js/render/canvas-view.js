@@ -2,6 +2,7 @@
 // Main canvas: camera, planet, tower, predicted orbit, trails, target and ship.
 
 import { t } from "../../../kit/kit.js";
+import { stageRoom } from "../../../kit/stage.js";
 import { targetAt } from '../chase.js';
 import { H } from '../core/history.js';
 import { CORE } from '../core/index.js';
@@ -12,6 +13,9 @@ import { $ } from '../util.js';
 /* ============================== RENDER: main canvas ============================== */
 export const cv=$('#cv'),ctx=cv.getContext('2d'),eb=$('#ebars'),ectx=eb.getContext('2d'),camcv=$('#camcv'),cctx=camcv.getContext('2d');
 export let dpr=1,W=300,Hh=300;
+let up=0; // px at the bottom of the canvas that the console covers: the middle of the view is the middle of the rest
+let onSize=null;
+export const setOnSize=f=>{onSize=f;};
 export const C={};
 export function readColors(){const cs=getComputedStyle(document.documentElement);
   for(const k of['surface','ink','muted','accent','onaccent','gridline','kin','pot','tot','vel','grav','thr','net','planet','planet2','space','ship','bg','tile2',
@@ -20,15 +24,17 @@ export function resize(){
   dpr=Math.min(2,window.devicePixelRatio||1);
   const nw=Math.max(60,cv.clientWidth),nh=Math.max(60,cv.clientHeight);
   const pw=Math.round(nw*dpr),ph=Math.round(nh*dpr);
-  W=nw;Hh=nh;
+  const was=Math.min(W,Hh-up),old=[W,Hh,up].join();
+  W=nw;Hh=nh;up=V.main==='ship'?0:stageRoom();
+  if(old!==[W,Hh,up].join()&&onSize)onSize(Math.min(W,Hh-up)/was);
   if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
   if(eb.clientWidth&&eb.clientHeight){const ew=Math.round(eb.clientWidth*dpr),eh=Math.round(eb.clientHeight*dpr);if(eb.width!==ew||eb.height!==eh){eb.width=ew;eb.height=eh;}}
   if(camcv.clientWidth&&camcv.clientHeight){const cw=Math.round(camcv.clientWidth*dpr),ch=Math.round(camcv.clientHeight*dpr);if(camcv.width!==cw||camcv.height!==ch){camcv.width=cw;camcv.height=ch;}}
   for(const id of['gR','gV','gE','gVeff','pcA','pcT']){const c=$('#'+id);if(c&&c.clientWidth&&c.clientHeight){const w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}}}
 }
 export const V=S.view;
-export const w2s=(x,y)=>[W/2+(x-V.cx)*V.s,Hh/2-(y-V.cy)*V.s];
-export const s2w=(sx,sy)=>[V.cx+(sx-W/2)/V.s,V.cy-(sy-Hh/2)/V.s];
+export const w2s=(x,y)=>[W/2+(x-V.cx)*V.s,(Hh-up)/2-(y-V.cy)*V.s];
+export const s2w=(sx,sy)=>[V.cx+(sx-W/2)/V.s,V.cy-(sy-(Hh-up)/2)/V.s];
 export const orbitColor=I=>I.crash?C['c-crash']:I.type==='circle'?C['c-circle']:I.type==='ellipse'?C['c-ellipse']:I.type==='parabola'?C['c-parab']:I.type==='hyperbola'?C['c-hyper']:C['c-crash'];
 export function fitView(info,conic){
   let x0=-1.2,x1=1.2,y0=-1.2,y1=1.2;
@@ -39,7 +45,7 @@ export function fitView(info,conic){
   if(info) add(info.x,info.y);
   if(S.preview) for(const p of S.preview.pts)add(p[0],p[1]);
   const m=1.12,cw=(x1-x0)*m,ch=(y1-y0)*m;
-  V.cx=(x0+x1)/2;V.cy=(y0+y1)/2;V.s=Math.min(W/cw,Hh/ch);
+  V.cx=(x0+x1)/2;V.cy=(y0+y1)/2;V.s=Math.min(W/cw,(Hh-up)/ch);
 }
 // Path through world points, skipping stretches that lie far outside the canvas (avoids dash shimmer and precision loss at high zoom)
 export function tracePath(pts){

@@ -38,23 +38,11 @@
 
 /* ---------- app-specific styles ---------- */
 
-.quick {
-  display: flex;
-  gap: 8px;
-  padding: 8px var(--stage-pad, 10px);
-}
 
-.readout {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
-  max-width: calc(100% - 20px);
-  font-size: 12px;
-}
 
-.readout .badge {
-  display: inline-block;
+.kit-nums .badge {
+  justify-self: start;
+  margin-top: 3px;
   padding: 1px 7px;
   border: 1.5px solid var(--ink);
   font-weight: 700;
@@ -62,15 +50,15 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
-.readout .badge.ok {
+.kit-nums .badge.ok {
   background: var(--vel);
   color: #ffffff;
 }
-.readout .badge.mid {
+.kit-nums .badge.mid {
   background: var(--pos);
   color: #ffffff;
 }
-.readout .badge.bad {
+.kit-nums .badge.bad {
   background: var(--force);
   color: #ffffff;
 }
@@ -130,24 +118,9 @@
   font-size: 12.5px;
 }
 
-.canvas-wrap .hint {
-  bottom: 52px;
-  left: 64px;
-}
-
 #cv.dragging {
   cursor: grabbing;
 }
 #cv.grabbable {
   cursor: grab;
-}
-
-@media (max-width: 540px), (max-height: 600px) and (orientation: landscape) {
-  .toolbar .num-t {
-    display: none;
-  }
-  .readout {
-    font-size: 10.5px;
-    gap: 4px 10px;
-  }
 }

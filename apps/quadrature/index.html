@@ -26,8 +26,7 @@
     <main class="layout">
       <section class="stage card joined">
         <div class="toolbar card">
-          <div class="trow">
-            <label class="sel"><select id="shapeSel" data-i18n-aria="shape.aria"></select></label>
+          <label class="sel"><select id="shapeSel" data-i18n-aria="shape.aria"></select></label>
             <button class="btn ic" type="button" id="randBtn" data-i18n-title="btn.randTip" data-i18n-aria="btn.randTip">
               <span class="lbl" data-i18n="btn.rand">Casuale</span>
             </button>
@@ -37,37 +36,33 @@
             <button class="btn ic" type="button" id="shiftBtn" data-i18n-title="btn.shiftTip" data-i18n-aria="btn.shiftTip">
               <span class="lbl" data-i18n="btn.shift">Sposta</span>
             </button>
-            <button class="btn ic" type="button" id="trueBtn" data-i18n-title="btn.trueTip" data-i18n-aria="btn.trueTip">
-              <span id="trueIcon"></span><span class="lbl" data-i18n="btn.true">Area esatta</span>
-            </button>
-          </div>
-          <div class="trow">
-            <div class="seg tools" id="toolGroup" role="group">
+        </div>
+
+        <div class="canvas-wrap card above" id="wrap">
+          <canvas id="cv" data-i18n-aria="canvas.aria"></canvas>
+          <div class="hint" id="hint"></div>
+      <div class="tools">
+        <div class="seg" id="toolGroup" role="group">
               <button class="tool on" type="button" data-tool="move" data-i18n-title="tool.moveTip">
-                <span data-i18n="tool.move">Sposta</span>
+                <span class="t" data-i18n="tool.move">Sposta</span>
               </button>
               <button class="tool" type="button" data-tool="draw" data-ic="pencil" data-i18n-title="tool.drawTip">
-                <span data-i18n="tool.draw">Disegna</span>
+                <span class="t" data-i18n="tool.draw">Disegna</span>
               </button>
               <button class="tool" type="button" data-tool="part" data-i18n-title="tool.partTip">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M3.5 15a5.5 5.5 0 1 0 11 0a5.5 5.5 0 1 0-11 0z" fill="currentColor" />
                   <path d="M18.5 2.5v8M14.5 6.5h8" stroke="currentColor" stroke-width="2.4" fill="none" />
-                </svg><span data-i18n="tool.part">Parte</span>
+                </svg><span class="t" data-i18n="tool.part">Parte</span>
               </button>
               <button class="tool" type="button" data-tool="hole" data-i18n-title="tool.holeTip">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path fill-rule="evenodd" fill="currentColor" d="M12 3.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0-17zM12 8.6a3.4 3.4 0 1 0 0 6.8a3.4 3.4 0 1 0 0-6.8z" />
-                </svg><span data-i18n="tool.hole">Buco</span>
+                </svg><span class="t" data-i18n="tool.hole">Buco</span>
               </button>
             </div>
-            <button class="btn ic" type="button" id="undoBtn" data-i18n-title="btn.undoTip" data-i18n-aria="btn.undoAria"></button>
-          </div>
-        </div>
-
-        <div class="canvas-wrap card" id="wrap">
-          <canvas id="cv" data-i18n-aria="canvas.aria"></canvas>
-          <div class="hint" id="hint"></div>
+        <button type="button" id="undoBtn" data-i18n-title="btn.undoTip" data-i18n-aria="btn.undoAria"></button>
+      </div>
           <div class="mcard card" id="mcard" hidden>
             <div class="mtop">
               <button class="mini" type="button" id="mBack" data-i18n-title="man.prevTip" data-i18n-aria="man.prevTip"></button>
@@ -80,16 +75,12 @@
           </div>
         </div>
 
-        <div class="gridbar card">
-          <div class="ctl" id="gridCtl">
-            <label for="nRange"><span data-i18n="grid.label">Griglia</span> <b id="nLbl"></b></label>
-            <input type="range" id="nRange" min="0" max="9" step="1" />
-          </div>
-          <div class="ctl">
-            <label for="thrRange"><span data-i18n="thr.label">Conta un quadretto di bordo se coperto ≥</span> <b id="thrLbl"></b></label>
-            <input type="range" id="thrRange" min="10" max="90" step="5" />
-          </div>
-          <div class="legend" id="legend">
+        <!-- the grid is what you change while you look: its slider is in the console -->
+        <div class="timeline card">
+          <input type="range" id="nRange" min="0" max="9" step="1" data-i18n-aria="grid.label" />
+          <b id="nLbl"></b>
+        </div>
+        <div class="quick card" id="legend">
             <button class="lg on" type="button" data-l="in" aria-pressed="true">
               <i class="sw sw-in"></i><span data-i18n-html="lg.in">interni (A<sub>min</sub>)</span>
             </button>
@@ -105,7 +96,9 @@
             <button class="lg on" type="button" data-l="lines" aria-pressed="true">
               <i class="sw sw-lines"></i><span data-i18n-html="lg.lines">contorni A<sub>min</sub> e A<sub>max</sub></span>
             </button>
-          </div>
+            <button class="lg" type="button" id="trueBtn" data-i18n-title="btn.trueTip" data-i18n-aria="btn.trueTip">
+              <i class="sw" style="--c: var(--true)"></i><span data-i18n="btn.true">Area esatta</span>
+            </button>
         </div>
       </section>
 
@@ -128,7 +121,12 @@
               <div class="rsub" id="rsub"></div>
             </div>
             <svg class="minil" id="mini" viewBox="0 0 400 34" role="img" data-i18n-aria="mini.aria"></svg>
-            <div id="headSlot"></div>
+          </div>
+          <div class="gridbar">
+            <div class="ctl">
+              <label for="thrRange"><span data-i18n="thr.label">Conta un quadretto di bordo se coperto ≥</span> <b id="thrLbl"></b></label>
+              <input type="range" id="thrRange" min="10" max="90" step="5" />
+            </div>
           </div>
           <svg class="plot" id="nl" viewBox="0 0 400 108" role="img" data-i18n-aria="nl.aria"></svg>
           <div id="mBody"></div>

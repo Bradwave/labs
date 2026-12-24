@@ -121,21 +121,6 @@
 }
 
 /* ---------- stage ---------- */
-.toolbar .icon-btn {
-  width: 36px;
-  height: 36px;
-  --lift: 2px;
-}
-.toolbar .icon-btn[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--onaccent);
-}
-.toolbar .icon-btn.off {
-  opacity: 0.45;
-}
-.step-sel select {
-  min-width: 68px;
-}
 .canvas-wrap {
   background: var(--cv-bg);
   min-height: 200px;
@@ -143,77 +128,58 @@
 #cv {
   cursor: crosshair;
 }
-.hud {
-  left: 10px;
-  right: auto;
-  top: 10px;
-  display: block;
-  padding: 4px 8px;
-  font-weight: 700;
-  font-size: 12px;
-  max-width: calc(100% - 20px);
-}
 .hud:empty {
   display: none;
 }
 
 /* metric chips bar inside the joined stage */
+.stage.joined > .mbar {
+  border-top: 2px solid var(--ink);
+}
 .mbar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px var(--stage-pad);
   flex: none;
 }
 .metrics {
   display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 2px 0;
+  gap: 0;
+  align-items: stretch;
 }
 .mchip {
   flex: none;
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 5px 10px;
-  min-height: 34px;
+  padding: 0 11px;
+  min-height: 40px;
   cursor: pointer;
   background: var(--surface);
   color: var(--ink);
-  border: 1.5px solid var(--ink);
+  border: 0;
+  border-right: 1.5px solid var(--ink);
   border-radius: 0;
   font-size: 12px;
   font-weight: 700;
   white-space: nowrap;
-  --lift: 2px;
-  box-shadow: var(--lift) var(--lift) 0 var(--ink);
 }
+/* same look as the kit's row of switches: a box in the metric's colour, full when it is on */
 .mchip i {
-  width: 11px;
-  height: 11px;
+  width: 13px;
+  height: 13px;
   background: var(--c);
   display: inline-block;
-  border: 1.5px solid var(--ink);
-}
-.mchip:active {
-  transform: translate(2px, 2px);
-  box-shadow: none;
-}
-.mchip[aria-pressed="true"] {
-  background: var(--c);
-  color: #fff;
+  box-shadow: inset 0 0 0 2px var(--c), inset 0 0 0 7px var(--surface);
 }
 .mchip[aria-pressed="true"] i {
-  background: #fff;
+  box-shadow: none;
 }
-:root[data-theme="dark"] .mchip[aria-pressed="true"] { color: #1F1600; }
-:root[data-theme="dark"] .mchip[aria-pressed="true"] i { background: #1F1600; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .mchip[aria-pressed="true"] { color: #1F1600; }
-  :root:not([data-theme="light"]) .mchip[aria-pressed="true"] i { background: #1F1600; }
+.mchip:not([aria-pressed="true"]) {
+  color: var(--muted);
 }
 .mparams {
+  border-top: 1.5px solid var(--ink);
+  padding: 8px 12px;
   display: flex;
   gap: 14px;
   flex-wrap: wrap;
@@ -454,19 +420,11 @@
 
 /* ---------- phones & short landscape ---------- */
 @media (max-width: 920px) and (orientation: portrait) {
-  .mbar {
-    padding-block: 6px;
-  }
   .tabs {
     overflow-x: auto;
     scrollbar-width: none;
   }
   .tabs::-webkit-scrollbar {
     display: none;
-  }
-}
-@media (max-height: 600px) and (orientation: landscape) {
-  .mbar {
-    padding-block: 5px;
   }
 }

@@ -2,6 +2,7 @@
 // Entry point: kit setup, state, controls, animation loop, canvas interaction.
 import { initKit, initTabs, markDefaults, t, icon, isDark, readColors, onTheme, onLang, getLang, fmtNum, fmtSci, parseNum, store, toast } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
+import { stageViews } from "../../kit/stage.js";
 import { toHTML, plain } from "../../kit/mathtext.js";
 import STRINGS from "./strings.js";
 import { compile, ExprError } from "./expr.js";
@@ -461,7 +462,6 @@ function syncUI() {
   if (ic) ic.outerHTML = icon(S.running ? "pause" : "play");
   $("clock").textContent = `n = ${S.n0 + S.k}`;
   $("nSlider").value = S.k;
-  $("nOut").textContent = String(S.k + 1);
   const est = S.opts.limit ? limitEstimate(s, k) : null;
   const rows = [
     ...(S.view === "field" ? [["ro.z", fmtC(S.z[0], S.z[1])]] : []),
@@ -524,10 +524,6 @@ function paint() {
   }
   const hint = $("hint"), hh = hint.offsetHeight;
   MARGIN.b = !hh ? 28 : Math.max(56, hh + 34);
-  const compact = r.height < 330,
-    tiny = r.height < 190;
-  $("readout").hidden = tiny;
-  $("readout").classList.toggle("compact", compact);
   const ctx = cv.getContext("2d");
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, r.width, r.height);
@@ -686,6 +682,10 @@ cv.addEventListener("dblclick", () => {
   if (S.view === "plane") setFrame("follow");
   else if (S.view === "field") setView("plane");
 });
+$("fitBtn").addEventListener("click", () => {
+  if (S.view !== "plane") setView("plane");
+  setFrame("follow");
+});
 
 // ---------- start ----------
 if (!setExpr(S.expr)) setExpr(DEFAULTS.expr);
@@ -701,4 +701,52 @@ setView(S.view);
 syncUI();
 markDefaults(document.querySelector(".panel"));
 const comp = initCompositions({ rest: "watch", split: 0.5 });
-if (comp) new ResizeObserver(() => comp.relayout(true)).observe(document.querySelector(".ctlbar"));
+if (comp) new ResizeObserver(() => comp.relayout(true)).observe($("legend"));
+
+// ---------- the other views as pictures (kit: stageViews): the whole series, by the lab's own drawing, cut to the plot ----------
+const shot = document.createElement("canvas");
+const small = { field: new Field(), map: new MapField(), shown: null };
+let pics = null;
+function picture(view, to) {
+  if (!S.series) return null;
+  const q = view === "field" && S.kind === "paths" ? 1.3 : 2.4, // drawn bigger, so that lines and dots stay fine
+    keep = MARGIN.b;
+  MARGIN.b = 28;
+  const w = Math.round(to.clientWidth * q) + MARGIN.l + MARGIN.r,
+    h = Math.round(to.clientHeight * q) + MARGIN.t + MARGIN.b,
+    ctx = shot.getContext("2d");
+  shot.width = w;
+  shot.height = h;
+  const s = S.series,
+    k = s.count - 1,
+    P = plotRect(w, h),
+    opts = { ...S.opts, line: true, dots: true, step: false, limit: false, orbit: false };
+  let done = true;
+  if (view !== "field") {
+    const m = { s, k, n: s.n0 + k, V: { ...S.V }, frame: "all", opts, legend: S.legend, hover: null, est: null };
+    (view === "plane" ? drawPlane : view === "parts" ? drawParts : drawMod)(ctx, w, h, C, m);
+  } else if (S.kind === "map") {
+    const cols = 44,
+      F = { cx: S.fc[0], cy: S.fc[1], s: (P.y1 - P.y0) / (2.2 * S.fr) },
+      dx = (P.x1 - P.x0) / cols / F.s,
+      geo = { cols, rows: Math.ceil((P.y1 - P.y0) / ((P.x1 - P.x0) / cols)), cx: F.cx, cy: F.cy, dx };
+    small.map.configure(compiled.fn, S.n0, geo, [S.expr, S.n0, F.cx, F.cy, dx].join("|"));
+    done = small.map.advance(Math.min(kMax(), 40), 6);
+    if (!small.map.fromReset && small.map.kDone >= 0) small.shown = paintMapImage(small.map, S.mmode, C, isDark());
+    if (small.shown) drawMap(ctx, w, h, C, { F, shown: small.shown, hover: null, fmtC, grid: { cx: F.cx, cy: F.cy, r: S.fr, side: 5 }, z: S.z, field: small.map });
+  } else {
+    const grid = { side: Math.min(5, maxSide(kMax() + 1)), cx: S.fc[0], cy: S.fc[1], r: S.fr, len: kMax() + 1 };
+    small.field.configure(compiled.fn, S.n0, grid, [S.expr, S.n0, S.nMax, grid.side, S.fc[0], S.fc[1], S.fr].join("|"));
+    done = small.field.advance(kMax(), 6);
+    drawField(ctx, w, h, C, { ...fieldState(), field: small.field, k: kMax(), V: { ...S.V }, frame: "all", opts, hover: null });
+  }
+  MARGIN.b = keep;
+  if (!done) setTimeout(() => pics?.refresh(), 60); // the field is computed a slice at a time
+  const out = document.createElement("canvas");
+  out.width = P.x1 - P.x0 - 4;
+  out.height = P.y1 - P.y0 - 4;
+  out.getContext("2d").drawImage(shot, -P.x0 - 2, -P.y0 - 2);
+  return out;
+}
+const SERIES = ["--pos", "--force", "--vel", "--acc"];
+pics = stageViews({ draw: picture, inks: { plane: [1.6, SERIES], parts: [1.6, SERIES], mod: [1.6, SERIES], field: [S.kind === "paths" ? 2.4 : 1.2, SERIES] } });

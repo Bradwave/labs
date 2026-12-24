@@ -26,25 +26,25 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" type="button" id="camBtn"><span class="lbl">Webcam</span></button>
-      <div class="seg small" role="group" id="actSeg" data-i18n-aria="act.aria" aria-label="Attività">
-        <button type="button" data-act="sec" class="on" data-i18n="act.sec">Secante</button><button type="button" data-act="tan" data-i18n="act.tan">Tangente</button><button type="button" data-act="mot" data-i18n="act.mot">Moto</button>
-      </div>
-      <span class="grow"></span>
-      <button class="btn" type="button" id="shrinkBtn" data-only="sec" data-ic="target" data-i18n-title="sec.shrinkTip" data-i18n-aria="sec.shrinkTip"><span class="lbl" data-i18n="sec.shrink">h → 0</span></button>
-      <button class="btn" type="button" id="revealBtn" data-only="tan" data-ic="chart" data-i18n-title="tan.revealTip" data-i18n-aria="tan.revealTip" hidden><span class="lbl" data-i18n="tan.reveal">Mostra f′</span></button>
+      <button class="btn primary says" type="button" id="camBtn"><span class="lbl">Webcam</span></button>
+      <button class="btn says" type="button" id="shrinkBtn" data-only="sec" data-ic="target" data-i18n-title="sec.shrinkTip" data-i18n-aria="sec.shrinkTip"><span class="lbl" data-i18n="sec.shrink">h → 0</span></button>
+      <button class="btn says" type="button" id="revealBtn" data-only="tan" data-ic="chart" data-i18n-title="tan.revealTip" data-i18n-aria="tan.revealTip" hidden><span class="lbl" data-i18n="tan.reveal">Mostra f′</span></button>
       <button class="btn" type="button" id="clearBtn" data-only="tan" data-ic="reset" data-i18n-title="tan.clearTip" data-i18n-aria="tan.clearTip" hidden><span class="lbl" data-i18n="tan.clear">Cancella</span></button>
-      <button class="btn" type="button" id="recBtn" data-only="mot" data-ic="rec" data-i18n-title="mot.recTip" data-i18n-aria="mot.recTip" hidden><span class="lbl" data-i18n="mot.rec">Registra</span></button>
+      <button class="btn says" type="button" id="recBtn" data-only="mot" data-ic="rec" data-i18n-title="mot.recTip" data-i18n-aria="mot.recTip" hidden><span class="lbl" data-i18n="mot.rec">Registra</span></button>
       <span class="num-t" id="status"></span>
+      <span class="grow"></span>
+      <div class="seg small" role="group" id="actSeg" data-views data-i18n-aria="act.aria" aria-label="Attività">
+        <button type="button" data-act="sec" class="on" data-ic="secant"><span class="t" data-i18n="act.sec">Secante</span></button><button type="button" data-act="tan" data-ic="tangent"><span class="t" data-i18n="act.tan">Tangente</span></button><button type="button" data-act="mot" data-ic="hand"><span class="t" data-i18n="act.mot">Moto</span></button>
+      </div>
     </div>
 
-    <div class="canvas-wrap card" id="wrap">
+    <div class="canvas-wrap card above" id="wrap">
       <canvas id="cv" tabindex="0" data-i18n-aria="stage" aria-label="Grafici della funzione e della sua derivata"></canvas>
       <div class="readout" id="readout" aria-live="off"></div>
       <div class="hint" id="hint"></div>
     </div>
 
-    <div class="quick card slide" id="quick" role="group" data-i18n-aria="quick.aria" aria-label="Cosa mostrare">
+    <div class="quick card" id="quick">
       <button class="lg" type="button" data-sw="tan" data-only="sec tan" aria-pressed="false"><span class="sw" style="background:var(--ink)"></span><span data-i18n="chip.tan">Tangente vera</span></button>
       <button class="lg on" type="button" data-sw="legs" data-only="sec" aria-pressed="true"><span class="sw" style="background:var(--vel)"></span><span data-i18n="chip.legs">h e Δy</span></button>
       <button class="lg on" type="button" data-sw="mh" data-only="sec" aria-pressed="true"><span class="sw" style="background:var(--vel)"></span><span data-i18n="chip.mh">Δy/h al variare di h</span></button>

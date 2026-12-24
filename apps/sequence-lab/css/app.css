@@ -38,19 +38,6 @@
 
 /* ---------- app-specific styles below ---------- */
 
-.ctlbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  padding: 10px var(--stage-pad);
-  flex: none;
-  gap: 10px 14px;
-}
-.nctl {
-  min-width: 110px;
-  margin: 0;
-  flex: 1 1 120px;
-}
 .mode-seg {
   margin-top: 10px;
 }
@@ -101,29 +88,12 @@
   opacity: 1;
   font-family: inherit;
 }
-.readout i {
+.kit-nums i {
   font-style: italic;
 }
-.readout {
-  max-width: calc(100% - 20px);
+.kit-legend {
+  --legend-w: 236px;
 }
 .keys {
   font-size: 12.5px;
-}
-.readout.compact .opt {
-  display: none;
-}
-@media (max-width: 920px) and (orientation: portrait), (max-height: 600px) and (orientation: landscape) {
-  .ctlbar {
-    padding-block: 6px;
-    gap: 6px 10px;
-  }
-}
-@media (max-width: 540px), (max-height: 600px) and (orientation: landscape) {
-  .toolbar .num-t {
-    display: none;
-  }
-  .readout {
-    font-size: 10.5px;
-  }
 }

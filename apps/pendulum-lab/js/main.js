@@ -2,10 +2,12 @@
 // Entry point: kit (language, theme, settings, info), animation loop and start-up.
 import { initKit, onLang, markDefaults } from '../../kit/kit.js';
 import { initCompositions } from '../../kit/phone.js';
+import { onStageRoom } from '../../kit/stage.js';
 import STRINGS from './strings.js';
 import { periodTrack, sample } from './data.js';
 import { fluidStep, liquidAdvance } from './fluid.js';
 import { initInteraction, releaseAngle } from './interaction.js';
+import { initPictures } from './pictures.js';
 import { drawGraph, updatePeriod, updateReadout } from './panels.js';
 import { cur, step } from './physics.js';
 import { draw } from './render.js';
@@ -71,6 +73,8 @@ releaseAngle(40, 0, 0);
 markDefaults();
 // phones in portrait: Watch, Work, Edit; the pendulum needs a little more room than the graph
 initCompositions({ rest: "watch", split: 0.5 });
+initPictures();
+onStageRoom(() => { draw(cur()); wake(); });
 { const A = cur(); S.psi = Math.atan2(A[0].geff[1], A[0].geff[0]); }
 for (const ev of ["pointerdown", "pointerup", "input", "change", "click", "keydown", "wheel"]) {
   document.addEventListener(ev, wake, { passive: true, capture: true });

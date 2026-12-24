@@ -164,10 +164,10 @@
 }
 
 /* Readout compatto sullo stage */
-#readout {
-  max-width: min(92%, 440px);
+.kit-legend {
+  --legend-w: 268px;
 }
-#readout .ro-eq {
+.kit-nums .ro-eq {
   grid-column: 1 / -1;
   font-size: 13px;
   font-weight: 700;
@@ -175,11 +175,11 @@
   padding-bottom: 3px;
   border-bottom: 1px dotted var(--gridline);
 }
-#readout .ro-eq.locked {
+.kit-nums .ro-eq.locked {
   color: var(--ink);
   background: var(--tile2);
   padding: 2px 6px;
 }
-#readout .ro-eq.neg {
+.kit-nums .ro-eq.neg {
   color: var(--neg);
 }

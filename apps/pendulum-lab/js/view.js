@@ -2,6 +2,7 @@
 // Canvas setup, theme colours, camera (lab and ball frames) and coordinate transforms.
 import { LY, Mp, P, S } from './state.js';
 import { $, clamp, ease, lerp, wrap } from './util.js';
+import { stageRoom } from '../../kit/stage.js';
 
 // ---------- canvas setup ----------
 export const cv=$('#cv'),ctx=cv.getContext('2d'),wrapEl=$('#wrap'),eb=$('#ebars'),ectx=eb.getContext('2d'),gcv=$('#gcv'),gctx=gcv.getContext('2d');
@@ -19,6 +20,9 @@ export function resize(){dpr=Math.min(window.devicePixelRatio||1,2);W=Math.max(6
   if(ch&&onResized)onResized();}
 
 export const cam={cx:0,cy:0,s:100,rot:0,labS:null,labX:null,vw:0,vh:0};
+// px at the bottom of the view that the kit's console covers: the pendulum hangs in the rest. A picture has none (pictures.js)
+export const pic={on:false};
+export const room=()=>pic.on||!stageRoom()?0:stageRoom()+30;
 export function rbLab(i){return clamp(9+7*Math.cbrt(Mp(i)),11,26);}
 export function rbBall(){return Math.min(W,H)*.16;}
 export function updateCam(A){
@@ -32,6 +36,7 @@ export function updateCam(A){
   cam.labS=cam.labS==null?sT:cam.labS+(sT-cam.labS)*.08;cam.labX=cam.labX==null?xT:cam.labX+(xT-cam.labX)*.08;
   const sL=cam.labS,cyL=-.08*H/sL,sB=Math.max(sL*2.2,Math.min(W,H)*1.0/P.L);
   cam.cx=lerp(cam.labX,o.x,e);cam.cy=lerp(cyL,o.y,e);cam.s=Math.exp(lerp(Math.log(sL),Math.log(sB),e));
+  const r=room();cam.s*=1-(1-S.vt)*Math.min(.34,r/H);cam.cy-=r/2/cam.s;
   cam.rot=-S.rotK*wrap(o.th);
 }
 export const oy=()=>H/2+ease(S.vt)*H*.1;

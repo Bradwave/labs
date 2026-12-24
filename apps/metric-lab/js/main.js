@@ -59,7 +59,10 @@ const curMetric = () => (S.tab === "scene" ? (selObj() ? selObj().metric : SC.la
 const curP = () => (S.tab === "scene" && selObj() ? selObj().p : S.p);
 const mk = (id, p) => MT(id, p == null ? S.p : p, { n: S.n, H: S.H });
 const met = (id) => mk(id || S.metric, S.p);
-const setTg = (sel, on) => $(sel).setAttribute("aria-pressed", String(!!on));
+const setTg = (sel, on) => {
+  $(sel).setAttribute("aria-pressed", String(!!on));
+  if ($(sel).matches(".lg")) $(sel).classList.toggle("on", !!on);
+};
 const fmt = (x, d) => {
   if (!isFinite(x)) return "∞";
   const k = Math.pow(10, d == null ? 3 : d);
@@ -84,13 +87,18 @@ const ctx = cv.getContext("2d");
 let W = 0;
 let H = 0;
 function resize() {
-  const r = $("#view").getBoundingClientRect();
+  const r = cv.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) return;
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const nw = Math.round(r.width * dpr);
   const nh = Math.round(r.height * dpr);
   if (nw === cv.width && nh === cv.height && S.view.init) return;
   const first = !S.view.init;
+  if (!first) {
+    // the middle of the view stays in the middle (wide stage)
+    S.view.cx += (r.width - W) / 2;
+    S.view.cy += (r.height - H) / 2;
+  }
   W = r.width;
   H = r.height;
   cv.width = nw;
@@ -1600,7 +1608,7 @@ function wire() {
       }
     }
   });
-  new ResizeObserver(resize).observe($("#view"));
+  new ResizeObserver(resize).observe(cv);
 }
 
 function tick(ts) {

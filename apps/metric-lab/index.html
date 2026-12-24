@@ -34,18 +34,23 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card" role="toolbar">
-      <button class="icon-btn" id="gridBtn" type="button" aria-pressed="true" data-ic="grid" data-i18n-title="ui.grid" data-i18n-aria="ui.grid" title="Griglia"></button>
-      <button class="icon-btn" id="snapBtn" type="button" aria-pressed="true" data-ic="snap" data-i18n-title="ui.snap" data-i18n-aria="ui.snap" title="Aggancia ai nodi"></button>
-      <button class="icon-btn" id="latBtn" type="button" aria-pressed="false" data-ic="lattice" data-i18n-title="ui.lattice" data-i18n-aria="ui.lattice" title="Reticolo: solo punti sui nodi"></button>
       <button class="icon-btn" id="diceBtn" type="button" data-ic="dice" data-i18n-title="ui.dice" data-i18n-aria="ui.dice" title="Campiona un altro percorso minimo"></button>
       <label class="sel step-sel" data-i18n-title="ui.step" title="Passo della griglia"><select id="stepSel" data-i18n-aria="ui.step" aria-label="Passo della griglia"><option value="2">2</option><option value="1" selected>1</option><option value="0.5">0,5</option><option value="0.25">0,25</option><option value="0.1">0,1</option></select></label>
       <span class="grow"></span>
-      <button class="icon-btn" id="centerBtn" type="button" data-ic="center" data-i18n-title="ui.center" data-i18n-aria="ui.center" title="Centra la vista"></button>
     </div>
 
-    <div class="canvas-wrap card" id="view">
+    <div class="canvas-wrap card above" id="view">
       <canvas id="cv" data-i18n-aria="ui.canvas" aria-label="Piano cartesiano"></canvas>
-      <div class="readout hud" id="hud"></div>
+      <div class="readout hud" id="hud" data-raw></div>
+      <div class="viewctl">
+        <button id="centerBtn" type="button" data-ic="fit" data-i18n-title="ui.center" data-i18n-aria="ui.center" title="Centra la vista"></button>
+      </div>
+    </div>
+
+    <div class="quick card">
+      <button class="lg" type="button" id="gridBtn" aria-pressed="true"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="q.grid">Griglia</span></button>
+      <button class="lg" type="button" id="snapBtn" aria-pressed="true"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="q.snap">Aggancia</span></button>
+      <button class="lg" type="button" id="latBtn" aria-pressed="false"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="q.lattice">Solo nodi</span></button>
     </div>
 
     <div class="mbar card">

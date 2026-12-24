@@ -49,7 +49,6 @@ export function applySetup(m) {
   S.runs = [];
   S.ghosts = [];
   if (su.cam) {
-    S.show.cam = true;
     syncShow();
     updateCamVisibility();
   }

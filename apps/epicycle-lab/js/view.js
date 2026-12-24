@@ -247,7 +247,7 @@ function drawBrush() {
   ctx.fill();
 }
 
-export function draw() {
+export function draw(small = false) {
   const p = prepCanvas(cv);
   if (!p) return;
   ctx = p.ctx;
@@ -266,7 +266,7 @@ export function draw() {
   ctx.globalAlpha = 1;
   if (S.o.grid) drawGrid(w, h);
   pen(C.ink, 1.5, 0.8);
-  ctx.strokeRect(X(-S.sheet.w / 2), Y(S.sheet.h / 2), S.sheet.w * S.view.k, S.sheet.h * S.view.k);
+  if (!small) ctx.strokeRect(X(-S.sheet.w / 2), Y(S.sheet.h / 2), S.sheet.w * S.view.k, S.sheet.h * S.view.k);
 
   // the strokes: the selected one in ink, the others fainter
   for (const q of S.curves) {

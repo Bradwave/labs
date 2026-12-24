@@ -97,8 +97,9 @@
 /* ---------- stage: rail scene + toolbar + graphs ---------- */
 #sceneWrap {
   flex: none;
-  height: clamp(190px, 27dvh, 250px);
+  height: clamp(262px, 34dvh, 320px);
   min-height: 96px;
+  background: var(--floor);
 }
 #scene {
   touch-action: pan-y;
@@ -154,10 +155,6 @@
   font-size: 11.5px;
   --lift: 2px;
 }
-#bar .sel select {
-  min-height: 36px;
-  padding-block: 5px;
-}
 #recIcon {
   display: contents;
 }
@@ -169,17 +166,10 @@
   flex: 1 1 auto;
   min-height: 0;
 }
-.gtools {
-  display: flex;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  gap: 6px;
-  align-items: center;
-  padding: 8px var(--stage-pad) 6px;
-  flex: none;
+.stage .graphs {
+  border-top: 2px solid var(--ink);
 }
-.gtools > * {
+.gtools {
   flex: none;
 }
 .gstack {
@@ -553,58 +543,9 @@ h3.grp .ki {
   .tab[data-tab="graphs"] {
     display: inline-flex;
   }
-  #bar {
-    padding: 8px 6px;
-    gap: 5px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  #bar > * {
-    flex: none;
-  }
-  #bar .grow {
-    display: none;
-  }
-  #bar .btn {
-    padding: 4px 8px;
-    min-height: 38px;
-    --lift: 2px;
-  }
-  #bar .sel select {
-    padding: 4px 24px 4px 7px;
-    min-height: 38px;
-    font-size: 12px;
-  }
-  #bar .sel::after {
-    right: 9px;
-  }
-  #bar #speedSeg button:not(.on) {
-    display: none;
-  }
-  #bar #speedSeg button.on {
-    min-width: 40px;
-  }
-  .btn .lbl {
-    display: none;
-  }
   .selbar {
     right: 8px;
     top: 6px;
-  }
-  .gtools {
-    gap: 4px;
-    padding: 8px 6px 6px;
-  }
-  .gtools .btn {
-    padding: 4px 7px;
-    min-height: 34px;
-    --lift: 2px;
-    gap: 0;
-  }
-  .gtools .seg button {
-    padding: 4px 7px;
-    min-height: 30px;
   }
   .gwrap {
     min-height: 110px;
@@ -618,16 +559,67 @@ html.kit-comp[data-comp="edit"] .hud {
   display: none;
 }
 
+/* recording has its line of the console on a phone */
+@container view (max-width: 480px) {
+  .stage .console {
+    width: calc(100% - 2 * var(--edge));
+  }
+  .console .deck {
+    flex-wrap: wrap;
+  }
+  .console .deck > .g {
+    flex: 1 1 auto;
+  }
+  .console .deck > .g.g-rec {
+    flex: 1 0 100%;
+  }
+  .stage .deck .sel {
+    flex: 0 0 auto;
+  }
+}
+@media (max-width: 920px) and (orientation: portrait) {
+  .stage .cells {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .stage .cells .kit-list {
+    flex: 1 0 100%;
+  }
+  .stage .cells .kit-list .lg {
+    min-height: 32px;
+    font-size: 12px;
+    padding: 0 6px;
+    gap: 6px;
+  }
+}
 @media (max-height: 600px) and (orientation: landscape) {
   #sceneWrap {
-    height: 155px;
+    height: 156px;
   }
-  .btn .lbl {
+  .console .deck {
+    flex-wrap: nowrap;
+  }
+  .console .deck > .g.g-rec {
+    flex: 0 1 auto;
+  }
+  .stage .console .deck button {
+    flex: 0 0 38px;
+  }
+  .graphs {
+    overflow: hidden;
+  }
+  .graphs-readout {
     display: none;
   }
-  .btn.primary .lbl,
-  .btn.rec .lbl {
-    display: inline;
+  .stage .cells .kit-list .lg {
+    font-size: 11px;
+    padding: 0 5px;
+    gap: 5px;
+    min-height: 30px;
+  }
+  .stage .cells :is(.seg button, .btn) {
+    width: 30px;
+    height: 30px;
   }
   .gwrap {
     min-height: 76px;

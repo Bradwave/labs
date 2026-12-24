@@ -27,10 +27,10 @@
 <main class="layout">
   <section class="stage card joined">
     <div class="toolbar card">
-      <button class="btn primary" id="playBtn" type="button" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
-      <button class="btn" id="stepBtn" type="button" data-ic="step" data-i18n-aria="step"><span class="lbl" id="stepLbl" data-i18n="step">Passo</span></button>
-      <button class="btn" id="clearBtn" type="button" data-ic="reset" data-i18n-title="clearTip" data-i18n-aria="clear"><span class="lbl" data-i18n="clear">Pulisci</span></button>
-      <div class="seg small" id="rateSeg" role="group" data-i18n-aria="speed.aria">
+      <button class="btn primary" id="playBtn" aria-keyshortcuts="Space" type="button" data-i18n-aria="play"><span id="playIcon"></span><span class="lbl" id="playLbl" data-i18n="play">Avvia</span></button>
+      <button class="btn" id="stepBtn" aria-keyshortcuts="S" type="button" data-ic="step" data-i18n-aria="step"><span class="lbl" id="stepLbl" data-i18n="step">Passo</span></button>
+      <button class="btn" id="clearBtn" aria-keyshortcuts="C" type="button" data-ic="reset" data-i18n-title="clearTip" data-i18n-aria="clear"><span class="lbl" data-i18n="clear">Pulisci</span></button>
+      <div class="seg small" id="rateSeg" data-menu role="group" data-i18n-aria="speed.aria">
         <button type="button" data-v="slow" data-i18n-title="rate.slowTip">3/s</button><button type="button" data-v="med" data-i18n-title="rate.medTip">12/s</button><button type="button" data-v="fast" data-i18n-title="rate.fastTip">60/s</button><button type="button" data-v="max" class="on" data-i18n="rate.max" data-i18n-title="rate.maxTip">Max</button>
       </div>
       <span class="grow"></span>
@@ -41,17 +41,18 @@
       <canvas id="ov" data-i18n-aria="overlay.aria"></canvas>
       <div class="readout" id="readout"></div>
       <div class="hint" id="hint"></div>
+      <div class="viewctl">
+        <button class="zoom" type="button" id="zIn" data-i18n-aria="zoom.in" data-i18n-title="zoom.in"></button>
+        <button class="zoom" type="button" id="zOut" data-i18n-aria="zoom.out" data-i18n-title="zoom.out"></button>
+        <button type="button" id="zFit" aria-keyshortcuts="0"><span class="t" data-i18n="zoom.fit">Adatta</span></button>
+      </div>
     </div>
 
-    <div class="quick card slide" id="quick" role="group" data-i18n-aria="quick.aria">
-      <button class="lg on" type="button" data-opt="maps" data-ic="layers"><span data-i18n="opt.maps">Mappe</span></button>
-      <button class="lg on" type="button" data-opt="glyph" data-ic="axes"><span data-i18n="opt.glyph">Orientamento</span></button>
-      <button class="lg on" type="button" data-opt="frame" data-ic="target"><span data-i18n="opt.frame">Cornice</span></button>
-      <button class="lg" type="button" data-opt="night" data-ic="dark"><span data-i18n="opt.night">Notte</span></button>
-      <span class="qsep"></span>
-      <button class="lg ic on" type="button" id="zOut" data-i18n-aria="zoom.out" data-i18n-title="zoom.out"></button>
-      <button class="lg ic on" type="button" id="zIn" data-i18n-aria="zoom.in" data-i18n-title="zoom.in"></button>
-      <button class="lg on" type="button" id="zFit"><span data-i18n="zoom.fit">Adatta</span></button>
+    <div class="quick card" id="quick">
+      <button class="lg on" type="button" data-opt="maps"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="opt.maps">Mappe</span></button>
+      <button class="lg on" type="button" data-opt="glyph"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="opt.glyph">Orientamento</span></button>
+      <button class="lg on" type="button" data-opt="frame"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="opt.frame">Cornice</span></button>
+      <button class="lg" type="button" data-opt="night"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="opt.night">Notte</span></button>
     </div>
   </section>
 

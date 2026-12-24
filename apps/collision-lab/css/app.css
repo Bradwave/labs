@@ -100,24 +100,10 @@ header .word span.puck:last-of-type {
 #cv.held {
   cursor: grabbing;
 }
-.readout {
-  left: 10px;
-  right: auto;
-  top: 10px;
-  font-size: 11.5px;
-  line-height: 1.5;
-  padding: 5px 9px;
-}
-.readout span:nth-child(odd) {
-  color: var(--muted);
-}
-.readout .tag {
+.kit-nums .tag {
   grid-column: 1 / -1;
   color: var(--accent);
   font-weight: 700;
-}
-#frameSeg .ki {
-  margin-right: 4px;
 }
 
 /* ---------- switches: an arrow swatch for vectors, a centre-of-mass dot ---------- */
@@ -332,10 +318,6 @@ dialog.confirm {
   .scenebar #revealBtn .lbl {
     display: inline;
   }
-  .readout {
-    font-size: 10.5px;
-    padding: 3px 7px;
-  }
   .gcv {
     height: 210px;
   }
@@ -346,14 +328,6 @@ dialog.confirm {
 @media (max-height: 600px) and (orientation: landscape) {
   .gcv {
     height: 190px;
-  }
-}
-@media (max-width: 440px) {
-  #frameSeg .t {
-    display: none;
-  }
-  #stepBtn {
-    display: none;
   }
 }
 

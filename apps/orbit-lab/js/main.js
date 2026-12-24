@@ -2,12 +2,14 @@
 // Entry point: kit integration, animation loop and start-up.
 import { initKit, onLang, onTheme, t, toast, initTabs, markDefaults, showQR } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
+import { onStageRoom } from "../../kit/stage.js";
+import { initPictures } from "./pictures.js";
 import STRINGS from "./strings.js";
 import { chaseNow, chasePar } from "./chase.js";
 import { H } from "./core/history.js";
 import { CORE } from "./core/index.js";
 import { drawBars } from "./render/bars.js";
-import { V, drawMain, readColors, resize } from "./render/canvas-view.js";
+import { V, drawMain, readColors, resize, setOnSize } from "./render/canvas-view.js";
 import { drawPlots, drawProg } from "./render/plots.js";
 import { drawCam } from "./render/ship-cam.js";
 import { S, atEnd, burnImpulse, launch, resetFlight, stepSim, viewState } from "./state.js";
@@ -186,6 +188,10 @@ export function init() {
   syncPlay();
 
   window.OrbitLab = { S, H, CORE, launch, resetFlight, stepSim, burnImpulse, viewState, setTab, chaseNow, chasePar };
+  // a new size of the view: fit again, or keep in sight what was chosen by hand
+  setOnSize((k) => (V.userView ? (V.s *= k) : autoFit()));
+  onStageRoom(resize);
+  initPictures();
   requestAnimationFrame(loop);
 }
 

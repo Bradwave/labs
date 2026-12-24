@@ -217,6 +217,10 @@ function seg(host,opts,val,cb,cls){
 }
 function group(host,key){ const e=h('h3',{class:'grp','data-i18n':key}); host.append(e); return e; }
 function note(host,key,cls){ const e=h('p',{class:'note'+(cls?' '+cls:''),'data-i18n':key}); host.append(e); return e; }
+/* cio' che sta nella legenda (interruttori e valori): solo quello della scena in uso, messo da setMode */
+function legendFor(){ const els=[]; return {els,append(e){ els.push(e); }}; }
+/* centro libero: quanto coprono, sopra, le viste a sinistra e la legenda a destra */
+function covers(){ const w=$('#wrap').getBoundingClientRect(), a=$('#wrap > .left'), b=$('#wrap > .kit-legend'), l=a&&a.getBoundingClientRect(), r=b&&b.getBoundingClientRect(); return {l:l?l.right-w.left:0, r:r?w.right-r.left:0, b:r?r.bottom-w.top:0}; }
 function hostFor(parent,id){ const d=h('div'); d.dataset.m=id; d.hidden=true; $(parent).append(d); return d; }
 
 /* livelli: stato condiviso fra la barra rapida e la scheda Show */
@@ -230,10 +234,8 @@ function layers(mode,defs){
     tg.append(tx,h('span',{class:'box'})); mode.sh.append(tg);
     let lg=null;
     if(d.quick){
-      lg=h('button',{class:'lg'+(mode.L[d.k]?' on':''),type:'button',style:'color:var(--'+(d.col||'ink')+')'});
-      lg.append(h('span',{class:d.kind==='dot'?'':'vs'}));
-      if(d.kind==='dot'){ lg.firstChild.remove(); lg.append(h('i',{style:'background:var(--'+(d.col||'ink')+')'})); }
-      lg.append(h('span',{'data-i18n':'ly_'+d.k,style:'color:var(--ink)'})); mode.qk.append(lg);
+      lg=h('button',{class:'lg'+(mode.L[d.k]?' on':''),type:'button'});
+      lg.append(h('i',{class:'sw',style:'--c:var(--'+(d.col||'ink')+')'}),h('span',{'data-i18n':'ly_'+d.k})); mode.qk.append(lg);
     }
     const flip=()=>{ mode.L[d.k]=!mode.L[d.k]; tg.setAttribute('aria-pressed',String(mode.L[d.k])); if(lg) lg.classList.toggle('on',mode.L[d.k]); if(d.onChange) d.onChange(mode.L[d.k]); markDirty(); };
     tg.addEventListener('click',flip); if(lg) lg.addEventListener('click',flip);
@@ -249,8 +251,8 @@ function tableFor(mode,rows){
   });
 }
 function readoutFor(mode,rows){
-  mode.ro=hostFor('#wrap',mode.id); mode.ro.className='readout'; mode.rv={};
-  rows.forEach(r=>{ const a=h('span',{text:r[1]}), b=h('b'); mode.ro.append(a,b); mode.rv[r[0]]=b; });
+  mode.ro=[]; mode.rv={};
+  rows.forEach(r=>{ const a=h('span',{text:r[1]}), b=h('b'); mode.ro.push(a,b); mode.rv[r[0]]=b; });
 }
 const toast=msg=>KIT.toast(msg,2600);
 function copyText(text,btn){
@@ -348,7 +350,7 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-const insetOn=()=>S.inset!=='off'&&cv.clientHeight>=230;
+const insetOn=()=>S.inset!=='off';
 function render(){
   placed=[];
   active.drawMain();
@@ -365,6 +367,8 @@ function setMode(id){
   $$('[data-m]').forEach(e=>{ e.hidden=e.dataset.m!==id; });
   eb.classList.toggle('big',id==='ball'); g2.hidden=!active.twoGraphs; cv.classList.toggle('pen',!!active.pen);
   $('#hint').textContent=active.hintKey?T(active.hintKey):''; $('#hint').hidden=!active.hintKey;
+  $('#quick').replaceChildren(...active.qk.els); $('#readout').replaceChildren(...(active.ro||[]));
+  $$('#quick [data-i18n]').forEach(e=>{ e.textContent=T(e.dataset.i18n); });
   if(active.enter) active.enter();
   markDirty(); try{ history.replaceState(null,'','#'+id); }catch(e){}
 }

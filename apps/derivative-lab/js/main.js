@@ -3,6 +3,7 @@
 // The loop draws only when something changed (a hand moved, a control, a resize), so an idle lab costs nothing.
 import { initKit, initTabs, t, icon, readColors, onTheme, onLang, fmtNum, store, toast, showQR } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
+import { stageViews } from "../../kit/stage.js";
 import { toHTML } from "../../kit/mathtext.js";
 import { HandTracker } from "../../kit/hand/tracker.js";
 import { cameraButton, cameraPreview, handSettings, drawHands } from "../../kit/hand/ui.js";
@@ -160,8 +161,8 @@ function save() {
 let W = 1, H = 1, C = readColors(), dirty = true;
 function layout() {
   const dpr = Math.min(2, devicePixelRatio || 1);
-  W = Math.max(60, wrap.clientWidth);
-  H = Math.max(60, wrap.clientHeight);
+  W = Math.max(60, cv.clientWidth);
+  H = Math.max(60, cv.clientHeight);
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
   if (cv.width !== pw || cv.height !== ph) {
     cv.width = pw;
@@ -181,7 +182,7 @@ function draw() {
   const r = act().readout();
   if (r !== lastReadout) $("readout").innerHTML = lastReadout = r;
 }
-new ResizeObserver(layout).observe(wrap);
+new ResizeObserver(layout).observe(cv);
 onTheme(() => {
   C = readColors();
   dirty = true;
@@ -235,3 +236,27 @@ sync();
 layout();
 requestAnimationFrame(frame);
 initCompositions({ rest: "watch", split: 0.55 });
+
+// ---------- the other activities as pictures (kit: stageViews): the first graph of each, laid out small and put back ----------
+const INKS = [1.7, ["--pos", "--vel", "--acc", "--accent"]];
+stageViews({
+  inks: { sec: INKS, tan: INKS, mot: INKS },
+  draw(view, to) {
+    const A = ACTS[view],
+      q = 2.4,
+      w = to.clientWidth * q,
+      h = to.clientHeight * q,
+      c = document.createElement("canvas"),
+      x = c.getContext("2d"),
+      keep = { mh: S.mh, v: S.v, a: S.a };
+    c.width = w;
+    c.height = h;
+    Object.assign(S, { mh: false, v: false, a: false });
+    A.layout(w + 62, view === "tan" ? (h + 8) / 0.6 + 52 : h + (view === "mot" ? 94 : 28));
+    x.translate(view === "mot" ? -50 : -42, view === "mot" ? -64 : -8);
+    A.draw(x, C);
+    Object.assign(S, keep);
+    act().layout(W, H);
+    return c;
+  },
+});
