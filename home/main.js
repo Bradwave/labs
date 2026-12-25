@@ -551,14 +551,51 @@ function aimAtBoard(board) {
   camState.goalTarget.copy(board.center);
   camState.goalYaw = 0;
   camState.goalPitch = 0;
-  camState.goalZoom = 1.03 * Math.max(BASE_FRUSTUM_H / board.height, (viewW * BASE_FRUSTUM_H) / (viewH * board.width));
+  camState.goalZoom = boardZoom(board);
 }
+const boardZoom = (board) => 1.03 * Math.max(BASE_FRUSTUM_H / board.height, (viewW * BASE_FRUSTUM_H) / (viewH * board.width));
 /** Where the board is in the window from there. */
 function boardRect(board) {
-  const px = (viewH * camState.goalZoom) / BASE_FRUSTUM_H,
+  const px = (viewH * boardZoom(board)) / BASE_FRUSTUM_H,
     w = (board.width * px) / 2,
     h = (board.height * px) / 2;
   return { left: viewW / 2 - w, right: viewW / 2 + w, top: viewH / 2 - h, bottom: viewH / 2 + h };
+}
+async function getLabMap() {
+  const { createLabMap } = await import("./map.js");
+  return (labMap ||= createLabMap({
+    apps,
+    lang: getLang,
+    words: t,
+    sound,
+    dark: isDark,
+    reduced: isReducedMotion,
+    hud: () => [...document.querySelectorAll(".home-word, .search-wrap, .top-actions")],
+    onOpen: openLab,
+    onShow: showInRoom,
+    onBack: () => flyToOverview(false, true),
+    onAim: prefetchSoon,
+  }));
+}
+const onBoard = (board) => ({ writing: board.image, kind: board.kind, id: board.id, frame: board.frame, rect: boardRect(board) });
+
+// The map is got ready before it is asked for, a few ms at a time while nobody touches the room: an old phone needs a
+// second for it, and during the flight to the board that second is seen. Again when the room, the window, the theme or
+// the language change (called by the main loop when it is at rest).
+let mapWarm = "";
+async function warmMap() {
+  const board = room3d?.board,
+    key = board && [board.id, viewW, viewH, isDark(), getLang()].join();
+  if (!board || key === mapWarm || activeBenchId === "map" || navigator.connection?.saveData) return;
+  mapWarm = key;
+  try {
+    const map = await getLabMap();
+    // meanwhile it may have been opened, which stops this
+    if (activeBenchId !== "map" && (await map.prepare(onBoard(board), Infinity))) map.gone();
+    else mapWarm = "";
+  } catch {
+    // as offline, the first time: it is loaded when it is opened
+  }
 }
 /** atOnce: with no flight, as when the page is opened on the map. */
 async function openMap(atOnce = false) {
@@ -570,16 +607,15 @@ async function openMap(atOnce = false) {
   if (!atOnce) sound("open");
   activeBenchId = "map";
   aimAtBoard(board);
-  const rect = boardRect(board),
-    landed = new Promise((near) => {
-      if (atOnce) {
-        snapCamera();
-        near();
-      } else {
-        fly(MAP_IN_MS, near);
-        setTimeout(near, MAP_IN_MS * 4); // whatever happens to the drawing of the room
-      }
-    });
+  const landed = new Promise((near) => {
+    if (atOnce) {
+      snapCamera();
+      near();
+    } else {
+      fly(MAP_IN_MS, near);
+      setTimeout(near, MAP_IN_MS * 4); // whatever happens to the drawing of the room
+    }
+  });
   setHovered(null);
   markDirty();
   updateZoneButtons();
@@ -590,22 +626,9 @@ async function openMap(atOnce = false) {
   const wanted = () => mine === mapCall && activeBenchId === "map" && room3d?.board === board && roomAnim.phase === "idle" && !labTransition.isActive();
   let ready = false;
   try {
-    const { createLabMap } = await import("./map.js");
+    await getLabMap();
     if (!wanted()) return;
-    labMap ||= createLabMap({
-      apps,
-      lang: getLang,
-      words: t,
-      sound,
-      dark: isDark,
-      reduced: isReducedMotion,
-      hud: () => [...document.querySelectorAll(".home-word, .search-wrap, .top-actions")],
-      onOpen: openLab,
-      onShow: showInRoom,
-      onBack: () => flyToOverview(false, true),
-      onAim: prefetchSoon,
-    });
-    ready = await labMap.prepare({ writing: board.image, kind: board.kind, id: board.id, frame: board.frame, rect }, hurry);
+    ready = await labMap.prepare(onBoard(board), hurry);
     if (wanted()) await landed;
   } catch (err) {
     console.error(err);
@@ -1835,10 +1858,17 @@ function bootScene(allApps, initialRoomId) {
   let elapsed = 0;
   let swappingAwait = false;
   let rafId = 0;
+  // How long the frames of this device are, on average, and whether they are too long. Then the shadows, a third of the
+  // drawing, follow what moves at a third of the pace; a fast device draws them every time.
+  let lastBeat = 0,
+    beat = 16,
+    slow = false,
+    shadowAge = 0;
+  let restedSince = 0; // since when nobody touches the room
 
   function ensureLoop() {
     if (!rafId && !document.hidden && !contextLost) {
-      lastTime = performance.now();
+      lastTime = lastBeat = performance.now();
       rafId = requestAnimationFrame(tick);
     }
   }
@@ -1880,6 +1910,12 @@ function bootScene(allApps, initialRoomId) {
     if (reduced && !active) return;
 
     rafId = requestAnimationFrame(tick);
+
+    beat += (Math.min(60, now - lastBeat) - beat) * 0.05;
+    lastBeat = now;
+    if (slow ? beat < 19 : beat > 24) slow = !slow;
+    if (active) restedSince = now;
+    else if (now - restedSince > 1500 && !labTransition.isActive()) warmMap();
 
     // Adaptive frame pacing: 60fps when interacting, 30fps while idling
     const minMs = active ? ACTIVE_FRAME_MS : IDLE_FRAME_MS;
@@ -2047,7 +2083,9 @@ function bootScene(allApps, initialRoomId) {
     }
 
     if (mapLeaving) stepMapLeaving(Math.min(dt, 1 / 30));
-    pixelPass.render(sceneRef, camera, true);
+    const shadows = !slow || roomAnim.phase !== "idle" || ++shadowAge > 2;
+    if (shadows) shadowAge = 0;
+    pixelPass.render(sceneRef, camera, shadows);
     needsRender = lampsMoving;
     if (mapLeaving?.t >= 1) endMapLeaving();
     else if (mapLeaving) document.body.classList.add("off-map"); // over the map, now that it is clear

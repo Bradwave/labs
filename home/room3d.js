@@ -857,7 +857,7 @@ export function buildLabRoom3D(scene, layout, lang) {
       markNoPixelEdge(mesh);
       root.add(mesh);
       screenMats.push(m);
-      return m;
+      return mesh;
     };
     lit(boardW, boardH, 0, 3.65, 0, { map: tex });
     lit(0.07, 0.05, 0, 3.65 + boardH / 2 + 0.14, 0.03, { color: 0x5ad6ff });
@@ -878,12 +878,16 @@ export function buildLabRoom3D(scene, layout, lang) {
     liveTex.generateMipmaps = false;
     liveTex.encoding = THREE.sRGBEncoding;
     drawLive(g, live.width, live.height, slide, 0);
-    lit((LIVE.w - 4) * u, (LIVE.h - 4) * v, (LIVE.x + LIVE.w / 2 - 512) * u, 3.65 - (LIVE.y + LIVE.h / 2 - 210) * v, 0.004, { map: liveTex });
+    // only while it is seen: not from a bench far from it
+    let seen = true;
+    const panel = lit((LIVE.w - 4) * u, (LIVE.h - 4) * v, (LIVE.x + LIVE.w / 2 - 512) * u, 3.65 - (LIVE.y + LIVE.h / 2 - 210) * v, 0.004, { map: liveTex });
+    panel.onBeforeRender = () => (seen = true);
     let shownAt = 0;
     animUpdaters.push((t) => {
       const at = Math.floor(t * 10);
-      if (at === shownAt) return;
+      if (at === shownAt || !seen) return;
       shownAt = at;
+      seen = false;
       drawLive(g, live.width, live.height, slide, at / 10);
       liveTex.needsUpdate = true;
     });

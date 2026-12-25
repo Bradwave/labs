@@ -72,7 +72,7 @@ export function* restLayout({ nodes, edges, area, keep = [], tall = false }) {
       stayIn(nodes, area, keep);
       if (!hits) break;
     }
-    if (it % 20 === 19) yield;
+    if (it % 6 === 5) yield;
   }
   let left = 0;
   for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) if (overlap(nodes[i], nodes[j]) > 6) left++;
@@ -138,9 +138,11 @@ function stayIn(nodes, area, keep) {
 
 const BENDS = [0.07, -0.07, 0.13, -0.13, 0.2, -0.2, 0.27, -0.27];
 
-/** Sets `bend` of every link (its bow as a part of its length): the gentlest that keeps clear of the other labs and words. */
-export function bendLinks(nodes, edges) {
-  for (const e of edges) {
+/** Sets `bend` of every link (its bow as a part of its length): the gentlest that keeps clear of the other labs and words.
+ * A generator, like restLayout(). */
+export function* bendLinks(nodes, edges) {
+  for (const [i, e] of edges.entries()) {
+    if (i % 6 === 5) yield;
     const { a, b } = e,
       dx = b.x - a.x,
       dy = b.y - a.y,
