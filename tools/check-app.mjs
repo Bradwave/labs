@@ -75,6 +75,9 @@ async function check(app) {
       "meta theme-color should declare both light and dark media queries",
       "warn",
     );
+    // both keep browsers and extensions from recolouring the page over our own themes (DESIGN.md §8)
+    ok(/<meta name="color-scheme" content="light dark">/.test(html), "meta color-scheme (light dark) missing");
+    ok(/<meta name="darkreader-lock">/.test(html), "meta darkreader-lock missing");
     ok(/rel="icon"/.test(html), "favicon link missing");
     ok(/rel="manifest"/.test(html), "manifest link missing");
     ok(/rel="apple-touch-icon"/.test(html), "apple-touch-icon link missing");

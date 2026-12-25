@@ -8,6 +8,10 @@
 - **Lighter on old devices**: the map is got ready while the room is at rest, its lines are drawn as one picture, no filter on the logos; where frames are long the shadows of the room are drawn less often. The places on the map no longer depend on the moment it is opened.
 - **Smart boards in the XR studios** (`home/smartboard.js`), in place of the whiteboard: a screen with an app on it, another slide in each studio, a panel that moves, its light on the wall. The map opened there is the next page of that screen, in its own colours and case.
 
+## 1.4.1 · 2026-12-25
+
+- **The same look on every device**: some browsers (Chrome and Samsung Internet on Android) and Dark Reader darkened the light theme by themselves, all but the canvases. `color-scheme: only light` in `kit/kit.css` and two metas in every page ask them not to; `check-app` wants the metas. The dark theme of the labs is as before.
+
 ## 1.4.0 · 2026-12-25
 
 - **Controls that look like what they change** (`kit/controls.js`, `docs/DESIGN.md` §6, "Which control"): live equations whose numbers are dragged or typed, dials for angles and knobs, pads for two numbers that make a point, steppers with blocks for counts, bands for intervals. New types in the control schema, with the same links, limits and keyboard as sliders; sliders stay for the rest.

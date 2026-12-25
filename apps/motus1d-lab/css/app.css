@@ -11,6 +11,7 @@
   --neg:#E2412A; --over:#F5A400; --under:#13A7C2;
   --err:#D21F1F; --warn:#E07800; --target:rgba(255,190,0,.5); --hatch:rgba(10,18,64,.3);
   color-scheme:light;
+  color-scheme:only light; /* no forced dark, see kit.css */
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){

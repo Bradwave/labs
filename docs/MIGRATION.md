@@ -16,7 +16,7 @@ How to bring an existing lab in line with `docs/DESIGN.md`, one lab per session.
 
 ### 1. Head of `index.html`
 - `<html lang="it">` (Italian is the static default), `<title>` exactly the display name from `apps.json`.
-- `meta description` (English is fine; the manifest uses `apps.json`), two `theme-color` metas (light bg, and dark bg with `media="(prefers-color-scheme: dark)"`).
+- `meta description` (English is fine; the manifest uses `apps.json`), two `theme-color` metas (light bg, and dark bg with `media="(prefers-color-scheme: dark)"`), then `<meta name="color-scheme" content="light dark">` and `<meta name="darkreader-lock">`.
 - `favicon.svg`, `apple-touch-icon.png`, `manifest.webmanifest` links.
 - Remove every external resource: Google Fonts, Material Symbols, CDNs (MathJax, KaTeX). Link `../kit/kit.css` then `css/app.css`.
 

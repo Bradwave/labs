@@ -5,7 +5,7 @@
 
 import { hasMovingPictures, setupStage, stageToast } from "./stage.js";
 
-export const KIT_VERSION = "1.4.0";
+export const KIT_VERSION = "1.4.1";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
