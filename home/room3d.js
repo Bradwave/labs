@@ -28,7 +28,7 @@ import {
 import { buildDecor } from "./decor3d.js";
 import { DecorBatch, ThemePalette, at } from "./decor-common.js";
 import { createPlant } from "./plants.js";
-import { drawMathBlackboard } from "./boards.js";
+import { drawMathBlackboard, drawPhysicsWhiteboard } from "./boards.js";
 import { LIVE, drawLive, drawSmartBoard } from "./smartboard.js";
 import { getTheme, tv } from "./themes.js";
 import { bookcaseXs } from "./benches.js";
@@ -348,37 +348,40 @@ function paintWhiteboard(ctx) {
   }
 }
 
-function getWhiteboardTexture() {
+/** The sheet of a physics room, or the plan of the workshop. */
+function getWhiteboardTexture(theme, sheet) {
+  if (theme === "physics") return getSheetTexture(`physics:${sheet}`, (ctx) => drawPhysicsWhiteboard(ctx, 1024, 420, sheet));
   const key = "whiteboard";
   let tex = boardTexCache.get(key);
   if (tex) return tex;
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 210;
-  const ctx = c.getContext("2d");
-  paintWhiteboard(ctx);
+  paintWhiteboard(c.getContext("2d"));
   tex = boardTexture(c);
   boardTexCache.set(key, tex);
   return tex;
 }
 
-function getSmartBoardTexture(slide) {
-  const key = `smart:${slide}`;
+/** A board of 1024 × 420 with words on it: painted again when their font arrives. */
+function getSheetTexture(key, paint) {
   let tex = boardTexCache.get(key);
   if (tex) return tex;
   const c = document.createElement("canvas");
   c.width = 1024;
   c.height = 420;
   const ctx = c.getContext("2d");
-  drawSmartBoard(ctx, 1024, 420, slide);
+  paint(ctx);
   tex = boardTexture(c);
   boardTexCache.set(key, tex);
   textRedrawers.push(() => {
-    drawSmartBoard(ctx, 1024, 420, slide);
+    paint(ctx);
     tex.needsUpdate = true;
   });
   return tex;
 }
+
+const getSmartBoardTexture = (slide) => getSheetTexture(`smart:${slide}`, (ctx) => drawSmartBoard(ctx, 1024, 420, slide));
 
 let sharedGlowTex = null;
 /** The light a screen throws on the wall around it: a soft frame, additive. */
@@ -409,7 +412,7 @@ function getGlowTexture() {
   return sharedGlowTex;
 }
 
-function paintChalkboard(ctx, theme) {
+function paintChalkboard(ctx) {
   ctx.fillStyle = "#233936";
   ctx.fillRect(0, 0, 1024, 420);
   ctx.fillStyle = "rgba(235,245,240,0.04)";
@@ -417,65 +420,10 @@ function paintChalkboard(ctx, theme) {
   ctx.strokeStyle = "rgba(235,245,240,0.22)";
   ctx.lineWidth = 3;
   ctx.strokeRect(20, 20, 984, 380);
-  ctx.fillStyle = "rgba(238,246,242,0.85)";
-  ctx.font = "bold 36px 'Space Mono', monospace";
-
-  if (theme === "math") {
-    drawMathBlackboard(ctx, 1024, 420);
-  } else {
-    ctx.fillText("F = m · a", 64, 110);
-    ctx.fillText("Δp = ∫ F(t) dt", 64, 195);
-    ctx.fillText("T = 2π √(L / g)", 64, 280);
-    ctx.fillText("p₁ + p₂ = const", 64, 355);
-    ctx.fillText("x(t) = x₀ + v₀t + ½at²", 530, 355);
-    ctx.strokeStyle = "rgba(238,246,242,0.68)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(410, 275);
-    ctx.lineTo(660, 275);
-    ctx.moveTo(430, 295);
-    ctx.lineTo(430, 130);
-    ctx.stroke();
-    ctx.strokeStyle = "#ffd23f";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    for (let i = 0; i <= 40; i++) {
-      const x = 430 + i * 5.4;
-      const y = 220 - Math.sin(i * 0.35) * 44;
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = "rgba(140,203,235,0.8)";
-    ctx.setLineDash([10, 8]);
-    ctx.beginPath();
-    ctx.ellipse(830, 220, 110, 56, -0.18, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = "#ffd23f";
-    ctx.beginPath();
-    ctx.arc(800, 224, 16, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  drawMathBlackboard(ctx, 1024, 420);
 }
 
-function getChalkboardTexture(theme = "physics") {
-  const key = `chalk:${theme}`;
-  let tex = boardTexCache.get(key);
-  if (tex) return tex;
-  const c = document.createElement("canvas");
-  c.width = 1024;
-  c.height = 420;
-  const ctx = c.getContext("2d");
-  paintChalkboard(ctx, theme);
-  tex = boardTexture(c);
-  boardTexCache.set(key, tex);
-  textRedrawers.push(() => {
-    paintChalkboard(ctx, theme);
-    tex.needsUpdate = true;
-  });
-  return tex;
-}
+const getChalkboardTexture = () => getSheetTexture("chalk", paintChalkboard);
 
 function paintDoorSign(ctx, code) {
   ctx.fillStyle = "#14202b";
@@ -892,7 +840,7 @@ export function buildLabRoom3D(scene, layout, lang) {
   const boardH = 2.9;
   const screenMats = []; // what shines by itself on a smart board
   let glowMat = null;
-  const slide = (layout.room?.variant || 0) % 2;
+  const slide = (layout.room?.variant || 0) % 2; // two rooms next to each other don't have the same things on their boards
   if (TH.board === "smart") {
     const z = -halfD + 0.17,
       tex = getSmartBoardTexture(slide);
@@ -945,18 +893,19 @@ export function buildLabRoom3D(scene, layout, lang) {
     markNoPixelEdge(glow);
     root.add(glow);
   } else if (TH.board === "whiteboard") {
-    const chalkTex = getWhiteboardTexture();
-    staticBatch.box(boardW + 0.16, boardH + 0.16, 0.1, trimMat, 0, 3.65, -halfD + 0.07);
+    const chalkTex = getWhiteboardTexture(roomTheme, slide);
+    const rimMat = TH.bezel ? bezelMat : trimMat;
+    staticBatch.box(boardW + 0.24, boardH + 0.24, 0.1, rimMat, 0, 3.65, -halfD + 0.07);
     const wb = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), toonMat(0xffffff, { map: chalkTex }));
     wb.position.set(0, 3.65, -halfD + 0.125);
     root.add(wb);
-    staticBatch.box(boardW * 0.6, 0.06, 0.16, trimMat, 0, 2.14, -halfD + 0.16);
-    staticBatch.box(0.24, 0.07, 0.1, wbEraserMat, -boardW * 0.2, 2.21, -halfD + 0.18);
+    staticBatch.box(boardW + 0.24, 0.08, 0.2, rimMat, 0, 2.1, -halfD + 0.18);
+    staticBatch.box(0.24, 0.07, 0.1, wbEraserMat, -boardW * 0.36, 2.18, -halfD + 0.2);
     [0.1, 0.2, 0.3].forEach((dx, i) => {
-      staticBatch.cyl(0.025, 0.025, 0.2, 6, wbMarkerMats[i], dx, 2.2, -halfD + 0.18, 0, 0, Math.PI / 2);
+      staticBatch.cyl(0.025, 0.025, 0.2, 6, wbMarkerMats[i], dx * 3 - boardW * 0.32, 2.165, -halfD + 0.2, 0, 0, Math.PI / 2);
     });
   } else {
-    const chalkTex = getChalkboardTexture(roomTheme);
+    const chalkTex = getChalkboardTexture();
     staticBatch.box(boardW + 0.3, boardH + 0.3, 0.16, oakMat, 0, 3.65, -halfD + 0.1);
     const chalkMesh = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), toonMat(0xffffff, { map: chalkTex }));
     chalkMesh.position.set(0, 3.65, -halfD + 0.19);
@@ -973,15 +922,15 @@ export function buildLabRoom3D(scene, layout, lang) {
   root.add(boardHit);
   const kind = TH.board, // "chalk", "whiteboard" or "smart"
     board = {
-      id: kind === "smart" ? `smart${slide}` : roomTheme,
+      id: kind === "chalk" ? roomTheme : roomTheme + slide,
       kind,
       hit: boardHit,
       pin: new THREE.Vector3(-0.6, 1.75, -halfD + 0.4),
       center: boardHit.position,
       width: boardW,
       height: boardH,
-      frame: { smart: TH.bezel, whiteboard: TH.trim }[kind] || TH.oak,
-      image: (kind === "smart" ? getSmartBoardTexture(slide) : kind === "whiteboard" ? getWhiteboardTexture() : getChalkboardTexture(roomTheme)).image,
+      frame: TH.bezel || (kind === "chalk" ? TH.oak : TH.trim),
+      image: (kind === "smart" ? getSmartBoardTexture(slide) : kind === "whiteboard" ? getWhiteboardTexture(roomTheme, slide) : getChalkboardTexture()).image,
     };
 
   const shelves = layout.shelves || [];

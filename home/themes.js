@@ -16,7 +16,8 @@ const PHYSICS = {
   blind: [0xeadfc8, 0x3b3a36],
   shade: [0x3a4958, 0x3a4958],
   floor: "grid",
-  board: "chalk",
+  board: "whiteboard",
+  bezel: [0x5b7189, 0x3a4f64], // its frame: darker than the trim, or a white board is lost on these walls
   clock: "analog",
   // Each window: open fanlight with a plant, or a half-lowered blind
   window: (i) => (i % 2 === 0 ? { fanlight: true, plant: true } : { blind: 0.95 }),
@@ -123,6 +124,7 @@ const VARIANTS = {
       slab: [0x9fb29e, 0x16201a],
       drawer: [0xc2d0c0, 0x21302a],
       door: [0x7f9a8a, 0x2c4036],
+      bezel: [0x587263, 0x38503f],
       floor: "checker",
       plants: { hero: "fiddle", sill: ["cactus", "pothos"] },
     },
