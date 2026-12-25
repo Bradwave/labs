@@ -1490,7 +1490,7 @@ export function startApp(kit) {
       const sg = qSig + "|" + [S.show.bars, S.level, S.planet, S.crashed ? S.crashed.t : ""].join("|");
       if (sg !== hudSig) { hudSig = sg; Hud.draw(hudCtx, HUD.W, HUD.H, F, sim, C, HL); hudTex.needsUpdate = true; }
     });
-    if (!presenting && frameN % 4 === 0) safe("letture", drawPage);
+    if (!presenting && (frameN === 1 || frameN % 4 === 0)) safe("letture", drawPage); // subito al primo: la legenda entra già piena
     if (S.show.cam && ui.view === "planet" && frameN % 3 === 0) safe("camera di bordo", () => {
       if (qSig !== camSig || !Hud.camSettled()) { camSig = qSig; Hud.drawCam(pipCtx, PIP.W, PIP.H, F, 0.05, C, HL); pipTex.needsUpdate = true; }
     });

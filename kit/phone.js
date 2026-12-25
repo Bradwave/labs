@@ -11,7 +11,10 @@
 // The app bar is hidden: the gear (the kit's .kit-mini copy) ends the tab row and the menu carries the name and About.
 // Layout: .layout > .stage (toolbar, stage element, extras such as quick chips) and .panel (.tabs, .tabpane…). In a
 // composition the toolbar becomes the dock at the bottom and never moves; only the boundary between stage and panel does.
-import { getLang, onLang, sound, store } from "./kit.js";
+// A lab always opens at rest, and nothing moves by itself. The boundary glides without touching the layout on the way
+// (glide(), below): a canvas is resized once for each move, not once for each frame.
+import { getLang, onLang, sound } from "./kit.js";
+import { expectStage } from "./stage.js";
 
 const STR = {
   it: { monitor: "Torna all'esperimento", close: "Chiudi il pannello", full: "Pannello a schermo intero", exit: "Riduci il pannello" },
@@ -30,15 +33,17 @@ export function stageHeight(pos, free, frac, monitor) {
   return Math.round(free * Math.min(0.9, Math.max(0.1, frac)));
 }
 
+const GLIDE = { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" };
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 // initCompositions({ rest: "watch" | "work", split: fraction of the free height for the stage in Work,
-//   monitor, stage: selector of the stage element, firstVisit, editOnFocus })
+//   monitor, stage: selector of the stage element, editOnFocus })
 export function initCompositions(options = {}) {
   const o = {
     rest: "watch",
     split: 0.5,
     monitor: 96,
     stage: ".canvas-wrap",
-    firstVisit: true,
     editOnFocus: true,
     ...options,
   };
@@ -93,8 +98,10 @@ export function initCompositions(options = {}) {
     }
     return out;
   }
-  function relayout(instant) {
+  function relayout() {
     if (!active) return;
+    // while the boundary glides the sizes are not the real ones: it lays the page out again when it gets there
+    if (moving) return void (moving.again = true);
     root.dataset.comp = NAMES[pos];
     const cs = getComputedStyle(layout);
     let free = layout.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
@@ -118,17 +125,90 @@ export function initCompositions(options = {}) {
       if (pos === 1) free -= px(ps.borderTopWidth) + px(ps.borderBottomWidth) + px(ps.paddingTop) + px(ps.paddingBottom);
     }
     const frac = typeof o.split === "number" ? o.split : 0.5;
-    if (instant) root.classList.add("kit-comp-instant");
-    stage.style.height = stageHeight(pos, free, frac, o.monitor) + "px";
-    if (instant) {
-      void stage.offsetHeight;
-      root.classList.remove("kit-comp-instant");
-    }
+    const height = stageHeight(pos, free, frac, o.monitor) + "px";
+    if (stage.style.height !== height) stage.style.height = height;
     label();
   }
-  function setPos(p, instant) {
+
+  // ---- the move: the page is laid out once, at the end of the move, then what is on screen glides there from where it
+  // was, by translate alone. The stage keeps the larger of its two sizes for the whole move: closing, it takes it at once,
+  // with the panel still over it; opening, it gives it up at the end, once it is covered. Its picture moves by half the
+  // way, so its middle stays in the middle; what lies on it stays put.
+  let moving = null;
+  const canvases = () => [...stage.querySelectorAll("canvas")];
+  const fit = (how) => canvases().forEach((c) => (c.style.objectFit = how));
+  let fitted = 0;
+  // for the moment between the new size and the lab's new drawing the old one is not stretched: cropped or centred
+  function resized(how) {
+    clearTimeout(fitted);
+    fit(how);
+    fitted = setTimeout(() => fit(""), 300);
+  }
+  function settle() {
+    if (!moving) return;
+    const m = moving;
+    moving = null;
+    m.runs.forEach((r) => r.cancel());
+    root.classList.remove("kit-comp-move");
+    m.card.style.marginBottom = "";
+    if (m.pane) for (const k of ["flex", "height", "marginBottom"]) m.pane.style[k] = "";
+    if (m.held) {
+      stage.style.height = m.to + "px";
+      resized("cover");
+    }
+    expectStage(null);
+    if (m.again) relayout();
+  }
+  function setPos(p, still) {
+    const col = stage.parentElement,
+      card = col && col !== layout && getComputedStyle(col).display !== "contents" ? col : stage,
+      pane = openPane();
+    // where things are on screen now, also half way through another move
+    const was = { stage: card.getBoundingClientRect().bottom, tabs: tabs.getBoundingClientRect().top, pane: pane && pos !== 1 ? pane.offsetHeight : 0 };
+    settle();
+    const from = stage.offsetHeight;
     pos = p;
-    relayout(instant);
+    relayout();
+    const to = stage.offsetHeight;
+    if (still || !active || to === from || calm() || !stage.animate) return;
+
+    const now = { tabs: tabs.getBoundingClientRect().top, stage: card.getBoundingClientRect(), layout: layout.getBoundingClientRect() },
+      held = to < from,
+      m = { runs: [], card, pane, held, to, again: false };
+    if (held) {
+      stage.style.height = from + "px";
+      card.style.marginBottom = to - from + px(getComputedStyle(card).marginBottom) + "px";
+      expectStage(to);
+    } else {
+      resized("contain");
+      if (pane && was.pane) {
+        // the panel goes away as it was, in front of what is already in its place
+        const h = pane.offsetHeight;
+        root.classList.add("kit-comp-move");
+        Object.assign(pane.style, { flex: "none", height: was.pane + "px", marginBottom: h - was.pane + "px" });
+      }
+    }
+    root.classList.add("kit-comp-move");
+    layout.style.setProperty("--comp-top", `${now.stage.top - now.layout.top}px`);
+    const box = card.getBoundingClientRect(),
+      a = was.stage - box.bottom,
+      b = held ? to - from : 0,
+      run = (el, y0, y1) => m.runs.push(el.animate([{ translate: `0 ${y0}px` }, { translate: `0 ${y1}px` }], GLIDE));
+    run(card, a, b);
+    if (card !== stage)
+      for (const el of stage.children) {
+        const h = el.offsetHeight,
+          top = el.offsetTop;
+        if (!h || el === mon) continue;
+        // a view that fills the stage, what hangs from its top (several views one under the other, too), what stands on its
+        // bottom edge (it goes with the edge)
+        const pile = el.querySelectorAll("canvas, svg.plot, svg.graph, .gwrap").length > 1;
+        const k = h > stage.clientHeight * 0.6 ? (pile ? 1 : 0.5) : top + h / 2 < stage.clientHeight / 2 ? 1 : 0;
+        if (k && getComputedStyle(el).translate === "none") run(el, -a * k, -b * k);
+      }
+    for (const el of [tabs, pane]) if (el) run(el, was.tabs - now.tabs, 0);
+    moving = m;
+    m.runs[0].onfinish = () => moving === m && settle();
   }
   // up pushes history entries so that Back steps down; down by our own controls pops them
   // cue: the sound of the move; a tab turns a page, the other controls slide the panel
@@ -187,6 +267,7 @@ export function initCompositions(options = {}) {
 
   // only on phones in portrait
   function apply() {
+    settle();
     active = mq.matches;
     root.classList.toggle("kit-comp", active);
     if (active) setPos(pos, true);
@@ -197,19 +278,10 @@ export function initCompositions(options = {}) {
     }
   }
   mq.addEventListener("change", apply);
-  new ResizeObserver(() => relayout(true)).observe(layout);
+  new ResizeObserver(() => relayout()).observe(layout);
   onLang(label);
   apply();
 
-  // first visit of a lab that rests in Watch: the panel rises for a moment, so the tabs are seen to hold something
-  if (active && o.firstVisit && restPos === 1 && !store.get("compSeen")) {
-    store.set("compSeen", "1");
-    // unless somebody is already at work: then it stays where they put it
-    let busy = false;
-    addEventListener("pointerdown", () => (busy = true), { capture: true, once: true });
-    setTimeout(() => !busy && pos === 1 && setPos(2), 700);
-    setTimeout(() => !busy && pos === 2 && !pushed && setPos(1), 2000);
-  }
   return {
     get pos() {
       return pos;

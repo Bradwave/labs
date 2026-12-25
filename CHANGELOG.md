@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.2 · 2026-12-25
+
+- **The panel of a phone opens and closes smoothly** (`kit/phone.js`): the height of the stage was animated, so every lab gave its canvas a new size and drew it again at each frame of the move. Now the page is laid out once and the stage, the tabs and the panel glide there by `translate`; a canvas is resized once for each move. What lies on the view folds at the start of the move (`expectStage()` in `kit/stage.js`), and a canvas that has not been redrawn yet is cropped, not stretched.
+- **A lab opens at rest and stays there**: on the first visit (or at every one, where the browser keeps nothing) the panel rose and fell by itself while the lab was still coming in. No more: `firstVisit` is gone from `initCompositions()`. The dither of the entrance follows a window that changes size meanwhile. Orbit Lab XR's numbers are in its legend from the first frame.
+- Metric Lab: with the panel open on a phone, the gear is on the screen again.
+- `drop(id, box, e)` in `kit/box.js` gets the event too.
+- **Field Lab**: throw the test charge (drag it and let go while the finger moves), catch it in flight, or set its velocity with the green knob; arrows for velocity and force along the way. A ✕ beside the chosen charge removes it. New preset: In orbit. Links hold the velocity (`v0`).
+- **Wave Lab**: a third view, The probes, after the original `emwave`: a net of dots that swell with the field they feel, a charge that follows the finger at once, light that crosses the view in less than two seconds. In Data, the field of every probe against 1/r.
+
 ## Labs · 2026-12-25
 
 - **The map of the labs**: the board of every room of the landing page opens it (or the button beside the room selector, or M). All the labs, and in chalk the ideas they share: point at one to see what is related to it, drag it, open it, or have it shown in its room. `docs/LANDING.md`, "The map of the labs"; the links are in `home/map-links.js`.

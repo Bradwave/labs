@@ -69,7 +69,6 @@ html.kit-comp .kit-comp-stage {
   order: 1;
   flex: none;
   min-height: 0;
-  transition: height 0.22s ease-out;
 }
 html.kit-comp .layout > .stage > :not(.toolbar):not(.kit-comp-stage) {
   order: 2;
@@ -92,7 +91,7 @@ html.kit-comp .layout > .panel > .tabpane {
 }
 
 /* Watch: no panel and no line under the tabs; they close into a row of their own above the bottom edge */
-html.kit-comp[data-comp="watch"] .layout > .panel > .tabpane {
+html.kit-comp[data-comp="watch"]:not(.kit-comp-move) .layout > .panel > .tabpane {
   padding-block: 0;
   border-width: 0;
   box-shadow: none;
@@ -181,11 +180,25 @@ html.kit-comp[data-comp="edit"] .kit-monitor {
   height: 16px;
 }
 
-html.kit-comp-instant .kit-comp-stage {
-  transition: none;
+/* the move from one composition to another (phone.js, setPos): the stage's card, larger than its place, slides behind the
+   tabs and the panel. What goes past its top edge is cut there, and a line stands in for the edge that went with it */
+html.kit-comp-move .layout {
+  position: relative;
+  clip-path: inset(var(--comp-top, 0) -12px 0 -12px);
 }
-@media (prefers-reduced-motion: reduce) {
-  html.kit-comp .kit-comp-stage {
-    transition: none;
-  }
+html.kit-comp-move .layout::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: var(--comp-top, 0);
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  height: 2px;
+  background: var(--ink);
+}
+html.kit-comp-move .kit-comp-stage {
+  overflow: hidden;
+}
+html.kit-comp-move :is(.layout > .stage, .layout > .panel > .tabs, .layout > .panel > .tabpane) {
+  will-change: translate;
 }

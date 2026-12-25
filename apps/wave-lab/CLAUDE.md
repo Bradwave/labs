@@ -13,4 +13,5 @@ Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header
 ## Notes
 - `Bradwave/emwave` showed the field of a charge moved by hand; the 3D plane wave is new.
 - Field lines of the moving charge: each line carries a direction n with dn/dτ = −γ² n × ((n − β) × β′); the points r(τ) + (t − τ) n(τ) are then an exact line of the Liénard–Wiechert field (a test compares them with `field()`).
+- The probes (`Ripples`, `follow()`) are the view of `emwave` again: a slow-charge field, −a⊥/R at the retarded time, and a charge that may go up to 4 c to keep up with the finger. It is not exact on purpose, and the info says so; exact is the view of the charge. `at()` skips through the past by how much light and charge can have closed in, so a thousand probes cost about a millisecond.
 - Lengths are in units where c = 1; `DT` is the step of the history, kept for 10 units of time.

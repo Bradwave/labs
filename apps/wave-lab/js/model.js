@@ -124,6 +124,75 @@ export class Charge {
   }
 }
 
+/**
+ * The field for the probes, light enough for a thousand of them at every frame: only the radiated part, for a slow charge,
+ * E = −a⊥ / R, with a and R taken when the light left (c = 1). The charge may be moved faster than light here, so that it
+ * keeps up with a finger: a probe then takes the latest news that has reached it.
+ */
+export class Ripples {
+  constructor(dt = 1 / 40, span = 25) {
+    this.dt = dt;
+    this.size = Math.ceil(span / dt);
+    for (const k of ["x", "y", "ax", "ay"]) this[k] = new Float64Array(this.size);
+    this.start(0, 0);
+  }
+  start(x, y) {
+    this.head = 0; // where the newest is; older ones follow
+    this.x.fill(x);
+    this.y.fill(y);
+    this.ax.fill(0);
+    this.ay.fill(0);
+  }
+  push(x, y, ax, ay) {
+    const i = (this.head = (this.head || this.size) - 1);
+    this.x[i] = x;
+    this.y[i] = y;
+    this.ax[i] = ax;
+    this.ay[i] = ay;
+  }
+  /** The field at (x, y), across the line of sight: the sign says which side. top: the highest speed the charge can have. */
+  at(x, y, top = Ripples.TOP) {
+    const { dt, size, head } = this,
+      each = dt * (1 + top); // a step into the past brings the charge and its light closer by this much at most
+    let k = 0,
+      before = 0;
+    while (k < size) {
+      const i = (head + k) % size,
+        dx = x - this.x[i],
+        dy = y - this.y[i],
+        R = Math.hypot(dx, dy),
+        gap = R - k * dt;
+      if (gap <= 0) {
+        // between this moment and the one after it
+        const j = k ? (i || size) - 1 : i,
+          f = k ? before / (before - gap) : 0,
+          ax = this.ax[j] + (this.ax[i] - this.ax[j]) * f,
+          ay = this.ay[j] + (this.ay[i] - this.ay[j]) * f;
+        return (ax * dy - ay * dx) / (Math.max(R, 1e-6) * Math.max(R, 0.4));
+      }
+      before = gap;
+      k += Math.max(1, Math.floor(gap / each));
+    }
+    return 0;
+  }
+}
+Ripples.TOP = 4;
+/** One step of a charge { x, y, vx, vy } held by a finger at (tx, ty): a spring without bounce. Returns its acceleration. */
+export function follow(p, tx, ty, dt, stiff = 3.2, top = Ripples.TOP) {
+  const ax = stiff * stiff * (tx - p.x) - 2 * stiff * p.vx,
+    ay = stiff * stiff * (ty - p.y) - 2 * stiff * p.vy;
+  let vx = p.vx + ax * dt,
+    vy = p.vy + ay * dt;
+  const v = Math.hypot(vx, vy);
+  if (v > top) {
+    vx *= top / v;
+    vy *= top / v;
+  }
+  const a = [(vx - p.vx) / dt, (vy - p.vy) / dt];
+  Object.assign(p, { x: p.x + vx * dt, y: p.y + vy * dt, vx, vy });
+  return a;
+}
+
 // ---------- the plane wave: E = (Ax cos φ, Ay cos(φ + δ)), φ = 2π (z/λ − t), B = ẑ × E (in units where c = 1)
 export const phi = (z, t, lambda) => 2 * Math.PI * (z / lambda - t);
 export function wave({ ax, ay, delta }, p) {

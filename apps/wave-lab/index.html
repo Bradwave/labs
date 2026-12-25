@@ -30,7 +30,7 @@
     <div class="toolbar card">
       <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
       <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
-      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="charge" data-ic="ball"><span class="t" data-i18n="v.charge">La carica</span></button><button type="button" data-view="wave" data-ic="waves"><span class="t" data-i18n="v.wave">L'onda</span></button></div>
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="charge" data-ic="ball"><span class="t" data-i18n="v.charge">La carica</span></button><button type="button" data-view="dots" data-ic="palette"><span class="t" data-i18n="v.dots">Le sonde</span></button><button type="button" data-view="wave" data-ic="waves"><span class="t" data-i18n="v.wave">L'onda</span></button></div>
     </div>
     <div class="canvas-wrap card">
       <canvas id="cv" data-i18n-aria="stage"></canvas>
@@ -55,12 +55,12 @@
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
-      <div data-only="charge">
+      <div data-only="charge dots">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
-              <button class="btn" type="button" data-preset="view=charge&amp;motion=osc&amp;beta=0.5&amp;size=0.25" data-keep data-i18n="pre.osc">Antenna</button>
-              <button class="btn" type="button" data-preset="view=charge&amp;motion=circ&amp;beta=0.85&amp;size=0.5" data-keep data-i18n="pre.sync">Sincrotrone</button>
-              <button class="btn" type="button" data-preset="view=charge&amp;motion=kick&amp;beta=0.8&amp;size=0.6" data-keep data-i18n="pre.kick">Uno scatto</button>
-              <button class="btn" type="button" data-preset="view=charge&amp;motion=hand" data-keep data-i18n="pre.hand">A mano</button>
+              <button class="btn" type="button" data-preset="motion=osc&amp;beta=0.5&amp;size=0.25" data-keep data-i18n="pre.osc">Antenna</button>
+              <button class="btn" type="button" data-preset="motion=circ&amp;beta=0.85&amp;size=0.5" data-keep data-i18n="pre.sync">Sincrotrone</button>
+              <button class="btn" type="button" data-preset="motion=kick&amp;beta=0.8&amp;size=0.6" data-keep data-i18n="pre.kick">Uno scatto</button>
+              <button class="btn" type="button" data-preset="motion=hand" data-keep data-i18n="pre.hand">A mano</button>
             </div>
       <div data-controls="charge"></div>
       </div>
@@ -83,6 +83,11 @@
       <p class="note" id="noear" data-i18n="ea.off">Accendi «Punto d'ascolto P» nella legenda: un punto da mettere dove vuoi, che registra il campo che gli arriva.</p>
       <canvas class="boxchart" id="echo" role="img" data-i18n-aria="ea.aria" style="height: 220px"></canvas>
       <p class="note" data-i18n="ea.note">Linea piena: il campo irradiato in P, per la distanza. Tratteggiata: l'accelerazione della carica vista da P, cambiata di segno. A bassa velocità è la stessa curva, spostata del tempo che la luce impiega ad arrivare. Vicino a c la curva si deforma: picchi stretti e alti.</p>
+      </div>
+      <div data-only="dots" hidden>
+      <h3 class="grp" data-i18n="fa.h">Quanto si indebolisce</h3>
+      <canvas class="boxchart" id="fall" role="img" data-i18n-aria="fa.aria" style="height: 220px"></canvas>
+      <p class="note" data-i18n="fa.note">Ogni punto è una sonda. La curva tratteggiata è 1/r: il campo irradiato si indebolisce così, molto meno dell'1/r² di una carica ferma, e per questo la luce arriva lontano. Sotto la curva ci sono le sonde che guardano la carica lungo la sua accelerazione, o raggiunte quando accelerava meno.</p>
       </div>
       <div data-only="wave" hidden>
       <h3 class="grp" data-i18n="ml.h">La legge di Malus</h3>
@@ -108,6 +113,7 @@
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">«La carica»: scegli un movimento, o prendi la carica e muovila tu. I due colori dello sfondo sono i due versi del campo irradiato.</li>
+    <li data-i18n="info.how5">«Le sonde»: premi dove vuoi e scuoti, la carica segue il dito. Ogni punto si gonfia con il campo che sente; il colore dice da che parte. Se muovi la carica a velocità costante le sonde tacciono. Qui la luce è rapida e la carica può superarla, per stare dietro al dito: il campo è quello di una carica lenta. Per il campo esatto c'è «La carica».</li>
     <li data-i18n="info.how2">«L'onda»: trascina per girare la vista. Nel riquadro, lo schermo visto di fronte.</li>
     <li data-i18n="info.how3">Qui la luce attraversa il lato corto della vista in circa 8 secondi: le velocità sono vere rispetto a c, il resto è rallentato. Per una carica che si muove in tre dimensioni si vede il piano del moto.</li>
     <li data-i18n="info.how4">In Dati: il campo che arriva in un punto P con il suo ritardo, e l'intensità dopo uno o due polarizzatori.</li>

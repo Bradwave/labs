@@ -5,7 +5,7 @@
 
 import { hasMovingPictures, setupStage, stageToast } from "./stage.js";
 
-export const KIT_VERSION = "1.4.1";
+export const KIT_VERSION = "1.4.2";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -1484,6 +1484,12 @@ function runDither(blocks, coming, done) {
   const step = (now) => {
     let busy = false;
     for (const b of blocks) {
+      // the window may still settle while the blocks come in (a phone's bars): a block that grows keeps a ramp its size
+      if (coming && b.el.offsetHeight > b.h + DITHER_CELL) {
+        const h = snap(b.el.offsetHeight);
+        setDither(b, null);
+        Object.assign(b, { h, url: rampMask(h, b.f, b.down) });
+      }
       const t = Math.min(1, Math.max(0, (now - t0 - b.delay) / b.dur));
       if (t < 1) busy = true;
       // going out is coming in backwards: p(t) of the way out is p(1 - t) of the way in

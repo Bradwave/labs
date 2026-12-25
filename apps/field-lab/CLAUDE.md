@@ -13,4 +13,6 @@ Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header
 ## Notes
 - Ported from `Bradwave/efield`, with field lines and the test charge added.
 - Field lines start evenly spaced from positive charges; negative charges then get the lines they still miss, in the widest gaps (`fieldLines()`).
+- The test charge is thrown (`fling()` in `model.js`): slow drags keep their speed, flicks are squeezed under 5 m/s, or the field would have no time to bend the path. A finger that stops before letting go only puts it there. The velocity `v0` stays, so Let go repeats the throw.
+- The ✕ of the chosen charge is a handle of the view (`cross()`); it is hidden while the test charge flies.
 - Red and blue are the signs of the charges (tokens `--force` and `--pos`), here and in the logo.

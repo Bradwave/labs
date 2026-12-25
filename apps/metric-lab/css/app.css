@@ -428,3 +428,6 @@
     display: none;
   }
 }
+
+/* seven tabs, the full-screen button and the gear in one row of a phone */
+html.kit-comp:not([data-comp="watch"]) .tabs.tight .tab:not(.on) { min-width: 0; padding-inline: 5px; }

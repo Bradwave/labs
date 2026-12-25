@@ -37,7 +37,7 @@
         <button type="button" id="addPos" data-ic="plus" data-i18n-title="b.addp" data-i18n-aria="b.addp"></button>
         <button type="button" id="addNeg" data-ic="minus" data-i18n-title="b.addn" data-i18n-aria="b.addn"></button>
       </div>
-      <div class="hint" data-i18n="hint">Trascina le cariche e la carica di prova, poi lasciala andare</div>
+      <div class="hint" data-i18n="hint">Lancia la carica di prova: trascinala e lasciala mentre il dito si muove</div>
       <div class="readout"></div>
       <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
     </div>
@@ -62,6 +62,7 @@
               <button class="btn" type="button" data-preset="ch=-1.5,0,2;1.5,0,2" data-i18n="pre.same">Due uguali</button>
               <button class="btn" type="button" data-preset="ch=-1,0,3;1,0,-1&amp;at=1,1.6" data-i18n="pre.three">+3 e −1</button>
               <button class="btn" type="button" data-preset="ch=-1.2,1.2,2;1.2,1.2,-2;1.2,-1.2,2;-1.2,-1.2,-2&amp;at=0.5,0.2" data-i18n="pre.quad">Quadrupolo</button>
+              <button class="btn" type="button" data-preset="ch=0,0,3&amp;s=-1&amp;at=1.6,0&amp;v0=0,1.84" data-i18n="pre.orbit">In orbita</button>
               <button class="btn" type="button" data-preset="gauss=1&amp;gs=0.2,0,1.1&amp;ch=0,0.3,3;0.6,-0.4,-1;2.2,0.8,4" data-i18n="pre.gauss">Gauss</button>
               <button class="btn" type="button" data-preset="ch=-2,1,1;-1.2,1,1;-0.4,1,1;0.4,1,1;1.2,1,1;2,1,1;-2,-1,-1;-1.2,-1,-1;-0.4,-1,-1;0.4,-1,-1;1.2,-1,-1;2,-1,-1&amp;at=0,0.5" data-i18n="pre.plates">Condensatore</button>
               <button class="btn" type="button" data-preset="ch=1.8,0,1;1.27,1.27,1;0,1.8,1;-1.27,1.27,1;-1.8,0,1;-1.27,-1.27,1;0,-1.8,1;1.27,-1.27,1&amp;at=0.3,0.4" data-i18n="pre.ring">Anello</button>
@@ -93,12 +94,12 @@
   <h3 data-i18n="box.idea">L'idea</h3>
   <p data-i18n="idea.1">Il campo elettrico in un punto dice quale forza sentirebbe lì una carica di prova positiva. Le linee di campo escono dalle cariche positive ed entrano in quelle negative, e dove sono fitte il campo è forte.</p>
   <p data-i18n="idea.2">Il potenziale è come un'altitudine: le equipotenziali sono le curve di livello e il campo punta sempre in discesa, perpendicolare a esse. Se sono vicine, il campo è forte.</p>
-  <p data-i18n="idea.3">Una carica lasciata andare non segue la linea di campo: la linea dà la direzione della forza, non della velocità. Nelle curve la carica tira dritto, come un'auto troppo veloce.</p>
-  <p class="try" data-i18n="idea.4">Da provare: con +3 e −1 cerca il punto dove il campo è zero. Che cosa succede lì alle linee, e alla carica di prova? Poi controlla che la somma Σ di potenziale ed energia cinetica non cambi mai.</p>
+  <p data-i18n="idea.3">Una carica lasciata andare non segue la linea di campo: la linea dà la direzione della forza, non della velocità. Nelle curve la carica tira dritto, come un'auto troppo veloce. In volo la freccia verde è la velocità, quella rossa la forza: la forza piega la velocità, un po' alla volta.</p>
+  <p class="try" data-i18n="idea.4">Da provare: lancia una carica negativa di lato vicino a una positiva. Riesci a farla girare intorno? Poi con +3 e −1 cerca il punto dove il campo è zero. Che cosa succede lì alle linee, e alla carica di prova? Poi controlla che la somma Σ di potenziale ed energia cinetica non cambi mai.</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
-    <li data-i18n="info.how1">Aggiungi le cariche con + e −, trascinale, e cambia il valore di quella scelta. Canc la toglie.</li>
-    <li data-i18n="info.how2">Sposta la carica di prova e premi «Lascia andare». L'energia è divisa per la carica, così si misura in volt come il potenziale.</li>
+    <li data-i18n="info.how1">Aggiungi le cariche con + e −, trascinale, e cambia il valore di quella scelta. La ✕ accanto alla carica scelta la toglie, come il tasto Canc.</li>
+    <li data-i18n="info.how2">Trascina la carica di prova e lasciala mentre il dito si muove: parte con quella velocità. Se ti fermi prima di lasciarla, resta lì. Per scegliere la velocità con precisione tira il pallino verde, poi premi «Lascia andare»: riparte uguale ogni volta. Puoi anche riprenderla al volo. L'energia è divisa per la carica, così si misura in volt come il potenziale.</li>
     <li data-i18n="info.how3">Le cariche stanno nello spazio e si vede il piano che le contiene: qui il numero di linee dà un'idea della forza del campo, non una misura esatta.</li>
     <li data-i18n="info.how4">La superficie di Gauss si allarga dal pallino chiaro e si sposta da quello pieno. In Dati ci sono il flusso e l'elenco delle cariche.</li>
   </ul>

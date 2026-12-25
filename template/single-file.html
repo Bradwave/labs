@@ -43,7 +43,9 @@
   /* keyboard focus ring: one vivid colour that is in no palette, so it never reads as an edge or a shadow */
   --focus: #0050ff;
   color-scheme: light;
-  color-scheme: only light; /* no forced dark, see kit.css */
+  /* "only": Chrome, Samsung Internet and others darken a light page by themselves when the phone is dark, but not the
+     canvases, and the page is then half dark. The line before is for browsers that don't know the word. */
+  color-scheme: only light;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -2404,6 +2406,402 @@ h3.grp {
   text-align: right;
 }
 
+/* ---------- controls that look like what they change (kit/controls.js, DESIGN.md §6 "Which control") ---------- */
+/* a number to drag sideways, in an equation, under a dial or in a line: the accent, a dotted line under it, and two small
+   arrows while it is pointed at or held. --tok: the colour of the thing it changes in the view */
+.tok {
+  --tok: var(--accent);
+  position: relative;
+  display: inline-block;
+  padding: 3px 3px 2px;
+  font-weight: 700;
+  color: var(--tok);
+  border-bottom: 2px dotted var(--tok);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tok::before,
+.tok::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 8px;
+  margin-top: -4px;
+  background: var(--tok);
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    translate 0.2s cubic-bezier(0.34, 1.7, 0.64, 1);
+  pointer-events: none;
+}
+.tok::before {
+  right: 100%;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+  translate: 4px 0;
+}
+.tok::after {
+  left: 100%;
+  clip-path: polygon(0 0, 0 100%, 100% 50%);
+  translate: -4px 0;
+}
+.tok:is(.held, :focus-visible)::before,
+.tok:is(.held, :focus-visible)::after {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (hover: hover) {
+  .formula:not(.dragging) .tok:hover {
+    background: color-mix(in srgb, var(--tok) 16%, transparent);
+  }
+}
+.tok.held {
+  background: var(--tile2);
+  color: #111;
+  border-bottom-style: solid;
+}
+.tok:focus-visible {
+  outline-offset: 0;
+}
+.tok-in {
+  font: inherit;
+  font-weight: 700;
+  padding: 1px 3px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+.formula {
+  margin: 8px 0 14px;
+}
+.formula .fm {
+  font-size: 21px;
+  line-height: 1.75;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.formula.small .fm {
+  font-size: 15px;
+}
+.fm .tok + .tok {
+  margin-left: 0.35em;
+}
+.fm sup,
+.fm sub {
+  font-size: 0.72em;
+  line-height: 1;
+}
+.fm .dim {
+  color: var(--muted);
+  font-weight: 400;
+}
+.fm .fr {
+  display: inline-grid;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.25;
+  margin: 0 3px;
+}
+.fm .fr > :first-child {
+  border-bottom: 2px solid var(--ink);
+  padding: 0 4px;
+}
+.fm-help {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+/* once is enough, under the last of several; once used it is known */
+.formula:has(~ .formula) .fm-help {
+  display: none;
+}
+.formula.used .fm-help {
+  visibility: hidden;
+}
+.numline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.numline .tok {
+  font-size: 15px;
+}
+
+/* dials: a round cap on a hard shadow, a ruler round it and a mark at the default, like the sliders */
+.dials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  margin: 10px 0 14px;
+}
+.dial {
+  flex: 1 1 82px;
+  max-width: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.dial .dl {
+  min-height: 2.4em;
+  display: flex;
+  align-items: flex-end;
+}
+.dial .face {
+  margin-top: 7px;
+  width: 78px;
+  height: 78px;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 50%;
+}
+.dial.held .face {
+  cursor: grabbing;
+}
+.dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.dial.big {
+  flex: 0 1 150px;
+  max-width: 160px;
+}
+.dial.big .face {
+  width: 124px;
+  height: 124px;
+}
+/* five in a row are three and two, not four and one */
+.dials:has(> .dial:nth-child(5):last-child) > .dial {
+  flex-basis: 30%;
+}
+.dials:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.dial .tk {
+  stroke: color-mix(in srgb, var(--ink) 50%, var(--surface));
+  stroke-width: 1.4;
+  fill: none;
+}
+.dial .sh {
+  fill: var(--thumb-shadow, var(--ink));
+}
+.dial .cap {
+  fill: var(--accent);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.dial .hand {
+  fill: none;
+  stroke: var(--onaccent);
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+.dial.turn .cap {
+  fill: var(--surface);
+}
+.dial.turn .hand {
+  stroke: var(--accent);
+  fill: var(--accent);
+  stroke-width: 3;
+}
+.dial.turn .fill {
+  fill: var(--tile2);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.dial .def {
+  fill: var(--ink);
+}
+.dial .dv {
+  margin-top: 1px;
+}
+.dial .tok {
+  color: var(--ink);
+  font-size: 13px;
+  border-bottom-color: transparent;
+}
+.dial .tok.held {
+  color: #111;
+}
+
+/* a count: blocks to fill, between − and + */
+:is(.ctl, .formula) .sl {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.stepper .sr {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 5px 0 14px;
+}
+.stepper .sr .btn {
+  flex: none;
+  width: 38px;
+  padding: 0;
+  min-height: 34px;
+  font-size: 17px;
+  justify-content: center;
+  touch-action: manipulation;
+}
+.stepper .sr .btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.pips {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.pips i {
+  flex: 1;
+  border: 2px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  transition: scale 0.18s cubic-bezier(0.34, 1.7, 0.64, 1);
+  scale: 1 0.62;
+}
+.pips i.on {
+  background: var(--accent);
+  scale: 1 1;
+}
+.stepper .big {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  font-size: 17px;
+  touch-action: pan-y;
+}
+.stepper .big .tok {
+  border: 0;
+  padding-inline: 14px;
+}
+
+/* a small plane with one point */
+.pad-cv {
+  display: block;
+  width: 100%;
+  height: 168px;
+  margin-top: 5px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  touch-action: none;
+  cursor: crosshair;
+}
+.pad-v {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 4px 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pad-v .pv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.pad-v .tok {
+  font-size: 14px;
+}
+
+/* an interval: the slider's groove with two caps, and the piece between them to move it whole */
+.bt {
+  --run: calc(100% - 16px);
+  position: relative;
+  height: 42px;
+  touch-action: pan-y;
+  cursor: grab;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 13px / 100% 2px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 27px / 100% 2px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--ink) 10%, var(--surface)) 0 0) 0 13px / 100% 16px no-repeat;
+}
+.bt::before,
+.bt::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  width: 2px;
+  height: 16px;
+  background: var(--ink);
+}
+.bt::after {
+  right: 0;
+}
+.bf {
+  position: absolute;
+  top: 13px;
+  height: 16px;
+  left: calc(8px + var(--a) * var(--run));
+  width: calc((var(--b) - var(--a)) * var(--run));
+  background: repeating-linear-gradient(90deg, transparent 0 5px, color-mix(in srgb, var(--ink) 35%, transparent) 5px 6px) center / 100% 6px no-repeat, var(--tile2);
+  border-block: 2px solid var(--ink);
+}
+.be {
+  position: absolute;
+  top: 7px;
+  width: 14px;
+  height: 28px;
+  left: calc(1px + var(--a) * var(--run));
+  background: var(--accent);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--thumb-shadow, var(--ink));
+}
+.be:last-child {
+  left: calc(1px + var(--b) * var(--run));
+}
+.band.held .bt {
+  cursor: grabbing;
+}
+@media (pointer: coarse) {
+  .formula .fm {
+    font-size: 23px;
+    line-height: 1.9;
+  }
+  .formula .tok {
+    padding: 6px 5px 4px;
+  }
+  .dial .face {
+    width: 88px;
+    height: 88px;
+  }
+  .dial .tok {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  .stepper .sr .btn {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pips i,
+  .tok::before,
+  .tok::after {
+    transition: none;
+  }
+}
+
 /* ---------- hand tracking (kit/hand/ui.js, DESIGN.md §20) ---------- */
 /* the camera preview: the tracker's video in the bottom right corner of the stage, framed like the readout */
 .kit-cam {
@@ -2589,6 +2987,14 @@ dialog ul {
   padding-left: 18px;
   margin: 4px 0;
 }
+/* something to try, in the info of a lab: a slip of paper */
+dialog .try {
+  margin: 12px 0;
+  padding: 9px 12px;
+  color: #111;
+  background: var(--tile2);
+  border: 2px solid var(--ink);
+}
 dialog .dlg-close {
   float: right;
 }
@@ -2675,8 +3081,65 @@ kbd {
   border-bottom: 1px dotted var(--gridline);
 }
 .ptable tr.cur td {
-  background: var(--tile2);
+  background: color-mix(in srgb, var(--tile2) 42%, var(--surface));
   color: var(--ink);
+}
+
+/* ---------- boxes: charts and tables of the Data tab ---------- */
+.boxchart {
+  display: block;
+  width: 100%;
+  height: 170px;
+  margin: 6px 0 10px;
+}
+.boxtable {
+  max-height: 264px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 6px 0 12px;
+}
+.boxtable .ptable th:first-child,
+.boxtable .ptable td:first-child {
+  text-align: left;
+}
+.boxtable .ptable tr.off td {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.boxtable .ptable tr[data-row] {
+  cursor: pointer;
+}
+.boxchip {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  min-width: 40px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.boxchip.on {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 700;
+}
+.boxmini {
+  font: inherit;
+  font-size: 12px;
+  min-width: 28px;
+  padding: 2px 6px;
+  background: none;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+}
+.boxrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
 }
 
 /* ---------- phone portrait: app bar, stacked layout ---------- */
@@ -3206,7 +3669,6 @@ html.kit-comp .kit-comp-stage {
   order: 1;
   flex: none;
   min-height: 0;
-  transition: height 0.22s ease-out;
 }
 html.kit-comp .layout > .stage > :not(.toolbar):not(.kit-comp-stage) {
   order: 2;
@@ -3229,7 +3691,7 @@ html.kit-comp .layout > .panel > .tabpane {
 }
 
 /* Watch: no panel and no line under the tabs; they close into a row of their own above the bottom edge */
-html.kit-comp[data-comp="watch"] .layout > .panel > .tabpane {
+html.kit-comp[data-comp="watch"]:not(.kit-comp-move) .layout > .panel > .tabpane {
   padding-block: 0;
   border-width: 0;
   box-shadow: none;
@@ -3318,13 +3780,27 @@ html.kit-comp[data-comp="edit"] .kit-monitor {
   height: 16px;
 }
 
-html.kit-comp-instant .kit-comp-stage {
-  transition: none;
+/* the move from one composition to another (phone.js, setPos): the stage's card, larger than its place, slides behind the
+   tabs and the panel. What goes past its top edge is cut there, and a line stands in for the edge that went with it */
+html.kit-comp-move .layout {
+  position: relative;
+  clip-path: inset(var(--comp-top, 0) -12px 0 -12px);
 }
-@media (prefers-reduced-motion: reduce) {
-  html.kit-comp .kit-comp-stage {
-    transition: none;
-  }
+html.kit-comp-move .layout::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  top: var(--comp-top, 0);
+  left: max(8px, env(safe-area-inset-left, 0px));
+  right: max(8px, env(safe-area-inset-right, 0px));
+  height: 2px;
+  background: var(--ink);
+}
+html.kit-comp-move .kit-comp-stage {
+  overflow: hidden;
+}
+html.kit-comp-move :is(.layout > .stage, .layout > .panel > .tabs, .layout > .panel > .tabpane) {
+  will-change: translate;
 }
 
 /* New Lab · app.css
@@ -3433,7 +3909,7 @@ html.kit-comp-instant .kit-comp-stage {
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
 
-const KIT_VERSION = "1.3.0";
+const KIT_VERSION = "1.4.2";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -3459,6 +3935,7 @@ const KIT_STRINGS = {
     "kit.updated": "Nuova versione pronta: ricarica la pagina",
     "kit.offline": "Pronta anche offline",
     "kit.close": "Chiudi",
+    "kit.scrub": "Trascina un numero di lato, o toccalo per scriverlo.",
     "kit.tools": "Strumenti",
     "kit.views": "Viste",
     "kit.console": "Comandi",
@@ -3525,6 +4002,7 @@ const KIT_STRINGS = {
     "kit.updated": "New version ready: reload the page",
     "kit.offline": "Ready to work offline",
     "kit.close": "Close",
+    "kit.scrub": "Drag a number sideways, or tap it to type.",
     "kit.tools": "Tools",
     "kit.views": "Views",
     "kit.console": "Controls",
@@ -3682,6 +4160,17 @@ const store = {
       /* the page works without storage */
     }
   },
+  // lists and objects, as JSON; what can't be read gives the fallback
+  getJSON(name, fallback = null) {
+    try {
+      return JSON.parse(this.get(name)) ?? fallback;
+    } catch (e) {
+      return fallback;
+    }
+  },
+  setJSON(name, value) {
+    this.set(name, JSON.stringify(value));
+  },
   remove(name) {
     try {
       localStorage.removeItem(`${cfg.slug}.${name}`);
@@ -3838,6 +4327,42 @@ function readColors(extra = []) {
   const out = {};
   for (const n of TOKENS.concat(extra)) out[n.replace(/-(\w)/g, (m, c) => c.toUpperCase())] = cs.getPropertyValue("--" + n).trim();
   return out;
+}
+
+// ---------- canvases at the density of the screen ----------
+/** Canvas pixels for each px of the page: all those of the screen (3 on most phones), fewer only when the canvas is huge. */
+function pixelRatio(w = 0, h = 0, cap = 3) {
+  const d = Math.min(cap, (typeof devicePixelRatio === "undefined" ? 1 : devicePixelRatio) || 1),
+    most = 7e6;
+  return d > 2 && w * h * d * d > most ? Math.max(2, Math.sqrt(most / (w * h))) : d;
+}
+const exact = new WeakMap(); // canvas → its size in pixels of the screen, as the browser lays it out
+let exactRO = null;
+/**
+ * Sizes a canvas so that one of its pixels is one of the screen's, or the lines come out soft: at a width of 357.6 px a
+ * rounded size is stretched by a hair. Returns { ctx, w, h, dpr } ready to draw in px, or null while it has no size.
+ */
+function fitCanvas(cv, cap = 3) {
+  if (!exact.has(cv) && typeof ResizeObserver === "function") {
+    exactRO ||= new ResizeObserver((es) => es.forEach((e) => e.devicePixelContentBoxSize && exact.set(e.target, [e.devicePixelContentBoxSize[0].inlineSize, e.devicePixelContentBoxSize[0].blockSize])));
+    exact.set(cv, null);
+    try {
+      exactRO.observe(cv, { box: "device-pixel-content-box" });
+    } catch {} // Safari: rounding will do
+  }
+  let { width: w, height: h } = cv.getBoundingClientRect();
+  // a border of its own is not part of the drawing
+  w -= cv.offsetWidth - cv.clientWidth;
+  h -= cv.offsetHeight - cv.clientHeight;
+  if (w < 4 || h < 4) return null;
+  const dpr = pixelRatio(w, h, cap),
+    e = exact.get(cv),
+    near = e && Math.abs(e[0] - w * dpr) < 1.5 && Math.abs(e[1] - h * dpr) < 1.5,
+    [W, H] = near ? e : [Math.round(w * dpr), Math.round(h * dpr)];
+  if (cv.width !== W || cv.height !== H) Object.assign(cv, { width: W, height: H });
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(W / w, 0, 0, H / h, 0, 0);
+  return { ctx, w, h, dpr };
 }
 
 // ---------- numbers (DESIGN.md §6) ----------
@@ -4523,32 +5048,36 @@ function setupSounds() {
     sound("pick");
     haptic("pick");
   }, true);
-  // sliders: a tick at each of 20 detents, higher towards the top of the range (at most one every 30 ms), a clunk at either end
-  const detent = new WeakMap();
-  let lastTick = 0;
+  // sliders tick as they move (detent)
   document.addEventListener(
     "input",
     (e) => {
       const el = e.target;
       if (!(el instanceof HTMLInputElement) || el.type !== "range" || quiet(el)) return;
       const lo = el.min === "" ? 0 : +el.min,
-        hi = el.max === "" ? 100 : +el.max,
-        p = hi > lo ? Math.min(1, Math.max(0, (+el.value - lo) / (hi - lo))) : 0,
-        d = Math.round(p * 20);
-      if (detent.get(el) === d) return;
-      detent.set(el, d);
-      const now = performance.now();
-      if (p <= 0 || p >= 1) {
-        sound("stop");
-        haptic("stop");
-      } else if (now - lastTick > 30) {
-        lastTick = now;
-        sound("tick", p);
-        haptic("tick");
-      }
+        hi = el.max === "" ? 100 : +el.max;
+      detent(el, hi > lo ? Math.min(1, Math.max(0, (+el.value - lo) / (hi - lo))) : 0);
     },
     true,
   );
+}
+// a tick at each of 20 detents, higher towards the top of the range (at most one every 30 ms), a clunk at either end.
+// el: the control that moves; p: where it is, 0 to 1. For sliders, dials and every other control that runs along a range
+const detents = new WeakMap();
+let lastTick = 0;
+function detent(el, p) {
+  const d = p <= 0 ? -1 : p >= 1 ? 21 : Math.round(p * 20);
+  if (detents.get(el) === d) return;
+  detents.set(el, d);
+  const now = performance.now();
+  if (p <= 0 || p >= 1) {
+    sound("stop");
+    haptic("stop");
+  } else if (now - lastTick > 30) {
+    lastTick = now;
+    sound("tick", p);
+    haptic("tick");
+  }
 }
 
 // tab rows: .tight when the labels do not fit on one line (kit.css then shows icons, and the label of the open tab only)
@@ -4859,6 +5388,12 @@ function runDither(blocks, coming, done) {
   const step = (now) => {
     let busy = false;
     for (const b of blocks) {
+      // the window may still settle while the blocks come in (a phone's bars): a block that grows keeps a ramp its size
+      if (coming && b.el.offsetHeight > b.h + DITHER_CELL) {
+        const h = snap(b.el.offsetHeight);
+        setDither(b, null);
+        Object.assign(b, { h, url: rampMask(h, b.f, b.down) });
+      }
       const t = Math.min(1, Math.max(0, (now - t0 - b.delay) / b.dur));
       if (t < 1) busy = true;
       // going out is coming in backwards: p(t) of the way out is p(1 - t) of the way in
@@ -5216,7 +5751,7 @@ function initKit(options = {}) {
 const _test = { KIT_STRINGS, setLangForTest: (l) => (lang = l) };
 
 // ===== kit/dither.js + stage.js =====
-const { forgetInks, ditherPrint, ditherAway, stageRoom, onStageRoom, setupStage, stageToast, paper, drawSmall, hasMovingPictures, stageViews } = (() => {
+const { forgetInks, ditherPrint, ditherAway, stageRoom, onStageRoom, expectStage, setupStage, stageToast, paper, drawSmall, hasMovingPictures, stageViews } = (() => {
 // lab-kit · kit/dither.js
 // Ordered dither in the lab's own colours, for the two moments a view changes state (DESIGN.md §4): a printed picture of
 // another view, and one view turning into another. No dependencies; loaded by stage.js.
@@ -5399,6 +5934,16 @@ function onStageRoom(fn) {
   if (S) fn(S.up);
 }
 
+// kit/phone.js, at the start of a move that makes the view lower: what lies on it folds then, not when the view gets there.
+// h: the height it will have; null: it has it
+let coming = null;
+function expectStage(h) {
+  if (!S || coming === h) return;
+  coming = h;
+  S.measure.now();
+  S.resized?.();
+}
+
 // ---------- layout ----------
 const GROUPS = ["rec", "run", "set", "speed", "time", "look", "xr"];
 const groupOf = (k) => k.dataset.group || (k.matches(".sel, select") ? "set" : k.matches("#arBtn, #vrBtn, #headsetBtn") ? "xr" : "run");
@@ -5518,7 +6063,7 @@ function roomLoop() {
     const s = screen.getBoundingClientRect(),
       d = desk.getBoundingClientRect(),
       up = d.height ? Math.round(s.bottom - d.top) + 10 : 0;
-    screen.classList.toggle("low", screen.clientHeight < 430);
+    screen.classList.toggle("low", (coming ?? screen.clientHeight) < 430);
     if (left) {
       // pictures and tools one above the other; side by side where the console is in the way
       screen.classList.remove("side");
@@ -5530,6 +6075,7 @@ function roomLoop() {
     roomFns.forEach((fn) => fn(up));
   };
   S.measure = () => requestAnimationFrame(measure);
+  S.measure.now = measure;
   measure();
   for (const el of [screen, desk]) new ResizeObserver(S.measure).observe(el);
 }
@@ -5640,16 +6186,15 @@ function legendLoop() {
   if (read) watch(read, pour, { childList: true, subtree: true, characterData: true, attributes: true });
   watch(list, face, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "aria-pressed", "disabled", "hidden"] });
   onLang(still);
-  new ResizeObserver(([e]) => {
-    const now = e.contentRect.width < 480 || e.contentRect.height < 420;
-    requestAnimationFrame(() => {
-      if (now !== small) {
-        small = now;
-        open = false;
-      }
-      face();
-    });
-  }).observe(screen);
+  S.resized = () => {
+    const now = screen.clientWidth < 480 || (coming ?? screen.clientHeight) < 420;
+    if (now !== small) {
+      small = now;
+      open = false;
+    }
+    face();
+  };
+  new ResizeObserver(() => requestAnimationFrame(S.resized)).observe(screen);
   chosen = saved();
   still();
   low();
@@ -5812,7 +6357,7 @@ const viewName = (b) => b?.dataset.view ?? b?.dataset.v ?? b?.dataset.act ?? b?.
 // what is on the view now, all its canvases in one; null when it cannot be read (WebGL)
 function photo() {
   const { screen } = S,
-    k = Math.min(2, devicePixelRatio || 1),
+    k = pixelRatio(),
     c = document.createElement("canvas"),
     x = c.getContext("2d");
   c.width = Math.round(screen.clientWidth * k);
@@ -5855,7 +6400,7 @@ function paper(w = 1, h = 1) {
   return c;
 }
 let fine = false; // a picture in full colour is drawn at the density of the screen, a print needs one dot per dot
-const density = () => (fine ? Math.min(2, devicePixelRatio || 1) : 1);
+const density = () => (fine ? pixelRatio() : 1);
 let sheet = null;
 // Draws a view of the lab at the size of a picture, on a canvas of its own: the one on the page is not touched.
 // begin(ctx, w, h, dpr) points the lab's drawing at it and returns what end() needs to put things back; draw() draws.
@@ -5905,7 +6450,7 @@ function stageViews({ draw, playing, inks = {} }) {
     fine = false;
     if (!src || !src.width) return;
     if (!p.hot) return ditherPrint(p.c, src, ...(inks[p.view] ?? [1.1]));
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = pixelRatio();
     p.c.width = p.c.clientWidth * dpr;
     p.c.height = p.c.clientHeight * dpr;
     const x = p.c.getContext("2d");
@@ -5988,7 +6533,7 @@ function stageViews({ draw, playing, inks = {} }) {
   return { refresh };
 }
 
-return { forgetInks, ditherPrint, ditherAway, stageRoom, onStageRoom, setupStage, stageToast, paper, drawSmall, hasMovingPictures, stageViews };
+return { forgetInks, ditherPrint, ditherAway, stageRoom, onStageRoom, expectStage, setupStage, stageToast, paper, drawSmall, hasMovingPictures, stageViews };
 })();
 // ===== kit/mathtext.js =====
 // lab-kit · mathtext.js
@@ -6134,6 +6679,9 @@ function drawMath(ctx, src, x, y, opts = {}) {
 // The app bar is hidden: the gear (the kit's .kit-mini copy) ends the tab row and the menu carries the name and About.
 // Layout: .layout > .stage (toolbar, stage element, extras such as quick chips) and .panel (.tabs, .tabpane…). In a
 // composition the toolbar becomes the dock at the bottom and never moves; only the boundary between stage and panel does.
+// A lab always opens at rest, and nothing moves by itself. The boundary glides without touching the layout on the way
+// (glide(), below): a canvas is resized once for each move, not once for each frame.
+
 
 const STR = {
   it: { monitor: "Torna all'esperimento", close: "Chiudi il pannello", full: "Pannello a schermo intero", exit: "Riduci il pannello" },
@@ -6152,15 +6700,17 @@ function stageHeight(pos, free, frac, monitor) {
   return Math.round(free * Math.min(0.9, Math.max(0.1, frac)));
 }
 
+const GLIDE = { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" };
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 // initCompositions({ rest: "watch" | "work", split: fraction of the free height for the stage in Work,
-//   monitor, stage: selector of the stage element, firstVisit, editOnFocus })
+//   monitor, stage: selector of the stage element, editOnFocus })
 function initCompositions(options = {}) {
   const o = {
     rest: "watch",
     split: 0.5,
     monitor: 96,
     stage: ".canvas-wrap",
-    firstVisit: true,
     editOnFocus: true,
     ...options,
   };
@@ -6215,8 +6765,10 @@ function initCompositions(options = {}) {
     }
     return out;
   }
-  function relayout(instant) {
+  function relayout() {
     if (!active) return;
+    // while the boundary glides the sizes are not the real ones: it lays the page out again when it gets there
+    if (moving) return void (moving.again = true);
     root.dataset.comp = NAMES[pos];
     const cs = getComputedStyle(layout);
     let free = layout.clientHeight - px(cs.paddingTop) - px(cs.paddingBottom);
@@ -6240,17 +6792,90 @@ function initCompositions(options = {}) {
       if (pos === 1) free -= px(ps.borderTopWidth) + px(ps.borderBottomWidth) + px(ps.paddingTop) + px(ps.paddingBottom);
     }
     const frac = typeof o.split === "number" ? o.split : 0.5;
-    if (instant) root.classList.add("kit-comp-instant");
-    stage.style.height = stageHeight(pos, free, frac, o.monitor) + "px";
-    if (instant) {
-      void stage.offsetHeight;
-      root.classList.remove("kit-comp-instant");
-    }
+    const height = stageHeight(pos, free, frac, o.monitor) + "px";
+    if (stage.style.height !== height) stage.style.height = height;
     label();
   }
-  function setPos(p, instant) {
+
+  // ---- the move: the page is laid out once, at the end of the move, then what is on screen glides there from where it
+  // was, by translate alone. The stage keeps the larger of its two sizes for the whole move: closing, it takes it at once,
+  // with the panel still over it; opening, it gives it up at the end, once it is covered. Its picture moves by half the
+  // way, so its middle stays in the middle; what lies on it stays put.
+  let moving = null;
+  const canvases = () => [...stage.querySelectorAll("canvas")];
+  const fit = (how) => canvases().forEach((c) => (c.style.objectFit = how));
+  let fitted = 0;
+  // for the moment between the new size and the lab's new drawing the old one is not stretched: cropped or centred
+  function resized(how) {
+    clearTimeout(fitted);
+    fit(how);
+    fitted = setTimeout(() => fit(""), 300);
+  }
+  function settle() {
+    if (!moving) return;
+    const m = moving;
+    moving = null;
+    m.runs.forEach((r) => r.cancel());
+    root.classList.remove("kit-comp-move");
+    m.card.style.marginBottom = "";
+    if (m.pane) for (const k of ["flex", "height", "marginBottom"]) m.pane.style[k] = "";
+    if (m.held) {
+      stage.style.height = m.to + "px";
+      resized("cover");
+    }
+    expectStage(null);
+    if (m.again) relayout();
+  }
+  function setPos(p, still) {
+    const col = stage.parentElement,
+      card = col && col !== layout && getComputedStyle(col).display !== "contents" ? col : stage,
+      pane = openPane();
+    // where things are on screen now, also half way through another move
+    const was = { stage: card.getBoundingClientRect().bottom, tabs: tabs.getBoundingClientRect().top, pane: pane && pos !== 1 ? pane.offsetHeight : 0 };
+    settle();
+    const from = stage.offsetHeight;
     pos = p;
-    relayout(instant);
+    relayout();
+    const to = stage.offsetHeight;
+    if (still || !active || to === from || calm() || !stage.animate) return;
+
+    const now = { tabs: tabs.getBoundingClientRect().top, stage: card.getBoundingClientRect(), layout: layout.getBoundingClientRect() },
+      held = to < from,
+      m = { runs: [], card, pane, held, to, again: false };
+    if (held) {
+      stage.style.height = from + "px";
+      card.style.marginBottom = to - from + px(getComputedStyle(card).marginBottom) + "px";
+      expectStage(to);
+    } else {
+      resized("contain");
+      if (pane && was.pane) {
+        // the panel goes away as it was, in front of what is already in its place
+        const h = pane.offsetHeight;
+        root.classList.add("kit-comp-move");
+        Object.assign(pane.style, { flex: "none", height: was.pane + "px", marginBottom: h - was.pane + "px" });
+      }
+    }
+    root.classList.add("kit-comp-move");
+    layout.style.setProperty("--comp-top", `${now.stage.top - now.layout.top}px`);
+    const box = card.getBoundingClientRect(),
+      a = was.stage - box.bottom,
+      b = held ? to - from : 0,
+      run = (el, y0, y1) => m.runs.push(el.animate([{ translate: `0 ${y0}px` }, { translate: `0 ${y1}px` }], GLIDE));
+    run(card, a, b);
+    if (card !== stage)
+      for (const el of stage.children) {
+        const h = el.offsetHeight,
+          top = el.offsetTop;
+        if (!h || el === mon) continue;
+        // a view that fills the stage, what hangs from its top (several views one under the other, too), what stands on its
+        // bottom edge (it goes with the edge)
+        const pile = el.querySelectorAll("canvas, svg.plot, svg.graph, .gwrap").length > 1;
+        const k = h > stage.clientHeight * 0.6 ? (pile ? 1 : 0.5) : top + h / 2 < stage.clientHeight / 2 ? 1 : 0;
+        if (k && getComputedStyle(el).translate === "none") run(el, -a * k, -b * k);
+      }
+    for (const el of [tabs, pane]) if (el) run(el, was.tabs - now.tabs, 0);
+    moving = m;
+    m.runs[0].onfinish = () => moving === m && settle();
   }
   // up pushes history entries so that Back steps down; down by our own controls pops them
   // cue: the sound of the move; a tab turns a page, the other controls slide the panel
@@ -6309,6 +6934,7 @@ function initCompositions(options = {}) {
 
   // only on phones in portrait
   function apply() {
+    settle();
     active = mq.matches;
     root.classList.toggle("kit-comp", active);
     if (active) setPos(pos, true);
@@ -6319,19 +6945,10 @@ function initCompositions(options = {}) {
     }
   }
   mq.addEventListener("change", apply);
-  new ResizeObserver(() => relayout(true)).observe(layout);
+  new ResizeObserver(() => relayout()).observe(layout);
   onLang(label);
   apply();
 
-  // first visit of a lab that rests in Watch: the panel rises for a moment, so the tabs are seen to hold something
-  if (active && o.firstVisit && restPos === 1 && !store.get("compSeen")) {
-    store.set("compSeen", "1");
-    // unless somebody is already at work: then it stays where they put it
-    let busy = false;
-    addEventListener("pointerdown", () => (busy = true), { capture: true, once: true });
-    setTimeout(() => !busy && pos === 1 && setPos(2), 700);
-    setTimeout(() => !busy && pos === 2 && !pushed && setPos(1), 2000);
-  }
   return {
     get pos() {
       return pos;

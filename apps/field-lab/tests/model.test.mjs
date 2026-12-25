@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { K, field, potential, trace, fieldLines, contours, move, kinetic, gauss, outward } from "../js/model.js";
+import { K, field, potential, trace, fieldLines, contours, move, kinetic, gauss, outward, fling } from "../js/model.js";
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e * (1 + Math.abs(b)), `${a} ≠ ${b}`);
 const dipole = [{ x: -1, y: 0, q: 2 }, { x: 1, y: 0, q: -2 }];
 
@@ -74,4 +74,14 @@ test("Gauss: the flux summed over the sphere is 4πkQ, whatever is outside", () 
   assert.ok(Math.abs(sum - gauss(ch, s).flux) < 0.5, `${sum} ${gauss(ch, s).flux}`);
   assert.equal(gauss(ch, s).inside, 2);
   assert.ok(Math.abs(outward([{ x: 0, y: 0, q: 1 }], { x: 0, y: 0, r: 2 }, 1) - K / 4) < 1e-9);
+});
+test("a thrown charge leaves with the speed of the finger, never too fast; a finger that has stopped only puts it there", () => {
+  const drag = (v, n = 10) => Array.from({ length: n }, (_, i) => ({ x: (v * i * 16) / 1000, y: 0, t: 1000 + i * 16 }));
+  const end = 1000 + 9 * 16;
+  assert.ok(Math.abs(fling(drag(1), end)[0] - 1) < 0.05);
+  const quick = fling(drag(60), end);
+  assert.ok(quick[0] > 4 && quick[0] <= 5 && quick[1] === 0);
+  assert.deepEqual(fling(drag(3), end + 200), [0, 0]);
+  assert.deepEqual(fling(drag(0.1), end), [0, 0]);
+  assert.deepEqual(fling([], end), [0, 0]);
 });
