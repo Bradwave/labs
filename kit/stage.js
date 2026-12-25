@@ -8,7 +8,7 @@
 //   .tools     → the palette under them: what the pointer does, then undo and redo
 //   .readout, .quick, [data-legend] → the legend, top right: how much it is and what is shown
 // The lab keeps its elements and its ids: blocks are moved, never copied.
-import { getLang, onLang, onTheme, picturesOn, store, t } from "./kit.js";
+import { getLang, onLang, onTheme, picturesOn, pixelRatio, store, t } from "./kit.js";
 import { ditherAway, ditherPrint, forgetInks } from "./dither.js";
 
 const one = (s, r = document) => r.querySelector(s);
@@ -456,7 +456,7 @@ const viewName = (b) => b?.dataset.view ?? b?.dataset.v ?? b?.dataset.act ?? b?.
 // what is on the view now, all its canvases in one; null when it cannot be read (WebGL)
 function photo() {
   const { screen } = S,
-    k = Math.min(2, devicePixelRatio || 1),
+    k = pixelRatio(),
     c = document.createElement("canvas"),
     x = c.getContext("2d");
   c.width = Math.round(screen.clientWidth * k);
@@ -499,7 +499,7 @@ export function paper(w = 1, h = 1) {
   return c;
 }
 let fine = false; // a picture in full colour is drawn at the density of the screen, a print needs one dot per dot
-const density = () => (fine ? Math.min(2, devicePixelRatio || 1) : 1);
+const density = () => (fine ? pixelRatio() : 1);
 let sheet = null;
 // Draws a view of the lab at the size of a picture, on a canvas of its own: the one on the page is not touched.
 // begin(ctx, w, h, dpr) points the lab's drawing at it and returns what end() needs to put things back; draw() draws.
@@ -549,7 +549,7 @@ export function stageViews({ draw, playing, inks = {} }) {
     fine = false;
     if (!src || !src.width) return;
     if (!p.hot) return ditherPrint(p.c, src, ...(inks[p.view] ?? [1.1]));
-    const dpr = Math.min(2, devicePixelRatio || 1);
+    const dpr = pixelRatio();
     p.c.width = p.c.clientWidth * dpr;
     p.c.height = p.c.clientHeight * dpr;
     const x = p.c.getContext("2d");

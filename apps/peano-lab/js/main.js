@@ -5,9 +5,14 @@ import { CURVES, curve, snake, pointAt, nearest, reach, nearness } from "./model
 
 const schema = [
   { id: "kind", type: "select", label: "p.kind", options: Object.keys(CURVES).map((v) => ({ v, label: `c.${v}` })), default: "hilbert" },
-  { id: "n", type: "slider", label: "p.n", min: 1, max: 7, step: 1, decimals: 0, default: 3 },
-  { id: "s", type: "slider", label: "p.s", min: 0, max: 1, step: 0.001, decimals: 3, default: 0.25 },
-  { id: "w", type: "slider", label: "p.w", min: 0, max: 0.5, step: 0.005, decimals: 3, default: 0.1 },
+  { id: "n", type: "stepper", label: "p.n", min: 1, max: 7, step: 1, decimals: 0, default: 3 },
+  {
+    id: "piece", type: "band", label: "p.piece", min: 0, max: 1, step: 0.001, decimals: 3, gap: 0, ids: ["s", "w"],
+    get: (s) => [s.s, Math.min(1, s.s + s.w)],
+    put: (s, from, to) => Object.assign(s, { s: from, w: Math.min(0.5, +(to - from).toFixed(3)) }),
+  },
+  { id: "s", within: "piece", type: "slider", label: "p.s", min: 0, max: 1, step: 0.001, decimals: 3, default: 0.25 },
+  { id: "w", within: "piece", type: "slider", label: "p.w", min: 0, max: 0.5, step: 0.005, decimals: 3, default: 0.1 },
   { id: "color", type: "toggle", label: "lg.color", default: true },
   { id: "cells", type: "toggle", label: "lg.cells", default: true },
   { id: "before", type: "toggle", label: "lg.before", default: false },

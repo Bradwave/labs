@@ -8,9 +8,17 @@ const MOST = 40; // steps, as in the slider
 const errors = (z) => [series, limit].map((way) => Array.from({ length: MOST }, (_, i) => gap(exp(z), way(z, i + 1).at(-1))));
 const schema = [
   { id: "way", type: "seg", label: "p.way", options: ["ser", "lim"].map((v) => ({ v, label: `w.${v}` })), default: "ser" },
-  { id: "y", type: "slider", label: "p.y", min: -7, max: 7, step: 0.01, decimals: 2, default: 2.2 },
-  { id: "x", type: "slider", label: "p.x", min: -2, max: 1.5, step: 0.01, decimals: 2, default: 0 },
-  { id: "n", type: "slider", label: "p.n", min: 1, max: 40, step: 1, decimals: 0, default: 8 },
+  { id: "z", type: "formula", parts: () => ["z = ", { id: "x" }, { id: "y", sign: true }, " i"] },
+  {
+    id: "sum", type: "formula",
+    parts: (s) =>
+      s.way === "ser"
+        ? ["e", { sup: ["z"] }, " ≈ 1 + z + … + ", { frac: [["z", { sup: [{ id: "n" }] }], [{ id: "n" }, "!"]] }]
+        : ["e", { sup: ["z"] }, " ≈ ( 1 + ", { frac: [["z"], [{ id: "n" }]] }, " )", { sup: [{ id: "n" }] }],
+  },
+  { id: "y", within: "z", type: "slider", label: "p.y", min: -7, max: 7, step: 0.01, decimals: 2, default: 2.2 },
+  { id: "x", within: "z", type: "slider", label: "p.x", min: -2, max: 1.5, step: 0.01, decimals: 2, default: 0 },
+  { id: "n", type: "stepper", label: "p.n", min: 1, max: 40, step: 1, decimals: 0, default: 8 },
   { id: "circle", type: "toggle", label: "lg.circle", default: true },
   { id: "parts", type: "toggle", label: "lg.parts", default: true },
   { id: "tri", type: "toggle", label: "lg.tri", default: true },

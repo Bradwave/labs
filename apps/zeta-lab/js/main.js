@@ -152,7 +152,7 @@ function ring(ctx, x, y, r) {
 }
 function drawMap() {
   const r = cv.getBoundingClientRect(),
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = Math.min(devicePixelRatio || 1, 3);
   if (r.width < 2 || r.height < 2) return;
   W = r.width; H = r.height;
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr);
@@ -224,7 +224,7 @@ function getCurve() {
   return curve;
 }
 function drawImage() {
-  const r = img.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
+  const r = img.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 3);
   if (r.width < 2 || r.height < 2) return;
   const pw = Math.round(r.width * dpr), ph = Math.round(r.height * dpr);
   if (img.width !== pw || img.height !== ph) { img.width = pw; img.height = ph; }

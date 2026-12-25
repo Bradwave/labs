@@ -11,17 +11,31 @@ const schema = [
   { id: "view", type: "seg", label: "p.view", options: ["ring", "tissue"].map((v) => ({ v, label: `v.${v}` })), default: "tissue" },
   pick("kase", "p.kase", ["spots", "short", "beat", "waves", "alternate", "uniform"], "ring"),
   num("n", "p.n", 10, 160, 1, 100, { group: "ring" }),
-  num("I", "p.I", -0.3, 0.6, 0.01, 0.1, { group: "ring" }),
-  num("noise", "p.noise", 0, 0.5, 0.01, 0, { group: "ring" }),
-  num("a", "a", -4, 4, 0.05, -2, { group: "react", showWhen: two }),
-  num("b", "b", -4, 4, 0.05, 2.5, { group: "react", showWhen: two }),
-  num("c", "c", -4, 4, 0.05, -1.25, { group: "react", showWhen: two }),
-  num("d", "d", -4, 4, 0.05, 1.5, { group: "react", showWhen: two }),
-  num("mu", "p.mu", 0, 2, 0.05, 1, { group: "react", showWhen: two }),
-  num("nu", "p.nu", 0, 2, 0.05, 0.5, { group: "react", showWhen: two }),
+  num("I", "p.I", -0.3, 0.6, 0.01, 0.1, { type: "dial", group: "ring" }),
+  num("noise", "p.noise", 0, 0.5, 0.01, 0, { type: "dial", group: "ring" }),
+  {
+    id: "react", type: "formula", small: true, group: "react", showWhen: two,
+    parts: () => ["x′ = (", { id: "a", color: "accent" }, " + I) x ", { id: "b", sign: true, color: "accent" }, " y − x³\ny′ = ", { id: "c", color: "ep" }, " x + (", { id: "d", color: "ep" }, " + I) y − y³"],
+  },
+  num("a", "a", -4, 4, 0.05, -2, { group: "react", within: "react" }),
+  num("b", "b", -4, 4, 0.05, 2.5, { group: "react", within: "react" }),
+  num("c", "c", -4, 4, 0.05, -1.25, { group: "react", within: "react" }),
+  num("d", "d", -4, 4, 0.05, 1.5, { group: "react", within: "react" }),
+  num("mu", "p.mu", 0, 2, 0.05, 1, { type: "dial", group: "react", showWhen: two }),
+  num("nu", "p.nu", 0, 2, 0.05, 0.5, { type: "dial", group: "react", showWhen: two }),
   pick("mix", "p.mix", Object.keys(TISSUES), "tissue"),
-  num("feed", "p.feed", 0.005, 0.1, 0.0005, 0.055, { group: "tissue" }),
-  num("kill", "p.kill", 0.03, 0.07, 0.0005, 0.062, { group: "tissue" }),
+  {
+    // the map of the patterns: k across, f up. To the left of the curve there is another uniform state
+    id: "place", type: "pad", x: "kill", y: "feed", height: 190, label: "lg.map", group: "tissue",
+    draw(p) {
+      const curve = Array.from({ length: 60 }, (_, i) => ((v) => [Math.max(0.03, edge(v)), v])(0.005 + (i / 59) * 0.095));
+      p.line([[0.03, 0.005], ...curve, [0.03, 0.1]], "ink", 0, "gridline");
+      p.line(curve, "ink", 1.5);
+      for (const [f, k] of Object.values(TISSUES)) p.dot(k, f, 3, "muted");
+    },
+  },
+  num("feed", "p.feed", 0.005, 0.1, 0.0005, 0.055, { group: "tissue", within: "place" }),
+  num("kill", "p.kill", 0.03, 0.07, 0.0005, 0.062, { group: "tissue", within: "place" }),
   num("dy", "p.dy", 0.3, 1, 0.01, 0.5, { group: "tissue" }),
   num("speed", "p.speed", 1, 20, 1, 8, {}),
   { id: "disc", type: "toggle", label: "lg.disc", default: true },

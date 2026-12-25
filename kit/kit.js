@@ -5,7 +5,7 @@
 
 import { hasMovingPictures, setupStage, stageToast } from "./stage.js";
 
-export const KIT_VERSION = "1.3.0";
+export const KIT_VERSION = "1.4.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -31,6 +31,7 @@ const KIT_STRINGS = {
     "kit.updated": "Nuova versione pronta: ricarica la pagina",
     "kit.offline": "Pronta anche offline",
     "kit.close": "Chiudi",
+    "kit.scrub": "Trascina un numero di lato, o toccalo per scriverlo.",
     "kit.tools": "Strumenti",
     "kit.views": "Viste",
     "kit.console": "Comandi",
@@ -97,6 +98,7 @@ const KIT_STRINGS = {
     "kit.updated": "New version ready: reload the page",
     "kit.offline": "Ready to work offline",
     "kit.close": "Close",
+    "kit.scrub": "Drag a number sideways, or tap it to type.",
     "kit.tools": "Tools",
     "kit.views": "Views",
     "kit.console": "Controls",
@@ -421,6 +423,42 @@ export function readColors(extra = []) {
   const out = {};
   for (const n of TOKENS.concat(extra)) out[n.replace(/-(\w)/g, (m, c) => c.toUpperCase())] = cs.getPropertyValue("--" + n).trim();
   return out;
+}
+
+// ---------- canvases at the density of the screen ----------
+/** Canvas pixels for each px of the page: all those of the screen (3 on most phones), fewer only when the canvas is huge. */
+export function pixelRatio(w = 0, h = 0, cap = 3) {
+  const d = Math.min(cap, (typeof devicePixelRatio === "undefined" ? 1 : devicePixelRatio) || 1),
+    most = 7e6;
+  return d > 2 && w * h * d * d > most ? Math.max(2, Math.sqrt(most / (w * h))) : d;
+}
+const exact = new WeakMap(); // canvas → its size in pixels of the screen, as the browser lays it out
+let exactRO = null;
+/**
+ * Sizes a canvas so that one of its pixels is one of the screen's, or the lines come out soft: at a width of 357.6 px a
+ * rounded size is stretched by a hair. Returns { ctx, w, h, dpr } ready to draw in px, or null while it has no size.
+ */
+export function fitCanvas(cv, cap = 3) {
+  if (!exact.has(cv) && typeof ResizeObserver === "function") {
+    exactRO ||= new ResizeObserver((es) => es.forEach((e) => e.devicePixelContentBoxSize && exact.set(e.target, [e.devicePixelContentBoxSize[0].inlineSize, e.devicePixelContentBoxSize[0].blockSize])));
+    exact.set(cv, null);
+    try {
+      exactRO.observe(cv, { box: "device-pixel-content-box" });
+    } catch {} // Safari: rounding will do
+  }
+  let { width: w, height: h } = cv.getBoundingClientRect();
+  // a border of its own is not part of the drawing
+  w -= cv.offsetWidth - cv.clientWidth;
+  h -= cv.offsetHeight - cv.clientHeight;
+  if (w < 4 || h < 4) return null;
+  const dpr = pixelRatio(w, h, cap),
+    e = exact.get(cv),
+    near = e && Math.abs(e[0] - w * dpr) < 1.5 && Math.abs(e[1] - h * dpr) < 1.5,
+    [W, H] = near ? e : [Math.round(w * dpr), Math.round(h * dpr)];
+  if (cv.width !== W || cv.height !== H) Object.assign(cv, { width: W, height: H });
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(W / w, 0, 0, H / h, 0, 0);
+  return { ctx, w, h, dpr };
 }
 
 // ---------- numbers (DESIGN.md §6) ----------
@@ -1106,32 +1144,36 @@ function setupSounds() {
     sound("pick");
     haptic("pick");
   }, true);
-  // sliders: a tick at each of 20 detents, higher towards the top of the range (at most one every 30 ms), a clunk at either end
-  const detent = new WeakMap();
-  let lastTick = 0;
+  // sliders tick as they move (detent)
   document.addEventListener(
     "input",
     (e) => {
       const el = e.target;
       if (!(el instanceof HTMLInputElement) || el.type !== "range" || quiet(el)) return;
       const lo = el.min === "" ? 0 : +el.min,
-        hi = el.max === "" ? 100 : +el.max,
-        p = hi > lo ? Math.min(1, Math.max(0, (+el.value - lo) / (hi - lo))) : 0,
-        d = Math.round(p * 20);
-      if (detent.get(el) === d) return;
-      detent.set(el, d);
-      const now = performance.now();
-      if (p <= 0 || p >= 1) {
-        sound("stop");
-        haptic("stop");
-      } else if (now - lastTick > 30) {
-        lastTick = now;
-        sound("tick", p);
-        haptic("tick");
-      }
+        hi = el.max === "" ? 100 : +el.max;
+      detent(el, hi > lo ? Math.min(1, Math.max(0, (+el.value - lo) / (hi - lo))) : 0);
     },
     true,
   );
+}
+// a tick at each of 20 detents, higher towards the top of the range (at most one every 30 ms), a clunk at either end.
+// el: the control that moves; p: where it is, 0 to 1. For sliders, dials and every other control that runs along a range
+const detents = new WeakMap();
+let lastTick = 0;
+export function detent(el, p) {
+  const d = p <= 0 ? -1 : p >= 1 ? 21 : Math.round(p * 20);
+  if (detents.get(el) === d) return;
+  detents.set(el, d);
+  const now = performance.now();
+  if (p <= 0 || p >= 1) {
+    sound("stop");
+    haptic("stop");
+  } else if (now - lastTick > 30) {
+    lastTick = now;
+    sound("tick", p);
+    haptic("tick");
+  }
 }
 
 // tab rows: .tight when the labels do not fit on one line (kit.css then shows icons, and the label of the open tab only)

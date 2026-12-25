@@ -47,7 +47,6 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
@@ -74,12 +73,6 @@
       <p class="note" id="nofit" data-i18n="ft.no">Disegna una curva con la matita: qui vedrai quanto migliora con ogni coppia di frecce in più.</p>
       <div class="boxtable"><table class="ptable" id="fits"></table></div>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Ogni termine cₖ e^{ikt} è una freccia lunga |cₖ| che gira a velocità costante: k giri mentre la prima ne fa uno. Se k è negativo gira al contrario. Mettile in fila: la punta dell'ultima disegna la curva.</p>
-      <p data-i18n="idea.2">Due sole frecce opposte, k = 1 e k = −1, danno un'ellisse. Se sono lunghe uguali, l'ellisse si schiaccia in un segmento: è così che nasce un coseno.</p>
-      <p data-i18n="idea.3">Al contrario: data una curva chiusa qualsiasi, c'è una sola scelta di frecce che la disegna. È la serie di Fourier. Con tredici frecce si ottiene la forma, ma gli spigoli restano smussati.</p>
-      <p data-i18n="idea.4">Da provare: accendi solo k = 1 e k = −3. Quante punte ha la curva? E con k = −4? Trova la regola prima di controllare con k = 5.</p>
-    </div>
   </section>
 </main>
 
@@ -87,9 +80,14 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">h</span><span>a</span><span class="b">r</span><span>m</span><span class="k">o</span><span>n</span><span class="a">i</span><span>c</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">Polinomi trigonometrici: frecce che girano a velocità diverse, una sull'altra, e le curve che sanno disegnare.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Ogni termine cₖ e^{ikt} è una freccia lunga |cₖ| che gira a velocità costante: k giri mentre la prima ne fa uno. Se k è negativo gira al contrario. Mettile in fila: la punta dell'ultima disegna la curva.</p>
+  <p data-i18n="idea.2">Due sole frecce opposte, k = 1 e k = −1, danno un'ellisse. Se sono lunghe uguali, l'ellisse si schiaccia in un segmento: è così che nasce un coseno.</p>
+  <p data-i18n="idea.3">Al contrario: data una curva chiusa qualsiasi, c'è una sola scelta di frecce che la disegna. È la serie di Fourier. Con tredici frecce si ottiene la forma, ma gli spigoli restano smussati.</p>
+  <p class="try" data-i18n="idea.4">Da provare: accendi solo k = 1 e k = −3. Quante punte ha la curva? E con k = −4? Trova la regola prima di controllare con k = 5.</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
-    <li data-i18n="info.how1">Trascina la punta di una freccia, oppure sceglila nel grafico a barre e usa i cursori.</li>
+    <li data-i18n="info.how1">Trascina la punta di una freccia, oppure sceglila nel grafico a barre e muovila nel riquadro.</li>
     <li data-i18n="info.how2">La matita: disegna una curva chiusa e guarda le frecce che la rifanno.</li>
     <li data-i18n="info.how3">Il colore dice |k|, cioè quanti giri fa la freccia.</li>
     <li data-i18n="info.how4">In Dati ci sono i grafici di x e y nel tempo, la simmetria della curva e l'errore sul tuo disegno.</li>

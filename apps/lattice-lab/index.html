@@ -46,7 +46,6 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
@@ -57,7 +56,6 @@
               <button class="btn" type="button" data-preset="a=13&amp;b=8&amp;c=0">13x + 8y = 0</button>
             </div>
       <h3 class="grp" data-i18n="g.eq">Equazione</h3>
-      <p class="eq" id="eq"></p>
       <div id="controls"></div>
       <p class="note" id="verdict"></p>
       <h3 class="grp" data-i18n="g.euclid">Algoritmo di Euclide</h3>
@@ -74,12 +72,6 @@
       <canvas class="boxchart" id="tiles" role="img" data-i18n-aria="sq.aria"></canvas>
       <p class="note" data-i18n="sq.note">Riempi il rettangolo a × b con i quadrati più grandi che ci stanno: ogni riga della divisione è un colore, il lato dell'ultimo quadrato è il MCD.</p>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">L'equazione ax + by = c ha infinite soluzioni: sono i punti di una retta. Ma se x e y devono essere interi, contano solo i punti della griglia che la retta tocca.</p>
-      <p data-i18n="idea.2">Con a e b interi, ax + by è sempre un multiplo del loro MCD. Quindi se c non è multiplo del MCD non c'è speranza. Il bello è che vale anche il contrario: se lo è, una soluzione c'è sempre, e l'algoritmo di Euclide la trova.</p>
-      <p data-i18n="idea.3">Trovata una soluzione, le altre stanno a passi uguali: x cresce di b/MCD e y cala di a/MCD. Il valore di ax + by non cambia.</p>
-      <p data-i18n="idea.4">Da provare: accendi «Tutte le rette» e cerca due numeri a e b per cui ogni punto della griglia sta su una retta diversa dalle vicine. Quanto dista una retta dalla successiva?</p>
-    </div>
   </section>
 </main>
 
@@ -87,9 +79,14 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">l</span><span>a</span><span class="b">t</span><span>t</span><span class="k">i</span><span>c</span><span class="a">e</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">Equazioni ax + by = c con soluzioni intere: la retta, i punti della griglia, il MCD e l'algoritmo di Euclide.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">L'equazione ax + by = c ha infinite soluzioni: sono i punti di una retta. Ma se x e y devono essere interi, contano solo i punti della griglia che la retta tocca.</p>
+  <p data-i18n="idea.2">Con a e b interi, ax + by è sempre un multiplo del loro MCD. Quindi se c non è multiplo del MCD non c'è speranza. Il bello è che vale anche il contrario: se lo è, una soluzione c'è sempre, e l'algoritmo di Euclide la trova.</p>
+  <p data-i18n="idea.3">Trovata una soluzione, le altre stanno a passi uguali: x cresce di b/MCD e y cala di a/MCD. Il valore di ax + by non cambia.</p>
+  <p class="try" data-i18n="idea.4">Da provare: accendi «Tutte le rette» e cerca due numeri a e b per cui ogni punto della griglia sta su una retta diversa dalle vicine. Quanto dista una retta dalla successiva?</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
-    <li data-i18n="info.how1">Scegli a, b e c con i cursori, o tocca un punto della griglia per scegliere c.</li>
+    <li data-i18n="info.how1">Trascina a, b e c nell'equazione, o tocca un punto della griglia per scegliere c.</li>
     <li data-i18n="info.how2">Passa sopra un punto per leggere quanto vale lì ax + by.</li>
     <li data-i18n="info.how3">Il punto giallo è la soluzione più vicina all'origine; la freccia porta alla successiva.</li>
     <li data-i18n="info.how4">In Dati: la tabella delle soluzioni e il problema delle monete, dove x e y non possono essere negativi.</li>

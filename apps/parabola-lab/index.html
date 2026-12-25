@@ -46,27 +46,17 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div id="game" class="game" hidden><p id="ask"></p><p class="eq" id="target"></p></div>
+      <h3 class="grp" id="same" data-i18n="g.forms">La stessa parabola</h3>
       <div id="controls"></div>
-      <h3 class="grp" data-i18n="g.forms">La stessa parabola</h3>
-      <p class="eq" id="eq-std"></p>
-      <p class="eq" id="eq-ver"></p>
-      <p class="eq" id="eq-fac"></p>
       <div id="lines">
       <h3 class="grp" data-i18n="g.line">Retta e disequazione</h3>
       <div data-controls="line"></div>
       <p class="solved" id="solved" role="status"></p>
       <p class="note" data-i18n="g.lineNote">Senza la retta il confronto è con l'asse x: è il segno di ax² + bx + c.</p>
       </div>
-    </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Le tre scritture dicono la stessa cosa ma mostrano numeri diversi. La forma normale mostra dove la curva taglia l'asse y, quella col vertice mostra il punto più basso (o più alto), quella a fattori mostra dove taglia l'asse x.</p>
-      <p data-i18n="idea.2">Il numero a è lo stesso in tutte e tre. Parti dal vertice e fai un passo a destra: la curva sale di a. Al secondo passo è salita di 4a, al terzo di 9a.</p>
-      <p data-i18n="idea.3">Accendi «Fuoco e direttrice»: ogni punto della parabola ha la stessa distanza dal punto F e dalla retta. È la definizione della curva, senza nessuna equazione.</p>
-      <p data-i18n="idea.4">Da provare: nella forma normale muovi solo b. Il vertice non va né dritto né in cerchio: su che curva si muove?</p>
     </div>
   </section>
 </main>
@@ -75,6 +65,11 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">p</span><span>a</span><span class="b">r</span><span>a</span><span class="k">b</span><span>o</span><span class="a">l</span><span>a</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">Una parabola e i tre modi di scriverla, da muovere con le mani. E un gioco per imparare a riconoscerla.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Le tre scritture dicono la stessa cosa ma mostrano numeri diversi. La forma normale mostra dove la curva taglia l'asse y, quella col vertice mostra il punto più basso (o più alto), quella a fattori mostra dove taglia l'asse x.</p>
+  <p data-i18n="idea.2">Il numero a è lo stesso in tutte e tre. Parti dal vertice e fai un passo a destra: la curva sale di a. Al secondo passo è salita di 4a, al terzo di 9a.</p>
+  <p data-i18n="idea.3">Accendi «Fuoco e direttrice»: ogni punto della parabola ha la stessa distanza dal punto F e dalla retta. È la definizione della curva, senza nessuna equazione.</p>
+  <p class="try" data-i18n="idea.4">Da provare: nella forma normale muovi solo b. Il vertice non va né dritto né in cerchio: su che curva si muove?</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">Trascina il vertice per spostarla, il punto accanto per aprirla o chiuderla, le intersezioni per cambiare le radici.</li>

@@ -25,7 +25,7 @@ export class Scene {
       this.C[n] = g(n);
   }
   resize() {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     const w = Math.max(200, this.cv.clientWidth || 0);
     const h = Math.max(60, this.cv.clientHeight || 0);
     const pw = Math.round(w * dpr), ph = Math.round(h * dpr);

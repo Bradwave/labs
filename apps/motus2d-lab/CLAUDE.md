@@ -12,5 +12,5 @@ Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header
 
 ## Notes
 - Built from the "Motus 2D" page made in an earlier session (same motions, same analysis), moved onto the kit; `Bradwave/movplots` was its prototype. 1D motion is in `apps/motus1d-lab`.
-- Formulas: `kit/expr.js`. `equationMotion()` reads the parameters at every call, so a slider needs no new compilation.
+- Formulas: `kit/expr.js`. `equationMotion()` reads the parameters at every call, so a dial needs no new compilation.
 - Recordings are kept on the device only (`store` key `recs`, the last 6); links carry formulas and parameters.

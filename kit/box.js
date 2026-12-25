@@ -1,9 +1,9 @@
-// lab-kit · box.js (Kit 1.3)
+// lab-kit · box.js (Kit 1.4)
 // The engine of a box: a small lab with one view, one panel and one idea (DESIGN.md §21). A box gives a control schema, a
 // draw function and, if something moves, a step; this file does the rest: kit setup, state in the link and on the device,
 // controls, presets, pan and zoom, things to drag, the loop, keyboard, share menu, themes and languages.
 // Must never import outside kit/.
-import { initKit, initTabs, icon, t, getLang, onLang, onTheme, readColors, fmtNum, niceTicks, store, toast, showQR, sound, haptic } from "./kit.js";
+import { initKit, initTabs, icon, t, getLang, onLang, onTheme, readColors, fmtNum, niceTicks, store, toast, showQR, sound, haptic, fitCanvas } from "./kit.js";
 import { renderControls, defaultState, encodeSchemaState, decodeSchemaState } from "./schema.js";
 import { stageRoom, onStageRoom } from "./stage.js";
 import { initCompositions } from "./phone.js";
@@ -253,16 +253,12 @@ const power = (n) => `10${n < 0 ? "⁻" : ""}${String(Math.abs(n)).replace(/\d/g
  * The height comes from the CSS of the canvas.
  */
 function paintChart(cv, c, box) {
-  const r = cv.getBoundingClientRect(),
-    q = c.range(box);
+  const q = c.range(box);
   cv.hidden = !q;
-  if (!q || r.width < 40 || r.height < 30) return;
-  const dpr = Math.min(2, devicePixelRatio || 1),
-    W = Math.round(r.width * dpr),
-    H = Math.round(r.height * dpr);
-  if (cv.width !== W || cv.height !== H) Object.assign(cv, { width: W, height: H });
-  const ctx = cv.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const size = q && fitCanvas(cv);
+  if (!size || size.w < 40 || size.h < 30) return;
+  const { ctx } = size,
+    r = { width: size.w, height: size.h };
   ctx.clearRect(0, 0, r.width, r.height);
   const top = q.labelY ? 20 : 6,
     foot = q.labelX ? 34 : 20,
@@ -309,7 +305,7 @@ function paintChart(cv, c, box) {
  *   plane: { x0, x1, y0, y1, equal = true, min, max } | null,  // the view in units; null: the box draws in px
  *   draw(g, box),                  // g is a Frame over the whole canvas (px units without a plane)
  *   step(dt, box), playing,        // the loop, and whether it starts by itself (never with reduced motion)
- *   change(id, box),               // a control, a preset, a link or a legend switch changed id (null: everything)
+ *   change(id, box, from),         // (from: the formula or pad it was moved on) a control, a preset, a link or a legend switch changed id (null: everything)
  *   restart(box),                  // #resetBtn and R
  *   readout(box),                  // rows for .readout: [[label, value, css class?]]
  *   handles(box), move(id, x, y, box, e), drop(id, box),   // things to drag: { id, x, y, r } in units (or px, py)
@@ -381,9 +377,9 @@ export function initBox(spec) {
   // ---- controls
   const panels = [];
   const presets = $$("[data-preset]");
-  const changed = (id) => {
+  const changed = (id, value, from) => {
     if (id != null) presets.forEach((b) => b.classList.remove("stamped"));
-    spec.change?.(id, box);
+    spec.change?.(id, box, from);
     sync();
     save();
     redraw();
@@ -391,7 +387,7 @@ export function initBox(spec) {
   // what the legend or the console already switches is not repeated in the panel
   const inPanel = schema.filter((c) => !document.querySelector(`.lg[data-key="${c.id}"], [data-bind="${c.id}"]`));
   const rooms = [[document.getElementById("controls"), inPanel.filter((c) => !c.group)], ...$$("[data-controls]").map((el) => [el, inPanel.filter((c) => c.group === el.dataset.controls)])];
-  for (const [el, part] of rooms) if (el && part.length) panels.push(renderControls(part, box.S, el, { onChange: changed, moreTitle: "box.more" }));
+  for (const [el, part] of rooms) if (el && part.length) panels.push(renderControls(part, box.S, el, { all: schema, onChange: changed, moreTitle: "box.more" }));
   function sync() {
     panels.forEach((p) => p.sync());
     for (const b of $$(".lg[data-key]")) {
@@ -491,13 +487,10 @@ export function initBox(spec) {
   const out = document.querySelector(".readout");
   function paint(ms) {
     asked = 0;
-    const r = cv.getBoundingClientRect();
-    if (r.width < 4 || r.height < 4) return;
-    const dpr = Math.min(2, devicePixelRatio || 1),
-      W = Math.round(r.width * dpr),
-      H = Math.round(r.height * dpr);
-    if (cv.width !== W || cv.height !== H) Object.assign(cv, { width: W, height: H });
-    Object.assign(box, { w: r.width, h: r.height, up: stageRoom(), dpr });
+    const size = fitCanvas(cv);
+    if (!size) return;
+    const { w, h, dpr } = size;
+    Object.assign(box, { w, h, up: stageRoom(), dpr });
     if (plane && spec.home && !homed) {
       homed = true; // the home view may depend on the size of the stage, known only now
       fit();
@@ -508,8 +501,7 @@ export function initBox(spec) {
       box.time += dt;
       spec.step?.(dt, box);
     }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, r.width, r.height);
+    ctx.clearRect(0, 0, w, h);
     g = box.g = frame();
     spec.draw(g, box);
     if (out && spec.readout) {

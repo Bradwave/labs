@@ -41,7 +41,110 @@
 
 /* ---------- app-specific styles below ---------- */
 
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
-.chip { font-size: 13px; font-weight: 700; padding: 7px 10px; background: var(--surface); color: var(--ink); border: 2px solid var(--ink); cursor: pointer; }
-.chip.on { background: var(--ink); color: var(--surface); }
-#drop { margin: 8px 0 14px; }
+/* one card for each piece of the signal: a bar of its colour, its wave, the buttons; the open one has the editor under it */
+.pc {
+  --c: var(--accent);
+  position: relative;
+  margin-bottom: 8px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+}
+.pc::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 8px;
+  background: var(--c);
+}
+.pc.on {
+  box-shadow: 3px 3px 0 var(--thumb-shadow, var(--ink));
+}
+.ph {
+  display: flex;
+  align-items: stretch;
+  padding-left: 12px;
+}
+.po {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.po canvas {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+}
+.po b {
+  min-width: 7ch;
+  text-align: right;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.pb {
+  flex: none;
+  width: 38px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.pb svg {
+  width: 17px;
+  height: 17px;
+}
+.pc.off .po {
+  opacity: 0.35;
+}
+@media (hover: hover) {
+  .pb:hover,
+  .po:hover {
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
+  }
+}
+.pe {
+  padding: 10px 12px 4px 20px;
+  border-top: 2px solid var(--ink);
+}
+.pe .dial {
+  --accent: var(--c);
+  --tok: var(--ink);
+}
+.pe .bell {
+  display: block;
+  width: 100%;
+  height: 132px;
+  margin: 8px 0;
+  border: 2px solid var(--ink);
+  cursor: grab;
+  touch-action: none;
+}
+.shapes {
+  display: flex;
+}
+.shapes button {
+  flex: 1;
+  padding: 6px 2px;
+}
+.shapes svg {
+  display: block;
+  width: 34px;
+  height: 18px;
+  margin: 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.btn.add {
+  width: 100%;
+  margin-bottom: 14px;
+}

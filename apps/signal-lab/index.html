@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Signal Lab</title>
-<meta name="description" content="Build a signal and look at it in four ways: spectrum with a filter, wound signal, transform in 3D, time–frequency.">
+<meta name="description" content="Build a signal and follow its Fourier transform: winding, 3D curve and spectrum side by side, then the filter and the time–frequency plane.">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#47D2E8">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#024048">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -29,26 +29,27 @@
       <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
       <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
       <button class="btn" type="button" id="listen"></button>
-      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="spec" data-ic="chart"><span class="t" data-i18n="view.spec">Filtro</span></button><button type="button" data-view="wind" data-ic="spiral"><span class="t" data-i18n="view.wind">Avvolto</span></button><button type="button" data-view="3d" data-ic="axes"><span class="t" data-i18n="view.3d">In 3D</span></button><button type="button" data-view="tf" data-ic="grid"><span class="t" data-i18n="view.tf">Tempo–freq.</span></button></div>
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="ft" data-ic="spiral"><span class="t" data-i18n="view.ft">Trasformata</span></button><button type="button" data-view="spec" data-ic="chart"><span class="t" data-i18n="view.spec">Filtro</span></button><button type="button" data-view="tf" data-ic="grid"><span class="t" data-i18n="view.tf">Tempo–freq.</span></button></div>
     </div>
     <div class="canvas-wrap card">
       <canvas id="cv" data-i18n-aria="stage"></canvas>
-      <div class="hint" data-i18n="hint">Trascina i pallini sui picchi, o cambia vista</div>
+      <div class="hint" data-i18n="hint">Trascina i punti: la frequenza f, l'istante t, i picchi</div>
       <div class="readout"></div>
       <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
     </div>
     <div class="quick card">
+      <button class="lg" type="button" data-key="each"><i class="sw" style="--c: var(--acc)"></i><span data-i18n="lg.each">Componenti</span></button>
       <button data-only="spec" class="lg" type="button" data-key="flt"><i class="sw" style="--c: var(--tile2)"></i><span data-i18n="lg.flt">Filtro</span></button>
-      <button data-only="spec" class="lg" type="button" data-key="reim"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.reim">Re e Im</span></button>
-      <button class="lg" type="button" data-key="smp"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="lg.smp">Campioni</span></button>
+      <button data-only="ft spec" class="lg" type="button" data-key="reim"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.reim">Re e Im</span></button>
+      <button class="lg" type="button" data-key="smp"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.smp">Campioni</span></button>
     </div>
   </section>
 
   <section class="panel">
     <div class="tabs" role="tablist">
-      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="waves"><span class="t" data-i18n="tab.sig">Segnale</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="look" data-ic="sliders"><span class="t" data-i18n="g.view">Vista</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
@@ -62,15 +63,24 @@
               <button class="btn" type="button" data-preset="sig=sine,6,1,all&amp;noise=0.8&amp;smp=0" data-keep data-i18n="pre.noise">Nota nel rumore</button>
             </div>
       <h3 class="grp" data-i18n="g.parts">Componenti</h3>
-      <div class="chips" id="parts"></div>
-      <div data-controls="part"></div>
-      <button class="btn" type="button" id="drop" data-i18n="b.drop">Togli questa componente</button>
+      <div id="parts">
+        <div id="edit" class="pe">
+          <div class="seg shapes" role="group" data-bind="kind" data-i18n-aria="p.kind"><button type="button" data-v="sine" data-i18n-title="kind.sine" data-i18n-aria="kind.sine"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 9C5 1 8 1 11 9S17 17 20 9S26 1 29 9"/></svg></button><button type="button" data-v="square" data-i18n-title="kind.square" data-i18n-aria="kind.square"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 15V3H12V15H22V3H32V15"/></svg></button><button type="button" data-v="tri" data-i18n-title="kind.tri" data-i18n-aria="kind.tri"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 9L7 3L17 15L27 3L32 9"/></svg></button><button type="button" data-v="saw" data-i18n-title="kind.saw" data-i18n-aria="kind.saw"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 15L12 3V15L22 3V15L32 3V15"/></svg></button><button type="button" data-v="chirp" data-i18n-title="kind.chirp" data-i18n-aria="kind.chirp"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 9C6 0 10 0 13 9S18 18 20 9S23 1 25 9S27 16 28.500 9S30.500 3 32 9"/></svg></button></div>
+          <canvas class="bell" aria-hidden="true"></canvas>
+          <div class="seg shapes" role="group" data-bind="env" data-i18n-aria="p.env"><button type="button" data-v="all" data-i18n-title="env.all" data-i18n-aria="env.all"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 4H32M2 14H32"/></svg></button><button type="button" data-v="gauss" data-i18n-title="env.gauss" data-i18n-aria="env.gauss"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 9C11 9 11 2 17 2S23 9 32 9C23 9 23 16 17 16S11 9 2 9"/></svg></button><button type="button" data-v="box" data-i18n-title="env.box" data-i18n-aria="env.box"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 9H10V2H24V16H10V9M24 9H32"/></svg></button><button type="button" data-v="note" data-i18n-title="env.note" data-i18n-aria="env.note"><svg viewBox="0 0 34 18" aria-hidden="true"><path d="M2 9H7L9 2C14 7 20 9 32 9C20 9 14 11 9 16L7 9"/></svg></button></div>
+          <div data-controls="part"></div>
+        </div>
+      </div>
       <div data-controls="noise"></div>
       <div data-controls="smp"></div>
-      <h3 class="grp" data-i18n="g.view">Vista</h3>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-look" hidden>
+      <div data-controls="ft" data-only="ft"></div>
       <div data-controls="spec" data-only="spec"></div>
-      <div data-controls="nu" data-only="wind 3d"></div>
       <div data-controls="tf" data-only="tf"></div>
+      <p class="note" data-only="ft" data-i18n="nt.ft">Avvolgi il segnale f volte al secondo: il baricentro della curva è la freccia sul piano giallo in 3D. La sua lunghezza è l'altezza dello spettro in f.</p>
+      <p class="note" data-only="spec" data-i18n="nt.spec">Il filtro moltiplica lo spettro per la curva gialla. Quello che resta, rimesso insieme, è il segnale in basso.</p>
+      <p class="note" data-only="tf" data-i18n="nt.tf">Il rettangolo giallo è il dettaglio più piccolo che questa finestra può distinguere. Più è stretto nel tempo, più è alto in frequenza: la sua area non cambia.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
       <h3 class="grp" data-i18n="pk.h">I picchi dello spettro</h3>
@@ -81,23 +91,22 @@
       <canvas class="boxchart" id="copies" role="img" data-i18n-aria="sm.aria" style="height: 210px"></canvas>
       <p class="note" data-i18n="sm.note">Campionare copia lo spettro attorno a ogni multiplo della frequenza di campionamento. Finché le copie non toccano l'originale, nulla è perduto.</p>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Ogni segnale si può scrivere come somma di oscillazioni. La trasformata di Fourier F(f) dice quanta oscillazione di frequenza f c'è dentro: ogni picco dello spettro è una componente.</p>
-      <p data-i18n="idea.2">Come si trova? Si avvolge il segnale attorno all'origine, facendo f giri al secondo. Se f non c'entra col segnale, tutto si compensa e il baricentro resta al centro. Quando f è giusta, il baricentro scappa di lato. In 3D vedi tutti i baricentri in fila, uno per ogni frequenza: è la curva che si avvolge a molla attorno all'asse.</p>
-      <p data-i18n="idea.3">Lo spettro dice quali note ci sono, ma non quando. Per saperlo si guarda attraverso una finestra che scorre. Ma c'è un prezzo: finestra stretta, frequenza sfocata; finestra larga, tempo sfocato. Il prodotto Δt·Δf non scende mai sotto 1/4π.</p>
-      <p data-i18n="idea.4">Da provare: scegli «Una dopo l'altra» e confronta il suo spettro con quello di «Due note». Quale vista le distingue bene? Poi prova a ripulire la «Nota nel rumore» con il filtro.</p>
-    </div>
   </section>
 </main>
 
 <dialog id="info">
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">s</span><span>i</span><span class="b">g</span><span>n</span><span class="k">a</span><span>l</span><b class="lab">lab</b></h1>
-  <p data-i18n="info.about">Costruisci un segnale e guardalo in quattro modi: spettro con filtro, segnale avvolto, trasformata in 3D, tempo e frequenza insieme.</p>
+  <p data-i18n="info.about">Costruisci un segnale un pezzo alla volta e segui la sua trasformata di Fourier: come si calcola, come funziona un filtro, come cambiano le frequenze nel tempo.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Ogni segnale si può scrivere come somma di oscillazioni. La trasformata di Fourier F(f) dice quanta oscillazione di frequenza f c'è dentro: ogni picco dello spettro è una componente.</p>
+  <p data-i18n="idea.2">Come si trova? Si avvolge il segnale attorno all'origine, facendo f giri al secondo. Le strisce sul segnale sono i giri: l'avvolgimento le mette una sopra l'altra. Se f non c'entra col segnale, tutto si compensa e il baricentro resta al centro. Quando f è giusta, il baricentro scappa di lato. In 3D vedi tutti i baricentri in fila, uno per ogni frequenza: è la curva che si avvolge a molla attorno all'asse. La sua distanza dall'asse è lo spettro.</p>
+  <p data-i18n="idea.3">Lo spettro dice quali note ci sono, ma non quando. Per saperlo si guarda attraverso una finestra che scorre. Ma c'è un prezzo: finestra stretta, frequenza sfocata; finestra larga, tempo sfocato. Il prodotto Δt·Δf non scende mai sotto 1/4π.</p>
+  <p class="try" data-i18n="idea.4">Da provare: scegli «Una dopo l'altra» e confronta il suo spettro con quello di «Due note». Quale vista le distingue bene? Poi cambia la fase di una componente: che cosa cambia nel segnale, e che cosa resta uguale nello spettro? Infine ripulisci la «Nota nel rumore» con il filtro.</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
-    <li data-i18n="info.how1">In basso c'è sempre il segnale. Aggiungi componenti nei comandi, o trascina i loro picchi nello spettro.</li>
-    <li data-i18n="info.how2">«Avvia» fa scorrere il filtro, la frequenza o la finestra, secondo la vista. In 3D trascina per girare.</li>
+    <li data-i18n="info.how1">Ogni componente ha il suo colore, nella sua scheda e sui grafici. Apri una scheda e trascina l'onda: in alto e in basso per l'ampiezza, ai lati per la durata. Puoi trascinare anche i picchi nello spettro.</li>
+    <li data-i18n="info.how2">Il segnale è sempre in basso. L'istante t e la frequenza f sono gli stessi in tutti i grafici: trascina i punti gialli, o i numeri nella formula. «Avvia» li fa scorrere. Sulla curva in 3D trascina per girare; sul telefono tocca il riquadro piccolo per scambiarlo con quello grande.</li>
     <li data-i18n="info.how3">Le frequenze sono basse per poter vedere le oscillazioni. Quando ascolti sono moltiplicate per 55: 8 Hz diventano 440 Hz, un la.</li>
     <li data-i18n="info.how4">In Dati: la tabella dei picchi e il campionamento, con le copie dello spettro.</li>
   </ul>

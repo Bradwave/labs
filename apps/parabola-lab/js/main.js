@@ -1,26 +1,36 @@
 // Parabola Lab · main.js
 import { initBox } from "../../kit/box.js";
-import { sound, haptic, store } from "../../kit/kit.js";
+import { sound, haptic, store, fmtNum, t } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
 import { facts, fromVertex, fromRoots, value, standard, vertexForm, factored, target, same, against, where, writeWhere } from "./model.js";
 
-const num = (id, group, show, o = {}) => ({ id, type: "slider", label: `p.${id}`, min: -6, max: 6, step: 0.25, decimals: 2, default: 0, group, showWhen: show, ...o });
-const is = (f) => (s) => s.form === f;
+const num = (id, within, o = {}) => ({ id, within, type: "slider", label: `p.${id}`, min: -6, max: 6, step: 0.25, fmt: short, decimals: 2, default: 0, ...o });
+// numbers without useless zeros
+const short = (v) => fmtNum(v, 3).replace(/([.,]\d*?)0+$/, "$1").replace(/[.,]$/, "");
+const hidden = (s) => s.game === "read" && !won;
+// the same parabola written in three ways, all alive: the form whose number you move is the one that holds still the others
+const FORMS = {
+  std: () => ["y = ", { id: "a" }, "x² ", { id: "b", sign: true }, "x ", { id: "c", sign: true }],
+  ver: () => ["y = ", { id: "a" }, "(x ", { id: "h", neg: true }, ")² ", { id: "k", sign: true }],
+  fac: (s) => (facts(s).roots.length ? ["y = ", { id: "a" }, "(x ", { id: "r1", neg: true }, ")(x ", { id: "r2", neg: true }, ")"] : [{ text: t("f.none"), dim: true }]),
+};
 const schema = [
-  { id: "form", type: "seg", label: "p.form", options: ["std", "ver", "fac"].map((v) => ({ v, label: `f.${v}` })), default: "std" },
-  { id: "a", type: "slider", label: "p.a", min: -3, max: 3, step: 0.25, decimals: 2, default: 1 },
-  num("b", undefined, is("std"), { min: -12, max: 12, default: -2 }),
-  num("c", undefined, is("std"), { min: -9, max: 9, default: -3 }),
-  num("h", undefined, is("ver")),
-  num("k", undefined, is("ver"), { min: -9, max: 9 }),
-  num("r1", undefined, is("fac")),
-  num("r2", undefined, is("fac")),
+  ...Object.entries(FORMS).map(([f, parts]) => ({ id: f, type: "formula", label: `f.${f}`, parts: (s) => (hidden(s) ? [{ text: "y = ?", dim: true }] : parts(s)) })),
+  { id: "form", within: "std", type: "seg", label: "p.form", options: ["std", "ver", "fac"].map((v) => ({ v, label: `f.${v}` })), default: "std" },
+  { id: "a", within: "std", type: "slider", label: "p.a", min: -3, max: 3, step: 0.25, fmt: short, decimals: 2, default: 1 },
+  num("b", "std", { min: -12, max: 12, default: -2 }),
+  num("c", "std", { min: -9, max: 9, default: -3 }),
+  num("h", "ver"),
+  num("k", "ver", { min: -9, max: 9 }),
+  num("r1", "fac"),
+  num("r2", "fac"),
   { id: "roots", type: "toggle", label: "lg.roots", default: true },
   { id: "axis", type: "toggle", label: "lg.axis", default: true },
   { id: "focus", type: "toggle", label: "lg.focus", default: false },
   { id: "line", type: "toggle", label: "lg.line", default: false },
-  num("m", "line", (s) => s.line, { min: -6, max: 6, default: 1 }),
-  num("q", "line", (s) => s.line, { min: -9, max: 9, step: 0.5, default: 0 }),
+  { id: "eqline", type: "formula", group: "line", showWhen: (s) => s.line, parts: () => ["y = ", { id: "m", color: "pos" }, "x ", { id: "q", sign: true, color: "pos" }] },
+  num("m", "eqline", { min: -6, max: 6, default: 1 }),
+  num("q", "eqline", { min: -9, max: 9, step: 0.5, default: 0 }),
   { id: "ineq", type: "seg", label: "p.ineq", options: ["off", "gt", "lt"].map((v) => ({ v, label: `i.${v}` })), default: "off", group: "line" },
   { id: "game", type: "seg", label: "p.game", options: ["off", "see", "read"].map((v) => ({ v, label: `m.${v}` })), default: "off" },
   { id: "level", type: "seg", label: "p.level", options: [0, 1, 2].map((v) => ({ v, label: `l.${v}` })), default: 0, showWhen: (s) => s.game !== "off" },
@@ -75,8 +85,9 @@ initBox({
       deal(box);
     });
   },
-  change(id, box) {
+  change(id, box, from) {
     const { S } = box;
+    if (from in FORMS) S.form = from;
     if (!S.a) S.a = 0.25; // flat: not a parabola any more
     if (id === "h" || id === "k" || (id === "a" && S.form === "ver")) put(S, fromVertex(S.a, S.h, S.k));
     else if (id === "r1" || id === "r2" || (id === "a" && S.form === "fac")) {
@@ -121,18 +132,13 @@ initBox({
   sync({ S, fmtNum, t }) {
     const n = (v) => fmtNum(v, 3).replace(/([.,]\d*?)0+$/, "$1").replace(/[.,]$/, "");
     const secret = S.game === "read";
+    for (const f of Object.keys(FORMS)) document.querySelector(`[data-ctl-id="${f}"]`).classList.toggle("on", S.form === f);
     $("game").hidden = S.game === "off";
     $("newBtn").hidden = S.game === "off";
     $("ask").textContent = S.game === "read" ? t("g.read") : t("g.see");
     $("target").textContent = goal && secret ? `y = ${[standard, vertexForm][goal.b % 2 ? 0 : 1](goal, n)}` : "";
     $("lines").hidden = S.game !== "off";
     $("solved").textContent = S.game === "off" ? answer(S, n, t) : "";
-    for (const [f, write] of [["std", standard], ["ver", vertexForm], ["fac", factored]]) {
-      const el = $(`eq-${f}`);
-      el.classList.toggle("on", S.form === f);
-      const w = write(S, n);
-      el.textContent = secret && !won ? "y = ?" : w ? `y = ${w}` : t("f.none");
-    }
   },
   readout({ S, t, fmtNum }) {
     const { h, k, delta, focus } = facts(S);

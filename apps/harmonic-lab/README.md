@@ -7,7 +7,7 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 ## Features
 
 - Up to 13 arrows, k from −6 to 6, with length and starting angle
-- Drag the tips on the drawing, or use the bar chart and the sliders
+- Drag the tips on the drawing, or use the bar chart and the box of the chosen arrow
 - Draw a closed curve by hand: its Fourier coefficients appear, with the error for each number of arrows
 - The graphs of x(t) and y(t), and the symmetry of the curve explained by the k in use
 - Links keep every arrow

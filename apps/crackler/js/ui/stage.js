@@ -24,7 +24,7 @@ function readColors() {
   req();
 }
 function resize() {
-  const d = Math.min(2, window.devicePixelRatio || 1),
+  const d = Math.min(3, window.devicePixelRatio || 1),
     w = Math.max(60, cv.clientWidth),
     h = Math.max(60, cv.clientHeight);
   const first = !cam.sized;

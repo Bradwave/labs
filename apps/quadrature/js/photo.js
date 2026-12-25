@@ -401,14 +401,14 @@ function phProcess() {
 }
 function phResize() {
   if (!phDlg.open) return;
-  const d = Math.min(2, window.devicePixelRatio || 1);
+  const d = Math.min(3, window.devicePixelRatio || 1);
   phCv.width = Math.max(10, Math.round(phCv.clientWidth * d));
   phCv.height = Math.max(10, Math.round(phCv.clientHeight * d));
   phDraw();
 }
 window.addEventListener("resize", phResize);
 function phDraw() {
-  const d = Math.min(2, window.devicePixelRatio || 1),
+  const d = Math.min(3, window.devicePixelRatio || 1),
     cw = phCv.width / d,
     ch = phCv.height / d;
   phCtx.setTransform(d, 0, 0, d, 0, 0);

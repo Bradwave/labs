@@ -41,8 +41,8 @@
 
 /* ---------- app-specific styles below ---------- */
 
-.spectrum { display: flex; gap: 3px; margin: 4px 0 14px; }
-.spectrum button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 3px 1px 4px; background: none; border: 2px solid transparent; font-size: 11px; color: var(--muted); cursor: pointer; }
+.spectrum { touch-action: none; display: flex; gap: 3px; margin: 4px 0 14px; }
+.spectrum button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 3px 1px 4px; background: none; border: 2px solid transparent; font-size: 11px; color: var(--muted); cursor: ns-resize; }
 .spectrum button.on { border-color: var(--ink); color: var(--ink); font-weight: 700; }
 .spectrum i { height: 64px; background: linear-gradient(var(--c), var(--c)) bottom / 100% max(2px, var(--h)) no-repeat; border-bottom: 2px solid var(--ink); }
 .spectrum span { text-align: center; white-space: nowrap; }

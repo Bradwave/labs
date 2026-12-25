@@ -1,8 +1,8 @@
 // lab-kit · plot.js (Kit 1.0)
-// Shared 2D Canvas plotting helper following DESIGN.md §10: DPR-capped backing store, niceTicks axes,
+// Shared 2D Canvas plotting helper following DESIGN.md §10: backing store at the density of the screen, niceTicks axes,
 // physics-coloured series, shaded area fills, vertical cursor, pointer scrubbing, and locale-aware CSV export.
 // Must never import outside kit/.
-import { readColors, niceTicks, fmtNum, getLang } from "./kit.js";
+import { readColors, niceTicks, fmtNum, getLang, fitCanvas } from "./kit.js";
 import { drawMath } from "./mathtext.js";
 
 /** Compute [min, max] extent across numeric series with a small margin and degenerate-range guard. */
@@ -53,22 +53,11 @@ export function exportCSV({ headers = [], rows = [], decimals = 4, language } = 
 }
 
 /**
- * Resize a canvas cleanly (DPR capped at 2) without clearing when dimensions are unchanged.
+ * Resize a canvas cleanly at the density of the screen without clearing when dimensions are unchanged.
  * Returns { ctx, w, h, dpr } or null when the element has zero layout size.
  */
-export function prepCanvas(cv, maxDpr = 2) {
-  const r = cv.getBoundingClientRect();
-  const w = r.width, h = r.height;
-  if (w < 4 || h < 4) return null;
-  const dpr = Math.min(maxDpr, (typeof devicePixelRatio !== "undefined" ? devicePixelRatio : 1) || 1);
-  const W = Math.round(w * dpr), H = Math.round(h * dpr);
-  if (cv.width !== W || cv.height !== H) {
-    cv.width = W;
-    cv.height = H;
-  }
-  const ctx = cv.getContext("2d");
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { ctx, w, h, dpr };
+export function prepCanvas(cv, maxDpr = 3) {
+  return fitCanvas(cv, maxDpr);
 }
 
 /**

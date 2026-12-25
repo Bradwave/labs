@@ -1,15 +1,16 @@
 # Signal Lab
 
-Build a signal and look at it in four ways: spectrum with a filter, wound signal, transform in 3D, time–frequency.
+Build a signal and follow its Fourier transform: winding, 3D curve and spectrum side by side, then the filter and the time–frequency plane.
 
 Part of the math and physics labs at [matephis.com](https://matephis.com). Interface in Italian and English, light and dark themes, works on phones and offline, installable as an app.
 
 ## Features
 
-- Up to six components (sine, square, triangle, sawtooth, chirp), each with its envelope, plus noise
-- Spectrum with a filter to drag, and the filtered signal over the original one
-- The signal wound around the origin, and the Fourier transform as a curve in 3D
-- Time–frequency pictures: Gabor, two windows, wavelet-like, Wigner–Ville
+- Up to six components, each with its own colour, card and wave: sine, square, triangle, sawtooth, chirp; always on, bell, on–off or a struck note; phase; mute. The envelope is dragged on the wave
+- One instant t and one frequency f shared by every plot
+- Transform: the wound signal, the curve in 3D and the spectrum side by side; the stripes on the signal are the turns
+- Filter: spectrum with a band to drag, the signal before and after
+- Time–frequency: the picture (Gabor, two windows, wavelet-like, Wigner–Ville) between the signal, on the same time axis, and the spectrum, on the same frequency axis; a rectangle shows the smallest detail of the window
 - Sampling: a few measures a second, the signal rebuilt from them, the copies of the spectrum and the false frequencies they bring
 - Table of the peaks
 - The sound of the signal, before and after the filter

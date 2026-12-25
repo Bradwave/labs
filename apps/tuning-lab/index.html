@@ -45,14 +45,12 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div id="controls"></div>
       <button class="btn" type="button" id="mix" data-i18n="b.mix">Scordala a caso</button>
       <h3 class="grp" data-i18n="g.play">Da suonare</h3>
       <div data-controls="play"></div>
-      <div data-controls="more"></div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
       <h3 class="grp" data-i18n="ea.h">Accorda a orecchio</h3>
@@ -70,12 +68,6 @@
       <div class="boxtable"><table class="ptable" id="temps"></table></div>
       <p class="note" data-i18n="tq.note">Distanza media in cent dalle quinte 3/2 e dalle terze 5/4 pure. Una tonalità si può usare se la terza sbaglia meno di 16 cent e la quinta meno di 8. Tocca una riga per usarla: nessuna vince su tutto.</p>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Due note suonano bene insieme quando le loro frequenze stanno in un rapporto semplice: 2/1 è l'ottava, 3/2 la quinta, 5/4 la terza maggiore. Se il rapporto è quasi giusto, il suono pulsa: sono i battimenti.</p>
-      <p data-i18n="idea.2">Accordare per quinte pure sembra facile: si sale di 3/2 per dodici volte e si dovrebbe tornare al Do. Ma nessuna potenza di 3 è una potenza di 2: si sbaglia sempre di 23,5 cent, il comma pitagorico.</p>
-      <p data-i18n="idea.3">Un temperamento è un modo di nascondere il comma. Il pitagorico lo mette tutto in una quinta, che ulula come un lupo. Il mesotonico fa pure le terze e peggiora il lupo. L'equabile lo divide in dodici parti uguali: tutto è un po' stonato, e si può suonare in ogni tonalità.</p>
-      <p data-i18n="idea.4">Da provare: scegli il mesotonico e suona gli accordi in Do, poi in Sol♯. Poi scorda la tastiera e prova a sistemarla a orecchio: tieni il Do e muovi il Sol finché i battimenti si fermano.</p>
-    </div>
   </section>
 </main>
 
@@ -83,6 +75,11 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">t</span><span>u</span><span class="b">n</span><span>i</span><span class="k">n</span><span>g</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">Una tastiera da accordare: temperamenti storici, intervalli in cent, battimenti e il circolo delle quinte.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Due note suonano bene insieme quando le loro frequenze stanno in un rapporto semplice: 2/1 è l'ottava, 3/2 la quinta, 5/4 la terza maggiore. Se il rapporto è quasi giusto, il suono pulsa: sono i battimenti.</p>
+  <p data-i18n="idea.2">Accordare per quinte pure sembra facile: si sale di 3/2 per dodici volte e si dovrebbe tornare al Do. Ma nessuna potenza di 3 è una potenza di 2: si sbaglia sempre di 23,5 cent, il comma pitagorico.</p>
+  <p data-i18n="idea.3">Un temperamento è un modo di nascondere il comma. Il pitagorico lo mette tutto in una quinta, che ulula come un lupo. Il mesotonico fa pure le terze e peggiora il lupo. L'equabile lo divide in dodici parti uguali: tutto è un po' stonato, e si può suonare in ogni tonalità.</p>
+  <p class="try" data-i18n="idea.4">Da provare: scegli il mesotonico e suona gli accordi in Do, poi in Sol♯. Poi scorda la tastiera e prova a sistemarla a orecchio: tieni il Do e muovi il Sol finché i battimenti si fermano.</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">Tocca un tasto per suonarlo; trascinalo di lato per cambiarne la nota. I due Do restano fermi. Dalla tastiera del computer: A W S E D F T G Y H U J K.</li>

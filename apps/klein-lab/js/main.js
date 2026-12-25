@@ -6,7 +6,7 @@ import { NUMBERS, quotients, threads, corners, between, show, denominators, sure
 
 const schema = [
   { id: "num", type: "select", label: "p.num", options: [...Object.keys(NUMBERS), "own"].map((v) => ({ v, label: `n.${v}` })), default: "phi" },
-  { id: "k", type: "slider", label: "p.k", min: 1, max: 9, step: 1, decimals: 0, default: 4 },
+  { id: "k", type: "stepper", label: "p.k", min: 1, max: 9, step: 1, decimals: 0, default: 4 },
   { id: "view", type: "seg", label: "p.view", options: [{ v: "grid", label: "v.grid" }, { v: "gap", label: "v.gap" }], default: "grid" },
   { id: "nails", type: "toggle", label: "lg.nails", default: true },
   { id: "mids", type: "toggle", label: "lg.mids", default: true },

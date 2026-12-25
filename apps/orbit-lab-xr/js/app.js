@@ -1311,7 +1311,7 @@ export function startApp(kit) {
   function drawProgPage() {
     for (const cv of progCv) {
       if (!cv.offsetParent) continue;
-      const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, devicePixelRatio || 1);
+      const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(3, devicePixelRatio || 1);
       if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
       const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
       drawProgPlot(c, cv.dataset.k, 0, 0, w, h, 1, progSel.key === cv.dataset.k ? progSel.i : -1);
@@ -1456,7 +1456,7 @@ export function startApp(kit) {
     readoutEl.innerHTML = h;
     if (!S.show.bars) return;
     // il canvas segue la sua casella (px CSS × densità dello schermo): si ridimensiona solo quando cambia
-    const d = Math.min(2, window.devicePixelRatio || 1), w = Math.round(ebars.clientWidth * d), hh = Math.round(ebars.clientHeight * d);
+    const d = Math.min(3, window.devicePixelRatio || 1), w = Math.round(ebars.clientWidth * d), hh = Math.round(ebars.clientHeight * d);
     if (!w || !hh) { pageSig = ""; return; }
     if (ebars.width !== w || ebars.height !== hh) { ebars.width = w; ebars.height = hh; }
     ebCtx.setTransform(1, 0, 0, 1, 0, 0);

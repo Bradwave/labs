@@ -1506,7 +1506,7 @@ export function startApp(kit) {
     if (ui.xr || !stratCv) return;
     const rect = stratCv.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     const W = Math.round(rect.width * dpr), H = Math.round(rect.height * dpr);
     if (stratCv.width !== W || stratCv.height !== H) {
       stratCv.width = W;

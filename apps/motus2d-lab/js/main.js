@@ -6,6 +6,7 @@ import { compile, EXPR_STRINGS } from "../../kit/expr.js";
 import STRINGS from "./strings.js";
 import { PRESETS, defaultParam, equationMotion, recordedMotion, smooth, kinematics, scales, csv, travelled, between } from "./model.js";
 
+const TURN = 2 * Math.PI;
 const $ = (id) => document.getElementById(id);
 const PLOTS = { x: ["x", "pos"], y: ["y", "ek"], vx: ["vₓ", "pos"], vy: ["v_y", "ek"], v: ["|v|", "vel"], a: ["|a|", "acc"], s: ["s", "force"], r: ["r", "ep"], th: ["θ", "mom"] };
 const schema = [
@@ -13,9 +14,9 @@ const schema = [
   { id: "pre", type: "select", label: "p.pre", options: ["own", ...Object.keys(PRESETS)].map((v) => ({ v, label: `e.${v}` })), default: "lissajous", group: "eq" },
   { id: "kind", type: "seg", label: "p.kind", options: ["cart", "polar"].map((v) => ({ v, label: `k.${v}` })), default: "cart", group: "eq" },
   { id: "smooth", type: "slider", label: "p.smooth", min: 0, max: 20, step: 1, decimals: 0, default: 4, group: "rec" },
-  { id: "speed", type: "slider", label: "p.speed", unit: "×", min: 0.1, max: 3, step: 0.1, decimals: 1, default: 1, group: "time" },
   { id: "loop", type: "seg", label: "p.loop", options: ["loop", "once", "ping"].map((v) => ({ v, label: `o.${v}` })), default: "loop", group: "time" },
-  { id: "vec", type: "slider", label: "p.vec", unit: "×", min: 0.3, max: 3, step: 0.1, decimals: 1, default: 1, group: "time" },
+  { id: "speed", type: "dial", label: "p.speed", unit: "×", min: 0.1, max: 3, step: 0.1, decimals: 1, default: 1, group: "time" },
+  { id: "vec", type: "dial", label: "p.vec", unit: "×", min: 0.3, max: 3, step: 0.1, decimals: 1, default: 1, group: "time" },
   { id: "dt", type: "slider", label: "p.dt", unit: "s", min: 0.02, max: 3, step: 0.02, decimals: 2, default: 0.8, group: "mean", showWhen: (s) => s.mean },
   { id: "vel", type: "toggle", label: "lg.vel", default: true },
   { id: "acc", type: "toggle", label: "lg.acc", default: true },
@@ -110,7 +111,7 @@ function measure() {
   t = Math.min(t, motion.dur);
 }
 
-// ---------- the sliders of the parameters, one per letter in the formulas
+// ---------- the dials of the parameters, one per letter in the formulas
 function params(box) {
   const el = $("params"),
     names = box.S.mode === "eq" && motion ? motion.names : [];
@@ -119,7 +120,7 @@ function params(box) {
     el.dataset.key = key;
     el.textContent = "";
     panel = names.length
-      ? renderControls(names.map((n) => ({ id: n, type: "slider", label: n, min: range[n][0], max: range[n][1], step: range[n][2], decimals: range[n][2] >= 1 ? 0 : range[n][2] >= 0.1 ? 1 : 2, default: P[n] })), P, el, {
+      ? renderControls(names.map((n) => ({ id: n, type: "dial", label: n, min: range[n][0], max: range[n][1], step: range[n][2], decimals: range[n][2] >= 1 ? 0 : range[n][2] >= 0.1 ? 1 : 2, default: P[n], ...(n === "δ" || n === "φ" ? { turn: true, perTurn: TURN, min: 0, max: TURN } : {}) })), P, el, {
           translate: (s) => s,
           onChange: () => {
             measure();
@@ -433,7 +434,7 @@ function plots(box) {
   const cv = $("plots"),
     r = cv.getBoundingClientRect();
   if (r.width < 40 || !shown.length) return;
-  const dpr = Math.min(2, devicePixelRatio || 1),
+  const dpr = Math.min(3, devicePixelRatio || 1),
     W = Math.round(r.width * dpr),
     H = Math.round(r.height * dpr);
   if (cv.width !== W || cv.height !== H) Object.assign(cv, { width: W, height: H });

@@ -10,7 +10,7 @@ const HUES = ["accent", "mom", "ek", "vel", "force", "pos", "ep", "acc"]; // for
 const MOST = 1000; // attempts kept on the device
 const schema = [
   { id: "mode", type: "seg", label: "p.mode", options: Object.keys(MODES).map((v) => ({ v, label: `m.${v}` })), default: "light" },
-  { id: "v", type: "slider", label: "p.v", unit: "km/h", min: 20, max: 130, step: 5, decimals: 0, default: 50 },
+  { id: "v", type: "dial", big: true, label: "p.v", unit: "km/h", min: 20, max: 130, step: 5, decimals: 0, default: 50 },
   { id: "road", type: "seg", label: "p.road", options: ["dry", "wet", "ice"].map((v) => ({ v, label: `r.${v}` })), default: "dry" },
   { id: "by", type: "seg", label: "d.by", options: ["sig", "who"].map((v) => ({ v, label: `by.${v}` })), default: "sig", group: "by" },
 ];

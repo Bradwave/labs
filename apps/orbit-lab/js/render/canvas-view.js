@@ -22,7 +22,7 @@ export function readColors(){const cs=getComputedStyle(document.documentElement)
   for(const k of['surface','ink','muted','accent','onaccent','gridline','kin','pot','tot','vel','grav','thr','net','planet','planet2','space','ship','bg','tile2',
     'c-circle','c-ellipse','c-parab','c-hyper','c-crash'])C[k]=cs.getPropertyValue('--'+k).trim();}
 export function resize(){
-  dpr=Math.min(2,window.devicePixelRatio||1);
+  dpr=Math.min(3, window.devicePixelRatio||1);
   const nw=Math.max(60,cv.clientWidth),nh=Math.max(60,cv.clientHeight);
   const pw=Math.round(nw*dpr),ph=Math.round(nh*dpr);
   const was=Math.min(W,Hh-up),old=[W,Hh,up].join();

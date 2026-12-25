@@ -54,7 +54,6 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div data-mode="draw" hidden>
@@ -85,12 +84,6 @@
       <table class="ptable" id="sum" data-i18n-aria="sum.aria"></table>
       <div class="boxrow"><button class="btn" type="button" id="csvBtn" data-ic="download"><span data-i18n="csv">Scarica i dati (CSV)</span></button></div>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Un moto nel piano sono due moti insieme: x(t) e y(t). La traiettoria mostra dove passi, ma non quando. I grafici dicono quando.</p>
-      <p data-i18n="idea.2">La velocità è sempre tangente alla traiettoria. L'accelerazione no: la parte aₜ lungo la traiettoria cambia quanto vai veloce, la parte aₙ di lato cambia la direzione.</p>
-      <p data-i18n="idea.3">In ogni punto c'è un cerchio che si appoggia meglio di tutti alla curva: il cerchio osculatore. Se il suo raggio è R, allora aₙ = v²/R, come nel moto circolare.</p>
-      <p data-i18n="idea.4">Da provare: registra un giro fatto con la mano il più tondo e regolare possibile, poi torna alle formule e cerca il moto circolare che gli somiglia di più. In quale grafico si vede meglio che non eri regolare?</p>
-    </div>
   </section>
 </main>
 
@@ -98,9 +91,14 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">m</span><span>o</span><span class="b">t</span><span>u</span><span class="k">s</span><span>2</span><span class="a">d</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">Moti nel piano: scritti con le formule, in coordinate cartesiane o polari, oppure registrati muovendo la pallina con la mano.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Un moto nel piano sono due moti insieme: x(t) e y(t). La traiettoria mostra dove passi, ma non quando. I grafici dicono quando.</p>
+  <p data-i18n="idea.2">La velocità è sempre tangente alla traiettoria. L'accelerazione no: la parte aₜ lungo la traiettoria cambia quanto vai veloce, la parte aₙ di lato cambia la direzione.</p>
+  <p data-i18n="idea.3">In ogni punto c'è un cerchio che si appoggia meglio di tutti alla curva: il cerchio osculatore. Se il suo raggio è R, allora aₙ = v²/R, come nel moto circolare.</p>
+  <p class="try" data-i18n="idea.4">Da provare: registra un giro fatto con la mano il più tondo e regolare possibile, poi torna alle formule e cerca il moto circolare che gli somiglia di più. In quale grafico si vede meglio che non eri regolare?</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
-    <li data-i18n="info.how1">«Formule»: scegli un moto pronto e cambia i parametri, o scrivi le tue formule. Ogni lettera nuova diventa un cursore.</li>
+    <li data-i18n="info.how1">«Formule»: scegli un moto pronto e cambia i parametri, o scrivi le tue formule. Ogni lettera nuova diventa una manopola.</li>
     <li data-i18n="info.how2">«Disegna»: trascina la pallina. L'ultima registrazione resta sullo sfondo quando torni alle formule, per confrontarle.</li>
     <li data-i18n="info.how3">Trascina sui grafici per spostarti nel tempo. Dal menu puoi scaricare i dati.</li>
     <li data-i18n="info.how4">Accendi «Velocità media» e accorcia Δt: la corda diventa la tangente e la velocità media diventa quella istantanea.</li>

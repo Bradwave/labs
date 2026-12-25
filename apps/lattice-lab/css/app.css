@@ -41,7 +41,6 @@
 
 /* ---------- app-specific styles below ---------- */
 
-.eq { font-size: 22px; font-weight: 700; margin: 4px 0 12px; }
 #verdict { font-size: 13px; color: var(--ink); }
 .euclid { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; font-size: 14px; line-height: 1.8; }
 .euclid .zero { color: var(--accent); }

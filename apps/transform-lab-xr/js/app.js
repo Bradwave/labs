@@ -1008,7 +1008,7 @@ export function startApp(kit) {
   let panelHits = [];
   function drawPanelEq() {
     if (ui.xr) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     const w = pcv.clientWidth, h = pcv.clientHeight;
     if (!w || !h) return;
     if (pcv.width !== Math.round(w * dpr) || pcv.height !== Math.round(h * dpr)) {

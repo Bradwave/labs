@@ -5,6 +5,14 @@
 - **The map of the labs**: the board of every room of the landing page opens it (or the button beside the room selector, or M). All the labs, and in chalk the ideas they share: point at one to see what is related to it, drag it, open it, or have it shown in its room. `docs/LANDING.md`, "The map of the labs"; the links are in `home/map-links.js`.
 - **The map, in and out in one movement**: the camera flies until the board fills the window and the eraser wipes that very board; on the way back the room dithers in over the map, which stays on the board. The browser's Back closes the map instead of leaving the page, and coming back from a lab opened there returns to it. The board has a drawn frame, tray, chalks and eraser (markers on the whiteboards), in the colours of its room; the way back is on the right, as in the room.
 
+## 1.4.0 · 2026-12-25
+
+- **Controls that look like what they change** (`kit/controls.js`, `docs/DESIGN.md` §6, "Which control"): live equations whose numbers are dragged or typed, dials for angles and knobs, pads for two numbers that make a point, steppers with blocks for counts, bands for intervals. New types in the control schema, with the same links, limits and keyboard as sliders; sliders stay for the rest.
+- **Sharper plots**: canvases were drawn at 2 pixels per px at most, and phones have 3; sizes were rounded as well. `fitCanvas()` and `pixelRatio()` in `kit/kit.js`; box charts, `plot.js`, the stage and the 2D plots of every lab now use all the pixels of the screen.
+- **Boxes have no idea tab**: the idea is in the info dialog, with something to try. All 17 boxes and the template.
+- **Signal Lab rebuilt**: every component has a card with its colour, its wave, mute, and an envelope to drag; phase and a struck note are new. Three views in place of four, each with its plots side by side and the same instant and frequency running through all of them: Transform (winding, 3D curve, spectrum, signal), Filter (spectrum, before, after), Time–frequency (picture between the signal and the spectrum on shared axes). Older links still open.
+- New controls in Lattice, Klein, Parabola, Harmonic, Euler, Julia, Chaos, Dynagraph, Peano, Turing, Wave, Tuning, Microtone, Reaction, Motus 2D and Field.
+
 ## 1.3.0 · 2026-12-25
 
 - **Boxes, a second kind of lab** (`docs/DESIGN.md` §21): small labs with one idea and one view, shown as game boxes on a shelf of the landing room instead of a bench. `"tier": "box"` in `apps.json`, engine `kit/box.js` (`initBox()`), template `template/box/`.

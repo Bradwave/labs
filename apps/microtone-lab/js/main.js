@@ -9,7 +9,7 @@ const TOP = 60; // the most notes in a period
 const schema = [
   { ...list("view", ["circle", "keys", "hex"]), type: "seg", default: "circle" },
   list("pre", [...Object.keys(PRESETS), "own"], { group: "make" }),
-  { id: "n", type: "slider", label: "p.n", min: 5, max: TOP, step: 1, decimals: 0, default: 12, group: "make" },
+  { id: "n", type: "stepper", label: "p.n", min: 5, max: TOP, step: 1, decimals: 0, default: 12, group: "make" },
   { id: "equal", type: "toggle", label: "p.equal", default: true, group: "make" },
   list("gen", [...Object.keys(GENERATORS), "own"], { group: "make" }),
   { id: "g", type: "slider", label: "p.g", unit: "cent", min: 60, max: 1840, step: 0.5, decimals: 1, default: 702, group: "make", showWhen: (s) => s.gen === "own" },

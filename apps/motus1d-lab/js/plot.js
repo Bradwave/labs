@@ -15,7 +15,7 @@ export function C() {
 export function resetColors() { _C = null; }
 
 export function fit(cv) {
-  const w = Math.max(40, cv.clientWidth), h = Math.max(30, cv.clientHeight), d = Math.min(window.devicePixelRatio || 1, 2.5);
+  const w = Math.max(40, cv.clientWidth), h = Math.max(30, cv.clientHeight), d = Math.min(window.devicePixelRatio || 1, 3);
   if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
   const ctx = cv.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0);
   return { ctx, w, h };

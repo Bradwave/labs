@@ -24,10 +24,10 @@ const counted = () => {
 };
 
 const schema = [
-  { id: "n", type: "slider", label: "p.n", min: 3, max: 12, step: 1, decimals: 0, default: 3 },
+  { id: "n", type: "stepper", label: "p.n", min: 3, max: 12, step: 1, decimals: 0, default: 3 },
   { id: "r", type: "slider", label: "p.r", min: 0.3, max: 0.8, step: 0.005, decimals: 3, default: 0.5 },
   { id: "rule", type: "select", label: "p.rule", options: RULES.map((v) => ({ v, label: `rule.${v}` })), default: "free" },
-  { id: "d", type: "slider", label: "p.d", min: 0, max: 6, step: 1, decimals: 0, default: 1, showWhen: (s) => s.rule === "gap" || s.rule === "double" },
+  { id: "d", type: "stepper", label: "p.d", min: 0, max: 6, step: 1, decimals: 0, default: 1, showWhen: (s) => s.rule === "gap" || s.rule === "double" },
   { id: "mid", type: "toggle", label: "p.mid", default: false },
   { id: "centre", type: "toggle", label: "p.centre", default: false },
   { id: "speed", type: "seg", label: "p.speed", options: [{ v: 1, label: "sp.one" }, { v: 60, label: "sp.some" }, { v: 3000, label: "sp.many" }], default: 60 },

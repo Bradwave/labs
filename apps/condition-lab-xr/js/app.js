@@ -1235,7 +1235,7 @@ export function startApp(kit) {
 
   function draw2DCanvases() {
     if (ui.xr) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
     if (eikoCv && eikoCv.clientWidth > 0) {
       const w = Math.round(eikoCv.clientWidth * dpr);
       const h = Math.round(eikoCv.clientHeight * dpr);

@@ -1,7 +1,7 @@
 {
   "name": "Signal Lab",
   "short_name": "Signal",
-  "description": "Build a signal and look at it in four ways: spectrum with a filter, wound signal, transform in 3D, time–frequency.",
+  "description": "Build a signal and follow its Fourier transform: winding, 3D curve and spectrum side by side, then the filter and the time–frequency plane.",
   "lang": "it",
   "id": "./",
   "start_url": "./",

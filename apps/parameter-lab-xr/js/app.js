@@ -789,7 +789,7 @@ export function startApp(kit) {
   // ---------- DOM ----------
   const plotCv = $("plot"), discCv = $("disc");
   function fit(cv2) {
-    const dpr = Math.min(2, window.devicePixelRatio || 1), w = cv2.clientWidth, h = cv2.clientHeight;
+    const dpr = Math.min(3, window.devicePixelRatio || 1), w = cv2.clientWidth, h = cv2.clientHeight;
     if (!w || !h) return null;
     if (cv2.width !== Math.round(w * dpr) || cv2.height !== Math.round(h * dpr)) { cv2.width = Math.round(w * dpr); cv2.height = Math.round(h * dpr); }
     const c = cv2.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); return { c, w, h };

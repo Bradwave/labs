@@ -46,7 +46,6 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
@@ -69,12 +68,6 @@
       <canvas class="boxchart" id="waves" role="img" data-i18n-aria="cs.aria" style="height: 150px"></canvas>
       <p class="note" data-i18n="cs.note">Le due coordinate di e^{iy} mentre y cresce: coseno e seno sono le ombre dello stesso giro.</p>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Che cosa vuol dire elevare e a un numero immaginario? Non «moltiplicare e per sé stesso». Ci sono due strade che funzionano con i numeri reali e continuano a funzionare con quelli complessi.</p>
-      <p data-i18n="idea.2">La somma: eᶻ = 1 + z + z²/2! + z³/3! + … Se z = iy ogni termine è girato di 90° rispetto al precedente. Le frecce fanno una spirale quadrata che si chiude su un punto del cerchio.</p>
-      <p data-i18n="idea.3">Il prodotto: eᶻ = (1 + z/n)ⁿ con n grande. Moltiplicare per 1 + iy/n vuol dire fare un passo piccolo di lato, sempre ad angolo retto: tanti passi così fanno un arco lungo y.</p>
-      <p data-i18n="idea.4">Con z = iπ l'arco è mezzo giro e si arriva a −1: è l'identità di Eulero, e^{iπ} + 1 = 0. Da provare: con il prodotto e y = π, quanto deve essere grande n perché l'errore scenda sotto 0,1? E con la somma?</p>
-    </div>
   </section>
 </main>
 
@@ -82,6 +75,12 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">e</span><span>u</span><span class="b">l</span><span>e</span><span class="k">r</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">La formula di Eulero costruita pezzo per pezzo: perché e elevato a un numero immaginario è un punto su un cerchio.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Che cosa vuol dire elevare e a un numero immaginario? Non «moltiplicare e per sé stesso». Ci sono due strade che funzionano con i numeri reali e continuano a funzionare con quelli complessi.</p>
+  <p data-i18n="idea.2">La somma: eᶻ = 1 + z + z²/2! + z³/3! + … Se z = iy ogni termine è girato di 90° rispetto al precedente. Le frecce fanno una spirale quadrata che si chiude su un punto del cerchio.</p>
+  <p data-i18n="idea.3">Il prodotto: eᶻ = (1 + z/n)ⁿ con n grande. Moltiplicare per 1 + iy/n vuol dire fare un passo piccolo di lato, sempre ad angolo retto: tanti passi così fanno un arco lungo y.</p>
+  <p data-i18n="idea.4">Con z = iπ l'arco è mezzo giro e si arriva a −1: è l'identità di Eulero, e^{iπ} + 1 = 0.</p>
+  <p class="try" data-i18n="idea.5">Da provare: con il prodotto e y = π, quanto deve essere grande n perché l'errore scenda sotto 0,1? E con la somma?</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">Trascina il punto, o premi Avvia per far girare l'angolo.</li>

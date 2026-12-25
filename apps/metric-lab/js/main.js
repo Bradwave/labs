@@ -89,7 +89,7 @@ let H = 0;
 function resize() {
   const r = cv.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) return;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
   const nw = Math.round(r.width * dpr);
   const nh = Math.round(r.height * dpr);
   if (nw === cv.width && nh === cv.height && S.view.init) return;

@@ -13,4 +13,4 @@ Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header
 ## Notes
 - Grown out of one slide of `Bradwave/peanocurve` (the first steps of the Peano–Hilbert curve).
 - All the curves are rewriting rules in js/model.js: a new one is one more line in CURVES, its name in strings.js, and its maximum order.
-- The dragon goes two orders per step of the slider, because its orders grow slowly.
+- The dragon goes two orders per step of n, because its orders grow slowly.

@@ -1,5 +1,6 @@
 // Harmonic Lab · main.js
 import { initBox } from "../../kit/box.js";
+import { detent } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
 import { N, KS, at, chain, coefficient, analyse, pack, unpack, cut, symmetry, distance } from "./model.js";
 
@@ -11,10 +12,11 @@ let c = unpack(START),
   used = c; // the arrows in play: those with |k| up to the chosen one
 const TAU = 2 * Math.PI;
 const schema = [
-  { id: "k", type: "select", label: "p.k", options: KS.slice().sort((a, b) => a - b).map((v) => ({ v, label: `k.${v}` })), default: 1 },
-  { id: "m", type: "slider", label: "p.m", min: 0, max: 2, step: 0.01, decimals: 2, default: 1 },
-  { id: "p", type: "slider", label: "p.p", unit: "°", min: -180, max: 180, step: 1, decimals: 0, default: 0 },
-  { id: "top", type: "slider", label: "p.top", min: 1, max: N, step: 1, decimals: 0, default: N },
+  { id: "arrow", type: "pad", polar: true, x: "m", y: "p", height: 190, label: (s) => `k.${s.k}`, color: (s) => color(s.k) },
+  { id: "k", within: "arrow", type: "select", label: "p.k", options: KS.slice().sort((a, b) => a - b).map((v) => ({ v, label: `k.${v}` })), default: 1 },
+  { id: "m", within: "arrow", type: "slider", label: "p.m", min: 0, max: 2, step: 0.01, decimals: 2, default: 1 },
+  { id: "p", within: "arrow", type: "slider", label: "p.p", unit: "°", min: -180, max: 180, step: 1, decimals: 0, default: 0 },
+  { id: "top", type: "stepper", label: "p.top", min: 1, max: N, step: 1, decimals: 0, default: N },
   { id: "speed", type: "slider", label: "p.speed", min: 0.1, max: 2, step: 0.1, decimals: 1, default: 0.6 },
   { id: "circles", type: "toggle", label: "lg.circles", default: true },
   { id: "arrows", type: "toggle", label: "lg.arrows", default: true },
@@ -28,7 +30,8 @@ function pull(S) {
 const COLORS = ["muted", "accent", "force", "pos", "ek", "vel", "acc"];
 const color = (k) => COLORS[Math.abs(k)];
 const colName = (k) => `var(--${color(k)})`;
-let pen = false;
+let pen = false,
+  scale = 0; // the length at the top of the bars
 
 const box = initBox({
   slug: "harmonic-lab",
@@ -54,8 +57,37 @@ const box = initBox({
   },
   restart: () => (time = 0),
   init(box) {
-    document.getElementById("spectrum").addEventListener("click", (e) => {
+    // a bar is chosen, and pulled up or down: the length of its arrow. The scale stays still while it moves
+    const bars = document.getElementById("spectrum");
+    let held = null;
+    const pull = (e) => {
+      const r = bars.querySelector("i").getBoundingClientRect(),
+        m = Math.max(0, Math.min(2, +(((r.bottom - e.clientY) / r.height) * scale).toFixed(2)));
+      if (!held.moved && Math.abs(e.clientY - held.y) < 5) return;
+      held.moved = true;
+      box.S.m = m;
+      box.changed("m");
+      detent(bars, m / 2);
+    };
+    bars.addEventListener("pointerdown", (e) => {
       const b = e.target.closest("[data-k]");
+      if (!b) return;
+      bars.setPointerCapture(e.pointerId);
+      held = { y: e.clientY };
+      box.S.k = Number(b.dataset.k);
+      box.changed("k");
+    });
+    bars.addEventListener("pointermove", (e) => held && pull(e));
+    const up = () => {
+      held = null;
+      scale = 0;
+      box.sync();
+    };
+    bars.addEventListener("pointerup", up);
+    bars.addEventListener("pointercancel", up);
+    bars.addEventListener("click", (e) => {
+      // with the keyboard
+      const b = !e.detail && e.target.closest("[data-k]");
       if (!b) return;
       box.S.k = Number(b.dataset.k);
       box.changed("k");
@@ -82,9 +114,9 @@ const box = initBox({
     fits.hidden = !drawn;
     if (drawn) fits.innerHTML = `<thead><tr><th>${t("ft.k")}</th><th>${t("ft.n")}</th><th>${t("ft.err")}</th></tr></thead><tbody>${Array.from({ length: N }, (_, i) => i + 1).map((k) => `<tr data-row="${k}"${k === S.top ? ' class="cur"' : ""}><td>${k}</td><td>${2 * k + 1}</td><td>${fmtNum(distance(drawn, cut(c, k)), 3)}</td></tr>`).join("")}</tbody>`;
     document.getElementById("nofit").hidden = !!drawn;
-    const max = Math.max(0.2, ...Object.values(c).map((q) => Math.hypot(...q)));
+    scale ||= Math.max(1, 1.15 * Math.max(...Object.values(c).map((q) => Math.hypot(...q))));
     document.getElementById("spectrum").innerHTML = Array.from({ length: 2 * N + 1 }, (_, i) => i - N)
-      .map((k) => `<button type="button" data-k="${k}" class="${k === S.k ? "on" : ""}" aria-pressed="${k === S.k}"><i style="--h:${(100 * Math.hypot(...(c[k] || [0, 0]))) / max}%;--c:${colName(k)}"></i><span>${String(k).replace("-", "−")}</span></button>`)
+      .map((k) => `<button type="button" data-k="${k}" class="${k === S.k ? "on" : ""}" aria-pressed="${k === S.k}"><i style="--h:${(100 * Math.hypot(...(c[k] || [0, 0]))) / scale}%;--c:${colName(k)}"></i><span>${String(k).replace("-", "−")}</span></button>`)
       .join("");
   },
   handles: ({ S }) => (S.arrows && !pen ? chain(used, time).map(({ k, to }) => ({ id: k, x: to[0], y: to[1], r: 6 })) : []),

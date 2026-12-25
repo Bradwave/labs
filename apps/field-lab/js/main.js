@@ -7,7 +7,7 @@ import { field, potential, fieldLines, contours, move, kinetic, gauss, outward }
 const MAX = 12;
 const schema = [
   { id: "q", type: "slider", label: "p.q", unit: "nC", min: -5, max: 5, step: 0.5, decimals: 1, default: 2, group: "charge" },
-  { id: "per", type: "slider", label: "p.per", min: 2, max: 12, step: 1, decimals: 0, default: 6 },
+  { id: "per", type: "stepper", label: "p.per", min: 2, max: 12, step: 1, decimals: 0, default: 6 },
   { id: "dv", type: "slider", label: "p.dv", unit: "V", min: 2, max: 30, step: 1, decimals: 0, default: 8 },
   { id: "s", type: "seg", label: "p.s", options: [{ v: 1, label: "s.pos" }, { v: -1, label: "s.neg" }], default: 1, group: "test" },
   { id: "lines", type: "toggle", label: "lg.lines", default: true },
