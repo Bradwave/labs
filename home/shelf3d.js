@@ -46,7 +46,13 @@ export function buildBoxShelf(k, shelf) {
   }
   // Inside, the stretches without boxes, from the widest: the pieces go where there is most company
   const S = { k, r, front: z + 0.3, H: tierH - 0.05, style: k.books || { mats: p.bookMats }, pieces, turn: 0 };
-  for (const f of [...shelf.fill].sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0) || b.worldY - a.worldY)) fillStretch(S, f);
+  const order = [...pieces];
+  for (const f of [...shelf.fill].sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0) || b.worldY - a.worldY)) {
+    // first the pieces that go with the subject of the boxes nearby, then the others in their order
+    const fits = (q) => (f.topic?.pieces?.includes(q) ? 1 : 0);
+    pieces.sort((a, b) => fits(b) - fits(a) || order.indexOf(a) - order.indexOf(b));
+    fillStretch(S, f);
+  }
 }
 
 const between = (r, a, b) => a + r() * (b - a);
@@ -524,6 +530,7 @@ export function createBox3D(app, allApps, onReady = () => {}) {
   group.add(hitBox);
 
   let hovered = false,
+    kin = false,
     state = "normal",
     mix = 0,
     dim = 0;
@@ -541,12 +548,14 @@ export function createBox3D(app, allApps, onReady = () => {}) {
       for (const m of [side, lid, band]) m.dispose();
     },
     setHovered: (v) => (hovered = v),
+    setKin: (v) => (kin = v),
     setSearchState: (s) => (state = s),
-    // hovered or found, a box slides out of the shelf and tips up a little; filtered out, it is pushed back in
-    update(t, dt) {
-      const goal = hovered ? 1 : state === "match" ? 0.75 : 0;
-      mix += (goal - mix) * Math.min(1, dt * 11);
-      dim += ((state === "dim" ? 1 : 0) - dim) * Math.min(1, dt * 10);
+    // hovered or found, a box slides out of the shelf and tips up a little; the others of its subject come forward a bit;
+    // filtered out, it is pushed back in
+    update(t, dt, reduced) {
+      const goal = hovered ? 1 : state === "match" ? 0.75 : kin ? 0.36 : 0;
+      mix += (goal - mix) * (reduced ? 1 : Math.min(1, dt * 11));
+      dim += ((state === "dim" ? 1 : 0) - dim) * (reduced ? 1 : Math.min(1, dt * 10));
       box.position.set(0, mix * 0.03, mix * 0.3 - dim * 0.06);
       box.rotation.x = -mix * 0.1;
       box.scale.setScalar(1 - dim * 0.12);

@@ -2,7 +2,8 @@
 // Where the boxes stand in the landing room (home/benches.js): which bookcase, and rows without empty places.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createLabPlan, bookcaseXs, SHELF } from "../home/benches.js";
+import { readFileSync } from "node:fs";
+import { createLabPlan, bookcaseXs, SHELF, ROOMS } from "../home/benches.js";
 
 // a large room has more than two benches
 const labs = (room, benches) => benches.map((bench, i) => ({ slug: `lab-${room}-${i}`, name: "Lab", room, bench }));
@@ -55,4 +56,32 @@ test("every row is packed from side to side, with something besides boxes", () =
           for (const p of row) assert.ok(p.b - p.a > 0.3, "a stretch too narrow for books");
         }
       }
+});
+
+test("the maths shelf: boxes of a subject stand together, and every box has one", () => {
+  const all = JSON.parse(readFileSync(new URL("../apps.json", import.meta.url), "utf8")),
+    plan = createLabPlan(all.apps || all.labs || all),
+    [shelf] = plan.layout("math").shelves,
+    topics = ROOMS.find((r) => r.id === "math").topics;
+  assert.deepEqual(shelf.topics.map((t) => t.id), topics.map((t) => t.id));
+  assert.equal(shelf.topics.flatMap((t) => t.slugs).length, shelf.slots.length);
+  for (const t of shelf.topics) {
+    const own = shelf.slots.filter((s) => s.topic?.id === t.id);
+    // from any box of a subject one reaches the others through neighbours: same row with only books between, or a row below
+    const seen = new Set([own[0]]);
+    for (const a of seen)
+      for (const b of own) {
+        const between = shelf.slots.some((s) => s.row === a.row && (s.worldX - a.worldX) * (s.worldX - b.worldX) < 0 && s.topic !== a.topic);
+        if ((a.row === b.row && !between) || (Math.abs(a.row - b.row) === 1 && Math.abs(a.worldX - b.worldX) < SHELF.step * 1.1)) seen.add(b);
+      }
+    assert.equal(seen.size, own.length, t.id);
+    assert.ok(t.title.it && t.title.en);
+  }
+});
+
+test("a new box joins its subject by \"topic\"; one without a subject goes last", () => {
+  const box = (slug, topic) => ({ slug, name: "Box", tier: "box", room: "math", topic }),
+    plan = createLabPlan([...labs("math", ["measure-space", "fractals-series", "curves-signals"]), box("odd-lab"), box("tuning-lab"), box("new-lab", "waves"), box("harmonic-lab")]),
+    [shelf] = plan.layout("math").shelves;
+  assert.deepEqual(shelf.slots.map((s) => s.app.slug), ["harmonic-lab", "new-lab", "tuning-lab", "odd-lab"]);
 });

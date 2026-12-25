@@ -396,7 +396,7 @@ A lab may use the webcam to follow the user's hands. The shared code is in `kit/
 A **box** is a small lab: one idea, one view, one panel. It stands as a game box on the shelf of a room of the landing page instead of taking a bench (`LANDING.md`, "The box shelf"), so there can be many. Everything in this document holds for it: names, wordmark, header, theme, Italian and English, PWA, repository layout, checklist. What changes is how much of it has to be written.
 
 - **When.** A lab that needs its own instruments, several linked views or video is a full lab. An app that can be explained in one sentence and used without reading is a box. A box that grows becomes a full lab: remove `"tier"` from `apps.json`, give it a bench and an apparatus.
-- **In `apps.json`**: `"tier": "box"` and `"room"` (the shelf it stands on). No `bench`.
+- **In `apps.json`**: `"tier": "box"` and `"room"` (the shelf it stands on). No `bench`. In a room whose shelf has subjects (`LANDING.md`), also `"topic"`.
 - **Palette.** Boxes may share a hue with another lab: `check-palettes` checks only their contrast. Two boxes on the same shelf should still look different.
 - **Start** with `node tools/new-app.mjs <slug>`, which uses `template/box/`.
 - **Files**: `js/model.js` (the maths, no DOM and no import from the kit, so that Node can test it), `js/main.js` (one call to `initBox()`), `js/strings.js`, `tests/model.test.mjs`, `logo.svg`. `css/app.css` is almost empty.

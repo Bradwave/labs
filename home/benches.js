@@ -96,6 +96,13 @@ export const ROOMS = [
         slugs: ["epicycle-lab"],
       },
     ],
+    // The boxes of the shelf by subject, from the top row down; "pieces" are the objects that stand near them (shelf3d.js)
+    topics: [
+      { id: "waves", title: { it: "Cerchi e onde", en: "Circles & waves" }, slugs: ["harmonic-lab", "signal-lab", "euler-lab"], pieces: ["gyroscope"] },
+      { id: "numbers", title: { it: "Numeri e funzioni", en: "Numbers & functions" }, slugs: ["lattice-lab", "dynagraph", "parabola-lab", "klein-lab"], pieces: ["hourglass", "abacus"] },
+      { id: "fractals", title: { it: "Frattali e strutture", en: "Fractals & patterns" }, slugs: ["chaos-lab", "julia-lab", "peano-lab", "turing-lab"], pieces: ["cube", "knot"] },
+      { id: "sound", title: { it: "Suono", en: "Sound" }, slugs: ["tuning-lab", "microtone-lab"], pieces: ["metronome"] },
+    ],
   },
   {
     id: "xr",
@@ -414,14 +421,26 @@ const MIXES = [
   [[0.5, 0.55], [1, 0.45]],
 ];
 /** The bookcases of boxes of a room: one, and in a large room a second one when the first is full. */
-function buildShelves(boxes, plan) {
-  if (!boxes.length) return [];
+function buildShelves(unsorted, plan) {
+  if (!unsorted.length) return [];
+  // by subject: as listed in the room (ROOMS), or by "topic" in apps.json for a new box; boxes without a subject go last
+  const topics = plan.room.topics || [],
+    rank = (app) => {
+      const known = topics.findIndex((q) => q.slugs.includes(app.slug)),
+        t = known >= 0 ? known : topics.findIndex((q) => q.id === app.topic);
+      return t < 0 ? [topics.length, 0] : [t, known >= 0 ? topics[t].slugs.indexOf(app.slug) : 99];
+    };
+  const boxes = unsorted
+    .map((app) => ({ app, at: rank(app) }))
+    .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1])
+    .map(({ app, at }) => ({ app, topic: topics[at[0]] || null }));
   const xs = bookcaseXs(plan.roomWidth),
     cap = shelfCapacity(plan.roomWidth) / xs.length;
   return xs.map((x, i) => buildShelfLayout(boxes.slice(i * cap, i === xs.length - 1 ? undefined : (i + 1) * cap), x, i, plan)).filter(Boolean);
 }
 /** One bookcase of boxes. A row is a run without empty places: the boxes, two or more together, and between or beside them
- * the stretches (fill) that shelf3d.js packs with books, instruments and bins. Boxes start from eye level. */
+ * the stretches (fill) that shelf3d.js packs with books, instruments and bins. Boxes start from eye level. The places
+ * don't depend on the subjects: the boxes, sorted by subject, take them row by row from the top. */
 function buildShelfLayout(boxes, x, index, { roomDepth }) {
   if (!boxes.length) return null;
   const n = boxes.length;
@@ -445,9 +464,15 @@ function buildShelfLayout(boxes, x, index, { roomDepth }) {
       if (gap > 0) fill.push({ x0: left, x1: left + gap, worldY, row });
       left += gap;
       if (i === count) return;
-      places.push({ worldX: left + SHELF.step / 2, worldY, worldZ: z + 0.04 });
+      places.push({ worldX: left + SHELF.step / 2, worldY, worldZ: z + 0.04, row });
       left += SHELF.step;
     });
+  }
+  const slots = seat(boxes, places);
+  // a stretch takes the subject of the box next to it, for the objects that stand there
+  for (const f of fill) {
+    const near = slots.filter((s) => s.row === f.row).sort((a, b) => gapTo(a, f) - gapTo(b, f))[0];
+    f.topic = near?.topic || null;
   }
   return {
     id: "shelf",
@@ -462,7 +487,63 @@ function buildShelfLayout(boxes, x, index, { roomDepth }) {
     width,
     depth: SHELF.depth,
     topY: SHELF.base + tiers * tierH,
-    slots: boxes.map((app, i) => ({ app, ...places[i] })),
+    slots,
     fill,
+    topics: topicLabels(slots, x),
   };
+}
+const gapTo = (slot, f) => Math.max(f.x0 - slot.worldX, slot.worldX - f.x1);
+const mean = (list, key) => list.reduce((s, v) => s + v[key], 0) / list.length;
+
+/** Boxes sorted by subject into the places, row by row from the top. A subject that goes on in the next row starts it from
+ * the side where it was, so that its boxes stay together. */
+function seat(boxes, places) {
+  const slots = [];
+  let next = 0,
+    above = [];
+  for (const row of [...new Set(places.map((q) => q.row))].sort((a, b) => b - a)) {
+    const here = places.filter((q) => q.row === row).sort((a, b) => a.worldX - b.worldX);
+    let some = boxes.slice(next, (next += here.length));
+    const on = some[0]?.topic,
+      same = some.filter((b) => b.topic === on).length,
+      up = above.filter((s) => s.topic === on);
+    if (on && up.length && same < some.length) {
+      const away = (part) => Math.abs(mean(part, "worldX") - mean(up, "worldX"));
+      if (away(here.slice(-same)) < away(here.slice(0, same)) - 1e-6) some = [...some.slice(same), ...some.slice(0, same)];
+    }
+    above = some.map((b, i) => ({ ...b, ...here[i] }));
+    slots.push(...above);
+  }
+  return slots;
+}
+
+/** Where the name of each subject goes: beside the shelf, level with its boxes and on their side (side, sideY), or, where
+ * there is no room for that (a phone), under its fullest row (x, y). One subject alone needs no name. */
+function topicLabels(slots, shelfX) {
+  const topics = [...new Set(slots.map((s) => s.topic).filter(Boolean))];
+  if (topics.length < 2) return [];
+  const lean = (t) => {
+    const d = mean(slots.filter((s) => s.topic === t), "worldX") - shelfX;
+    return Math.abs(d) < 0.1 ? 0 : Math.sign(d);
+  };
+  return topics.map((t, i) => {
+    const own = slots.filter((s) => s.topic === t),
+      rows = [...new Set(own.map((s) => s.row))].map((row) => own.filter((s) => s.row === row)),
+      full = rows.reduce((a, b) => (b.length > a.length ? b : a));
+    return {
+      id: t.id,
+      title: t.title,
+      slugs: own.map((s) => s.app.slug),
+      side: lean(t) || -(topics[i + 1] ? lean(topics[i + 1]) : 0) || 1, // in the middle: away from the next one
+      sideY: mean(rows.map((q) => q[0]), "worldY") + SHELF.tightH / 2,
+      x: mean(full, "worldX"),
+      y: full[0].worldY,
+      box: {
+        x0: Math.min(...own.map((s) => s.worldX)) - SHELF.step / 2,
+        x1: Math.max(...own.map((s) => s.worldX)) + SHELF.step / 2,
+        y0: Math.min(...own.map((s) => s.worldY)),
+        y1: Math.max(...own.map((s) => s.worldY)) + SHELF.tightH,
+      },
+    };
+  });
 }

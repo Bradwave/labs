@@ -411,6 +411,17 @@ body {
   }
 }
 
+/* The subjects of the box shelf, one level closer than the bench names: the rule takes the accent while the boxes of the
+   subject come forward. A finger gets a taller target than the text. */
+.topic-pin.on {
+  border-top-color: var(--accent);
+}
+.topic-pin::after {
+  content: "";
+  position: absolute;
+  inset: -11px -6px;
+}
+
 /* The door sign to the next room: a pin in Space Mono with the room's code (rooms are numbered) */
 .bench-pin.door-pin {
   padding: 2px 7px 2px 2px;
