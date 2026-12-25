@@ -5,7 +5,7 @@
 // frame, home/map-frame.js; the places in home/map-layout.js. Loaded by home/main.js the first time the map is opened.
 import { ideasFor } from "./map-links.js";
 import { eraserSweeps, hash, pixelCurve, random, wipedBoard } from "./map-art.js";
-import { drawFrame, frameTone } from "./map-frame.js";
+import { drawFrame } from "./map-frame.js";
 import { bendLinks, restLayout } from "./map-layout.js";
 
 // blackboard and whiteboard (the XR rooms): the three colours of the lines, the highlight, the board by day and by night,
@@ -126,8 +126,9 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
   // words are Departure Mono, whose em is 11 of its own pixels: at 11 cells its strokes are as thick as the lines.
   let CELL = 2;
   let names = true;
-  // the board of the room we come from: what is written on it, and where that is in the window when the map comes over it
-  let surface = { white: false, writing: null, id: "", rect: null };
+  // the board of the room we come from: what is written on it, where that is in the window when the map comes over it, and
+  // the colours of its frame by day and by night
+  let surface = { white: false, writing: null, id: "", rect: null, frame: [0xc79a63, 0x7d6040] };
   let ground = [0, 0, 0];
   let isOpen = false;
   let raf = 0,
@@ -267,7 +268,8 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     const w = Math.ceil(root.clientWidth / CELL),
       h = Math.ceil(root.clientHeight / CELL),
       foot = Math.round((top + H) / CELL),
-      key = [w, h, foot, CELL, night, surface.white, lang()].join();
+      tone = surface.frame[+night],
+      key = [w, h, foot, CELL, night, tone, surface.white, lang()].join();
     if (key === framed || !w || !h) return;
     framed = key;
     const { lines } = inks(),
@@ -276,11 +278,12 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
         h,
         rim: Math.ceil(boardEl.offsetLeft / CELL),
         tray: foot,
+        base: [tone >> 16, (tone >> 8) & 255, tone & 255],
         white: surface.white,
         night,
         inks: lines,
-        x0: Math.ceil(($(".lm-back").getBoundingClientRect().right + 8) / CELL),
-        x1: w - Math.ceil(parseFloat(getComputedStyle(tray).paddingRight) / CELL),
+        x0: Math.ceil(parseFloat(getComputedStyle(tray).paddingLeft) / CELL),
+        x1: Math.floor(($(".lm-back").getBoundingClientRect().left - 8) / CELL),
       });
     frameEl.width = w;
     frameEl.height = h;
@@ -661,7 +664,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     },
     hasFocus: () => root.contains(document.activeElement),
     /** The colour around the board, for the browser's own bars. */
-    frameColor: () => frameTone(surface.white, dark()),
+    frameColor: () => `#${surface.frame[+dark()].toString(16).padStart(6, "0")}`,
     /** Where a lab is, in the window. */
     where: (slug) => (byKey.has(slug) ? where(byKey.get(slug)) : []),
   };

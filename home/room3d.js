@@ -914,6 +914,7 @@ export function buildLabRoom3D(scene, layout, lang) {
     width: boardW,
     height: boardH,
     white: TH.board === "whiteboard",
+    frame: TH.board === "whiteboard" ? TH.trim : TH.oak,
     image: (TH.board === "whiteboard" ? getWhiteboardTexture(roomTheme) : getChalkboardTexture(TH.board === "screen" ? "xr" : roomTheme)).image,
   };
 

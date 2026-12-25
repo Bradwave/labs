@@ -3,7 +3,7 @@
 ## Labs · 2026-12-25
 
 - **The map of the labs**: the board of every room of the landing page opens it (or the button beside the room selector, or M). All the labs, and in chalk the ideas they share: point at one to see what is related to it, drag it, open it, or have it shown in its room. `docs/LANDING.md`, "The map of the labs"; the links are in `home/map-links.js`.
-- **The map, in and out in one movement**: the camera flies until the board fills the window and the eraser wipes that very board; on the way back the room dithers in over the map, which stays on the board. The browser's Back closes the map instead of leaving the page, and coming back from a lab opened there returns to it. The board has a drawn frame, tray, chalks and eraser (markers on the whiteboards).
+- **The map, in and out in one movement**: the camera flies until the board fills the window and the eraser wipes that very board; on the way back the room dithers in over the map, which stays on the board. The browser's Back closes the map instead of leaving the page, and coming back from a lab opened there returns to it. The board has a drawn frame, tray, chalks and eraser (markers on the whiteboards), in the colours of its room; the way back is on the right, as in the room.
 
 ## 1.3.0 · 2026-12-25
 

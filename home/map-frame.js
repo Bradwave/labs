@@ -5,29 +5,26 @@ import { random } from "./map-art.js";
 
 const INK = [20, 32, 43];
 const DUST = [240, 246, 242];
-// from the lit edge to the one in shadow
-const WOOD = { hi: [236, 199, 147], light: [214, 169, 113], mid: [199, 154, 99], low: [166, 121, 73], dark: [116, 80, 46], shelf: [231, 193, 140], screw: [236, 206, 120] };
-const METAL = { hi: [250, 252, 253], light: [214, 221, 228], mid: [184, 194, 203], low: [146, 157, 168], dark: [92, 104, 116], shelf: [226, 232, 237], screw: [120, 132, 144] };
+// how much lighter or darker than its colour, from the lit edge to the one in shadow; metal shines more than wood
+const WOOD = { hi: 1.24, light: 1.09, mid: 1, low: 0.82, dark: 0.55, shelf: 1.15 };
+const METAL = { hi: 1.5, light: 1.2, mid: 1.05, low: 0.8, dark: 0.52, shelf: 1.32 };
+// chalks, eraser and dust in the dark; the frame has a colour of its own for the night
 const NIGHT = [0.62, 0.63, 0.67];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-const tint = (c, k) => c.map((v) => Math.min(255, v * k));
 const toward = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
-
-/** The colour the frame has seen from afar, for the browser's own bars. */
-export const frameTone = (white, night) => {
-  const c = (white ? METAL : WOOD).mid;
-  return `#${c.map((v, i) => Math.round(v * (night ? NIGHT[i] : 1)).toString(16).padStart(2, "0")).join("")}`;
-};
 
 /**
  * RGBA pixels, w × h: the frame, `rim` thick, the tray from row `tray` to the bottom, the shadow they throw on the board;
- * clear where the board is. inks: the colours of the chalks (or markers). x0, x1: the stretch of the tray that is free.
+ * clear where the board is. base: the colour of the frame in the room, [r, g, b], of wood or, for a whiteboard, of metal.
+ * inks: the colours of the chalks (or markers). x0, x1: the stretch of the tray that is free.
  */
-export function drawFrame({ w, h, rim, tray, white, night, inks, x0, x1 }) {
+export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 }) {
   const px = new Uint8ClampedArray(w * h * 4),
     r = random(white ? 9 : 5),
-    m = white ? METAL : WOOD;
+    // night takes from every colour below, so what it takes is given back to those of the frame
+    m = Object.fromEntries(Object.entries(white ? METAL : WOOD).map(([k, by]) => [k, base.map((v, i) => Math.min(255, v * by) / (night ? NIGHT[i] : 1))]));
+  m.screw = white ? m.low : toward(m.hi, [255, 206, 84], 0.55);
   const dot = (x, y, c, a = 1) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
     const i = (y * w + x) * 4,
@@ -119,7 +116,7 @@ export function drawFrame({ w, h, rim, tray, white, night, inks, x0, x1 }) {
   }
 
   // ── the tray ── the rail under the board, the shelf seen from above, its front
-  const deep = 8,
+  const deep = Math.max(8, Math.round((h - tray) * 0.31)),
     rail = tray + 6,
     lip = rail + deep,
     front = h - lip,
@@ -237,20 +234,20 @@ export function drawFrame({ w, h, rim, tray, white, night, inks, x0, x1 }) {
     big = room > 260,
     stick = white ? marker : chalk,
     sizes = white ? [32, 32, 32] : big ? [34, 21, 28] : [25, 16, 20];
-  let x = x1 - (big ? 48 : 40);
+  // from the left: the eraser, then the chalks towards the button
+  let x = x0 + (big ? 10 : 2);
   if (!white) smudge(x - 10, 60, DUST, 0.5);
   if (room > 60) eraser(x, 36);
-  x -= big ? 26 : 9;
-  for (let k = 2; k >= 0; k--) {
-    x -= sizes[k];
-    if (x < x0 + 4) break;
+  x += 36 + (big ? 26 : 9);
+  for (let k = 0; k < 3; k++) {
+    if (x + sizes[k] > x1 - 4) break;
     if (!white) smudge(x - 8, sizes[k] + 14, inks[k], 0.3);
     stick(x, sizes[k], inks[k]);
-    x -= big ? 9 : 4;
+    x += sizes[k] + (big ? 9 : 4);
   }
   // a wide board has an end of chalk forgotten along the way, and the crumbs of a broken one
   if (big && !white) {
-    const at = x0 + Math.round(room * 0.3);
+    const at = x0 + Math.round(room * 0.7);
     smudge(at - 16, 58, DUST, 0.42);
     chalk(at, 13, inks[0]);
     for (const [dx, dy] of [[17, 0], [20, -1], [22, 1], [28, 0]]) {
