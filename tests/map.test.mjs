@@ -83,7 +83,7 @@ function layOut(w, h, names) {
   const area = { x0: 12, y0: names ? 12 : 110, x1: w - 12, y1: h - 12 },
     keep = names ? [{ left: 0, top: 0, right: 380, bottom: 100 }] : [];
   const overlaps = run(restLayout({ nodes, edges, area, keep, tall: h > w }));
-  bendLinks(nodes, edges);
+  run(bendLinks(nodes, edges));
   return { nodes, edges, area, keep, overlaps };
 }
 

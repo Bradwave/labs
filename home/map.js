@@ -12,34 +12,41 @@ import { bendLinks, restLayout } from "./map-layout.js";
 // night; whether dust is lighter or darker than it, and how strong the marks of the eraser are; on a screen, its dots
 const INKS = {
   chalk: { lines: [[238, 246, 242], [150, 205, 240], [243, 160, 168]], hot: [255, 217, 106], day: [35, 57, 54], night: [24, 40, 38], depth: [15, 13], blank: 53 },
-  whiteboard: { lines: [[38, 50, 64], [35, 80, 216], [196, 60, 48]], hot: [15, 154, 99], day: [243, 246, 248], night: [205, 212, 219], depth: [-11, -11], blank: 246 },
+  whiteboard: { lines: [[38, 50, 64], [35, 80, 216], [196, 60, 48]], hot: [15, 154, 99], day: [243, 246, 248], night: [156, 167, 179], depth: [-11, -9], blank: 246 },
   smart: { lines: [[232, 240, 255], [90, 214, 255], [255, 122, 190]], hot: [182, 255, 92], day: [19, 29, 54], night: [13, 20, 40], dots: [[46, 65, 112], [36, 52, 92]] },
 };
+// a white board with the lights off is grey: on it the markers have to be darker
+INKS.whiteboard.dim = { ...INKS.whiteboard, lines: [[22, 30, 40], [18, 48, 146], [134, 26, 20]], hot: [4, 78, 48] };
 const NAMES_FROM = [900, 11000]; // the labs show their names from this width of the board, and with this room (px²) for each
 const FONT = '11px "Departure Mono"';
 const WIPE_MS = 820;
 const FRAME_MS = 700; // the frame comes in around the board
 const DRAW_MS = 1700; // the wiping and all the lines
-const SPARK = 0xffffd65a; // #5ad6ff, as the pixels of a canvas are in memory
 
 const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 const frame = () => new Promise((done) => requestAnimationFrame(done));
+/** When the browser has nothing else to do. */
+const spare = () => new Promise((done) => (window.requestIdleCallback ? requestIdleCallback(done, { timeout: 400 }) : setTimeout(done, 40)));
+// a colour as the pixels of a canvas are in memory
+const packed = ([r, g, b]) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 const blank = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
 
 /**
  * Runs a generator a little per frame, so that what is moving goes on moving: `budget()` ms, or more where the frames are
- * long by themselves (a slow graphics card), else it would never end. Null if it is no longer wanted.
+ * long by themselves (a slow graphics card), else it would never end. A budget of 0: nobody is waiting for it, so only a
+ * few ms when the browser has nothing else to do. Null if it is no longer wanted.
  */
 async function inSlices(gen, wanted, budget) {
   for (let gap = 0; ; ) {
     const t = performance.now(),
-      long = Math.max(budget(), gap * 0.6);
+      calm = !budget(),
+      long = calm ? 4 : Math.max(budget(), gap * 0.6);
     let r;
     do r = gen.next();
     while (!r.done && performance.now() - t < long);
     if (r.done) return r.value;
     const rest = performance.now();
-    await frame();
+    await (calm ? spare() : frame());
     gap = Math.min(80, performance.now() - rest);
     if (!wanted()) return null;
   }
@@ -72,7 +79,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     chalkEl = $(".lm-chalk"),
     holder = $(".lm-nodes"),
     card = $(".lm-card"),
-    ctx = chalkEl.getContext("2d"),
+    ctx = chalkEl.getContext("2d"), // the lines
     slateCtx = slate.getContext("2d");
 
   // ── the labs, the ideas, the links ──
@@ -122,6 +129,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
 
   let W = 0,
     H = 0, // the board, in CSS px, and where it is in the window
+    high = 0, // the window
     left = 0,
     top = 0;
   // The size of a drawn pixel in CSS px, on a whole number of screen pixels: about 2 on a computer, 1.5 on a phone. The
@@ -144,11 +152,12 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
   let job = 0; // the last preparation asked for: the ones before it stop
   let laid = "",
     painted = "",
-    framed = "";
+    framed = "",
+    timed = ""; // for what the parts of the map were last worked out
   let after = null, // the wiped board, and when the eraser gets to each of its pixels
     when = null;
 
-  const inks = () => INKS[surface.kind],
+  const inks = () => (dark() && INKS[surface.kind].dim) || INKS[surface.kind],
     screen = () => surface.kind === "smart";
   const snap = (v) => Math.round(v / CELL) * CELL;
   const said = (o) => o[lang()] || o.en;
@@ -173,12 +182,13 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
 
   /**
    * Works out the places and the board for this window, language and theme, without showing them: only what has changed,
-   * a little at a time. Resolves to false if something newer was asked meanwhile. `hurry`: from when to stop being kind.
+   * a little at a time. Resolves to false if something newer was asked meanwhile. `hurry`: from when to stop being kind;
+   * Infinity: it is only in case the map is opened later.
    */
   async function prepare(from = surface, hurry = 0) {
     const mine = ++job,
       wanted = () => mine === job,
-      budget = () => (performance.now() < hurry ? 7 : 40);
+      budget = () => (hurry === Infinity ? 0 : performance.now() < hurry ? 7 : 40);
     surface = from;
     root.dataset.board = surface.kind;
     root.toggleAttribute("data-night", dark());
@@ -203,7 +213,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       names = W > NAMES_FROM[0] && W * H > NAMES_FROM[1] * nodes.length;
       CELL = Math.max(1, Math.round((names ? 2 : H > 420 ? 1.5 : 1.2) * dpr)) / dpr;
       laid = "";
-      const size = Math.max(names ? 34 : H > 420 ? 28 : 24, Math.min(58, Math.sqrt((W * H) / nodes.length) * (names ? 0.4 : 0.5)));
+      const size = Math.max(names ? 34 : H > 420 && W > 340 ? 28 : 24, Math.min(58, Math.sqrt((W * H) / nodes.length) * (names ? 0.4 : 0.5)));
       root.style.setProperty("--cell", `${CELL}px`);
       root.style.setProperty("--lm-size", `${Math.round(size)}px`);
       root.classList.toggle("nameless", !names);
@@ -231,16 +241,33 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       ground = night ? ink.night : ink.day;
       painted = paintKey;
     }
+    const order = laid + screen();
+    if (order !== timed) {
+      timed = order;
+      for (const n of nodes) {
+        // behind the eraser, or as the page turns
+        n.born = Math.round(WIPE_MS * (screen() ? 0.1 + turnsAt(n.rx, n.ry, W, H) : 0.16 + 0.6 * (n.ry / H)) + (hash(n.key) % 90));
+        n.el.style.setProperty("--born", `${n.born}ms`);
+      }
+    }
     return true;
   }
 
   async function arrange(wanted, budget) {
     const m = W > 700 ? 28 : 12,
       tall = H > W,
+      css = getComputedStyle(document.body),
+      [into, down] = ["--in", "--down"].map((k) => parseFloat(css.getPropertyValue(k)) || 0),
+      // where the header will be on the map, wherever it is now: else the places would depend on the moment
       rects = hud()
-        .map((el) => el.getBoundingClientRect())
-        .filter((r) => r.width)
-        .map((r) => ({ left: r.left - left - 14, top: r.top - top - 6, right: r.right - left + 18, bottom: r.bottom - top + 18 })), // it may still be moving in by 8 px
+        .map((el) => {
+          const r = el.getBoundingClientRect(),
+            [dx = 0, dy = 0] = (getComputedStyle(el).translate || "").split(" ").map((v) => parseFloat(v) || 0),
+            x = (r.left > W / 2 ? -into : into) - dx - left,
+            y = down - dy - top;
+          return r.width && { left: r.left + x - 14, top: r.top + y - 6, right: r.right + x + 14, bottom: r.bottom + y + 14 };
+        })
+        .filter(Boolean),
       under = tall ? Math.max(0, ...rects.map((r) => r.bottom)) : m;
     for (const n of nodes) {
       n.ew = n.el.offsetWidth;
@@ -255,7 +282,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     }
     const area = { x0: m, y0: under, x1: W - m, y1: H - m };
     if ((await inSlices(restLayout({ nodes: list, edges: ties, area, keep: tall ? [] : rects, tall }), wanted, budget)) === null) return false;
-    bendLinks(list, ties);
+    if ((await inSlices(bendLinks(list, ties), wanted, budget)) === null) return false;
     for (const [n, b] of boxes) {
       n.w = b.w;
       n.h = b.h;
@@ -268,14 +295,15 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
 
   /** The frame and the tray, over the whole window. */
   function paintFrame(night) {
+    high = root.clientHeight;
     const w = Math.ceil(root.clientWidth / CELL),
-      h = Math.ceil(root.clientHeight / CELL),
+      h = Math.ceil(high / CELL),
       foot = Math.round((top + H) / CELL),
       tone = surface.frame[+night],
       key = [w, h, foot, CELL, night, tone, surface.kind, lang()].join();
     if (key === framed || !w || !h) return;
     framed = key;
-    const { lines } = inks(),
+    const { lines } = INKS[surface.kind],
       data = (screen() ? drawCase : drawFrame)({
         w,
         h,
@@ -325,6 +353,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       c.style.height = `${after.height * CELL}px`;
     }
     if (!wiping) slateCtx.putImageData(after, 0, 0);
+    signals = 0;
     for (const e of edges) e.key = "";
   }
 
@@ -341,15 +370,30 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     const to = new Uint32Array(wiping.data.buffer),
       from = new Uint32Array(after.data.buffer),
       now = u * 255,
+      spark = packed([90, 214, 255]),
       soon = screen() ? now + 9 : 0;
     for (let i = 0; i < to.length; i++) {
       if (when[i] < now) to[i] = from[i];
-      else if (when[i] < soon) to[i] = SPARK;
+      else if (when[i] < soon) to[i] = spark;
     }
     slateCtx.putImageData(wiping, 0, 0);
   }
 
   const isHot = (e) => !!lit && lit.has(e.a) && lit.has(e.b) && (picked ? picked === e.a || picked === e.b : true);
+
+  // The lines are thousands of single pixels: they go into the memory of one picture, which is then handed to the canvas
+  // once per frame. As many fillRect() would keep an old phone busy.
+  let sheet = null, // { image, px: its pixels, still: a copy without the signals, w, h, box: the part with the lit lines }
+    signals = 0; // when the signals were last drawn, or 0 if `still` is out of date
+  function pixels() {
+    const { width: w, height: h } = chalkEl;
+    if (sheet?.w !== w || sheet.h !== h) {
+      const image = new ImageData(w, h),
+        px = new Uint32Array(image.data.buffer);
+      sheet = { image, px, still: new Uint32Array(px.length), w, h };
+    }
+    return sheet;
+  }
 
   function drawLink(e, now, hot) {
     const grow = Math.min(1, Math.max(0, (now - t0 - Math.max(e.a.born, e.b.born) - 120 - e.late) / 420));
@@ -364,26 +408,31 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       e.key = key;
       e.pts = pixelCurve(x0, y0, x1, y1, e.bend * Math.hypot(x1 - x0, y1 - y0));
     }
-    // one flat colour, not a transparent one: where two lines cross there is no brighter dot
-    ctx.fillStyle = `rgb(${hot ? inks().hot : mix(ground, inks().lines[e.a.tint], lit ? 0.16 : 0.58)})`;
-    const flat = Math.abs(x1 - x0) > Math.abs(y1 - y0),
-      w = hot && !flat ? 2 : 1,
-      h = hot && flat ? 2 : 1;
-    for (let i = 0, n = e.pts.length * grow; i < n; i++) ctx.fillRect(e.pts[i][0], e.pts[i][1], w, h);
-    if (!hot || !flowing()) return;
-    // on a screen, signals run along what is lit, from the idea to the labs
-    ctx.fillStyle = "#fff";
-    const from = e.a.idea ? 0 : e.pts.length;
-    for (let at = (now / 22 + e.late) % 34; at < e.pts.length; at += 34) {
-      const p = e.pts[Math.min(e.pts.length - 1, Math.floor(Math.abs(from - at)))];
-      ctx.fillRect(p[0] - 1, p[1] - 1, 3, 3);
+    const { px, w, h } = sheet,
+      // one flat colour, not a transparent one: where two lines cross there is no brighter dot
+      c = packed(hot ? inks().hot : mix(ground, inks().lines[e.a.tint], lit ? 0.16 : 0.58)),
+      // a lit one is twice as thick
+      beside = !hot ? 0 : Math.abs(x1 - x0) > Math.abs(y1 - y0) ? w : 1;
+    for (let i = 0, n = e.pts.length * grow; i < n; i++) {
+      const [x, y] = e.pts[i];
+      if (x < 0 || y < 0 || x >= w - 1 || y >= h - 1) continue;
+      px[y * w + x] = c;
+      if (beside) px[y * w + x + beside] = c;
     }
   }
-  const flowing = () => !!lit && screen() && !reduced();
+  /** Fills a box of the picture (0: clear). */
+  function fill(x0, y0, x1, y1, c = 0) {
+    const { px, w, h } = sheet;
+    x0 = Math.max(0, x0);
+    x1 = Math.min(w, x1);
+    for (let y = Math.max(0, y0), end = Math.min(h, y1); y < end && x1 > x0; y++) px.fill(c, y * w + x0, y * w + x1);
+  }
   /** The lines stop short of the words, and don't show through a dimmed logo. */
   function clearUnder(n) {
-    const from = n.idea || lit ? 0 : names ? n.eh - 13 : n.eh; // a logo covers them by itself
-    ctx.clearRect(Math.round((n.x - n.ew / 2) / CELL) - 3, Math.round((n.y - n.eh / 2 + from) / CELL) - (n.idea ? 0 : 1), Math.round(n.ew / CELL) + 6, Math.round((n.eh - from) / CELL) + 1);
+    const from = n.idea || lit ? 0 : names ? n.eh - 13 : n.eh, // a logo covers them by itself
+      x = Math.round((n.x - n.ew / 2) / CELL) - 3,
+      y = Math.round((n.y - n.eh / 2 + from) / CELL) - (n.idea ? 0 : 1);
+    fill(x, y, x + Math.round(n.ew / CELL) + 6, y + Math.round((n.eh - from) / CELL) + 1);
   }
   function draw(now) {
     if (wiping) drawWipe((now - t0) / WIPE_MS);
@@ -393,12 +442,49 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
         to = n.idea ? `translate(${snap(x)}px,${snap(y)}px)` : `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
       if (to !== n.moved) n.el.style.transform = n.moved = to;
     }
-    ctx.clearRect(0, 0, chalkEl.width, chalkEl.height);
+    pixels().px.fill(0);
+    signals = 0;
     for (const e of edges) if (!isHot(e)) drawLink(e, now, false);
     nodes.forEach(clearUnder);
-    if (!lit) return;
-    for (const e of edges) if (isHot(e)) drawLink(e, now, true);
+    if (lit) {
+      for (const e of edges) if (isHot(e)) drawLink(e, now, true);
+      for (const n of lit) clearUnder(n);
+    }
+    ctx.putImageData(sheet.image, 0, 0);
+  }
+
+  // On a screen, signals run along what is lit, from the idea to the labs. Nothing else moves then: only the part of the
+  // picture where they are is drawn, thirty times a second.
+  const flowing = () => !!lit && screen() && !reduced();
+  const SIGNAL_MS = 32;
+  function drawSignals(now) {
+    if (signals && now - signals < SIGNAL_MS) return;
+    const { px, still, w, h } = sheet,
+      hot = edges.filter((e) => isHot(e) && e.pts),
+      white = packed([255, 255, 255]);
+    if (signals) px.set(still);
+    else {
+      still.set(px);
+      const box = (sheet.box = [w, h, 0, 0]);
+      for (const { pts } of hot) {
+        for (const [x, y] of pts) {
+          if (x < box[0]) box[0] = x;
+          if (y < box[1]) box[1] = y;
+          if (x > box[2]) box[2] = x;
+          if (y > box[3]) box[3] = y;
+        }
+      }
+    }
+    signals = now;
+    for (const { pts, late } of hot) {
+      for (let at = (now / 22 + late) % 34; at < pts.length; at += 34) {
+        const [x, y] = pts[Math.floor(at)];
+        fill(x - 1, y - 1, x + 2, y + 2, white);
+      }
+    }
     for (const n of lit) clearUnder(n);
+    const [x0, y0, x1, y1] = sheet.box;
+    if (hot.length) ctx.putImageData(sheet.image, 0, 0, x0 - 2, y0 - 2, x1 - x0 + 5, y1 - y0 + 5);
   }
 
   // ── moving ── every node is on a spring to its place, and every link is one
@@ -433,8 +519,10 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     }
     const held = nodes.some((n) => n.held);
     moving ||= held || nodes.some((n) => Math.abs(n.vx) + Math.abs(n.vy) > 2 || Math.abs(n.rx - n.x) + Math.abs(n.ry - n.y) > 0.4);
+    const rested = !moving && signals;
     if (!moving) settle();
-    draw(now);
+    if (!rested) draw(now);
+    if (!moving && flowing()) drawSignals(now);
     if (arrived && !wiping && now - t0 > FRAME_MS) arrive();
     if (moving || flowing()) wake();
   }
@@ -472,6 +560,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
         for (const idea of n.links) lit.add(idea);
       }
     }
+    signals = 0;
     root.classList.toggle("lit", !!lit);
     for (const n of nodes) {
       n.el.classList.toggle("on", !!lit?.has(n));
@@ -628,24 +717,16 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       settle();
       t0 = last = performance.now();
       if (still) t0 -= DRAW_MS;
-      for (const n of nodes) {
-        n.born = WIPE_MS * (screen() ? 0.1 + turnsAt(n.rx, n.ry, W, H) : 0.16 + 0.6 * (n.ry / H)) + (hash(n.key) % 90);
-        if (still) continue;
-        // behind the eraser, or as the page turns
-        const how = { duration: 240, delay: n.born, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" };
-        n.el.animate([{ opacity: 0 }, { opacity: 1 }], how);
-        n.img?.animate([{ scale: 0.6 }, { scale: 1 }], how);
-      }
+      root.classList.toggle("entering", !still);
       if (!still) {
-        // from just out of the window
-        const half = root.clientHeight / 2,
-          k = half / (half - tray.offsetHeight) + 0.02;
+        // from just out of the window. Nothing is measured here: with all that changes, it would be laid out twice.
+        const k = high / (2 * (top + H) - high) + 0.02;
         for (const el of [frameEl, tray]) el.animate([{ transform: `scale(${k})` }, { transform: "none" }], { duration: FRAME_MS, easing: "cubic-bezier(.22,.7,.2,1)", fill: "backwards" });
       }
       light();
       draw(t0);
       if (still) arrive();
-      root.focus({ preventScroll: true });
+      requestAnimationFrame(() => isOpen && !root.contains(document.activeElement) && root.focus({ preventScroll: true }));
     },
     /** Stops, but stays in view until gone(). */
     close() {
@@ -670,7 +751,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     },
     gone() {
       root.hidden = true;
-      root.classList.remove("leaving", "measuring", "bare");
+      root.classList.remove("leaving", "measuring", "bare", "entering");
       root.style.transform = "";
     },
     /** Lights the labs that pass the test (null: all as usual). */

@@ -160,7 +160,10 @@ export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r, when = null }
     return (at(X, Y) * (1 - u) + at(X + 1, Y) * u) * (1 - v) + (at(X, Y + 1) * (1 - u) + at(X + 1, Y + 1) * u) * v;
   };
   const v = new Float32Array(w * h);
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) v[i] = 0.25 + 0.5 * noise(x / 46, y / 34);
+  for (let y = 0, i = 0; y < h; y++) {
+    for (let x = 0; x < w; x++, i++) v[i] = 0.25 + 0.5 * noise(x / 46, y / 34);
+    if (y % 60 === 59) yield;
+  }
   // no scrap is left behind: what the sweeps miss goes a little after its row
   if (when) for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) when[i] = (0.22 + (y / h) * 0.52 + BAYER8[(y & 7) * 8 + (x & 7)] * 0.15) * 254;
   yield;
@@ -197,6 +200,7 @@ export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r, when = null }
     y0 = Math.max(0, Math.floor(y0 - sag));
     y1 = Math.min(h, Math.ceil(y1 + sag));
     for (let y = y0; y < y1; y++) {
+      if (y % 24 === 23) yield;
       const py = y - s.cy;
       for (let x = x0; x < x1; x++) {
         const px = x - s.cx,
@@ -248,7 +252,7 @@ export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r, when = null }
       data[i * 4 + 2] = ground[2] + tone;
       data[i * 4 + 3] = 255;
     }
-    if (y % 100 === 99) yield;
+    if (y % 40 === 39) yield;
   }
   return data;
 }
@@ -279,7 +283,7 @@ export function* screenPage({ w, h, ground, dots, r, when = null }) {
       data[i * 4 + 3] = 255;
       if (when) when[i] = Math.min(0.96, turnsAt((x & ~3) + 2, (y & ~3) + 2, w, h) + tiles[x >> 2] * 0.17) * 254;
     }
-    if (y % 60 === 59) yield;
+    if (y % 30 === 29) yield;
   }
   return data;
 }

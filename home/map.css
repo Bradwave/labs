@@ -61,7 +61,12 @@
   --t2: #c43c30;
 }
 .labmap[data-night][data-board="whiteboard"] {
-  --board: #cdd4db;
+  --board: #9ca7b3;
+  --chalk: #161e28;
+  --hot: #044e30;
+  --t0: #161e28;
+  --t1: #123092;
+  --t2: #861a14;
 }
 .labmap[data-board="smart"] {
   --board: #131d36;
@@ -120,6 +125,23 @@
 }
 
 /* ---------- labs and ideas ---------- */
+/* on its way in each comes when its place on the board is clear (home/map.js) */
+.labmap.entering :is(.lm-lab, .lm-idea) {
+  animation: lm-show 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) var(--born) backwards;
+}
+.labmap.entering .lm-lab img {
+  animation: lm-grow 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) var(--born) backwards;
+}
+@keyframes lm-show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes lm-grow {
+  from {
+    scale: 0.6;
+  }
+}
 .lm-lab,
 .lm-idea {
   position: absolute;
@@ -144,7 +166,7 @@
   width: var(--lm-size);
   height: var(--lm-size);
   transform: rotate(var(--tilt));
-  filter: drop-shadow(2px 3px 0 rgba(0, 0, 0, 0.35));
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.35); /* a filter costs a pass of the graphics card for each of them */
   transition: transform 0.14s ease-out;
   pointer-events: none;
 }
@@ -263,14 +285,15 @@ body.from-map .pin-layer {
 :is(.home-word, .search-wrap, .top-actions) {
   transition: translate 0.45s cubic-bezier(0.3, 0, 0.2, 1);
 }
-body.at-map {
+body {
   --in: 8px;
+  --down: var(--in);
 }
 body.at-map :is(.home-word, .search-wrap) {
-  translate: var(--in) var(--down, var(--in));
+  translate: var(--in) var(--down);
 }
 body.at-map .top-actions {
-  translate: calc(-1 * var(--in)) var(--down, var(--in));
+  translate: calc(-1 * var(--in)) var(--down);
 }
 /* leaving, the room comes out over the map (setReveal() in home/pixelpass.js) */
 body.off-map .scene-wrap {
@@ -282,7 +305,7 @@ body.off-map .scene-wrap {
   .labmap {
     --rim: 8px;
   }
-  body.at-map {
+  body {
     --in: 0px;
     --down: 4px;
   }
