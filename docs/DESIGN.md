@@ -243,6 +243,7 @@ Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas
 
 - Three states, `auto` (follows the system), `light`, `dark`; stored in `<slug>.theme`; applied as `data-theme` on `<html>` (absent in auto).
 - Canvas and SVG drawing: call `kit.readColors()` (returns every token) and redraw on `kit.onTheme(fn)`.
+- **Nobody else darkens our pages.** Some browsers and extensions recolour a light page by themselves, all but the canvases. Three things ask them not to: `color-scheme: only light` in `kit.css` (a lab never sets `color-scheme` itself), and in the head of every page `<meta name="color-scheme" content="light dark">` and `<meta name="darkreader-lock">`. The inversion of colours of the system and the night mode of some browsers can't be refused.
 - Both themes must pass contrast checks: text on surface ≥ 4.5:1, ink on bg ≥ 3:1, accent on surface ≥ 3:1.
 
 ## 9. Math notation
@@ -378,7 +379,7 @@ Existing labs are brought in line with `MIGRATION.md` (one lab per session).
 `node tools/check-app.mjs <slug>` checks the starred items.
 
 - [ ] ★ name, title, `aria-label`, manifest name agree with `apps.json`
-- [ ] ★ favicon, icons, light + dark `theme-color`, manifest and service worker present
+- [ ] ★ favicon, icons, light + dark `theme-color`, `color-scheme` and `darkreader-lock` metas, manifest and service worker present
 - [ ] ★ no external URLs in HTML, CSS or JS
 - [ ] ★ loads the shared `../kit/` (or a declared frozen copy), joined `.stage.card.joined`, and `../kit/phone.css` + `initCompositions()` on tabbed labs
 - [ ] ★ header has only the wordmark, `#infoBtn` and `#settingsBtn`; no `.tag-line`

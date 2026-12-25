@@ -29,6 +29,9 @@
   /* keyboard focus ring: one vivid colour that is in no palette, so it never reads as an edge or a shadow */
   --focus: #0050ff;
   color-scheme: light;
+  /* "only": Chrome, Samsung Internet and others darken a light page by themselves when the phone is dark, but not the
+     canvases, and the page is then half dark. The line before is for browsers that don't know the word. */
+  color-scheme: only light;
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
