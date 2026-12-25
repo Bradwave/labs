@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-335385fa77",
+  "kitCache": "labs-kit-05882d0fef",
   "kitFiles": [
     "./kit/dither.js",
     "./kit/fonts/space-mono-latin-400-normal.woff2",
@@ -27,10 +27,14 @@
     "./kit/xr/adb.js",
     "./kit/xr/app.js",
     "./kit/xr/draw.js",
+    "./kit/xr/fly.js",
     "./kit/xr/grab.js",
     "./kit/xr/hands.js",
     "./kit/xr/labs.js",
+    "./kit/xr/live.js",
     "./kit/xr/menu.js",
+    "./kit/xr/net.js",
+    "./kit/xr/peerjs.min.js",
     "./kit/xr/renderer.js",
     "./kit/xr/slider.js",
     "./kit/xr/spectator.js",

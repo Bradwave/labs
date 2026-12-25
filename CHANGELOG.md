@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 · 2026-12-25
+
+- **Live over the network** (XR labs, `kit/xr/net.js`, `kit/xr/live.js`): a headset shares its view with a 6-character code or a QR code, and up to 30 computers, tablets and phones follow it, also in another lab. Several headsets can share at the same time. PeerJS, as in Motus: a public server introduces the devices, the data goes from one to the other, encrypted. USB-C still works, also together.
+- **Free 3rd-person view** while following (`kit/xr/fly.js`): WASD or arrows, Q/E, Shift, drag to look; on touch a stick and ▲ ▼.
+- The bar shown while following fits on one row on a phone. `setPrivacy()`: the privacy line of the info dialog says what Live sends.
+
 ## 1.2.0 · 2026-12-25
 
 - **Pictures of the other views, about three times cheaper** (8 → 1 to 2.5 ms each on a laptop): each is drawn on a small canvas of its own that stays in memory (`paper()`), the main canvas is no longer resized and drawn twice, the dither makes no garbage, and words are left out. `drawSmall(to, { begin(ctx, w, h, dpr), draw, end })` no longer takes the lab's canvas.

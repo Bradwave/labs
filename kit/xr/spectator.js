@@ -1,5 +1,6 @@
 // Labs kit · xr/spectator.js
-// Low-overhead binary pose streaming (Quest → PC) and 1st/3rd-person spectator view (PC).
+// Low-overhead binary pose streaming (Quest → PC) and 1st/3rd-person spectator view (PC). The packets travel over USB-C
+// (adb.js: one PC) and over the network (net.js: many viewers), also both at once; they are made once.
 // Designed for RAM/CPU/battery efficiency on Meta Quest:
 //   - Zero allocations in the per-frame binary pose encoder/decoder (pre-allocated 512 B buffer + scratch math).
 //   - Adaptive send rate (30 Hz while moving, 2 Hz heartbeat while still) + WebSocket backpressure guard.
@@ -7,6 +8,7 @@
 //   - Lazy WebUSB ADB import on the PC only (adb.js is never loaded or parsed on the Quest).
 
 import { JOINTS } from "./hands.js";
+import { FlyCamera } from "./fly.js";
 
 export const PROTO_MAGIC = 0x4c; // 'L'
 export const PROTO_VER = 1;
@@ -309,6 +311,14 @@ export class XRSender {
     this._prev = new Float32Array(26);
     this._hasPrev = false;
     this._bc = null; // optional BroadcastChannel for local two-tab testing
+    this.net = null; // a NetHost (net.js) while the view is shared over the network
+    this._usbMissed = false;
+  }
+
+  attachNet(net) {
+    if (this.net) this.net.onHello = null;
+    this.net = net || null;
+    if (net) net.onHello = () => this._onControl({ t: "hello" });
   }
 
   start() {
@@ -425,8 +435,10 @@ export class XRSender {
 
   // Tell the PC to switch to the chosen XR lab when the student taps the palm-menu Labs switcher
   sendNav(slug) {
-    if (!this.connected || !slug) return;
-    this._sendText(JSON.stringify({ t: "nav", slug }));
+    if (!slug) return;
+    const str = JSON.stringify({ t: "nav", slug });
+    if (this.connected) this._sendText(str);
+    if (this.net) this.net.sendText(str); // if it is lost, the first state from the next lab says the same
   }
 
   _sendBinary(u8) {
@@ -478,30 +490,47 @@ export class XRSender {
     return dirty;
   }
 
-  // Called once per XR animation frame from XRApp.frameSync(now, dt)
-  tick(now) {
-    if (!this.active || !this.connected) return;
+  // Is the USB-C link there and swallowing what it gets? (drops a wedged one)
+  _usbReady(now) {
+    if (!this.connected) return false;
     if (this.ws && this.ws.bufferedAmount > MAX_BUFFERED) {
+      this._usbMissed = true;
       if (!this._stalledSince) this._stalledSince = now;
       else if (this.o.stallTimeoutMs > 0 && now - this._stalledSince >= this.o.stallTimeoutMs) {
         this._dropWs(this.ws);
       }
-      return;
+      return false;
     }
     this._stalledSince = 0;
+    if (this._usbMissed) {
+      this._usbMissed = false;
+      if (this.net) this._needKeyframe = true; // states went to the network meanwhile
+    }
+    return true;
+  }
+
+  // Called once per XR animation frame from XRApp.frameSync(now, dt)
+  tick(now) {
+    if (!this.active) return;
+    const usb = this._usbReady(now);
+    const net = this.net && this.net.viewers > 0 ? this.net : null;
+    if (!usb && !net) return;
 
     const dtPose = now - this._lastPoseT;
-    if (dtPose >= POSE_ACTIVE_MS) {
+    const slow = net ? net.slow : 1; // many viewers over the network
+    if (dtPose >= Math.min(66, POSE_ACTIVE_MS * slow)) {
       const moved = this._motionChanged();
       if (moved || dtPose >= POSE_IDLE_MS) {
         this._lastPoseT = now;
         const n = encodePose(this.xr, this._dv);
-        this._sendBinary(this._u8.subarray(0, n));
+        const u8 = this._u8.subarray(0, n);
+        if (usb) this._sendBinary(u8);
+        if (net) net.sendBinary(u8);
       }
     }
 
     const sync = this.xr.o.sync;
-    if (sync && sync.get && (this._needKeyframe || now - this._lastStateT >= STATE_CHECK_MS)) {
+    if (sync && sync.get && (this._needKeyframe || now - this._lastStateT >= STATE_CHECK_MS * slow)) {
       this._lastStateT = now;
       const w = this.xr.o.win;
       const sig = (sync.sig ? sync.sig() : (w && w.o && w.o.sig ? w.o.sig() : "")) + "|" + (this.xr.mode || "") + "|" + (w ? w.tab : "");
@@ -510,9 +539,35 @@ export class XRSender {
         this._lastSig = sig;
         this._needKeyframe = false;
         const state = sync.get(keyframe);
-        this._sendText(JSON.stringify({ t: "state", slug: this.xr.o.here || "", mode: this.xr.mode || "vr", tab: w ? w.tab : null, state }));
+        const str = JSON.stringify({ t: "state", slug: this.xr.o.here || "", mode: this.xr.mode || "vr", tab: w ? w.tab : null, state });
+        if (usb) this._sendText(str);
+        if (net) net.sendText(str);
       }
     }
+  }
+}
+
+// A state that came over the network was written by somebody else's device: before a lab puts it in its own state (and
+// a preset's name in the page), strings lose what could be read as HTML, and depth and size have a limit.
+export function cleanState(v, depth = 0) {
+  if (typeof v === "string") return v.slice(0, 2000).replace(/[<>"&`]/g, "");
+  if (typeof v === "number" || typeof v === "boolean" || v === null) return v;
+  if (typeof v !== "object" || depth > 8) return undefined;
+  if (Array.isArray(v)) return v.slice(0, 5000).map((x) => cleanState(x, depth + 1));
+  const out = {};
+  for (const k of Object.keys(v).slice(0, 500)) {
+    if (k !== "__proto__" && k !== "constructor" && k !== "prototype") out[k] = cleanState(v[k], depth + 1);
+  }
+  return out;
+}
+
+const VIEW_KEY = "labs.xr.view"; // the chosen view lasts while the headset goes from lab to lab
+function savedView() {
+  try {
+    const v = sessionStorage.getItem(VIEW_KEY);
+    return v === "orbit" || v === "free" ? v : "pov";
+  } catch (e) {
+    return "pov";
   }
 }
 
@@ -690,7 +745,9 @@ export class XRSpectator {
     this.active = false;
     this._connecting = false;
     this.status = "idle"; // "idle" | "connecting" | "allow" | "waiting" | "live"
-    this.view = "pov";    // "pov" (1st person) | "orbit" (3rd person)
+    this.link = "usb";    // "usb" | "net" | "local"
+    this.view = savedView(); // "pov" (1st person) | "orbit" (3rd person, around the stage) | "free" (3rd person, flying)
+    this.fly = null;      // the flying camera (fly.js), while following
     this.pose = createPoseState();
     this.hasPose = false;
     this.host = null;
@@ -718,16 +775,18 @@ export class XRSpectator {
   }
 
   setView(mode) {
-    if (mode !== "pov" && mode !== "orbit") return;
+    if (mode !== "pov" && mode !== "orbit" && mode !== "free") return;
     this.view = mode;
+    try { sessionStorage.setItem(VIEW_KEY, mode); } catch (e) { /* no storage */ }
     const o = this.xr.o, cam = o.camera;
     if (mode === "pov") {
       this._camInit = false;
       if (cam && cam.fov !== 72) { cam.fov = 72; cam.updateProjectionMatrix(); }
     } else if (this._saved && cam) {
       if (cam.fov !== this._saved.fov) { cam.fov = this._saved.fov; cam.updateProjectionMatrix(); }
-      if (o.sync && o.sync.placeCamera) o.sync.placeCamera();
+      if (mode === "orbit" && o.sync && o.sync.placeCamera) o.sync.placeCamera();
     }
+    if (this.fly) this.fly.setMode(mode === "free" ? "fly" : mode === "orbit" ? "ready" : "off");
     if (this.o.onView) this.o.onView(mode);
   }
 
@@ -735,6 +794,7 @@ export class XRSpectator {
   async connect(silent = false) {
     if (this.active || this._connecting) return true;
     this._connecting = true;
+    this.link = "usb";
     this.lastReason = null;
     this._setStatus("connecting");
     let clientOpenedEarly = false;
@@ -784,9 +844,43 @@ export class XRSpectator {
     }
   }
 
+  // Follow over the network: o = { code, peer } (net.js, loaded here)
+  async connectNet(o) {
+    if (this.active || this._connecting) return false;
+    this._connecting = true;
+    this.link = "net";
+    this.lastReason = null;
+    this._setStatus("connecting");
+    let host = null;
+    try {
+      const { NetViewer } = await import("./net.js");
+      host = new NetViewer({
+        code: o.code,
+        peer: o.peer,
+        onClientOpen: () => {}, // "live" when a pose arrives
+        onClientClose: () => this.active && this._setStatus("waiting"),
+        onMessage: (data, isBinary) => this.active && this._onMessage(data, isBinary),
+        onDisconnect: (reason) => this.active && this.disconnect(reason),
+      });
+      await host.connect();
+      this.host = host;
+      this._enterSpectate();
+      this._setStatus("waiting");
+      return true;
+    } catch (err) {
+      if (host) host.close();
+      this.lastReason = (err && err.code) || "connect-failed";
+      this._setStatus("idle", "connect-failed");
+      throw err;
+    } finally {
+      this._connecting = false;
+    }
+  }
+
   // Connect over a local BroadcastChannel (for two-tab testing / demos without a headset)
   connectChannel(name) {
     if (this.active || typeof BroadcastChannel === "undefined") return false;
+    this.link = "local";
     this._bc = new BroadcastChannel(name);
     this._bc.onmessage = (e) => {
       const d = e.data;
@@ -816,6 +910,10 @@ export class XRSpectator {
       this.avatar = new SpectatorAvatar(xr.T, pal);
       o.scene.add(this.avatar.group);
     }
+    const canvas = xr.renderer && xr.renderer.domElement;
+    if (!this.fly && o.camera && canvas && canvas.addEventListener && canvas.parentElement) {
+      this.fly = new FlyCamera(xr.T, { camera: o.camera, canvas, host: canvas.parentElement, t: o.kit && o.kit.t, onFly: () => this.setView("free") });
+    }
     this.setView(this.view);
     if (o.sync && o.sync.onSpectate) o.sync.onSpectate(true);
   }
@@ -835,6 +933,10 @@ export class XRSpectator {
     if (this.avatar) {
       this.avatar.dispose();
       this.avatar = null;
+    }
+    if (this.fly) {
+      this.fly.dispose();
+      this.fly = null;
     }
     const xr = this.xr, o = xr.o;
     if (this._saved) {
@@ -871,18 +973,18 @@ export class XRSpectator {
       const m = JSON.parse(data);
       if (!m) return;
       if (m.t === "state") {
-        if (this.status !== "live") this._setStatus("live");
+        if (this.status !== "live" && this.link !== "net") this._setStatus("live");
         const o = this.xr.o;
         if (m.slug && o.here && m.slug !== o.here) {
           this._followLab(m.slug);
           return;
         }
-        if (o.win && m.tab && o.win.tab !== m.tab) {
+        if (o.win && m.tab && o.win.tab !== m.tab && (this.link !== "net" || ((o.win.o && o.win.o.tabs) || []).some((x) => x.id === m.tab))) {
           o.win.tab = m.tab;
           o.win.invalidate();
         }
         if (o.sync && o.sync.apply && m.state !== undefined) {
-          o.sync.apply(m.state);
+          o.sync.apply(this.link === "net" ? cleanState(m.state) : m.state);
         }
       } else if (m.t === "nav" && m.slug && m.slug !== this.xr.o.here) {
         this._followLab(m.slug);
@@ -891,15 +993,20 @@ export class XRSpectator {
   }
 
   _followLab(slug) {
-    if (typeof location === "undefined") return;
-    // Close USB handle before navigating so the next page can auto-claim via navigator.usb.getDevices()
-    const target = `../${slug}/?spectate=1`;
+    if (typeof location === "undefined" || !/^[a-z0-9-]{1,60}$/.test(slug)) return;
+    // Close USB handle before navigating so the next page can auto-claim via navigator.usb.getDevices(). Over the
+    // network the next page finds the code in the session (live.js).
+    const target = `../${slug}/${this.link === "net" ? "" : "?spectate=1"}`;
     this.disconnect("nav").finally(() => { location.href = target; });
   }
 
   // Apply the latest received headset pose to the local Three.js scene and camera (zero allocations)
   applyFrame(now, dt, frameN) {
-    if (!this.active || !this.hasPose) return;
+    if (!this.active) return;
+    if (this.view === "free" && this.fly) this.fly.update(dt, this.hasPose ? this.pose.headPos : null);
+    if (!this.hasPose) return;
+    // over the network nothing says that the headset was taken off, only that nothing arrives (still, it sends 2 Hz)
+    if (this.link === "net" && this.status === "live" && Date.now() - this.lastPoseAt > 4000) this._setStatus("waiting");
     const p = this.pose, xr = this.xr, o = xr.o;
 
     let stageMoved = false;
@@ -956,7 +1063,7 @@ export class XRSpectator {
       }
       o.camera.position.copy(this._camP);
       o.camera.quaternion.copy(this._camQ);
-    } else if (stageMoved && o.sync && o.sync.placeCamera) {
+    } else if (this.view === "orbit" && stageMoved && o.sync && o.sync.placeCamera) {
       o.sync.placeCamera();
     }
   }

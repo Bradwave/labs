@@ -5,7 +5,7 @@
 
 import { hasMovingPictures, setupStage, stageToast } from "./stage.js";
 
-export const KIT_VERSION = "1.2.0";
+export const KIT_VERSION = "1.3.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -44,6 +44,7 @@ const KIT_STRINGS = {
     "kit.narrow": "Riapri il pannello",
     "kit.badNumber": "Numero non valido: usa per esempio 0,5 oppure -2,25",
     "kit.privacy": "Tutto avviene su questo dispositivo: nessun dato viene inviato.",
+    "kit.privacyLive": "Tutto avviene su questo dispositivo. Solo se premi «Dal vivo» i movimenti e lo stato del laboratorio arrivano, cifrati, a chi ha il codice.",
     "kit.license": "Licenza MIT",
     "kit.more": "Altri laboratori",
     "kit.home": "Tutti i laboratori",
@@ -57,6 +58,18 @@ const KIT_STRINGS = {
     "kit.xr.waiting": "In attesa del visore in AR/VR…", "kit.xr.live": "In diretta dal visore",
     "kit.xr.usbFail": "Connessione USB non riuscita: {msg}", "kit.xr.usbBusy": "Porta USB occupata: chiudi Meta Quest Developer Hub, adb o un'altra scheda",
     "kit.xr.usbDropped": "Connessione USB interrotta ({msg})", "kit.xr.usbYielded": "Visore passato a un'altra finestra di Labs",
+    "kit.xr.liveBtn": "Dal vivo", "kit.xr.liveTip": "Condividi o segui un visore attraverso la rete", "kit.xr.share": "Condividi questa vista",
+    "kit.xr.shareNote": "Chi ha il codice vede quello che fai in AR o in VR, dal proprio computer, tablet o telefono.",
+    "kit.xr.joinNote": "Per seguire un visore scrivi il suo codice:", "kit.xr.join": "Segui", "kit.xr.code": "Codice",
+    "kit.xr.liveJoin": "Per seguire: inquadra il QR, oppure apri questo laboratorio, premi «Dal vivo» e scrivi il codice.",
+    "kit.xr.watching": "Collegati: {n}", "kit.xr.netRetry": "Rete assente: nuovo tentativo…", "kit.xr.stopShare": "Smetti di condividere",
+    "kit.xr.livePrivacy": "Passano solo i movimenti di testa e mani e lo stato del laboratorio, cifrati da un dispositivo all'altro, mai le immagini delle videocamere. I dispositivi si trovano grazie al servizio pubblico PeerJS.",
+    "kit.xr.netConnecting": "Connessione…",
+    "kit.xr.badCode": "Il codice ha 6 caratteri, per esempio K7M-4QP", "kit.xr.net-noroom": "Nessun visore condivide con questo codice",
+    "kit.xr.net-full": "Troppi dispositivi seguono già questo visore", "kit.xr.net-ended": "Il visore ha smesso di condividere",
+    "kit.xr.net-fail": "Connessione alla rete non riuscita: riprova fra poco",
+    "kit.xr.free": "Libera", "kit.xr.freeTip": "WASD o frecce per muoverti, Q ed E per scendere e salire, Maiusc per andare veloce, trascina per guardare",
+    "kit.xr.flyMove": "Muoviti", "kit.xr.flyUp": "Sali", "kit.xr.flyDown": "Scendi",
     "kit.qr": "Mostra il QR",
     "kit.qrNote": "Inquadra il codice per aprire questa pagina così com'è adesso.",
     "kit.qrFail": "Non riesco a creare il QR di questo link",
@@ -110,6 +123,7 @@ const KIT_STRINGS = {
     "kit.narrow": "Bring back the panel",
     "kit.badNumber": "Not a number: try for example 0.5 or -2.25",
     "kit.privacy": "Everything runs on this device: no data is sent anywhere.",
+    "kit.privacyLive": "Everything runs on this device. Only if you press “Live” do your movements and the state of the lab go, encrypted, to those who have the code.",
     "kit.license": "MIT licence",
     "kit.more": "More labs",
     "kit.home": "All labs",
@@ -123,6 +137,18 @@ const KIT_STRINGS = {
     "kit.xr.waiting": "Waiting for headset in AR/VR…", "kit.xr.live": "Live from headset",
     "kit.xr.usbFail": "USB connection failed: {msg}", "kit.xr.usbBusy": "USB busy: close Meta Quest Developer Hub, adb or another tab",
     "kit.xr.usbDropped": "USB connection dropped ({msg})", "kit.xr.usbYielded": "Headset moved to another Labs window",
+    "kit.xr.liveBtn": "Live", "kit.xr.liveTip": "Share or follow a headset over the network", "kit.xr.share": "Share this view",
+    "kit.xr.shareNote": "Whoever has the code sees what you do in AR or VR, on their own computer, tablet or phone.",
+    "kit.xr.joinNote": "To follow a headset, type its code:", "kit.xr.join": "Follow", "kit.xr.code": "Code",
+    "kit.xr.liveJoin": "To follow: scan the QR code, or open this lab, press “Live” and type the code.",
+    "kit.xr.watching": "Connected: {n}", "kit.xr.netRetry": "No network: trying again…", "kit.xr.stopShare": "Stop sharing",
+    "kit.xr.livePrivacy": "Only the movements of head and hands and the state of the lab are sent, encrypted from device to device, never camera images. The devices find each other through the public PeerJS service.",
+    "kit.xr.netConnecting": "Connecting…",
+    "kit.xr.badCode": "The code has 6 characters, for example K7M-4QP", "kit.xr.net-noroom": "No headset is sharing with this code",
+    "kit.xr.net-full": "Too many devices already follow this headset", "kit.xr.net-ended": "The headset stopped sharing",
+    "kit.xr.net-fail": "Could not connect: try again in a moment",
+    "kit.xr.free": "Free", "kit.xr.freeTip": "WASD or arrows to move, Q and E for down and up, Shift to go faster, drag to look around",
+    "kit.xr.flyMove": "Move", "kit.xr.flyUp": "Up", "kit.xr.flyDown": "Down",
     "kit.qr": "Show QR code",
     "kit.qrNote": "Scan the code to open this page as it is now.",
     "kit.qrFail": "Cannot make a QR code of this link",
@@ -145,6 +171,7 @@ const KIT_STRINGS = {
 
 // ---------- icons (inline SVG, 24 × 24 grid) ----------
 const ICONS = {
+  wifi: '<path d="M2.5 9.500a13.500 13.500 0 0 1 19 0M6 13.500a8.500 8.500 0 0 1 12 0"/><circle class="f" cx="12" cy="18" r="2.300"/>',
   usb: '<path d="M12 20V5M9 8l3-3 3 3"/><path d="M12 16l-5-3v-2M12 14l5-2.5V9"/><rect class="f" x="5.5" y="9" width="3" height="3"/><circle class="f" cx="17" cy="8" r="1.8"/><circle class="f" cx="12" cy="20" r="2"/>',
   qr: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect class="f" x="5.5" y="5.5" width="2" height="2"/><rect class="f" x="16.5" y="5.5" width="2" height="2"/><rect class="f" x="5.5" y="16.5" width="2" height="2"/><path d="M14 14h3v3M21 14v7h-4M14 18v3"/>',
   home: '<path d="M3 11.5L12 3.5l9 8"/><path d="M5.5 9.5V20.5h13V9.5"/><rect class="f" x="10" y="14" width="4" height="6.5"/>',
@@ -668,12 +695,18 @@ export async function showQR(url = location.href, opts = {}) {
 // ---------- header buttons, info dialog, settings menu (DESIGN.md §5) ----------
 const desktopQuery = "(min-width: 921px), (orientation: landscape) and (min-height: 601px)";
 
+// the privacy line of the info dialog; the XR labs that can share their view say so (kit/xr/app.js)
+let privacyKey = "kit.privacy";
+export function setPrivacy(key) {
+  privacyKey = key;
+}
+
 function openInfo() {
   const dlg = document.getElementById("info");
   if (!dlg) return;
   const meta = dlg.querySelector(".kit-meta");
   if (meta)
-    meta.innerHTML = `${t("kit.privacy")}<br>${cfg.name} v${cfg.version} · kit ${KIT_VERSION} · ${t("kit.license")}${cfg.landing ? ` · <a href="${cfg.landing}" target="_blank" rel="noopener">${t("kit.more")}</a>` : ""}`;
+    meta.innerHTML = `${t(privacyKey)}<br>${cfg.name} v${cfg.version} · kit ${KIT_VERSION} · ${t("kit.license")}${cfg.landing ? ` · <a href="${cfg.landing}" target="_blank" rel="noopener">${t("kit.more")}</a>` : ""}`;
   dlg.showModal();
 }
 

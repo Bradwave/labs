@@ -44,7 +44,8 @@ import { startSession } from "./renderer.js";
 import { XRMenu } from "./menu.js";
 import { XR_LABS } from "./labs.js";
 import { XRSender, XRSpectator } from "./spectator.js";
-import { setQRAction } from "../kit.js";
+import { XRLive } from "./live.js";
+import { setPrivacy, setQRAction } from "../kit.js";
 
 export const GP = { TRIG: 0, GRIP: 1, A: 4, B: 5, SX: 2, SY: 3 };
 
@@ -137,8 +138,9 @@ export class XRApp {
     this._pickWin = () => o.win && o.win.group;
     this.nearMap = {};
 
-    // ---------- USB-C spectator link (Quest sender + lazy PC receiver) ----------
+    // ---------- spectator link: USB-C (Quest sender + lazy PC receiver) and the network (live.js) ----------
     this.sender = new XRSender(this);
+    this.live = new XRLive(this);
     this.spectator = null;
     this.usbHeadset = false; // a headset plugged in over USB-C that this site may use (_probeUsb)
     this._usbDevices = [];
@@ -173,6 +175,7 @@ export class XRApp {
       labs: o.labs || XR_LABS,
       here: o.here,
       mode: () => this.mode,
+      note: () => this.live.note(),
     }, o.menu || {}, {
       navigate: (u) => {
         const m = /^\.\.\/([^/?#]+)\//.exec(u || "");
@@ -187,7 +190,8 @@ export class XRApp {
   }
 
   get spectating() { return !!(this.spectator && this.spectator.active); }
-  get spectatingPov() { return !!(this.spectator && this.spectator.active && this.spectator.view === "pov"); }
+  // the kit holds the camera (the wearer's eyes, or the free view): the lab leaves it alone
+  get spectatingPov() { return !!(this.spectator && this.spectator.active && this.spectator.view !== "orbit"); }
 
   // Call once per animation frame: streams compact poses on the Quest, or applies remote poses on the PC.
   frameSync(now, dt, frameN) {
@@ -395,7 +399,7 @@ export class XRApp {
       b.id = "followBtn";
       b.hidden = true;
       b.innerHTML = `${kit.icon ? kit.icon("usb") : ""}<span class="lbl"></span>`;
-      b.addEventListener("click", () => (this.spectating ? this.stopSpectate() : this.startSpectate("auto")));
+      b.addEventListener("click", () => (this.spectating && this.spectator.link !== "net" ? this.stopSpectate() : this.startSpectate("auto")));
       p.headset.parentNode.insertBefore(b, p.headset.nextSibling);
       this._followBtn = b;
       // shown only while a headset is plugged in (one this browser was already allowed to use) or followed
@@ -420,6 +424,8 @@ export class XRApp {
       this._initUsbLock();
       this._probeUsb("init");
     }
+    this.live.init(this._followBtn || p.headset);
+    if (this.live.btn) setPrivacy("kit.privacyLive");
     const usbDebug =
       (typeof location !== "undefined" && arrivalUsbDebug(location.search)) ||
       (typeof localStorage !== "undefined" && (() => { try { return localStorage.getItem("labs.xr.debug") === "1"; } catch (e) { return false; } })());
@@ -438,14 +444,16 @@ export class XRApp {
       }
       this.checked = true;
       this.syncButtons();
-      if (arrive && this.ok[arrive]) this.offer(arrive);
-      else if (specArrive && !(this.ok.ar || this.ok.vr)) {
+      if (arrive && this.ok[arrive]) {
+        this.offer(arrive);
+        this.live.resume();
+      } else if (specArrive && !(this.ok.ar || this.ok.vr)) {
         try {
           history.replaceState(null, "", location.pathname + location.search.replace(/[?&]spectate=(1|local)\b/, "").replace(/^&/, "?") + location.hash);
         } catch (e) { /* ignore */ }
         if (specArrive === "local") this.startSpectateLocal();
         else this.startSpectate(true);
-      }
+      } else this.live.resume();
     })();
     void t;
   }
@@ -464,14 +472,14 @@ export class XRApp {
         const m = e && e.data;
         if (!m || m.from === this._tabId) return;
         if (m.t === "query") {
-          if (this.spectating) ch.postMessage({ t: "held", from: this._tabId, lab: this.o.here || "" });
+          if (this.spectating && this.spectator.link === "usb") ch.postMessage({ t: "held", from: this._tabId, lab: this.o.here || "" });
         } else if (m.t === "held" || m.t === "claimed") {
           this._peerHolding = { id: m.from, lab: m.lab || "" };
           this._logUsb("info", "peer-usb-" + m.t, { lab: m.lab });
         } else if (m.t === "released") {
           if (this._peerHolding && this._peerHolding.id === m.from) this._peerHolding = null;
         } else if (m.t === "yield") {
-          if (this.spectating) {
+          if (this.spectating && this.spectator.link === "usb") {
             this._logUsb("info", "usb-yielding-to-peer", { to: m.from, lab: m.lab });
             this.stopSpectate("yielded").finally(() => {
               try { ch.postMessage({ t: "yielded", from: this._tabId, to: m.from }); } catch (err) { /* ignore */ }
@@ -626,12 +634,14 @@ export class XRApp {
     const isDesktop = this.checked && !(this.ok.ar || this.ok.vr);
     if (p.headset) p.headset.hidden = !isDesktop; // no headset here: the QR code
     if (this._followBtn) {
-      this._followBtn.hidden = !(this.spectating || (isDesktop && this.usbHeadset));
-      this._followBtn.classList.toggle("on", this.spectating);
-      this._followBtn.setAttribute("aria-pressed", String(this.spectating));
+      const on = this.spectating && this.spectator.link !== "net";
+      this._followBtn.hidden = !(on || (isDesktop && this.usbHeadset));
+      this._followBtn.classList.toggle("on", on);
+      this._followBtn.setAttribute("aria-pressed", String(on));
       const l = this._followBtn.querySelector(".lbl");
-      if (l) l.textContent = t(this.spectating ? "kit.xr.unfollow" : "kit.xr.follow");
+      if (l) l.textContent = t(on ? "kit.xr.unfollow" : "kit.xr.follow");
     }
+    this.live.sync();
     this._syncSpecBar();
   }
   _ensureSpectator() {
@@ -642,7 +652,9 @@ export class XRApp {
         const prev = this._prevSpecStatus;
         this._prevSpecStatus = st;
         this._logUsb("info", "spec-status", { from: prev, to: st, detail: typeof detail === "string" ? detail : (detail && detail.message) || null });
-        if (st === "waiting" || st === "live") {
+        if (this.spectator.link === "net") {
+          this.live.onSpectator(st, detail);
+        } else if (st === "waiting" || st === "live") {
           this._postUsbLock({ t: "claimed" });
         } else if (st === "idle") {
           this._postUsbLock({ t: "released" });
@@ -658,7 +670,14 @@ export class XRApp {
         this._syncSpecBar();
         this.syncButtons();
       },
-      onView: () => this._syncSpecBar(),
+      onView: (v) => {
+        this._syncSpecBar();
+        // once per page, and only where there is a keyboard: on a touch screen the stick says it
+        if (v === "free" && !this._flyTold && this.o.kit.toast && !matchMedia("(pointer: coarse)").matches) {
+          this._flyTold = true;
+          this.o.kit.toast(this.o.kit.t("kit.xr.freeTip"), { ms: 6000 });
+        }
+      },
     });
     return this.spectator;
   }
@@ -668,14 +687,17 @@ export class XRApp {
     const bar = document.createElement("div");
     bar.className = "kit-xr-spec";
     bar.hidden = true;
+    const ic = (this.o.kit && this.o.kit.icon) || (() => "");
     bar.innerHTML = `<span class="dot" aria-hidden="true"></span><span class="st"></span>` +
-      `<div class="seg small" role="group"><button type="button" data-v="pov"></button><button type="button" data-v="orbit"></button></div>` +
-      `<button class="btn" type="button" data-act="stop"></button>`;
+      `<div class="seg small" role="group"><button type="button" data-v="pov"></button><button type="button" data-v="orbit"></button><button type="button" data-v="free"></button></div>` +
+      `<button class="btn" type="button" data-act="code">${ic("qr")}</button>` +
+      `<button class="btn" type="button" data-act="stop">${ic("close")}<span class="lbl"></span></button>`;
     const sound = (this.o.kit && this.o.kit.sound) || (() => {});
     bar.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => {
       if (this.spectator) { this.spectator.setView(b.dataset.v); sound("on"); }
     }));
     bar.querySelector('[data-act="stop"]').addEventListener("click", () => { sound("off"); this.stopSpectate(); });
+    bar.querySelector('[data-act="code"]').addEventListener("click", () => this.live.open());
     host.appendChild(bar);
     this._specBar = bar;
     return bar;
@@ -687,18 +709,26 @@ export class XRApp {
     const show = !!(sp && sp.status !== "idle");
     bar.hidden = !show;
     if (!show) return;
+    const net = sp.link === "net";
     bar.dataset.st = sp.status;
-    bar.querySelector(".st").textContent = t("kit.xr." + sp.status);
-    const [pov, third] = bar.querySelectorAll("[data-v]");
-    pov.textContent = t("kit.xr.pov");
-    third.textContent = t("kit.xr.third");
-    pov.classList.toggle("on", sp.view === "pov");
-    pov.setAttribute("aria-pressed", String(sp.view === "pov"));
-    third.classList.toggle("on", sp.view === "orbit");
-    third.setAttribute("aria-pressed", String(sp.view === "orbit"));
-    bar.querySelector('[data-act="stop"]').textContent = t("kit.xr.unfollow");
+    bar.querySelector(".st").textContent = t("kit.xr." + (net && sp.status === "connecting" ? "netConnecting" : sp.status));
+    for (const b of bar.querySelectorAll("[data-v]")) {
+      const v = b.dataset.v, on = sp.view === v;
+      b.textContent = t("kit.xr." + (v === "orbit" ? "third" : v));
+      b.title = v === "free" ? t("kit.xr.freeTip") : "";
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    }
+    const code = bar.querySelector('[data-act="code"]');
+    code.hidden = !net || sp.status === "connecting";
+    code.title = t("kit.xr.code");
+    code.setAttribute("aria-label", code.title);
+    const stop = bar.querySelector('[data-act="stop"]');
+    stop.querySelector(".lbl").textContent = t("kit.xr.unfollow");
+    stop.setAttribute("aria-label", t("kit.xr.unfollow"));
   }
   async startSpectate(mode = false) {
+    if (this.spectating && this.spectator.link === "net") await this.stopSpectate();
     const sp = this._ensureSpectator();
     this._ensureSpecBar();
     const t = this.o.kit.t, toast = this.o.kit.toast;
@@ -753,7 +783,10 @@ export class XRApp {
     this.syncButtons();
   }
   async stopSpectate(reason = "user") {
-    if (this.spectator) await this.spectator.disconnect(reason);
+    if (this.spectator) {
+      if (reason === "user") this.live.forget();
+      await this.spectator.disconnect(reason);
+    }
     this.syncButtons();
   }
   // arriving from another lab's switcher: one tap to go back into the headset (a session needs a user gesture)
@@ -787,6 +820,7 @@ export class XRApp {
       return;
     }
     if (this.spectating) await this.stopSpectate();
+    if (this.live.dlg) this.live.dlg.close();
     const o = this.o, r = this.renderer;
     if (o.beforeStart) o.beforeStart(mode); // still inside the tap: e.g. unlock audio
     try {

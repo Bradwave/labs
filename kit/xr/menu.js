@@ -156,7 +156,7 @@ export class XRMenu {
   //   recentre(), end(): ends the session, home: where Labs goes ("../"),
   //   param(v, dt): the stick ↕ (v −1…1), preset(dir): the stick ↔, buttons: { a: true, b: true } (false: the lab's own)
   //   labs: the XR labs ([{ slug, name, bg, ink }], kit/xr/labs.js), here: this lab's slug, mode(): "ar" | "vr" (the
-  //   session to offer in the next lab), navigate(url) (default: location.href = url)
+  //   session to offer in the next lab), note() → a line in the header (the code of the live view), navigate(url) (default: location.href = url)
   //   gp: { A: 4, B: 5, SX: 2, SY: 3 } (xr-standard on Quest Touch; unverified on the Quest)
   // }
   constructor(THREE, opts) {
@@ -565,7 +565,7 @@ export class XRMenu {
     if (!this.isOpen) return;
     const f = this.o.focal,
       w = this.o.window;
-    const s = [this.page, f ? val(f.label) + val(f.icon) : "", this.undoLeft(now), w ? w.visible : "", this.hover, this.hold ? this.hold.id + Math.round(this.hold.p * 20) : "",
+    const s = [this.page, f ? val(f.label) + val(f.icon) : "", this.undoLeft(now), w ? w.visible : "", this.hover, this.hold ? this.hold.id + Math.round(this.hold.p * 20) : "", this.o.note ? this.o.note() : "",
       this.o.palette().name, this.o.t("kit.xr.menu")].join("|");
     if (s === this.sig) return;
     this.sig = s;
@@ -598,6 +598,20 @@ export class XRMenu {
     c.font = pfont(28);
     c.textAlign = "left";
     c.fillText(t("kit.xr.menu"), CL.pad + 48, 42);
+    // while the view is shared: the code, and how many follow
+    const note = this.o.note ? this.o.note() : "";
+    if (note) {
+      c.font = pfont(24);
+      c.textAlign = "right";
+      c.fillText(note, CW - CL.pad - CL.x - 18, 43, 280);
+      c.fillStyle = C.tile2;
+      c.beginPath();
+      c.arc(CW - CL.pad - CL.x - 38 - Math.min(280, c.measureText(note).width), 42, 9, 0, Math.PI * 2);
+      c.fill();
+      c.strokeStyle = C.ink;
+      c.lineWidth = 3;
+      c.stroke();
+    }
     const f = this.o.focal,
       wv = this.o.window ? this.o.window.visible : false,
       u = this.undoLeft(now);

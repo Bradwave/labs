@@ -14,6 +14,7 @@ Where the labs project stands and what comes next. Updated 2026-12-19 (Kit `1.0.
 
 1. **Meta Quest 3 hardware testing**
    - Test the hardened USB-C spectator link on a real Quest 3 (Chrome browser vs installed PWA, unplug/replug, sleep/wake, multi-tab yield) using `?debug=usb` if anything drops.
+   - Test the Live view (`kit/xr/net.js`) on the school network: headset and viewers on the same Wi-Fi, a Wi-Fi that keeps devices apart (TURN), and a whole class following one headset.
    - Verify the 12 XR labs' immersive scenes, palm menu, and spectator sync on hardware.
 2. **Corridor Lab XR deepening (`apps/corridor-lab-xr/`)**
    - Dedicated sessions to expand the mathematical pedagogy, 3D strategy-wedge interactions, and classroom presets for ε–δ limits.
