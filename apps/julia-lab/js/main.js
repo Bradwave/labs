@@ -7,8 +7,9 @@ import { orbit, period, cardioid, settles, escapeRadius } from "./model.js";
 import { createRenderer } from "./render.js";
 
 const schema = [
-  { id: "cx", type: "slider", label: "p.cx", min: -2, max: 1, step: 0.0001, decimals: 4, default: -0.1226 },
-  { id: "cy", type: "slider", label: "p.cy", min: -1.4, max: 1.4, step: 0.0001, decimals: 4, default: 0.7449 },
+  { id: "c", type: "formula", parts: () => ["c = ", { id: "cx" }, { id: "cy", sign: true }, " i"] },
+  { id: "cx", within: "c", type: "slider", label: "p.cx", min: -2, max: 1, step: 0.0001, decimals: 4, default: -0.1226 },
+  { id: "cy", within: "c", type: "slider", label: "p.cy", min: -1.4, max: 1.4, step: 0.0001, decimals: 4, default: 0.7449 },
   { id: "deg", type: "seg", label: "p.deg", options: [2, 3, 4, 5].map((v) => ({ v, label: `f.${v}` })), default: 2 },
   { id: "steps", type: "slider", label: "p.steps", min: 20, max: 1000, step: 10, decimals: 0, default: 200 },
   { id: "look", type: "seg", label: "p.look", options: [{ v: 0, label: "k.bands" }, { v: 1, label: "k.stripes" }, { v: 2, label: "k.fade" }], default: 0 },

@@ -37,7 +37,7 @@ export class Graphs {
       this.C[n] = g(n);
   }
   resize() {
-    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    this.dpr = Math.min(3, window.devicePixelRatio || 1);
     let changed = false;
     for (const k of ['x', 'v']) {
       const c = this.cvs[k], w = Math.max(60, c.clientWidth), h = Math.max(40, c.clientHeight);

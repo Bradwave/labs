@@ -1,13 +1,18 @@
-// lab-kit · schema.js (Kit 1.0)
+// lab-kit · schema.js (Kit 1.4)
 // Declarative control schema with DOM rendering, changed-settings chips, Basic/Full teacher lock,
 // compact URL hash state, and XRWindow item adapter. Must never import outside kit/.
 import { t, fmtNum, sliders, markDefaults } from "./kit.js";
+import { NUMERIC, COMPOSITE, BUILD } from "./controls.js";
 
 /**
  * Control descriptor shape:
  * {
  *   id: string,
- *   type: "slider" | "toggle" | "seg" | "select",
+ *   type: "slider" | "dial" | "stepper" | "number"   // one number, four looks (DESIGN.md §6, "Which control")
+ *       | "toggle" | "seg" | "select"
+ *       | "formula" | "pad" | "band",                // show the numbers of other controls (kit/controls.js), hold nothing
+ *   within?: string,          // this number is shown by the formula, pad or band with that id: no control of its own
+ *   color?: string,           // token of the thing it changes in the view ("vel"), so the number and the thing match
  *   label: string,            // i18n key or plain text
  *   hint?: string,            // optional sub-label for toggles
  *   unit?: string,            // e.g. "kg", "m/s"
@@ -24,11 +29,14 @@ import { t, fmtNum, sliders, markDefaults } from "./kit.js";
 
 export function defaultState(schema) {
   const s = {};
-  for (const c of schema) s[c.id] = c.default;
+  for (const c of schema) if (!COMPOSITE.includes(c.type)) s[c.id] = c.default;
   return s;
 }
 
+const numeric = (c) => NUMERIC.includes(c.type);
+
 export function isChanged(ctrl, val) {
+  if (COMPOSITE.includes(ctrl.type)) return false;
   if (typeof ctrl.default === "number") return Math.abs(Number(val) - ctrl.default) > (ctrl.step ? ctrl.step * 0.25 : 1e-6);
   return val !== ctrl.default;
 }
@@ -49,7 +57,7 @@ export function encodeSchemaState(schema, state, { level } = {}) {
     const v = state[c.id];
     if (!isChanged(c, v)) continue;
     if (c.type === "toggle") parts.push(`${encodeURIComponent(c.id)}=${v ? 1 : 0}`);
-    else if (c.type === "slider") parts.push(`${encodeURIComponent(c.id)}=${encodeURIComponent(String(+Number(v).toFixed(4)))}`);
+    else if (numeric(c)) parts.push(`${encodeURIComponent(c.id)}=${encodeURIComponent(String(+Number(v).toFixed(4)))}`);
     else parts.push(`${encodeURIComponent(c.id)}=${encodeURIComponent(String(v))}`);
   }
   return parts.join("&");
@@ -72,7 +80,7 @@ export function decodeSchemaState(schema, hash) {
     if (!c) continue;
     if (c.type === "toggle") {
       state[k] = v === "1" || v === "true";
-    } else if (c.type === "slider") {
+    } else if (numeric(c)) {
       const n = Number(v);
       if (Number.isFinite(n)) state[k] = Math.min(c.max ?? n, Math.max(c.min ?? n, n));
     } else if (c.options && c.options.some((o) => String(o.v) === v)) {
@@ -93,7 +101,7 @@ export function toXRItems(schema, state, { onChange, translate = t, tab, include
     if (!includeMore && c.level === "more") continue;
     if (c.showWhen && !c.showWhen(state)) continue;
     const lbl = translate(c.label);
-    if (c.type === "slider") {
+    if (numeric(c)) {
       items.push({
         id: c.id,
         type: "slider",
@@ -131,8 +139,10 @@ export function toXRItems(schema, state, { onChange, translate = t, tab, include
  * Render a schema into a DOM container with automatic Essentials / More fold, changed-settings chips,
  * and Basic/Full teacher lock. Returns { sync(), setLevel(lvl) }.
  */
-export function renderControls(schema, state, root, { onChange, translate = t, level = "full", moreTitle = "More" } = {}) {
+export function renderControls(schema, state, root, { all = schema, onChange, translate = t, level = "full", moreTitle = "More" } = {}) {
   let curLevel = level;
+  const find = (id) => all.find((c) => c.id === id);
+  schema = schema.filter((c) => !c.within);
   const essentials = schema.filter((c) => (c.level || "essential") !== "more");
   const extras = schema.filter((c) => c.level === "more");
   const nodes = new Map();
@@ -140,6 +150,15 @@ export function renderControls(schema, state, root, { onChange, translate = t, l
   const buildOne = (c) => {
     const wrap = document.createElement("div");
     wrap.dataset.ctlId = c.id;
+    if (BUILD[c.type]) {
+      const set = (id, v) => {
+        state[id] = v;
+        sync();
+        onChange && onChange(id, v, c.id); // and which control it was moved on
+      };
+      nodes.set(c.id, { wrap, c, made: BUILD[c.type](wrap, { c, find, state, set, translate }) });
+      return wrap;
+    }
     if (c.type === "slider") {
       wrap.className = "ctl";
       const lbl = document.createElement("label");
@@ -232,8 +251,18 @@ export function renderControls(schema, state, root, { onChange, translate = t, l
     return wrap;
   };
 
+  // dials that follow each other stand in one row
+  const fill = (list, into) => {
+    let row = null;
+    for (const c of list) {
+      const el = buildOne(c);
+      if (c.type !== "dial") row = null;
+      else if (!row) into.append((row = Object.assign(document.createElement("div"), { className: "dials" })));
+      (row || into).append(el);
+    }
+  };
   root.innerHTML = "";
-  for (const c of essentials) root.append(buildOne(c));
+  fill(essentials, root);
 
   let chgBox = null, moreBtn = null, moreBox = null;
   if (extras.length) {
@@ -247,7 +276,7 @@ export function renderControls(schema, state, root, { onChange, translate = t, l
     moreBtn.innerHTML = `<span class="mt"></span><span class="ms"></span><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg>`;
     moreBox = document.createElement("div");
     moreBox.hidden = true;
-    for (const c of extras) moreBox.append(buildOne(c));
+    fill(extras, moreBox);
     moreBtn.addEventListener("click", () => {
       moreBox.hidden = !moreBox.hidden;
       moreBtn.setAttribute("aria-expanded", String(!moreBox.hidden));
@@ -259,9 +288,13 @@ export function renderControls(schema, state, root, { onChange, translate = t, l
   markDefaults(root);
 
   function sync() {
-    for (const { wrap, c, sp, out, inp, sm, btn, btns, sel, opts } of nodes.values()) {
+    for (const { wrap, c, made, sp, out, inp, sm, btn, btns, sel, opts } of nodes.values()) {
       const vis = !c.showWhen || !!c.showWhen(state);
       wrap.hidden = !vis;
+      if (made) {
+        if (vis) made.sync();
+        continue;
+      }
       if (sp) sp.textContent = translate(c.label);
       if (sm && c.hint) sm.textContent = translate(c.hint);
       if (c.type === "slider") {
@@ -290,7 +323,7 @@ export function renderControls(schema, state, root, { onChange, translate = t, l
         for (const c of changedControls(schema, state, { onlyMore: true })) {
           const chip = document.createElement("span");
           chip.className = "chg";
-          const valStr = c.type === "slider" ? fmtNum(state[c.id], c.decimals ?? 2, c.unit || "") : c.type === "toggle" ? (state[c.id] ? "on" : "off") : String(state[c.id]);
+          const valStr = numeric(c) ? fmtNum(state[c.id], c.decimals ?? 2, c.unit || "") : c.type === "toggle" ? (state[c.id] ? "on" : "off") : String(state[c.id]);
           chip.textContent = `${translate(c.label)}: ${valStr}`;
           const x = document.createElement("button");
           x.type = "button";

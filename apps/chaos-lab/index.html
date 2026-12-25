@@ -46,7 +46,6 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
@@ -68,12 +67,6 @@
       <p class="note" data-i18n="bc.note1">Copri la figura con quadretti sempre più piccoli e conta quanti ne tocca. Dimezzando il lato, una linea ne tocca il doppio, una superficie il quadruplo: la pendenza della retta è la dimensione, e può non essere un numero intero.</p>
       <p class="note" data-i18n="bc.note2">I punti vuoti non entrano nel calcolo: griglie troppo grosse, o così fini che i punti giocati non bastano a riempirle. Con le regole la formula semplice non vale più: qui la misura è l'unica risposta.</p>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Parti da un punto. Scegli un vertice a caso e spostati a metà strada. Segna un punto e ripeti. Una mossa per volta non si vede niente; dopo qualche migliaio compare un frattale.</p>
-      <p data-i18n="idea.2">Il caso decide solo l'ordine. Ogni mossa rimpicciolisce tutta la figura verso un vertice, quindi il disegno deve essere fatto di copie ridotte di se stesso: una per ogni vertice.</p>
-      <p data-i18n="idea.3">Se con n vertici le copie sono (1 − r) volte l'originale e non si sovrappongono, la dimensione è log n / log(1/(1 − r)). Per il triangolo con r = 1/2 vale 1,585: più di una linea, meno di una superficie.</p>
-      <p data-i18n="idea.4">Da provare: con quattro vertici e r = 1/2 il quadrato si riempie e basta. Ora vieta di ripetere lo stesso vertice. Perché basta una regola a far nascere i buchi?</p>
-    </div>
   </section>
 </main>
 
@@ -81,6 +74,11 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">c</span><span>h</span><span class="b">a</span><span>o</span><span class="k">s</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">Il gioco del caos: salti a caso verso i vertici di un poligono che disegnano, sempre, lo stesso frattale.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Parti da un punto. Scegli un vertice a caso e spostati a metà strada. Segna un punto e ripeti. Una mossa per volta non si vede niente; dopo qualche migliaio compare un frattale.</p>
+  <p data-i18n="idea.2">Il caso decide solo l'ordine. Ogni mossa rimpicciolisce tutta la figura verso un vertice, quindi il disegno deve essere fatto di copie ridotte di se stesso: una per ogni vertice.</p>
+  <p data-i18n="idea.3">Se con n vertici le copie sono (1 − r) volte l'originale e non si sovrappongono, la dimensione è log n / log(1/(1 − r)). Per il triangolo con r = 1/2 vale 1,585: più di una linea, meno di una superficie.</p>
+  <p class="try" data-i18n="idea.4">Da provare: con quattro vertici e r = 1/2 il quadrato si riempie e basta. Ora vieta di ripetere lo stesso vertice. Perché basta una regola a far nascere i buchi?</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">Scegli una mossa per volta per vedere il salto, poi molte per vedere la figura.</li>

@@ -67,7 +67,7 @@ const mainSrc = read(join(src, "js", "main.js"));
 const usesPlot = /kit\/plot\.js/.test(mainSrc);
 const usesSchema = /kit\/schema\.js/.test(mainSrc);
 const plotJs = usesPlot ? strip(read(join(kitDir, "plot.js"))) : "";
-const schemaJs = usesSchema ? strip(read(join(kitDir, "schema.js"))) : "";
+const schemaJs = usesSchema ? scoped("controls.js", "schema.js") : "";
 const stringsJs = existsSync(join(src, "js", "strings.js")) ? read(join(src, "js", "strings.js")).replace(/export default/, "const STRINGS =") : "const STRINGS = { it: {}, en: {} };";
 const mainJs = strip(mainSrc).replace(/initKit\(\{/, "initKit({ sw: false,"); // prototypes: no service worker
 const script = [
@@ -76,7 +76,7 @@ const script = [
   "// ===== kit/mathtext.js =====", mathJs,
   ...(usesPhone ? ["// ===== kit/phone.js =====", phoneJs] : []),
   ...(usesPlot ? ["// ===== kit/plot.js =====", plotJs] : []),
-  ...(usesSchema ? ["// ===== kit/schema.js =====", schemaJs] : []),
+  ...(usesSchema ? ["// ===== kit/controls.js + schema.js =====", schemaJs] : []),
   "// ===== js/strings.js =====", stringsJs,
   "// ===== js/main.js =====", mainJs,
 ].join("\n");

@@ -79,6 +79,8 @@
       <h3 class="grp" data-i18n="g.sliders">Cursori</h3>
       <div class="ctl"><label><span>m</span><b id="mOut">1,00 kg</b></label><input type="range" id="m" min="0.1" max="5" step="0.01" value="1"></div>
       <div class="ctl"><label><span>g</span><b id="gOut">9,81 m/s²</b></label><input type="range" id="g" min="1" max="25" step="0.01" value="9.81"></div>
+      <h3 class="grp" data-i18n="g.look">Comandi che somigliano a ciò che cambiano</h3>
+      <div id="looks"></div>
       <div class="changed" id="demoChg"><span class="chg"><span data-i18n="chg.air">Aria</span> <b>0,05 kg/m</b><button type="button" aria-label="✕">✕</button></span><span class="chg"><span data-i18n="chg.b">Corpo B</span><button type="button" aria-label="✕">✕</button></span></div>
       <button class="more" type="button" aria-expanded="false" id="demoMore"><span class="mt" data-i18n="more.t">Altre impostazioni</span><span class="ms" data-i18n="more.w">numeri, scelte, interruttori, colori, tabella</span><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
       <div id="demoMoreBox" hidden>
@@ -158,9 +160,11 @@
 import { initKit, initTabs, KIT_VERSION, t, readColors, onTheme, onLang, fmtNum, toast, icon, showQR, markDefaults, sound, haptic, replayEntrance } from "./kit/kit.js";
 import { initCompositions } from "./kit/phone.js";
 import { drawPlot, bindPlotScrub } from "./kit/plot.js";
+import { renderControls, defaultState } from "./kit/schema.js";
 
 const strings = {
   it: { "tool.draw": "Disegna", "tool.select": "Seleziona", "tool.move": "Sposta", "tool.undo": "Annulla", "view.in": "Ingrandisci", "view.out": "Riduci", "view.fit": "Adatta", play: "Avvia", step: "Passo", reset: "Azzera", hint: "Trascina sul grafico · i cursori ignorano gli scorrimenti verticali", "tab.controls": "Comandi", "tab.palettes": "Palette",
+    "g.look": "Comandi che somigliano a ciò che cambiano", "l.a": "Coefficiente a", "l.b": "Coefficiente b", "l.r": "Lunghezza", "l.ph": "Angolo", "l.pad": "Un vettore", "l.d1": "Direzione", "l.d2": "Attrito", "l.d3": "Asse", "l.n": "Quanti", "l.band": "Intervallo", "l.num": "Una riga",
     "g.sliders": "Cursori", "g.numbers": "Numeri", "g.choices": "Scelte", "g.toggles": "Interruttori", "g.physics": "Colori della fisica", "g.table": "Tabella", "g.light": "Tema chiaro", "g.dark": "Tema scuro",
     "opt.rod": "Asta", "opt.string": "Filo", "opt.spring": "Molla", "tg.vectors": "Vettori", "tg.vectorsHint": "velocità e accelerazione sull'oggetto", "tg.trail": "Scia",
     "chk.a": "Mostra la tabella", "chk.b": "Esporta in CSV", note: "Questa pagina mostra ogni componente del kit. Prova il menu delle impostazioni e il tema.",
@@ -172,6 +176,7 @@ const strings = {
     "t.info": "Un avviso qualsiasi", "t.ok": "Fatto: link copiato", "t.warn": "Al massimo 5 grafici", "t.error": "Non riesco a leggere il file", "t.titleT": "Smorzato", "t.titleX": "Aria e attrito: l'ampiezza si spegne", "t.panel": "Riguarda il pannello",
     "pal.tip": "Clicca una scheda per modificare la palette dal vivo, copiare il JSON per apps.json e applicarlo con npm run palettes:apply.", "pal.copy": "Copia JSON", "pal.reset": "Ripristina", "pal.copied": "Palette copiata (incolla in apps.json e lancia npm run palettes:apply)" },
   en: { "tool.draw": "Draw", "tool.select": "Select", "tool.move": "Move", "tool.undo": "Undo", "view.in": "Zoom in", "view.out": "Zoom out", "view.fit": "Fit", play: "Play", step: "Step", reset: "Reset", hint: "Drag on the plot · sliders ignore vertical swipes", "tab.controls": "Controls", "tab.palettes": "Palettes",
+    "g.look": "Controls that look like what they change", "l.a": "Coefficient a", "l.b": "Coefficient b", "l.r": "Length", "l.ph": "Angle", "l.pad": "A vector", "l.d1": "Direction", "l.d2": "Friction", "l.d3": "Axis", "l.n": "How many", "l.band": "Interval", "l.num": "One line",
     "g.sliders": "Sliders", "g.numbers": "Numbers", "g.choices": "Choices", "g.toggles": "Switches", "g.physics": "Physics colours", "g.table": "Table", "g.light": "Light theme", "g.dark": "Dark theme",
     "opt.rod": "Rod", "opt.string": "String", "opt.spring": "Spring", "tg.vectors": "Vectors", "tg.vectorsHint": "velocity and acceleration on the object", "tg.trail": "Trail",
     "chk.a": "Show the table", "chk.b": "Export as CSV", note: "This page shows every kit component. Try the settings menu and the theme.",
@@ -228,6 +233,26 @@ const m = document.getElementById("m"), g = document.getElementById("g");
 function showSliders0() { setTimeout(() => showSliders(), 0); }
 const showSliders = () => { document.getElementById("mOut").textContent = fmtNum(+m.value, 2, "kg"); document.getElementById("gOut").textContent = fmtNum(+g.value, 2, "m/s²"); draw(); };
 m.addEventListener("input", showSliders); g.addEventListener("input", showSliders);
+
+// the other controls of kit/controls.js, from a schema
+const looks = [
+  { id: "eq", type: "formula", parts: () => ["y = ", { id: "a" }, "x ", { id: "b", sign: true }] },
+  { id: "a", within: "eq", type: "slider", label: "l.a", min: -5, max: 5, step: 0.1, decimals: 1, default: 2 },
+  { id: "b", within: "eq", type: "slider", label: "l.b", min: -10, max: 10, step: 0.5, decimals: 1, default: -3 },
+  { id: "d1", type: "dial", turn: true, label: "l.d1", unit: "°", min: 0, max: 360, step: 1, decimals: 0, default: 30 },
+  { id: "d2", type: "dial", label: "l.d2", min: 0, max: 1, step: 0.01, default: 0.2 },
+  { id: "d3", type: "dial", turn: true, axis: true, label: "l.d3", unit: "°", min: 0, max: 180, step: 1, decimals: 0, default: 120 },
+  { id: "vec", type: "pad", polar: true, x: "r", y: "ph", label: "l.pad", color: "vel", height: 150 },
+  { id: "r", within: "vec", type: "slider", label: "l.r", min: 0, max: 3, step: 0.05, default: 2 },
+  { id: "ph", within: "vec", type: "slider", label: "l.ph", unit: "°", min: 0, max: 360, step: 1, decimals: 0, default: 40 },
+  { id: "n", type: "stepper", label: "l.n", min: 1, max: 8, step: 1, decimals: 0, default: 3 },
+  { id: "iv", type: "band", label: "l.band", min: 0, max: 10, step: 0.1, decimals: 1, unit: "s", ids: ["i0", "i1"], get: (s) => [s.i0, s.i1], put: (s, a, b) => Object.assign(s, { i0: a, i1: b }) },
+  { id: "i0", within: "iv", type: "slider", label: "l.band", min: 0, max: 10, step: 0.1, default: 2 },
+  { id: "i1", within: "iv", type: "slider", label: "l.band", min: 0, max: 10, step: 0.1, default: 6 },
+  { id: "num", type: "number", label: "l.num", unit: "m", min: 0, max: 50, step: 0.5, decimals: 1, default: 12 },
+];
+const looksPanel = renderControls(looks, defaultState(looks), document.getElementById("looks"), { all: looks });
+onLang(() => looksPanel.sync());
 
 // physics colours
 const PH = [["pos", "s, Δs"], ["vel", "v"], ["acc", "a"], ["force", "F"], ["mom", "p"], ["ek", "K"], ["ep", "U"]];

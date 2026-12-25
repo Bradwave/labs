@@ -10,7 +10,7 @@ function readColors(){
 const stc=s=>({ok:C.ok,weak:C.weak,miss:C.miss,back:C.muted}[s]);
 const mcol=m=>m==='gal'?C.gal:C.rel;
 function prep(cv){
-  const dpr=cv._w?1:Math.min(2,window.devicePixelRatio||1),w=cv._w||cv.clientWidth,h=cv._h||cv.clientHeight; // _w, _h: a canvas that is not in the page
+  const dpr=cv._w?1:Math.min(3, window.devicePixelRatio||1),w=cv._w||cv.clientWidth,h=cv._h||cv.clientHeight; // _w, _h: a canvas that is not in the page
   if(w<4||h<4)return null;
   const W=Math.round(w*dpr),H=Math.round(h*dpr);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}

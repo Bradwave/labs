@@ -22,7 +22,7 @@ export function sizeCanvas(o) {
   const w = o.cv.clientWidth,
     h = o.cv.clientHeight;
   if (!w || !h) return false;
-  ui.dpr = Math.min(window.devicePixelRatio || 1, 2);
+  ui.dpr = Math.min(window.devicePixelRatio || 1, 3);
   const pw = Math.round(w * ui.dpr),
     ph = Math.round(h * ui.dpr);
   const changed = o.cv.width !== pw || o.cv.height !== ph || o.w !== w || o.h !== h;

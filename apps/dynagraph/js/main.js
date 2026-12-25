@@ -1,7 +1,7 @@
 // Dynagraph · main.js
 import { Frame, initBox } from "../../kit/box.js";
 import { compile, EXPR_STRINGS } from "../../kit/expr.js";
-import { store, sound, haptic } from "../../kit/kit.js";
+import { store, sound, haptic, fmtNum } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
 import { stretch, linear, focus, fixedPoints, mystery, differ, repeat } from "./model.js";
 
@@ -28,9 +28,17 @@ function use(k, text) {
 }
 Object.keys(START).forEach((k) => use(k, START[k]));
 
+const say = (v) => (Number.isFinite(v) ? fmtNum(v, 2) : "–");
 const schema = [
-  { id: "x", type: "slider", label: "p.x", min: -8, max: 8, step: 0.05, decimals: 2, default: 1 },
-  { id: "x2", type: "slider", label: "p.x2", min: -8, max: 8, step: 0.05, decimals: 2, default: 2, showWhen: (s) => s.g && !s.link },
+  {
+    id: "at", type: "formula",
+    parts: (s) => [
+      "f(", { id: "x" }, ") = ", { text: say(fn.f(s.x)), color: "accent" },
+      ...(s.g ? ["\ng(", { id: s.link ? "x" : "x2" }, ") = ", { text: say(fn.g(s.link ? s.x : s.x2)), color: "force" }] : []),
+    ],
+  },
+  { id: "x", within: "at", type: "slider", label: "p.x", min: -8, max: 8, step: 0.05, decimals: 2, default: 1 },
+  { id: "x2", within: "at", type: "slider", label: "p.x2", min: -8, max: 8, step: 0.05, decimals: 2, default: 2, showWhen: (s) => s.g && !s.link },
   { id: "g", type: "toggle", label: "p.g", default: false },
   { id: "link", type: "toggle", label: "p.link", default: true, showWhen: (s) => s.g },
   { id: "h", type: "seg", label: "p.h", options: ["no", "f", "g"].map((v) => ({ v, label: `h.${v}` })), default: "no" },

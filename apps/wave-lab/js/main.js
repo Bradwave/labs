@@ -9,19 +9,28 @@ const schema = [
   { id: "motion", type: "seg", label: "p.motion", options: ["osc", "circ", "kick", "hand"].map((v) => ({ v, label: `m.${v}` })), default: "osc", group: "charge" },
   { id: "beta", type: "slider", label: "p.beta", unit: "c", min: 0.05, max: 0.95, step: 0.01, decimals: 2, default: 0.5, group: "charge" },
   { id: "size", type: "slider", label: "p.size", min: 0.1, max: 1.5, step: 0.05, decimals: 2, default: 0.25, group: "charge" },
-  { id: "n", type: "slider", label: "p.n", min: 8, max: 48, step: 4, decimals: 0, default: 24, group: "charge" },
+  { id: "n", type: "stepper", label: "p.n", min: 8, max: 48, step: 4, decimals: 0, default: 24, group: "charge" },
   { id: "field", type: "toggle", label: "lg.lines", default: true, group: "charge" },
   { id: "map", type: "toggle", label: "lg.map", default: true, group: "charge" },
   { id: "arrows", type: "toggle", label: "lg.arrows", default: false, group: "charge" },
   { id: "ear", type: "toggle", label: "lg.ear", default: false, group: "charge" },
-  { id: "ax", type: "slider", label: "p.ax", min: 0, max: 1, step: 0.01, decimals: 2, default: 1, group: "wave" },
-  { id: "ay", type: "slider", label: "p.ay", min: 0, max: 1, step: 0.01, decimals: 2, default: 0, group: "wave" },
-  { id: "delta", type: "slider", label: "p.delta", unit: "°", min: -180, max: 180, step: 5, decimals: 0, default: 0, group: "wave" },
-  { id: "lambda", type: "slider", label: "p.lambda", min: 1, max: 6, step: 0.1, decimals: 1, default: 3, group: "wave" },
+  {
+    // the arrow of E seen from the front, and the curve that its tip draws
+    id: "e0", type: "pad", x: "ax", y: "ay", equal: true, height: 180, label: "p.e0", group: "wave", room: { x0: -1, x1: 1, y0: -1, y1: 1 },
+    draw(p, s) {
+      const d = (s.delta * Math.PI) / 180;
+      p.line([[-s.ax, -s.ay], [s.ax, -s.ay], [s.ax, s.ay], [-s.ax, s.ay], [-s.ax, -s.ay]], "gridline", 1.5);
+      p.line(Array.from({ length: 97 }, (_, i) => (i / 48) * Math.PI).map((a) => [s.ax * Math.cos(a), s.ay * Math.cos(a + d)]), "force", 3);
+    },
+  },
+  { id: "ax", within: "e0", type: "slider", label: "p.ax", min: 0, max: 1, step: 0.01, decimals: 2, default: 1, group: "wave" },
+  { id: "ay", within: "e0", type: "slider", label: "p.ay", min: 0, max: 1, step: 0.01, decimals: 2, default: 0, group: "wave" },
+  { id: "delta", type: "dial", turn: true, label: "p.delta", unit: "°", min: -180, max: 180, step: 1, decimals: 0, default: 0, group: "wave" },
+  { id: "lambda", type: "dial", label: "p.lambda", min: 1, max: 6, step: 0.1, decimals: 1, default: 3, group: "wave" },
   { id: "pol", type: "toggle", label: "p.pol", default: false, group: "wave" },
-  { id: "th", type: "slider", label: "p.th", unit: "°", min: 0, max: 180, step: 1, decimals: 0, default: 45, group: "wave", showWhen: (s) => s.pol },
   { id: "pol2", type: "toggle", label: "p.pol2", default: false, group: "wave", showWhen: (s) => s.pol },
-  { id: "th2", type: "slider", label: "p.th2", unit: "°", min: 0, max: 180, step: 1, decimals: 0, default: 90, group: "wave", showWhen: (s) => s.pol && s.pol2 },
+  { id: "th", type: "dial", turn: true, axis: true, label: "p.th", unit: "°", min: 0, max: 180, step: 1, decimals: 0, default: 45, group: "wave", showWhen: (s) => s.pol },
+  { id: "th2", type: "dial", turn: true, axis: true, label: "p.th2", unit: "°", min: 0, max: 180, step: 1, decimals: 0, default: 90, group: "wave", showWhen: (s) => s.pol && s.pol2 },
   { id: "e", type: "toggle", label: "lg.e", default: true, group: "wave" },
   { id: "b", type: "toggle", label: "lg.b", default: true, group: "wave" },
   { id: "comp", type: "toggle", label: "lg.comp", default: false, group: "wave" },

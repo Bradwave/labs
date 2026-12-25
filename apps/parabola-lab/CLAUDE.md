@@ -13,4 +13,4 @@ Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header
 ## Notes
 - Inspired by `Bradwave/parabolawhat`, a quiz between plots and equations. Here the answer is given by moving the parabola, not by choosing among four.
 - The handles snap to half units (vertex, roots) and quarters (a), so every target of the game can be reached exactly.
-- `put()` keeps the sliders of the three forms in step; only a, b, c define the parabola.
+- The three forms are live equations (`formula` controls): the form you touch leads (`S.form`), `put()` keeps the others in step; only a, b, c define the parabola.

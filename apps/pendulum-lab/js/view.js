@@ -17,7 +17,7 @@ export function readColors(){const cs=getComputedStyle(document.documentElement)
 let onResized=null;
 export function setOnResized(f){onResized=f;}
 function fit(c,w,h){const a=Math.round(w*dpr),b=Math.round(h*dpr);if(c.width===a&&c.height===b)return false;c.width=a;c.height=b;return true;}
-export function resize(){dpr=Math.min(window.devicePixelRatio||1,2);W=Math.max(60,cv.clientWidth);H=Math.max(60,cv.clientHeight);
+export function resize(){dpr=Math.min(window.devicePixelRatio||1, 3);W=Math.max(60,cv.clientWidth);H=Math.max(60,cv.clientHeight);
   const ch=[fit(cv,W,H),fit(eb,eb.clientWidth,eb.clientHeight),fit(gcv,gcv.clientWidth,gcv.clientHeight)].some(Boolean);
   if(ch&&onResized)onResized();}
 

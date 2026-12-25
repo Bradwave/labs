@@ -105,7 +105,7 @@ function stepCam() {
   } else req();
 }
 function resize() {
-  dpr = Math.min(2, window.devicePixelRatio || 1);
+  dpr = Math.min(3, window.devicePixelRatio || 1);
   W = Math.max(50, cv.clientWidth);
   H = Math.max(50, cv.clientHeight);
   const nw = Math.round(W * dpr),

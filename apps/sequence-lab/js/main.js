@@ -675,7 +675,7 @@ function draw() {
 }
 function paint() {
   const r = cv.getBoundingClientRect(),
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = Math.min(devicePixelRatio || 1, 3);
   if (!r.width || !r.height || !S.seq) return;
   if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
     cv.width = Math.round(r.width * dpr);

@@ -1,7 +1,8 @@
 {
-  "kitCache": "labs-kit-857027e369",
+  "kitCache": "labs-kit-e38e843c25",
   "kitFiles": [
     "./kit/box.js",
+    "./kit/controls.js",
     "./kit/dither.js",
     "./kit/expr.js",
     "./kit/fonts/space-mono-latin-400-normal.woff2",
@@ -84,7 +85,7 @@
     },
     {
       "slug": "carts-lab",
-      "cache": "carts-lab-c4a1e82a0d",
+      "cache": "carts-lab-598dde0aa8",
       "files": [
         "./carts-lab/",
         "./carts-lab/apple-touch-icon.png",
@@ -108,7 +109,7 @@
     },
     {
       "slug": "collision-lab",
-      "cache": "collision-lab-29df680707",
+      "cache": "collision-lab-3ce7908cf0",
       "files": [
         "./collision-lab/",
         "./collision-lab/apple-touch-icon.png",
@@ -132,7 +133,7 @@
     },
     {
       "slug": "crackler",
-      "cache": "crackler-1458d2ff79",
+      "cache": "crackler-46bd2f6c90",
       "files": [
         "./crackler/",
         "./crackler/apple-touch-icon.png",
@@ -206,7 +207,7 @@
     },
     {
       "slug": "detach-lab",
-      "cache": "detach-lab-e002d11b5b",
+      "cache": "detach-lab-3620edb894",
       "files": [
         "./detach-lab/",
         "./detach-lab/apple-touch-icon.png",
@@ -259,7 +260,7 @@
     },
     {
       "slug": "fourier-lab-xr",
-      "cache": "fourier-lab-xr-841c8c4f00",
+      "cache": "fourier-lab-xr-521b4300b4",
       "files": [
         "./fourier-lab-xr/",
         "./fourier-lab-xr/apple-touch-icon.png",
@@ -279,7 +280,7 @@
     },
     {
       "slug": "parameter-lab-xr",
-      "cache": "parameter-lab-xr-9eb3101bc0",
+      "cache": "parameter-lab-xr-9e5745bcfd",
       "files": [
         "./parameter-lab-xr/",
         "./parameter-lab-xr/apple-touch-icon.png",
@@ -340,7 +341,7 @@
     },
     {
       "slug": "impulse-lab",
-      "cache": "impulse-lab-5e1baed8ea",
+      "cache": "impulse-lab-1fd5cea43f",
       "files": [
         "./impulse-lab/",
         "./impulse-lab/apple-touch-icon.png",
@@ -363,7 +364,7 @@
     },
     {
       "slug": "metric-lab",
-      "cache": "metric-lab-4a06acc334",
+      "cache": "metric-lab-99e725948d",
       "files": [
         "./metric-lab/",
         "./metric-lab/apple-touch-icon.png",
@@ -386,7 +387,7 @@
     },
     {
       "slug": "motus1d-lab",
-      "cache": "motus1d-lab-8e2862520b",
+      "cache": "motus1d-lab-4fbdae80b2",
       "files": [
         "./motus1d-lab/",
         "./motus1d-lab/apple-touch-icon.png",
@@ -419,7 +420,7 @@
     },
     {
       "slug": "orbit-lab",
-      "cache": "orbit-lab-93948c778a",
+      "cache": "orbit-lab-62249315f4",
       "files": [
         "./orbit-lab/",
         "./orbit-lab/apple-touch-icon.png",
@@ -462,7 +463,7 @@
     },
     {
       "slug": "orbit-lab-xr",
-      "cache": "orbit-lab-xr-26ba427cd6",
+      "cache": "orbit-lab-xr-a71d2becd2",
       "files": [
         "./orbit-lab-xr/",
         "./orbit-lab-xr/apple-touch-icon.png",
@@ -483,7 +484,7 @@
     },
     {
       "slug": "pendulum-lab",
-      "cache": "pendulum-lab-3d1018685d",
+      "cache": "pendulum-lab-29fabe4f74",
       "files": [
         "./pendulum-lab/",
         "./pendulum-lab/apple-touch-icon.png",
@@ -511,7 +512,7 @@
     },
     {
       "slug": "quadrature",
-      "cache": "quadrature-b9ccc8fdc3",
+      "cache": "quadrature-a18c7bb687",
       "files": [
         "./quadrature/",
         "./quadrature/apple-touch-icon.png",
@@ -542,7 +543,7 @@
     },
     {
       "slug": "relative-motion-lab",
-      "cache": "relative-motion-lab-28fb32a19a",
+      "cache": "relative-motion-lab-4e858bc673",
       "files": [
         "./relative-motion-lab/",
         "./relative-motion-lab/apple-touch-icon.png",
@@ -627,7 +628,7 @@
     },
     {
       "slug": "series-lab",
-      "cache": "series-lab-5dfa3ac477",
+      "cache": "series-lab-852158254b",
       "files": [
         "./series-lab/",
         "./series-lab/apple-touch-icon.png",
@@ -649,7 +650,7 @@
     },
     {
       "slug": "zeta-lab",
-      "cache": "zeta-lab-6bcfc3f3e4",
+      "cache": "zeta-lab-4a5438ff21",
       "files": [
         "./zeta-lab/",
         "./zeta-lab/apple-touch-icon.png",
@@ -667,7 +668,7 @@
     },
     {
       "slug": "sequence-lab",
-      "cache": "sequence-lab-b5281054c7",
+      "cache": "sequence-lab-066a6ccd9e",
       "files": [
         "./sequence-lab/",
         "./sequence-lab/apple-touch-icon.png",
@@ -689,7 +690,7 @@
     },
     {
       "slug": "debt-lab",
-      "cache": "debt-lab-15331e1ead",
+      "cache": "debt-lab-6f7d44ab44",
       "files": [
         "./debt-lab/",
         "./debt-lab/apple-touch-icon.png",
@@ -708,7 +709,7 @@
     },
     {
       "slug": "condition-lab-xr",
-      "cache": "condition-lab-xr-44f9795f49",
+      "cache": "condition-lab-xr-3257525ac1",
       "files": [
         "./condition-lab-xr/",
         "./condition-lab-xr/apple-touch-icon.png",
@@ -728,7 +729,7 @@
     },
     {
       "slug": "corridor-lab-xr",
-      "cache": "corridor-lab-xr-27a8fca342",
+      "cache": "corridor-lab-xr-c7514a45aa",
       "files": [
         "./corridor-lab-xr/",
         "./corridor-lab-xr/apple-touch-icon.png",
@@ -766,7 +767,7 @@
     },
     {
       "slug": "transform-lab-xr",
-      "cache": "transform-lab-xr-f831b9268c",
+      "cache": "transform-lab-xr-28de3c6324",
       "files": [
         "./transform-lab-xr/",
         "./transform-lab-xr/apple-touch-icon.png",
@@ -786,7 +787,7 @@
     },
     {
       "slug": "derivative-lab",
-      "cache": "derivative-lab-08c2e4772e",
+      "cache": "derivative-lab-bba13f57a4",
       "files": [
         "./derivative-lab/",
         "./derivative-lab/apple-touch-icon.png",
@@ -838,7 +839,7 @@
     },
     {
       "slug": "motus2d-lab",
-      "cache": "motus2d-lab-3f44b22932",
+      "cache": "motus2d-lab-ec736e32a3",
       "files": [
         "./motus2d-lab/",
         "./motus2d-lab/apple-touch-icon.png",
@@ -856,7 +857,7 @@
     },
     {
       "slug": "reaction-lab",
-      "cache": "reaction-lab-321d8f765f",
+      "cache": "reaction-lab-75a06447f3",
       "files": [
         "./reaction-lab/",
         "./reaction-lab/apple-touch-icon.png",
@@ -874,7 +875,7 @@
     },
     {
       "slug": "field-lab",
-      "cache": "field-lab-05cb902d15",
+      "cache": "field-lab-e875feb622",
       "files": [
         "./field-lab/",
         "./field-lab/apple-touch-icon.png",
@@ -892,7 +893,7 @@
     },
     {
       "slug": "wave-lab",
-      "cache": "wave-lab-f4838c0cab",
+      "cache": "wave-lab-b8e4d217f6",
       "files": [
         "./wave-lab/",
         "./wave-lab/apple-touch-icon.png",
@@ -910,7 +911,7 @@
     },
     {
       "slug": "lattice-lab",
-      "cache": "lattice-lab-5a35ed1000",
+      "cache": "lattice-lab-3c1767ccd0",
       "files": [
         "./lattice-lab/",
         "./lattice-lab/apple-touch-icon.png",
@@ -928,7 +929,7 @@
     },
     {
       "slug": "klein-lab",
-      "cache": "klein-lab-40a962e6d1",
+      "cache": "klein-lab-fd5713e8db",
       "files": [
         "./klein-lab/",
         "./klein-lab/apple-touch-icon.png",
@@ -946,7 +947,7 @@
     },
     {
       "slug": "parabola-lab",
-      "cache": "parabola-lab-2898156c78",
+      "cache": "parabola-lab-38bd69340f",
       "files": [
         "./parabola-lab/",
         "./parabola-lab/apple-touch-icon.png",
@@ -964,7 +965,7 @@
     },
     {
       "slug": "harmonic-lab",
-      "cache": "harmonic-lab-cec2de4775",
+      "cache": "harmonic-lab-b990af4607",
       "files": [
         "./harmonic-lab/",
         "./harmonic-lab/apple-touch-icon.png",
@@ -982,7 +983,7 @@
     },
     {
       "slug": "euler-lab",
-      "cache": "euler-lab-7e81654a8f",
+      "cache": "euler-lab-baf2f0c49a",
       "files": [
         "./euler-lab/",
         "./euler-lab/apple-touch-icon.png",
@@ -1000,7 +1001,7 @@
     },
     {
       "slug": "julia-lab",
-      "cache": "julia-lab-b56f015171",
+      "cache": "julia-lab-69733c8c37",
       "files": [
         "./julia-lab/",
         "./julia-lab/apple-touch-icon.png",
@@ -1019,7 +1020,7 @@
     },
     {
       "slug": "chaos-lab",
-      "cache": "chaos-lab-d983fc3c6c",
+      "cache": "chaos-lab-c639567adb",
       "files": [
         "./chaos-lab/",
         "./chaos-lab/apple-touch-icon.png",
@@ -1037,7 +1038,7 @@
     },
     {
       "slug": "signal-lab",
-      "cache": "signal-lab-f063ef486d",
+      "cache": "signal-lab-a70ff0ea78",
       "files": [
         "./signal-lab/",
         "./signal-lab/apple-touch-icon.png",
@@ -1047,15 +1048,17 @@
         "./signal-lab/icon-512.png",
         "./signal-lab/icon-maskable-512.png",
         "./signal-lab/index.html",
+        "./signal-lab/js/draw.js",
         "./signal-lab/js/main.js",
         "./signal-lab/js/model.js",
+        "./signal-lab/js/parts.js",
         "./signal-lab/js/strings.js",
         "./signal-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "dynagraph",
-      "cache": "dynagraph-c6ae50838f",
+      "cache": "dynagraph-0a142cc9d3",
       "files": [
         "./dynagraph/",
         "./dynagraph/apple-touch-icon.png",
@@ -1073,7 +1076,7 @@
     },
     {
       "slug": "peano-lab",
-      "cache": "peano-lab-c9c7d5c8f8",
+      "cache": "peano-lab-319e72ee41",
       "files": [
         "./peano-lab/",
         "./peano-lab/apple-touch-icon.png",
@@ -1091,7 +1094,7 @@
     },
     {
       "slug": "turing-lab",
-      "cache": "turing-lab-c6591bbf89",
+      "cache": "turing-lab-00a4e71fd1",
       "files": [
         "./turing-lab/",
         "./turing-lab/apple-touch-icon.png",
@@ -1109,7 +1112,7 @@
     },
     {
       "slug": "tuning-lab",
-      "cache": "tuning-lab-c04b1d0ca5",
+      "cache": "tuning-lab-6d42b858fd",
       "files": [
         "./tuning-lab/",
         "./tuning-lab/apple-touch-icon.png",
@@ -1127,7 +1130,7 @@
     },
     {
       "slug": "microtone-lab",
-      "cache": "microtone-lab-3572aeb660",
+      "cache": "microtone-lab-bf67a2f050",
       "files": [
         "./microtone-lab/",
         "./microtone-lab/apple-touch-icon.png",

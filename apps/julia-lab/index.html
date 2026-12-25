@@ -45,7 +45,6 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
@@ -71,12 +70,6 @@
       <canvas class="boxchart" id="fig" role="img" data-i18n-aria="fg.aria" style="height: 230px"></canvas>
       <p class="note" data-i18n="fg.note">Per ogni c reale, i valori su cui si posa l'orbita di 0: uno, poi 2, 4, 8… ogni volta che attraversi un disco dell'insieme di Mandelbrot, infine il caos. La finestra chiara vicino a −1,76 è la copia piccola dell'insieme sull'antenna.</p>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Prendi un numero complesso z, elevalo al quadrato, aggiungi c. Ripeti. Se il punto non scappa mai, appartiene all'insieme di Julia di c (quello pieno, in colore scuro). Gli altri sono colorati secondo quanto ci mettono a scappare.</p>
-      <p data-i18n="idea.2">Ogni c ha il suo insieme di Julia. L'insieme di Mandelbrot è l'indice di tutti: contiene i c per cui l'orbita di 0 non scappa, e sono proprio quelli per cui l'insieme di Julia è in un pezzo solo. Fuori, si sbriciola in polvere.</p>
-      <p data-i18n="idea.3">Dentro ogni bolla di Mandelbrot l'orbita di 0 finisce in un ciclo di lunghezza fissa: 1 nel cardioide, 2 nel disco a sinistra, 3 nella bolla in alto.</p>
-      <p data-i18n="idea.4">Da provare: porta c lungo il bordo del cardioide e guarda quante braccia si incontrano in un punto dell'insieme di Julia. Che legame c'è con il ciclo?</p>
-    </div>
   </section>
 </main>
 
@@ -84,6 +77,11 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">j</span><span>u</span><span class="b">l</span><span>i</span><span class="k">a</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">L'insieme di Mandelbrot e gli insiemi di Julia uno accanto all'altro: scegli c in uno e guarda cambiare l'altro.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Prendi un numero complesso z, elevalo al quadrato, aggiungi c. Ripeti. Se il punto non scappa mai, appartiene all'insieme di Julia di c (quello pieno, in colore scuro). Gli altri sono colorati secondo quanto ci mettono a scappare.</p>
+  <p data-i18n="idea.2">Ogni c ha il suo insieme di Julia. L'insieme di Mandelbrot è l'indice di tutti: contiene i c per cui l'orbita di 0 non scappa, e sono proprio quelli per cui l'insieme di Julia è in un pezzo solo. Fuori, si sbriciola in polvere.</p>
+  <p data-i18n="idea.3">Dentro ogni bolla di Mandelbrot l'orbita di 0 finisce in un ciclo di lunghezza fissa: 1 nel cardioide, 2 nel disco a sinistra, 3 nella bolla in alto.</p>
+  <p class="try" data-i18n="idea.4">Da provare: porta c lungo il bordo del cardioide e guarda quante braccia si incontrano in un punto dell'insieme di Julia. Che legame c'è con il ciclo?</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">Trascina il punto c, o toccane uno nuovo, sul piano di sinistra.</li>

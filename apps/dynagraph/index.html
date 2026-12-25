@@ -45,7 +45,6 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
@@ -82,12 +81,6 @@
       <p class="note" id="fate"></p>
       <div class="boxtable"><table class="ptable" id="chain"></table></div>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Un grafico cartesiano mostra tutta la funzione in una volta, ferma. Un dinagrafo la mostra come movimento: tu muovi x, lei muove f(x). Si vede subito chi corre, chi rallenta, chi torna indietro.</p>
-      <p data-i18n="idea.2">Accendi «Molti ingressi» con f(x) = 2x: i segmenti si aprono a ventaglio da un punto. Per ogni retta con pendenza diversa da 1 quel punto esiste. Dove sta, se la pendenza è negativa?</p>
-      <p data-i18n="idea.3">Lo stiramento è la derivata: quanto si sposta f(x) per ogni passetto di x. Se è negativo, f(x) va nel verso opposto. Dove vale zero f(x) si ferma un attimo e di solito inverte la marcia.</p>
-      <p data-i18n="idea.4">La composizione è una staffetta: l'uscita di f diventa l'ingresso di h. Da provare: con f = 2x e h = x + 1, e poi scambiandole, si arriva allo stesso posto?</p>
-    </div>
   </section>
 </main>
 
@@ -95,6 +88,12 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">d</span><span>y</span><span class="b">n</span><span>a</span><b class="lab">graph</b></h1>
   <p data-i18n="info.about">Le funzioni viste come movimento: x su un asse, f(x) su un asse parallelo, e una freccia che li unisce.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Un grafico cartesiano mostra tutta la funzione in una volta, ferma. Un dinagrafo la mostra come movimento: tu muovi x, lei muove f(x). Si vede subito chi corre, chi rallenta, chi torna indietro.</p>
+  <p data-i18n="idea.2">Accendi «Molti ingressi» con f(x) = 2x: i segmenti si aprono a ventaglio da un punto. Per ogni retta con pendenza diversa da 1 quel punto esiste. Dove sta, se la pendenza è negativa?</p>
+  <p data-i18n="idea.3">Lo stiramento è la derivata: quanto si sposta f(x) per ogni passetto di x. Se è negativo, f(x) va nel verso opposto. Dove vale zero f(x) si ferma un attimo e di solito inverte la marcia.</p>
+  <p data-i18n="idea.4">La composizione è una staffetta: l'uscita di f diventa l'ingresso di h.</p>
+  <p class="try" data-i18n="idea.5">Da provare: con f = 2x e h = x + 1, e poi scambiandole, si arriva allo stesso posto?</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">Trascina il punto x, o premi Avvia. Scrivi le tue funzioni come sul quaderno: 2x, x², sin x, |x|.</li>

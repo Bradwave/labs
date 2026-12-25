@@ -160,7 +160,7 @@ function save() {
 // ---------- canvas: sized only when it changes, drawn at once (DESIGN.md §4) ----------
 let W = 1, H = 1, C = readColors(), dirty = true;
 function layout() {
-  const dpr = Math.min(2, devicePixelRatio || 1);
+  const dpr = Math.min(3, devicePixelRatio || 1);
   W = Math.max(60, cv.clientWidth);
   H = Math.max(60, cv.clientHeight);
   const pw = Math.round(W * dpr), ph = Math.round(H * dpr);

@@ -4,9 +4,10 @@ import STRINGS from "./strings.js";
 import { euclid, solve, solutionsIn, equation, natural, largestImpossible, squares } from "./model.js";
 
 const schema = [
-  { id: "a", type: "slider", label: "a", min: -20, max: 20, step: 1, decimals: 0, default: 3 },
-  { id: "b", type: "slider", label: "b", min: -20, max: 20, step: 1, decimals: 0, default: 5 },
-  { id: "c", type: "slider", label: "c", min: -60, max: 60, step: 1, decimals: 0, default: 7 },
+  { id: "eq", type: "formula", parts: () => [{ id: "a" }, "x ", { id: "b", sign: true }, "y = ", { id: "c" }] },
+  { id: "a", within: "eq", type: "slider", label: "a", min: -20, max: 20, step: 1, decimals: 0, default: 3 },
+  { id: "b", within: "eq", type: "slider", label: "b", min: -20, max: 20, step: 1, decimals: 0, default: 5 },
+  { id: "c", within: "eq", type: "slider", label: "c", min: -60, max: 60, step: 1, decimals: 0, default: 7 },
   { id: "all", type: "toggle", label: "lg.all", default: false },
   { id: "step", type: "toggle", label: "lg.step", default: true },
   { id: "pos", type: "toggle", label: "lg.pos", default: false },
@@ -28,7 +29,6 @@ initBox({
   change: (id, { S }) => (sol = solve(S.a, S.b, S.c)),
   sync({ S, t }) {
     const { gcd, rows } = euclid(S.a, S.b);
-    document.getElementById("eq").textContent = equation(S.a, S.b, S.c);
     document.getElementById("euclid").innerHTML = rows.map((r) => `<li>${r.a} = ${r.q} · ${r.b} + <b${r.r ? "" : ' class="zero"'}>${r.r}</b></li>`).join("") || `<li>${t("eu.zero")}</li>`;
     document.getElementById("verdict").textContent =
       sol.kind === "all" ? t("vd.all") : sol.kind === "none" ? t(sol.g ? "vd.none" : "vd.never", { g: gcd, c: S.c }) : t("vd.line", { g: gcd, c: S.c, p: pt(sol.p), v: pt(sol.v) });

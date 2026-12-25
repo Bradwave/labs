@@ -2389,6 +2389,402 @@ h3.grp {
   text-align: right;
 }
 
+/* ---------- controls that look like what they change (kit/controls.js, DESIGN.md §6 "Which control") ---------- */
+/* a number to drag sideways, in an equation, under a dial or in a line: the accent, a dotted line under it, and two small
+   arrows while it is pointed at or held. --tok: the colour of the thing it changes in the view */
+.tok {
+  --tok: var(--accent);
+  position: relative;
+  display: inline-block;
+  padding: 3px 3px 2px;
+  font-weight: 700;
+  color: var(--tok);
+  border-bottom: 2px dotted var(--tok);
+  cursor: ew-resize;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.tok::before,
+.tok::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 5px;
+  height: 8px;
+  margin-top: -4px;
+  background: var(--tok);
+  opacity: 0;
+  transition:
+    opacity 0.12s,
+    translate 0.2s cubic-bezier(0.34, 1.7, 0.64, 1);
+  pointer-events: none;
+}
+.tok::before {
+  right: 100%;
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+  translate: 4px 0;
+}
+.tok::after {
+  left: 100%;
+  clip-path: polygon(0 0, 0 100%, 100% 50%);
+  translate: -4px 0;
+}
+.tok:is(.held, :focus-visible)::before,
+.tok:is(.held, :focus-visible)::after {
+  opacity: 1;
+  translate: 0 0;
+}
+@media (hover: hover) {
+  .formula:not(.dragging) .tok:hover {
+    background: color-mix(in srgb, var(--tok) 16%, transparent);
+  }
+}
+.tok.held {
+  background: var(--tile2);
+  color: #111;
+  border-bottom-style: solid;
+}
+.tok:focus-visible {
+  outline-offset: 0;
+}
+.tok-in {
+  font: inherit;
+  font-weight: 700;
+  padding: 1px 3px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+.formula {
+  margin: 8px 0 14px;
+}
+.formula .fm {
+  font-size: 21px;
+  line-height: 1.75;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+.formula.small .fm {
+  font-size: 15px;
+}
+.fm .tok + .tok {
+  margin-left: 0.35em;
+}
+.fm sup,
+.fm sub {
+  font-size: 0.72em;
+  line-height: 1;
+}
+.fm .dim {
+  color: var(--muted);
+  font-weight: 400;
+}
+.fm .fr {
+  display: inline-grid;
+  vertical-align: middle;
+  text-align: center;
+  line-height: 1.25;
+  margin: 0 3px;
+}
+.fm .fr > :first-child {
+  border-bottom: 2px solid var(--ink);
+  padding: 0 4px;
+}
+.fm-help {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+/* once is enough, under the last of several; once used it is known */
+.formula:has(~ .formula) .fm-help {
+  display: none;
+}
+.formula.used .fm-help {
+  visibility: hidden;
+}
+.numline {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.numline .tok {
+  font-size: 15px;
+}
+
+/* dials: a round cap on a hard shadow, a ruler round it and a mark at the default, like the sliders */
+.dials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 6px;
+  margin: 10px 0 14px;
+}
+.dial {
+  flex: 1 1 82px;
+  max-width: 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--muted);
+}
+.dial .dl {
+  min-height: 2.4em;
+  display: flex;
+  align-items: flex-end;
+}
+.dial .face {
+  margin-top: 7px;
+  width: 78px;
+  height: 78px;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 50%;
+}
+.dial.held .face {
+  cursor: grabbing;
+}
+.dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.dial.big {
+  flex: 0 1 150px;
+  max-width: 160px;
+}
+.dial.big .face {
+  width: 124px;
+  height: 124px;
+}
+/* five in a row are three and two, not four and one */
+.dials:has(> .dial:nth-child(5):last-child) > .dial {
+  flex-basis: 30%;
+}
+.dials:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.dial .tk {
+  stroke: color-mix(in srgb, var(--ink) 50%, var(--surface));
+  stroke-width: 1.4;
+  fill: none;
+}
+.dial .sh {
+  fill: var(--thumb-shadow, var(--ink));
+}
+.dial .cap {
+  fill: var(--accent);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.dial .hand {
+  fill: none;
+  stroke: var(--onaccent);
+  stroke-width: 4;
+  stroke-linecap: butt;
+}
+.dial.turn .cap {
+  fill: var(--surface);
+}
+.dial.turn .hand {
+  stroke: var(--accent);
+  fill: var(--accent);
+  stroke-width: 3;
+}
+.dial.turn .fill {
+  fill: var(--tile2);
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+.dial .def {
+  fill: var(--ink);
+}
+.dial .dv {
+  margin-top: 1px;
+}
+.dial .tok {
+  color: var(--ink);
+  font-size: 13px;
+  border-bottom-color: transparent;
+}
+.dial .tok.held {
+  color: #111;
+}
+
+/* a count: blocks to fill, between − and + */
+:is(.ctl, .formula) .sl {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.stepper .sr {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin: 5px 0 14px;
+}
+.stepper .sr .btn {
+  flex: none;
+  width: 38px;
+  padding: 0;
+  min-height: 34px;
+  font-size: 17px;
+  justify-content: center;
+  touch-action: manipulation;
+}
+.stepper .sr .btn:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.pips {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.pips i {
+  flex: 1;
+  border: 2px solid var(--ink);
+  background: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  transition: scale 0.18s cubic-bezier(0.34, 1.7, 0.64, 1);
+  scale: 1 0.62;
+}
+.pips i.on {
+  background: var(--accent);
+  scale: 1 1;
+}
+.stepper .big {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  font-size: 17px;
+  touch-action: pan-y;
+}
+.stepper .big .tok {
+  border: 0;
+  padding-inline: 14px;
+}
+
+/* a small plane with one point */
+.pad-cv {
+  display: block;
+  width: 100%;
+  height: 168px;
+  margin-top: 5px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  touch-action: none;
+  cursor: crosshair;
+}
+.pad-v {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin: 4px 0 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pad-v .pv {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.pad-v .tok {
+  font-size: 14px;
+}
+
+/* an interval: the slider's groove with two caps, and the piece between them to move it whole */
+.bt {
+  --run: calc(100% - 16px);
+  position: relative;
+  height: 42px;
+  touch-action: pan-y;
+  cursor: grab;
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0 13px / 100% 2px no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0 27px / 100% 2px no-repeat,
+    linear-gradient(color-mix(in srgb, var(--ink) 10%, var(--surface)) 0 0) 0 13px / 100% 16px no-repeat;
+}
+.bt::before,
+.bt::after {
+  content: "";
+  position: absolute;
+  top: 13px;
+  width: 2px;
+  height: 16px;
+  background: var(--ink);
+}
+.bt::after {
+  right: 0;
+}
+.bf {
+  position: absolute;
+  top: 13px;
+  height: 16px;
+  left: calc(8px + var(--a) * var(--run));
+  width: calc((var(--b) - var(--a)) * var(--run));
+  background: repeating-linear-gradient(90deg, transparent 0 5px, color-mix(in srgb, var(--ink) 35%, transparent) 5px 6px) center / 100% 6px no-repeat, var(--tile2);
+  border-block: 2px solid var(--ink);
+}
+.be {
+  position: absolute;
+  top: 7px;
+  width: 14px;
+  height: 28px;
+  left: calc(1px + var(--a) * var(--run));
+  background: var(--accent);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px 0 var(--thumb-shadow, var(--ink));
+}
+.be:last-child {
+  left: calc(1px + var(--b) * var(--run));
+}
+.band.held .bt {
+  cursor: grabbing;
+}
+@media (pointer: coarse) {
+  .formula .fm {
+    font-size: 23px;
+    line-height: 1.9;
+  }
+  .formula .tok {
+    padding: 6px 5px 4px;
+  }
+  .dial .face {
+    width: 88px;
+    height: 88px;
+  }
+  .dial .tok {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+  .stepper .sr .btn {
+    width: 44px;
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pips i,
+  .tok::before,
+  .tok::after {
+    transition: none;
+  }
+}
+
 /* ---------- hand tracking (kit/hand/ui.js, DESIGN.md §20) ---------- */
 /* the camera preview: the tracker's video in the bottom right corner of the stage, framed like the readout */
 .kit-cam {
@@ -2573,6 +2969,14 @@ dialog li {
 dialog ul {
   padding-left: 18px;
   margin: 4px 0;
+}
+/* something to try, in the info of a lab: a slip of paper */
+dialog .try {
+  margin: 12px 0;
+  padding: 9px 12px;
+  color: #111;
+  background: var(--tile2);
+  border: 2px solid var(--ink);
 }
 dialog .dlg-close {
   float: right;

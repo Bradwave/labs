@@ -45,7 +45,6 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
@@ -65,12 +64,6 @@
       <canvas class="boxchart" id="all" role="img" data-i18n-aria="c.aria" style="height: 240px"></canvas>
       <p class="note" data-i18n="c.note">Per ogni q la frazione p/q più vicina ad α. Sotto la linea tratteggiata, dove l'errore è meno di 1/(2q²), ci sono solo convergenti: lo dimostrò Legendre.</p>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Pianta un chiodo in ogni punto di coordinate intere e traccia la retta y = αx. Tieni un filo infinitamente lungo lungo la retta e tiralo da un capo: si appoggia ai chiodi e forma una spezzata, una sopra e una sotto. È un'immagine di Felix Klein.</p>
-      <p data-i18n="idea.2">I vertici delle spezzate sono i punti (q, p) dove p/q è un convergente della frazione continua di α: le migliori approssimazioni di α con denominatori piccoli.</p>
-      <p data-i18n="idea.3">Ogni nuovo vertice si ottiene dai due precedenti: vₙ = aₙ vₙ₋₁ + vₙ₋₂. Il quoziente aₙ conta quanti passi vₙ₋₁ entrano prima di attraversare la retta.</p>
-      <p data-i18n="idea.4">Da provare: per π passa da 2 a 4 quozienti. Il 15 e poi l'1 dicono che 22/7 e 355/113 sono così buone. Per φ tutti i quozienti sono 1: nessun numero è più difficile da approssimare.</p>
-    </div>
   </section>
 </main>
 
@@ -78,6 +71,11 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">k</span><span>l</span><span class="b">e</span><span>i</span><span class="k">n</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">Le frazioni continue viste come una retta tesa tra i punti interi: i convergenti sono i chiodi che tocca un filo.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Pianta un chiodo in ogni punto di coordinate intere e traccia la retta y = αx. Tieni un filo infinitamente lungo lungo la retta e tiralo da un capo: si appoggia ai chiodi e forma una spezzata, una sopra e una sotto. È un'immagine di Felix Klein.</p>
+  <p data-i18n="idea.2">I vertici delle spezzate sono i punti (q, p) dove p/q è un convergente della frazione continua di α: le migliori approssimazioni di α con denominatori piccoli.</p>
+  <p data-i18n="idea.3">Ogni nuovo vertice si ottiene dai due precedenti: vₙ = aₙ vₙ₋₁ + vₙ₋₂. Il quoziente aₙ conta quanti passi vₙ₋₁ entrano prima di attraversare la retta.</p>
+  <p class="try" data-i18n="idea.4">Da provare: per π passa da 2 a 4 quozienti. Il 15 e poi l'1 dicono che 22/7 e 355/113 sono così buone. Per φ tutti i quozienti sono 1: nessun numero è più difficile da approssimare.</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">Scegli un numero, o scrivine uno tuo, e quanti quozienti usare. In Dati ci sono errori e tutti i denominatori.</li>

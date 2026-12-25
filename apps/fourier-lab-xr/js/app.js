@@ -809,7 +809,7 @@ export function startApp(kit) {
   let dSig = "";
   function prepCv(cv) {
     const r = cv.getBoundingClientRect(); if (!r.width || !r.height) return null;
-    const dpr = Math.min(2, devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
+    const dpr = Math.min(3, devicePixelRatio || 1), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     const c = cv.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, r.width, r.height);
     c.fillStyle = C.card; c.fillRect(0, 0, r.width, r.height); c.textBaseline = "alphabetic";

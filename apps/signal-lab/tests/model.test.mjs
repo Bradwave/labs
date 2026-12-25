@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { N, T, FS, FMAX, build, transform, turned, spectrum, fft, filtered, analytic, timeFrequency, shortTime, sigmaAt, render, phase, envelope, peaks, sampled, rebuilt, sampledSpectrum, alias, resample } from "../js/model.js";
+import { N, T, FS, FMAX, build, transform, turned, spectrum, fft, filtered, analytic, timeFrequency, shortTime, sigmaAt, render, phase, envelope, peaks, sampled, rebuilt, sampledSpectrum, alias, resample, read, write, wound, FINE, peakOf, RISE } from "../js/model.js";
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e * (1 + Math.abs(b)), `${a} ≠ ${b}`);
 const part = (p = {}) => ({ kind: "sine", f: 5, f2: 15, a: 1, env: "all", t0: 0, w: 1, ...p });
 const mag = (x, f) => Math.hypot(...transform(x, f));
@@ -101,4 +101,40 @@ test("sampling: enough samples give the signal back, too few a slower one", () =
   const sp = sampledSpectrum(sampled(build([{ kind: "sine", f: 11, a: 1, env: "all" }]), 14), 14),
     at = (f) => sp.reduce((a, b) => (Math.abs(b[0] - f) < Math.abs(a[0] - f) ? b : a))[1];
   assert.ok(Math.abs(at(3) - at(11)) < 0.05 && at(3) > 0.9);
+});
+test("the link: what is usual is left out, older links still read, the rest comes back", () => {
+  const old = "sine,5,1,all;sine,9,0.6,all";
+  assert.equal(write(read(old)), old);
+  assert.deepEqual(read("sine,5,1,box,-1,2")[0], { kind: "sine", f: 5, a: 1, env: "box", t0: -1, w: 2, f2: 15, ph: 0, off: 0 });
+  assert.equal(read("chirp,2,1,all,0,1,18")[0].f2, 18);
+  const s = "square,3,0.5,note,-0.5,1.2,15,90,1";
+  assert.equal(write(read(s)), s);
+  assert.equal(read("none").length, 0);
+  assert.equal(read("sine,x;blob,3;sine,4").length, 1);
+  assert.equal(read(Array(9).fill("sine,4,1,all").join(";")).length, 6);
+});
+test("phase moves the wave and turns the transform, and leaves the spectrum as it was", () => {
+  const a = build([part()]),
+    b = build([part({ ph: 90 })]);
+  near(b[N / 2], 1);
+  near(a[N / 2], 0);
+  near(mag(a, 5), mag(b, 5));
+  const [p, q] = [transform(a, 5), transform(b, 5)];
+  assert.ok(Math.abs(p[0] * q[0] + p[1] * q[1]) < 1e-6);
+});
+test("a note starts at t0, rises at once and fades", () => {
+  const n = { env: "note", t0: -1, w: 1 };
+  assert.equal(envelope(n, -1.01), 0);
+  near(envelope(n, -1 + RISE), 1);
+  assert.ok(envelope(n, 0) < 0.07 && envelope(n, 0) > 0.04);
+});
+test("peakOf is the height of the peak in the spectrum", () => {
+  for (const c of [part({ a: 0.7 }), part({ env: "gauss", w: 0.6 }), part({ env: "box", w: 1.5, t0: 1 }), part({ kind: "square", f: 4 }), part({ env: "note", f: 12, w: 2, t0: -1 })]) near(peakOf(c), mag(build([c]), c.f), 0.03);
+});
+test("the centre of mass of the wound signal is half the transform", () => {
+  const x = build([part({ ph: 40 }), part({ f: 9, a: 0.5 })]),
+    w = wound(x, 5).filter((_, i) => i % FINE === 0),
+    [re, im] = turned(transform(x, 5), 5);
+  near(w.reduce((s, p) => s + p[0], 0) / N, re / 2, 1e-6);
+  near(w.reduce((s, p) => s + p[1], 0) / N, im / 2, 1e-6);
 });

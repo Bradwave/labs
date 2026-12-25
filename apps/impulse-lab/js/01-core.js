@@ -57,7 +57,7 @@ const invalidate=()=>{_C=null;markDirty();};
 try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',invalidate); }catch(e){}
 new MutationObserver(invalidate).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
 function fit(cv){
-  const w=Math.max(40,cv.clientWidth), hh=Math.max(40,cv.clientHeight), d=Math.min(window.devicePixelRatio||1,2.5);
+  const w=Math.max(40,cv.clientWidth), hh=Math.max(40,cv.clientHeight), d=Math.min(window.devicePixelRatio||1, 3);
   if(cv.width!==Math.round(w*d)||cv.height!==Math.round(hh*d)){ cv.width=Math.round(w*d); cv.height=Math.round(hh*d); }
   const ctx=cv.getContext('2d'); ctx.setTransform(d,0,0,d,0,0); return {ctx,w,h:hh};
 }

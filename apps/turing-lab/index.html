@@ -47,15 +47,14 @@
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
-      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div data-controls="tissue" data-only="tissue"></div>
       <div data-only="ring" hidden>
         <div data-controls="ring"></div>
         <h3 class="grp" data-i18n="g.react">Reazioni e diffusione</h3>
-        <p class="note" data-i18n="react.how">x′ = (a+I)x + b·y − x³, y′ = c·x + (d+I)y − y³, più quello che arriva dalle cellule vicine.</p>
         <div data-controls="react"></div>
+        <p class="note" data-i18n="react.how">I è la spinta. A questo si aggiunge quello che arriva dalle cellule vicine.</p>
       </div>
       <div id="controls"></div>
     </div>
@@ -77,12 +76,6 @@
       <p class="note" data-i18n="gr.note">Su questo asse una crescita esponenziale è una retta. Tratteggiata, la pendenza calcolata dai soli coefficienti.</p>
       </div>
     </div>
-    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
-      <p data-i18n="idea.1">Come fa un embrione, quasi uguale da tutte le parti, a decidere dove mettere una macchia? Nel 1952 Alan Turing propose una risposta: bastano due sostanze che reagiscono e si diffondono con velocità diverse.</p>
-      <p data-i18n="idea.2">Sembra assurdo, perché la diffusione di solito mescola e cancella. Ma se una sostanza attiva la crescita e l'altra, più veloce, la frena, ogni macchia che nasce blocca le vicine: le macchie si dispongono a distanza regolare.</p>
-      <p data-i18n="idea.3">Il grafico sotto l'anello dice quanto cresce ogni onda: di solito vince la più veloce, segnata col pallino, o una vicina. La previsione viene dalle sole reazioni, senza simulare nulla; poi conta le onde che vedi.</p>
-      <p data-i18n="idea.4">Da provare: nell'anello abbassa la spinta I sotto zero e guarda sparire le macchie. Nel tessuto muovi il punto sulla mappa e cerca il confine tra macchie, strisce e buchi.</p>
-    </div>
   </section>
 </main>
 
@@ -90,6 +83,11 @@
   <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
   <h1 class="word" aria-hidden="true"><span class="a">t</span><span>u</span><span class="b">r</span><span>i</span><span class="k">n</span><span>g</span><b class="lab">lab</b></h1>
   <p data-i18n="info.about">Macchie, strisce e onde che nascono da sole quando due o tre sostanze reagiscono e si diffondono.</p>
+  <h3 data-i18n="box.idea">L'idea</h3>
+  <p data-i18n="idea.1">Come fa un embrione, quasi uguale da tutte le parti, a decidere dove mettere una macchia? Nel 1952 Alan Turing propose una risposta: bastano due sostanze che reagiscono e si diffondono con velocità diverse.</p>
+  <p data-i18n="idea.2">Sembra assurdo, perché la diffusione di solito mescola e cancella. Ma se una sostanza attiva la crescita e l'altra, più veloce, la frena, ogni macchia che nasce blocca le vicine: le macchie si dispongono a distanza regolare.</p>
+  <p data-i18n="idea.3">Il grafico sotto l'anello dice quanto cresce ogni onda: di solito vince la più veloce, segnata col pallino, o una vicina. La previsione viene dalle sole reazioni, senza simulare nulla; poi conta le onde che vedi.</p>
+  <p class="try" data-i18n="idea.4">Da provare: nell'anello abbassa la spinta I sotto zero e guarda sparire le macchie. Nel tessuto muovi il punto sulla mappa e cerca il confine tra macchie, strisce e buchi.</p>
   <h3 data-i18n="box.how">Come si usa</h3>
   <ul>
     <li data-i18n="info.how1">«Tessuto»: tocca o trascina per aggiungere la seconda sostanza; sposta il punto sulla mappa per cambiare rifornimento e rimozione. I bordi opposti sono uniti.</li>

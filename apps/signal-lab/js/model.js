@@ -20,17 +20,32 @@ export function harmonics(kind, f) {
   }
   return out;
 }
-/** How loud a piece { env, t0, w } is at time t: always, a Gaussian of standard deviation w/2, or on for a time w. */
+/**
+ * How loud a piece { env, t0, w } is at time t: always, a Gaussian of standard deviation w/2, on for a time w, or a note:
+ * struck at t0, it is down to 6% after w.
+ */
 export function envelope({ env, t0, w }, t) {
   if (env === "gauss") return Math.exp(-((t - t0) ** 2) / (2 * (w / 2) ** 2));
   if (env === "box") return Math.abs(t - t0) <= w / 2 ? 1 : 0;
+  if (env === "note") {
+    const u = (t - t0) / w;
+    return u < 0 ? 0 : u < RISE ? u / RISE : Math.exp(-3 * (u - RISE));
+  }
   return 1;
 }
-/** Phase in turns and frequency at t. A chirp goes from f to f2 over the whole duration. */
-export function phase({ kind, f, f2 }, t) {
-  if (kind !== "chirp") return [f * t, f];
+/** The part of w in which a note reaches its top. */
+export const RISE = 0.06;
+/** Height of the main peak that a piece makes in the spectrum by itself: its share of time × its first harmonic × a. */
+export function peakOf(c) {
+  let sum = 0;
+  for (const t of times) sum += envelope(c, t);
+  return (c.a * Math.abs(harmonics(c.kind, c.f)[0][1]) * sum) / N;
+}
+/** Phase in turns and frequency at t; ph is the phase in degrees at t = 0. A chirp goes from f to f2 over the whole duration. */
+export function phase({ kind, f, f2, ph = 0 }, t) {
+  if (kind !== "chirp") return [f * t + ph / 360, f];
   const s = (f2 - f) / T;
-  return [((f + f2) / 2) * t + (s * t * t) / 2, (f + f2) / 2 + s * t];
+  return [((f + f2) / 2) * t + (s * t * t) / 2 + ph / 360, (f + f2) / 2 + s * t];
 }
 export const valueAt = (c, t) => {
   const e = envelope(c, t);
@@ -44,6 +59,32 @@ function noiseSource(seed = 7) {
   const u = () => ((s = (s * 48271) % 2147483647), s / 2147483647);
   return () => Math.sqrt(-2 * Math.log(u())) * Math.cos(TAU * u());
 }
+/** The pieces as a string for the link, and back. What has its usual value at the end of a piece is left out. */
+export const KINDS = ["sine", "square", "tri", "saw", "chirp"];
+export const ENVS = ["all", "gauss", "box", "note"];
+export const MOST = 6; // pieces
+export const FIELDS = ["kind", "f", "a", "env", "t0", "w", "f2", "ph", "off"];
+export const USUAL = { kind: "sine", f: 5, a: 1, env: "all", t0: 0, w: 1, f2: 15, ph: 0, off: 0 };
+export const write = (parts) =>
+  parts
+    .map((c) => {
+      const p = FIELDS.map((k) => (typeof c[k] === "string" ? c[k] : +(+c[k]).toFixed(2)));
+      while (p.length > 4 && p.at(-1) === USUAL[FIELDS[p.length - 1]]) p.pop();
+      return p.join(",");
+    })
+    .join(";");
+export const read = (s) =>
+  s
+    .split(";")
+    .map((p) => p.split(","))
+    .filter((p) => KINDS.includes(p[0]) && Number.isFinite(+p[1]))
+    .slice(0, MOST)
+    .map((p) => {
+      const c = { ...USUAL, kind: p[0], env: ENVS.includes(p[3]) ? p[3] : "all" };
+      FIELDS.forEach((k, i) => typeof USUAL[k] === "number" && p[i] !== undefined && Number.isFinite(+p[i]) && (c[k] = +p[i]));
+      c.w = Math.max(0.05, c.w);
+      return c;
+    });
 export function build(parts, noise = 0) {
   const x = new Float64Array(N),
     rnd = noiseSource();
@@ -77,6 +118,21 @@ export function transform(x, f) {
   }
   const k = 2 / N;
   return [re * k, im * k];
+}
+/** The signal wound around the origin f times a second, clockwise from its beginning: FINE points a sample, so it stays round. */
+export const FINE = 4;
+export function wound(x, f) {
+  const pts = [];
+  for (let i = 0; i < N; i++) {
+    const [p, a, b, q] = [x[i - 1] ?? x[i], x[i], x[i + 1] ?? x[i], x[i + 2] ?? x[i + 1] ?? x[i]];
+    for (let k = 0; k < FINE; k++) {
+      const s = k / FINE,
+        v = a + (s / 2) * (b - p + s * (2 * p - 5 * a + 4 * b - q + s * (3 * (a - b) + q - p))), // Catmull–Rom
+        u = -TAU * f * (times[i] + T / 2 + s / FS);
+      pts.push([v * Math.cos(u), v * Math.sin(u)]);
+    }
+  }
+  return pts;
 }
 /** With the clock started at the beginning of the signal (t = −2) the same number turns by 4πf: the one the winding shows. */
 export function turned([re, im], f) {

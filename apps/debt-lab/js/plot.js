@@ -25,7 +25,7 @@ function haloText(ctx, text, x, y, C, align = "left", baseline = "middle", size 
 /** Resize the canvas only when its CSS size or DPR changes (DESIGN.md §4). */
 export function ensureCanvasSize(cv, size) {
   const rect = size || cv.getBoundingClientRect();
-  const dpr = size?.dpr || Math.min(window.devicePixelRatio || 1, 2.5);
+  const dpr = size?.dpr || Math.min(window.devicePixelRatio || 1, 3);
   const w = Math.max(1, Math.round(rect.width * dpr));
   const h = Math.max(1, Math.round(rect.height * dpr));
   if (cv.width !== w || cv.height !== h) {

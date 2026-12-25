@@ -6,6 +6,8 @@ import { position, velocity } from "./model.js";
 
 const schema = [
   { id: "a", type: "slider", label: "p.a", min: 0.5, max: 4, step: 0.1, decimals: 1, default: 2 },
+  // a control looks like what it changes: a dial for an angle (DESIGN.md §6, "Which control")
+  { id: "a0", type: "dial", turn: true, label: "p.a0", unit: "°", min: 0, max: 360, step: 5, decimals: 0, default: 0 },
   { id: "v", type: "slider", label: "p.v", min: 0.2, max: 4, step: 0.1, decimals: 1, default: 1 },
   { id: "vec", type: "toggle", label: "lg.vec", default: true },
 ];

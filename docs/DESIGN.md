@@ -176,6 +176,12 @@ All classes below are defined in `kit/kit.css`; `demo.html` shows each one in bo
 | Changed chips | `.changed > .chg` (label, `<b>value</b>`, ✕ button) | below the essentials: one dashed chip for every setting not at its default, even when it is folded under More; ✕ puts it back. Empty = hidden |
 | More | `button.more[aria-expanded] > .mt + .ms + chevron`, then a `hidden` box | folds everything beyond the essentials (≤ 5–6 controls stay open). `.ms` lists what is inside |
 | Slider | `.ctl > label (text + <b>value</b>) + input[type=range]` | 10 px groove filled with the accent up to the value, fat 16 × 28 accent cap with a grip line, a ruler of 20 ticks, an arrow at the default (`data-default` or `kit.markDefaults()`). While it is dragged (finger, pen or mouse, not the keyboard), the value rides above the cap as a sticker (it copies the label's `<b>`) and the label's value steps back. Must be guarded (below). Value shown bold on the right with units |
+| Dial | schema `type: "dial"` | an angle (`turn: true`): goes all the way round, anticlockwise from the right, clicks into the quarters, points where the finger is; `axis: true` for a direction without a sense. Or a knob: drag right or up for more, double click for the default. In rows (`.dials`), up to four; the value under it is dragged or typed |
+| Live equation | schema `type: "formula"`, `parts(state)` | an equation whose numbers are the controls: drag a number sideways (Shift: finer), tap it to type, arrow keys. Dotted underline, accent or the colour of the quantity. Its numbers are ordinary schema entries with `within: "<id of the formula>"` |
+| Pad | schema `type: "pad"`, `x`, `y` | two numbers that make one point, on a small plane; `polar: true` for length and angle; `draw(p, state)` puts the curve, the map or the region behind the point |
+| Stepper | schema `type: "stepper"` | a count: −, +, and up to 12 blocks to press or run a finger over; held down, it goes on |
+| Band | schema `type: "band"`, `get`, `put` | an interval: two ends, and the piece between them moves whole |
+| Number line | schema `type: "number"` | a label and a number to drag or type, one line: secondary values |
 | Number | `.num > span + input[type=text][inputmode=decimal]` (+ `data-step`) | **never `type=number`**. Accepts comma or point, Unicode minus, spaces. With `data-step` the kit adds − / + buttons. Invalid input: red border, value kept, toast with the reason |
 | Chip | `button.lg` (+ `.on`) | legends and toggles (in the stage: a row of the legend, §4); elsewhere: on, it stands up on a hard shadow; off, a dashed edge and a faint swatch (unavailable is `.na`, faded) |
 | Tabs | `.tabs > button.tab[role=tab][data-tab=<id>]` + `.tabpane.card#pane-<id>[role=tabpanel]`, wired by `initTabs()` | icon + `.t` label; tabs never drop their icon: a row that does not fit becomes `.tabs.tight` (set by `kit.js`, at any width): icons only, and the open tab keeps its label. In an XR lab the page has the same tabs as the headset window. The open tab (`aria-selected="true"` or `.on`) is the page in front: it joins the pane and its top corner is folded down; the closed ones are the pages behind: a 25 % veil of the card over the page colour, words at 65 % ink (at least 3:1 on every palette, kit 0.6.3; the XR window's tabs too). A tab turns a page (paper sound) |
@@ -186,6 +192,18 @@ All classes below are defined in `kit/kit.css`; `demo.html` shows each one in bo
 | Dialog | `<dialog>` | 2 px border, 6 px shadow, max 660 px; `h2` 22 px, `h3` accent 13 px |
 | Menu | `.menu.card` | rows with icon, label, value; dotted separators |
 | Table | `.ptable` | sticky header, tabular numbers, current row highlighted |
+
+### Which control
+A control should look like the thing it changes; the reader then sees what the number *is* before reading its name. In this order:
+
+1. **On the view itself**, when the quantity is somewhere in it: a handle on the point, the peak, the edge. The panel then holds the exact value.
+2. **In its equation**, when it is a coefficient: a live equation. Seeing 3 turn into −2 inside y = 3x + 1 teaches more than a slider called "slope".
+3. **A dial** for angles and phases; a knob for a short row of small parameters of the same thing.
+4. **A pad** when two numbers make one point (a vector, a complex number, a place on a map of regimes). Draw the map behind it.
+5. **A stepper** for small whole numbers. **A band** for an interval.
+6. **A slider** for the rest: one free quantity over a range, where "how far along" is the point (time, speed, zoom).
+
+One panel mixes two or three kinds, never all of them. Never two controls for the same number unless both are the same schema entry. A picture beside the control (the wave on the card of a component, the ellipse on the pad) is worth more than a hint.
 
 ### Slider guard (touch)
 `kit.guardSliders()` is on by default. On touch, a slider only changes once the finger has moved **8 px sideways and more sideways than vertically**; a vertical swipe that starts on a slider scrolls the panel instead, and a tap on the track does not jump the value. Mouse, pen and keyboard are unaffected. Sliders have `touch-action: pan-y`.
@@ -243,8 +261,10 @@ Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas
 - **Cursor and readout**: a vertical hairline follows the pointer or the simulation time; values in a `.readout` box.
 - **Areas** (∫, Δ): fill in the series colour at 18 % opacity, outlined; rectangles for Riemann sums with 1 px ink edges.
 - **Export**: CSV with a header row of quantities and units; in Italian use `;` as separator and decimal comma so it opens directly in Excel.
-- **Shared plot helper (`kit/plot.js`)**: provides `computeBounds`, `prepCanvas` (DPR capped at 2), `drawPlot`, `bindPlotScrub`, and locale-aware `exportCSV` following all rules above. New labs should import it from `../../kit/plot.js`; existing labs may keep custom canvas renderers as long as they follow the rules above.
-- **Declarative control schema (`kit/schema.js`)**: optional single source of truth for controls (`renderControls` with Essentials/More fold, changed chips, Basic/Full teacher lock, URL hash codec, and `toXRItems` for `XRWindow`).
+- **Shared plot helper (`kit/plot.js`)**: provides `computeBounds`, `prepCanvas`, `drawPlot`, `bindPlotScrub`, and locale-aware `exportCSV` following all rules above. New labs should import it from `../../kit/plot.js`; existing labs may keep custom canvas renderers as long as they follow the rules above.
+- **Declarative control schema (`kit/schema.js`)**: optional single source of truth for controls, of every kind in §6 (`renderControls` with Essentials/More fold, changed chips, Basic/Full teacher lock, URL hash codec, and `toXRItems` for `XRWindow`).
+
+- **Sharpness**: a canvas has one pixel for each pixel of the screen. Use `kit.fitCanvas(cv)` (exact size, up to 3 per px, `{ ctx, w, h, dpr }`) or, for a renderer of your own, `kit.pixelRatio(w, h)`. Never cap at 2: most phones are at 3, and thin lines and small numbers go soft. Only WebGL scenes and per-pixel images may use less.
 
 ## 11. Diagrams and vectors
 
@@ -410,7 +430,7 @@ A **box** is a small lab: one idea, one view, one panel. It stands as a game box
 | `plane`, `home({ S, w, h })` | the coordinates of the view and the region shown at the start; `plane: null` means px, with y down |
 | `draw(g, box)` | draws the view. `g` has `line`, `curve`, `dot`, `circle`, `text`… in the coordinates of the plane and with colours by token name |
 | `step(dt, box)`, `playing`, `press`, `restart`, `stepOnce` | the clock, if there is one |
-| `change(id, box)` | a control changed (`null`: everything did) |
+| `change(id, box, from)` | a control changed (`null`: everything did); `from`: the formula, pad or band it was moved on |
 | `handles`, `move`, `drop`, `tap`, `hover`, `drag`, `wheel`, `key` | what a finger, a mouse or a key can do |
 | `readout(box)` | rows `[label, value]` of the legend |
 | `extra` | state that no control shows (points, formulas) but links must hold |
@@ -421,7 +441,7 @@ A **box** is a small lab: one idea, one view, one panel. It stands as a game box
 `box.frame(rect, range)` gives a small chart inside the view with the same drawing words. `box.up` is the height the console covers.
 
 ### The Data tab
-Between the controls and the idea a box may have a tab **Data** (`data-tab="data"`, string `box.data`): what the view cannot say at a glance, measured. A chart (`<canvas class="boxchart" id="…">`), a table (`.boxtable` > `table.ptable`; `tr.cur` is the row of now, `tr[data-row]` can be pressed), a sentence that reads the result in plain words.
+After the controls a box may have a tab **Data** (`data-tab="data"`, string `box.data`): what the view cannot say at a glance, measured. A chart (`<canvas class="boxchart" id="…">`), a table (`.boxtable` > `table.ptable`; `tr.cur` is the row of now, `tr[data-row]` can be pressed), a sentence that reads the result in plain words.
 
 - It answers a question ("does it grow as foretold?", "how many notes are best?"); it does not repeat the readout.
 - A chart or a row that can change the view does: press the chart to choose *n*, press a row to go back to that recipe.
@@ -434,5 +454,6 @@ Two more modules, for any lab: `kit/tone.js` (notes, chords and samples with Web
 ### Style of a box
 - The first sight is already something: a pattern, a curve, a chord to play; never an empty stage.
 - The view answers the finger directly: what looks movable is a handle.
-- The idea tab has four short paragraphs: the question, the reason, what to look at, something to try.
+- **No idea tab.** The idea is in the info dialog, before "How to use it" (`<h3 data-i18n="box.idea">`): three or four short paragraphs: the question, the reason, what to look at, and something to try (`<p class="try">`). A tab is for what you use while you look at the view.
+- When a box has more than one view, the views share their cursors and line up their axes, so the same instant or frequency can be found in all of them (Signal Lab).
 - Credits to the app it comes from go in `CLAUDE.md`, with what was changed in the model.
