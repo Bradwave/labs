@@ -127,7 +127,7 @@ export function buildDecor(ctx) {
 
   const kitFn = KITS[ctx.theme] || KITS.generic || buildPhysics;
   kitFn(k);
-  if (ctx.shelf) buildBoxShelf(k, ctx.shelf);
+  for (const shelf of ctx.shelves || []) buildBoxShelf(k, shelf);
   if (ownsBatch) batch.build(root);
 
   function applyTheme(isDark) {

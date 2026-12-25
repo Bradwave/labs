@@ -16,7 +16,7 @@ export function buildBoxShelf(k, shelf) {
   const { batch, p, mats } = k;
   const { x, z, width: W, depth: D, topY, tiers, tierH } = shelf;
   const { oak } = mats;
-  const r = rng(hashStr(`shelf-${k.roomId}`));
+  const r = rng(hashStr(`${shelf.tableId}-${k.roomId}`));
   batch.frame(null);
   // same build as woodBookcase() (decor-common.js), which it stands in for
   batch.box(W, SHELF.base, D, oak, x, SHELF.base / 2, z);
@@ -26,45 +26,138 @@ export function buildBoxShelf(k, shelf) {
   batch.box(W + 0.14, 0.08, D, oak, x, topY + 0.02, z);
   // a paper label on the edge of the shelf under every box
   for (const s of shelf.slots) batch.box(0.26, 0.045, 0.012, p.cream, s.worldX, s.worldY - 0.027, z + D / 2 + (s.worldY > 0.5 ? -0.025 : 0.006));
-  // the first pieces go on top, the others among the boxes, with books, bins and rolled maps here and there
-  const pieces = TOPS[k.roomId] || TOPS[k.theme] || TOPS.generic;
-  const put = (piece, px, py, pz) => (batch.frame(null), (typeof piece === "string" ? PIECES[piece] : piece)(k, px, py, pz));
-  const onTop = Math.min(pieces.length, shelf.cols);
-  for (let i = 0; i < onTop; i++) put(pieces[i], x + (i - (onTop - 1) / 2) * SHELF.step, topY + 0.06, z + 0.04);
-  const inside = pieces.slice(onTop);
-  let filled = 0;
-  shelf.free.forEach((s, i) => (i % 3 !== 1 && inside.length ? put(inside.shift(), s.worldX, s.worldY, s.worldZ) : fillPlace(k, s, filled++, r)));
+
+  // The pieces of the room, in turn; a second shelf starts from the middle of the list
+  const all = TOPS[k.roomId] || TOPS[k.theme] || TOPS.generic,
+    from = shelf.index ? all.length >> 1 : 0,
+    pieces = [...all.slice(from), ...all.slice(0, from)];
+  // On top, two groups, one at each end, as where one puts things down
+  const onTop = pieces.splice(0, shelf.cols),
+    half = Math.ceil(onTop.length / 2);
+  let at = x - W / 2 + 0.04;
+  for (const piece of onTop.slice(0, half)) {
+    put(k, piece, at + widthOf(piece) / 2, topY + 0.06, z + 0.02);
+    at += widthOf(piece) + 0.03;
+  }
+  at = x + W / 2 - 0.04;
+  for (const piece of onTop.slice(half).reverse()) {
+    put(k, piece, at - widthOf(piece) / 2, topY + 0.06, z + 0.02);
+    at -= widthOf(piece) + 0.03;
+  }
+  // Inside, the stretches without boxes, from the widest: the pieces go where there is most company
+  const S = { k, r, front: z + 0.3, H: tierH - 0.05, style: k.books || { mats: p.bookMats }, pieces, turn: 0 };
+  for (const f of [...shelf.fill].sort((a, b) => b.x1 - b.x0 - (a.x1 - a.x0) || b.worldY - a.worldY)) fillStretch(S, f);
 }
 
-// a place without a box or a piece: books, a storage bin, a pile of paper or rolled maps
-function fillPlace(k, s, i, r) {
-  const { batch, p } = k;
-  const { worldX: x, worldY: y, worldZ: z } = s;
-  const kind = (i + (k.roomId.length % 3)) % 4;
-  if (kind === 3) return PIECES.maps(k, x, y, z);
-  if (kind === 1) {
-    const m = [p.blue, p.coral, p.lilac, p.yellow][Math.floor(r() * 4)];
-    batch.box(0.72, 0.4, 0.5, m, x, y + 0.2, z);
-    batch.box(0.76, 0.05, 0.54, p.cream, x, y + 0.42, z);
-    batch.box(0.24, 0.13, 0.012, p.paper, x, y + 0.22, z + 0.255);
-    return;
+const between = (r, a, b) => a + r() * (b - a);
+
+// A piece at (x, y, z), smaller if needed. Pieces draw around the origin, in the batch and in a group of their own
+function put(k, piece, x, y, z, scale = 1) {
+  const root = new THREE.Group();
+  root.position.set(x, y, z);
+  root.scale.setScalar(scale);
+  root.updateMatrix();
+  k.root.add(root);
+  k.batch.frame(root.matrix);
+  (typeof piece === "string" ? PIECES[piece] : piece)({ ...k, root }, 0, 0, 0);
+  k.batch.frame(null);
+}
+
+// A stretch of shelf between x0 and x1, packed from end to end like a real one: books stand in runs, the last of a run may
+// lean on the others, some lie flat with something on them, and a piece always has books next to it.
+function fillStretch(S, { x0, x1, worldY: y, row }) {
+  const { r, pieces } = S;
+  let x = x0 + 0.02,
+    before = null; // what stands on the left
+  const end = x1 - 0.02;
+  if (row === 0 && end - x > 1.2) {
+    // heavy things at the bottom
+    const n = end - x > 2 ? 2 : 1;
+    for (let i = 0; i < n; i++, x += 0.7) bin(S, x + 0.34, y);
+    before = "bin";
   }
-  if (kind === 2) {
-    let h = y;
-    for (let n = 0; n < 4; n++) {
-      const bh = 0.06 + r() * 0.05;
-      batch.box(0.52 + r() * 0.12, bh, 0.42, p.bookMats[Math.floor(r() * p.bookMats.length)], x, h + bh / 2, z + 0.02, 0, (r() - 0.5) * 0.25, 0);
-      h += bh;
+  while (end - x > 0.05) {
+    const left = end - x,
+      piece = pieces[0],
+      w = piece ? widthOf(piece) : 9;
+    if (before === "books" && left >= w) {
+      // the piece, right against the books; if little is left after it, it takes that too
+      const rest = left - w,
+        room = rest < 0.22 ? left : w;
+      put(S.k, pieces.shift(), x + room / 2, y, S.front - 0.24);
+      x += room;
+      before = "piece";
+    } else if (before !== "flat" && before !== "books" && left > 0.62 && S.turn++ % 3 === 1) {
+      const fw = between(r, 0.54, 0.6);
+      flat(S, x + fw / 2, y);
+      x += fw + 0.02;
+      before = "flat";
+    } else {
+      // a run of books: up to the next piece, or to the end
+      let run = piece && left > w + 0.3 ? Math.min(left - w, between(r, 0.42, 1.15)) : left;
+      if (left - run < 0.22) run = left;
+      books(S, x, x + run, y, run > 0.55 && (run < left || r() > 0.5));
+      x += run;
+      before = "books";
     }
-    return;
   }
-  let bx = x - 0.4;
-  while (bx < x + 0.3) {
-    const bw = 0.07 + r() * 0.06,
-      bh = 0.44 + r() * 0.2;
-    batch.box(bw - 0.008, bh, 0.42, p.bookMats[Math.floor(r() * p.bookMats.length)], bx + bw / 2, y + bh / 2, z + 0.04);
-    bx += bw;
+}
+
+// Upright books that fill x0…x1 exactly, some in sets with the same binding; the last one can lean on the others
+function books({ k, r, front, H, style }, x0, x1, y, lean) {
+  const { batch, p, mats } = k,
+    n = style.mats.length,
+    end = lean ? x1 - 0.25 : x1,
+    list = [];
+  let sum = 0,
+    last = Math.floor(r() * n);
+  const mat = () => style.mats[(last = (last + 1 + Math.floor(r() * (n - 1))) % n)]; // never twice the same in a row
+  while (sum < end - x0 - 0.03) {
+    const set = r() > 0.8 ? 3 : 1,
+      b = { w: between(r, 0.065, set > 1 ? 0.09 : 0.13), h: H * between(r, 0.6, 0.92), d: between(r, 0.4, 0.5), m: mat(), band: set > 1 || r() > 0.55 };
+    // the volumes of a set are parted by a thin dark one, or they would look like a single thick book
+    for (let i = 0; i < set && sum < end - x0 - 0.03; i++) {
+      list.push(b);
+      sum += b.w;
+      if (i < set - 1) list.push({ ...b, w: 0.022, h: b.h * 0.94, d: b.d - 0.03, m: p.darkWood, band: false }), (sum += 0.022);
+    }
   }
+  const fit = (end - x0) / sum;
+  let x = x0;
+  for (const b of list) {
+    const w = b.w * fit;
+    batch.box(w - 0.008, b.h, b.d, b.m, x + w / 2, y + b.h / 2, front - b.d / 2);
+    if (b.band)
+      for (const at of style.gilt ? [0.2, 0.82] : [0.78]) batch.box(w - 0.004, style.gilt ? 0.02 : 0.05, 0.01, style.gilt ? mats.brass : p.cream, x + w / 2, y + b.h * at, front + 0.002);
+    x += w;
+  }
+  if (lean) {
+    const h = H * 0.74,
+      a = 0.24;
+    batch.box(0.085, h, 0.44, mat(), end + 0.05 + (h / 2) * Math.sin(a), y + (h / 2) * Math.cos(a) + 0.008, front - 0.22, 0, 0, a);
+  }
+}
+
+// Books lying flat, with a small piece on them
+function flat({ k, r, front, H, style, pieces }, x, y) {
+  let h = 0;
+  for (let n = 0; n < 3; n++) {
+    const bh = between(r, 0.055, 0.09),
+      w = between(r, 0.46, 0.54);
+    k.batch.box(w, bh, 0.42, style.mats[Math.floor(r() * style.mats.length)], x, y + h + bh / 2, front - 0.23, 0, between(r, -0.1, 0.1), 0);
+    h += bh;
+  }
+  const i = pieces.findIndex((q) => widthOf(q) < 0.6);
+  if (i >= 0) put(k, pieces.splice(i, 1)[0], x, y + h, front - 0.24, Math.min(0.75, (H - h - 0.03) / 0.62));
+}
+
+// A storage bin with its label
+function bin({ k, r, front }, x, y) {
+  const { batch, p } = k,
+    m = [p.card, p.blue, p.card, p.lilac][Math.floor(r() * 4)];
+  batch.box(0.64, 0.44, 0.52, m, x, y + 0.22, front - 0.27);
+  batch.box(0.67, 0.05, 0.55, p.cream, x, y + 0.46, front - 0.27);
+  batch.box(0.24, 0.13, 0.012, p.paper, x, y + 0.25, front - 0.005);
 }
 
 // ─────────────────────────────────────────────────────────── on top of the shelf
@@ -74,12 +167,16 @@ const ring = (r, tube, seg = 20) => new THREE.TorusGeometry(r, tube, 5, seg);
 
 // each piece stands on (x, y, z), is at most ~0.75 wide and ~0.65 high, and is static unless it adds an animator
 const PIECES = {
-  plant: (kind, scale) => (k, x, y, z) => {
-    const g = createPlant(kind, scale, hashStr(k.roomId + kind) % 97);
-    g.position.set(x, y, z);
-    g.rotation.y = 0.6;
-    k.root.add(g);
-  },
+  plant: (kind, scale) =>
+    Object.assign(
+      (k, x, y, z) => {
+        const g = createPlant(kind, scale, hashStr(k.roomId + kind) % 97);
+        g.position.set(x, y, z);
+        g.rotation.y = 0.6;
+        k.root.add(g);
+      },
+      { width: kind === "cactus" ? 0.36 : 0.6 },
+    ),
   globe(k, x, y, z) {
     const { batch, p, mats } = k;
     batch.cyl(0.13, 0.17, 0.05, 12, p.darkWood, x, y + 0.025, z);
@@ -337,14 +434,18 @@ const PIECES = {
   },
 };
 
-// The first three or four stand on top; the others are inside, among the boxes.
+// How much shelf each piece takes
+const WIDTHS = { globe: 0.52, gyroscope: 0.5, atom: 0.54, prism: 0.64, telescope: 0.5, trophy: 0.44, books: 0.58, row: 0.76, solids: 0.78, knot: 0.44, abacus: 0.7, hourglass: 0.32, lamp: 0.44, cube: 0.46, metronome: 0.38, microscope: 0.34, balance: 0.66, maps: 0.56, frame: 0.6, radio: 0.64, robot: 0.42 };
+const widthOf = (piece) => (typeof piece === "string" ? WIDTHS[piece] : piece.width) || 0.5;
+
+// The first three or four stand on top; the others are inside, among the books and the boxes.
 const TOPS = {
-  mechanics: ["globe", "books", "gyroscope", "metronome", PIECES.plant("pothos", 0.8), "balance", "trophy", "frame", "row", "hourglass"],
-  modern: ["telescope", "row", PIECES.plant("fern", 0.75), "microscope", "prism", "radio", "atom", PIECES.plant("cactus", 0.9), "frame", "books"],
-  math: [PIECES.plant("pothos", 1.1), "solids", "row", "abacus", "cube", "knot", "hourglass", PIECES.plant("cactus", 0.9), "metronome", "lamp", "globe", "books"],
-  physics: ["atom", "books", PIECES.plant("pothos", 1.05), "balance", "prism", "globe", "microscope", "radio", "row"],
-  xr: ["robot", PIECES.plant("cactus", 1), "knot", "cube", "radio", "row", "atom", "solids", "frame"],
-  generic: [PIECES.plant("snake", 0.75), "robot", "books", "hourglass", "cube", "trophy", "radio", "metronome", "row"],
+  mechanics: ["globe", "books", "gyroscope", "metronome", "balance", "trophy", PIECES.plant("cactus", 0.9), "frame", "hourglass", "maps"],
+  modern: ["telescope", "row", PIECES.plant("fern", 0.75), "microscope", "prism", PIECES.plant("cactus", 0.9), "radio", "atom", "frame"],
+  math: [PIECES.plant("pothos", 1.1), "books", "row", "solids", "cube", "abacus", "hourglass", "knot", PIECES.plant("cactus", 0.9), "metronome", "globe", "lamp"],
+  physics: ["atom", "books", PIECES.plant("pothos", 1.05), "balance", "prism", "globe", "microscope", "radio", "maps"],
+  xr: ["robot", PIECES.plant("cactus", 1), "books", "cube", "radio", "knot", "atom", "frame"],
+  generic: [PIECES.plant("snake", 0.75), "robot", "books", "hourglass", "cube", "trophy", "radio", "metronome"],
 };
 
 // ─────────────────────────────────────────────────────────── a box

@@ -112,8 +112,7 @@ body {
   padding-right: var(--hud-r);
 }
 .top-chrome .word,
-.top-chrome .top-actions,
-.top-chrome .hud-search-row {
+.top-chrome .top-actions {
   pointer-events: auto;
 }
 

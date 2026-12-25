@@ -396,7 +396,7 @@ function flyToOverview(snapImmediate = false, playAudio = false) {
   if (playAudio && activeBenchId !== "overview") sound("close");
   activeBenchId = "overview";
   // in a small room the bookcase of boxes stands in the far corner: look a little higher to keep it in view
-  camState.goalTarget.set(0, layout?.shelf && layout.shelf.x < 0 ? 1.9 : 0.85, -0.25);
+  camState.goalTarget.set(0, layout?.shelves?.length && layout.roomWidth <= 17 ? 1.9 : 0.85, -0.25);
   camState.goalYaw = ISO_YAW;
   camState.goalPitch = ISO_PITCH;
   camState.goalZoom = getOverviewZoom();
@@ -675,8 +675,8 @@ function getOrBuildRoomEntry(roomId) {
   pinWrap.style.cssText = "position:absolute;inset:0;pointer-events:none;";
 
   // benches with their apparatuses, then the shelf with its boxes
-  for (const bench of [...roomLayout.benches, roomLayout.shelf].filter(Boolean)) {
-    const onShelf = bench === roomLayout.shelf;
+  for (const bench of [...roomLayout.benches, ...roomLayout.shelves]) {
+    const onShelf = bench.id === "shelf";
     const bPin = document.createElement("button");
     bPin.type = "button";
     bPin.className = "bench-pin hidden-lod";
@@ -687,7 +687,7 @@ function getOrBuildRoomEntry(roomId) {
     entryBenchPins.push({
       bench,
       el: bPin,
-      anchor: new THREE.Vector3(bench.x, onShelf ? 0 : 0.56, bench.z + bench.depth / 2 + (onShelf ? 0.62 : 0.04)),
+      anchor: new THREE.Vector3(bench.x, onShelf ? 0 : 0.56, bench.z + bench.depth / 2 + (onShelf ? (bench.index ? 0.62 : 1.1) : 0.04)),
       ui: { visible: false, sx: NaN, sy: NaN, z: "" },
     });
 

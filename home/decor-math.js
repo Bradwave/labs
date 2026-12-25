@@ -302,6 +302,7 @@ export default function buildMath(k) {
   const { paper, rubber, cream, white, yellow, blue, coral, lilac, green, darkWood } = p;
   const { oak, steel, brass } = mats;
   const leather = LEATHER.map((h) => toonMat(h));
+  k.books = { mats: leather, gilt: true }; // for the shelf of the boxes too
 
   // ── SHELF WALL: leather-bound bookcases, a plaster bust on top; the golden-rectangle print ──
   shelfXs.forEach((bx, si) => woodBookcase(k, bx, si, { gilt: true, noJars: true, bookMats: leather, top: si === 0 ? "bust" : "boxes" }));

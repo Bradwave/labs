@@ -20,13 +20,14 @@ export const SHELF = { tiers: 4, maxTiers: 5, cols: 3, step: 0.86, tierH: 0.86, 
 export const isBox = (app) => app.tier === "box";
 const isLarge = (roomWidth) => roomWidth > 17;
 
-/** Where the bookcases stand along the back wall (room3d.js), from the left. The last one makes room for the boxes. */
+/** Where the bookcases stand along the back wall (room3d.js), from the left. The first one is for the boxes; in a large
+ * room the other one is a plain bookcase until the first is full. */
 export function bookcaseXs(roomWidth) {
   const halfW = roomWidth / 2;
   return isLarge(roomWidth) ? [-halfW + 3.2, halfW - 3.6] : [-halfW + 1.8];
 }
-/** Boxes that fit on the shelf of a room of this width. */
-export const shelfCapacity = (roomWidth) => SHELF.maxTiers * (SHELF.cols - 1 + (isLarge(roomWidth) ? 1 : 0));
+/** Boxes that fit in a room of this width: 10 on the only shelf of a small room, 15 on each of the two of a large one. */
+export const shelfCapacity = (roomWidth) => SHELF.maxTiers * (isLarge(roomWidth) ? 2 * SHELF.cols : SHELF.cols - 1);
 const NARROW = 13.8;
 
 export const ROOMS = [
@@ -239,7 +240,7 @@ export function createLabPlan(allApps) {
   // place; past that, a storeroom of the theme with nothing but its shelf
   const shelfLoad = new Map();
   const roomWidthOf = (id) => {
-    const benches = new Set([...loc.values()].filter((l) => l.roomId === id).map((l) => l.benchId));
+    const benches = new Set([...loc.values()].filter((l) => l.roomId === id && l.benchId !== "shelf").map((l) => l.benchId));
     return benches.size > 2 ? 21.4 : NARROW;
   };
   const hasPlace = (id) => (shelfLoad.get(id) || 0) < shelfCapacity(roomWidthOf(id));
@@ -307,7 +308,7 @@ export function createLabPlan(allApps) {
       const door = doorTo(room);
       const inRoom = appsInRoom(room.id);
       const plan = buildRoomLayout(room, inRoom.filter((a) => !isBox(a)), locate);
-      return { ...plan, shelf: buildShelfLayout(inRoom.filter(isBox), plan), door };
+      return { ...plan, shelves: buildShelves(inRoom.filter(isBox), plan), door };
     },
   };
 }
@@ -402,40 +403,57 @@ function buildRoomLayout(room, roomApps, locate) {
   };
 }
 
-const TIER_ORDER = [1, 2, 0, 3, 4]; // counted from the top
-const OTHERS = { 3: [1, 0, 2, 1, 0], 4: [2, 0, 3, 1, 2] }; // the first place that is not for a box, tier by tier
-/** The bookcase of boxes: where each box stands. Boxes are spread over the tiers, two or more together, from eye level;
- * the other places, at least one on each tier and in a different column each time, are for plants, instruments and books
- * (shelf3d.js). */
-function buildShelfLayout(boxes, { roomWidth, roomDepth }) {
+const TIER_ORDER = [1, 2, 0, 3, 4]; // counted from the top: eye level first
+// Where the books and the other things of a row stand among its boxes: [position, share of the free width], where
+// position 0 is before the first box, 1 after the last one. A different mix on every row, so that nothing lines up.
+const MIXES = [
+  [[1, 1]],
+  [[0.34, 1]],
+  [[0, 0.52], [1, 0.48]],
+  [[0, 1]],
+  [[0.5, 0.55], [1, 0.45]],
+];
+/** The bookcases of boxes of a room: one, and in a large room a second one when the first is full. */
+function buildShelves(boxes, plan) {
+  if (!boxes.length) return [];
+  const xs = bookcaseXs(plan.roomWidth),
+    cap = shelfCapacity(plan.roomWidth) / xs.length;
+  return xs.map((x, i) => buildShelfLayout(boxes.slice(i * cap, i === xs.length - 1 ? undefined : (i + 1) * cap), x, i, plan)).filter(Boolean);
+}
+/** One bookcase of boxes. A row is a run without empty places: the boxes, two or more together, and between or beside them
+ * the stretches (fill) that shelf3d.js packs with books, instruments and bins. Boxes start from eye level. */
+function buildShelfLayout(boxes, x, index, { roomDepth }) {
   if (!boxes.length) return null;
   const n = boxes.length;
   const cols = n > SHELF.maxTiers * (SHELF.cols - 1) ? SHELF.cols + 1 : SHELF.cols;
   const tiers = Math.min(SHELF.maxTiers, Math.max(SHELF.tiers, Math.ceil(n / (cols - 1))));
   const tierH = tiers > SHELF.tiers ? SHELF.tightH : SHELF.tierH;
   const width = cols * SHELF.step + 0.02;
-  const x = bookcaseXs(roomWidth).at(-1);
   const z = -roomDepth / 2 + 0.5;
   const used = Math.min(tiers, Math.ceil(n / 2));
   const places = [],
-    free = [];
+    fill = [];
   for (let k = 0; k < tiers; k++) {
     const count = k < used ? Math.floor(n / used) + (k < n % used ? 1 : 0) : 0;
-    const first = OTHERS[cols][k];
-    // the columns in the order in which something else takes them: every other one first
-    const order = Array.from({ length: cols }, (_, i) => (first + i * 2 + (cols % 2 === 0 && i >= cols / 2 ? 1 : 0)) % cols);
-    const others = order.slice(0, cols - count);
-    for (let c = 0; c < cols; c++)
-      (others.includes(c) ? free : places).push({
-        worldX: x - ((cols - 1) * SHELF.step) / 2 + c * SHELF.step,
-        worldY: SHELF.base + (tiers - 1 - TIER_ORDER[k]) * tierH,
-        worldZ: z + 0.04,
-      });
+    const row = tiers - 1 - TIER_ORDER[k],
+      worldY = SHELF.base + row * tierH;
+    const gaps = Array(count + 1).fill(0),
+      spare = width - count * SHELF.step;
+    for (const [at, share] of MIXES[k]) gaps[Math.round(at * count)] += share * spare;
+    let left = x - width / 2;
+    gaps.forEach((gap, i) => {
+      if (gap > 0) fill.push({ x0: left, x1: left + gap, worldY, row });
+      left += gap;
+      if (i === count) return;
+      places.push({ worldX: left + SHELF.step / 2, worldY, worldZ: z + 0.04 });
+      left += SHELF.step;
+    });
   }
   return {
     id: "shelf",
-    tableId: "shelf",
-    title: { it: "Lo scaffale", en: "The shelf" },
+    tableId: index ? `shelf-${index + 1}` : "shelf",
+    title: index ? { it: "L'altro scaffale", en: "The other shelf" } : { it: "Lo scaffale", en: "The shelf" },
+    index,
     x,
     z,
     cols,
@@ -445,6 +463,6 @@ function buildShelfLayout(boxes, { roomWidth, roomDepth }) {
     depth: SHELF.depth,
     topY: SHELF.base + tiers * tierH,
     slots: boxes.map((app, i) => ({ app, ...places[i] })),
-    free,
+    fill,
   };
 }

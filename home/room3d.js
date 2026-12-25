@@ -901,11 +901,12 @@ export function buildLabRoom3D(scene, layout, lang) {
     staticBatch.box(0.22, 0.04, 0.04, chalkMat, -boardW * 0.14, 2.16, -halfD + 0.24);
   }
 
+  const shelves = layout.shelves || [];
   // Free stretch of back wall right of the chalkboard
   const backFree = {
     x0: boardW / 2 + 0.5,
     // up to the last bookcase, which can be wider when it is the one of the boxes
-    x1: roomWidth > 17 ? bookcaseXs(roomWidth).at(-1) - Math.max(1.35, (layout.shelf?.width || 0) / 2 + 0.07) - 0.2 : door ? dx0 - 0.25 : halfW - 0.25,
+    x1: roomWidth > 17 ? bookcaseXs(roomWidth).at(-1) - Math.max(1.35, (shelves.find((s) => s.index)?.width || 0) / 2 + 0.07) - 0.2 : door ? dx0 - 0.25 : halfW - 0.25,
   };
 
   // ── THE DOOR (architrave & static open leaf batched into staticBatch!) ──
@@ -1061,8 +1062,8 @@ export function buildLabRoom3D(scene, layout, lang) {
   staticBatch.frame(null);
 
   const posterX = bookcaseXs(roomWidth)[0];
-  // the boxes stand in the last bookcase; the kit furnishes the others
-  const shelfXs = bookcaseXs(roomWidth).slice(0, layout.shelf ? -1 : undefined);
+  // the boxes take the bookcases they need, from the left; the kit furnishes the others
+  const shelfXs = bookcaseXs(roomWidth).slice(shelves.length);
 
   // ── TALL GRIDDED LAB WINDOWS ALONG THE LEFT WALL (all static frame/sash/blind/curtain parts batched!) ──
   const fanGlassGeos = [];
@@ -1257,7 +1258,9 @@ export function buildLabRoom3D(scene, layout, lang) {
     });
 
     const lampGroup = new THREE.Group();
-    lampGroup.position.set(tb.x, 0, tb.z);
+    // in a large room the lamp of the first bench hangs off centre, or it would cover boxes of the shelf behind it
+    const lampX = tb.x - (idx === 0 && shelves.length && roomWidth > 17 ? 1.35 : 0);
+    lampGroup.position.set(lampX, 0, tb.z);
 
     const cordMesh = new THREE.Mesh(sharedLampCordGeo, cordMat);
     cordMesh.position.y = 4.95 + 0.75;
@@ -1282,7 +1285,7 @@ export function buildLabRoom3D(scene, layout, lang) {
       alphaUniform,
       alpha: 1.0,
       layer: 0,
-      worldPos: new THREE.Vector3(tb.x, 4.75, tb.z),
+      worldPos: new THREE.Vector3(lampX, 4.75, tb.z),
     });
 
     // Wooden lab stool tucked next to bench (merged into staticBatch!)
@@ -1403,7 +1406,7 @@ export function buildLabRoom3D(scene, layout, lang) {
   }
   floorBlob(-halfW + 1.9, halfD - 1.35, 1.5, 1.5);
   for (const bx of shelfXs) floorBlob(bx, -halfD + 0.6, 3.3, 1.3, 0.26);
-  if (layout.shelf) floorBlob(layout.shelf.x, -halfD + 0.6, layout.shelf.width + 0.7, 1.3, 0.26);
+  for (const s of shelves) floorBlob(s.x, -halfD + 0.6, s.width + 0.7, 1.3, 0.26);
 
   // ── SET DRESSING: shares staticBatch & palette with the room shell! ──
   const decor = buildDecor({
@@ -1423,7 +1426,7 @@ export function buildLabRoom3D(scene, layout, lang) {
     shelfXs,
     posterX,
     backFree,
-    shelf: layout.shelf,
+    shelves,
     mats: { oak: oakMat, steel: steelMat, trim: trimMat, brass: brassMat, wainscot: wainscotMat, drawer: drawerMat },
     floorBlob,
   });
