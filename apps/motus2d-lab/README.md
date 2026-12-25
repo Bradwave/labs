@@ -9,7 +9,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - Motions from formulas, Cartesian or polar: 17 ready-made, or your own, with a slider for each letter
 - Motions recorded by dragging the ball, smoothed, and kept as a ghost beside the formulas
 - Velocity, acceleration with its tangential and normal parts, osculating circle, tangent, strobe, polar frame
-- Graphs of x, y, vₓ, v_y, |v|, |a|, r, θ, to drag through time; data as CSV
+- Graphs of x, y, vₓ, v_y, |v|, |a|, way travelled, r, θ, to drag through time; data as CSV
+- Mean velocity over an interval Δt as a chord that becomes the tangent; way travelled against displacement
 
 ## Run locally
 

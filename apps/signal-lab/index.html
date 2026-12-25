@@ -40,33 +40,46 @@
     <div class="quick card">
       <button data-only="spec" class="lg" type="button" data-key="flt"><i class="sw" style="--c: var(--tile2)"></i><span data-i18n="lg.flt">Filtro</span></button>
       <button data-only="spec" class="lg" type="button" data-key="reim"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.reim">Re e Im</span></button>
+      <button class="lg" type="button" data-key="smp"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="lg.smp">Campioni</span></button>
     </div>
   </section>
 
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
       <div class="presets slide" role="group" data-i18n-aria="box.try">
-              <button class="btn" type="button" data-preset="sig=&amp;noise=0" data-keep data-i18n="pre.two">Due note</button>
-              <button class="btn" type="button" data-preset="sig=sine,9,0.8,all;sine,10,0.8,all&amp;noise=0" data-keep data-i18n="pre.beat">Battimenti</button>
-              <button class="btn" type="button" data-preset="sig=square,2,1,all&amp;noise=0" data-keep data-i18n="pre.square">Onda quadra</button>
-              <button class="btn" type="button" data-preset="sig=sine,5,1,box,-1,2;sine,12,1,box,1,2&amp;noise=0" data-keep data-i18n="pre.seq">Una dopo l'altra</button>
-              <button class="btn" type="button" data-preset="sig=sine,8,1.2,gauss,0,0.4&amp;noise=0" data-keep data-i18n="pre.pulse">Impulso</button>
-              <button class="btn" type="button" data-preset="sig=chirp,2,1,all,0,1,18&amp;noise=0" data-keep data-i18n="pre.chirp">Chirp</button>
-              <button class="btn" type="button" data-preset="sig=sine,6,1,all&amp;noise=0.8" data-keep data-i18n="pre.noise">Nota nel rumore</button>
+              <button class="btn" type="button" data-preset="sig=&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.two">Due note</button>
+              <button class="btn" type="button" data-preset="sig=sine,9,0.8,all;sine,10,0.8,all&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.beat">Battimenti</button>
+              <button class="btn" type="button" data-preset="sig=square,2,1,all&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.square">Onda quadra</button>
+              <button class="btn" type="button" data-preset="sig=sine,5,1,box,-1,2;sine,12,1,box,1,2&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.seq">Una dopo l'altra</button>
+              <button class="btn" type="button" data-preset="sig=sine,8,1.2,gauss,0,0.4&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.pulse">Impulso</button>
+              <button class="btn" type="button" data-preset="sig=chirp,2,1,all,0,1,18&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.chirp">Chirp</button>
+              <button class="btn" type="button" data-preset="sig=sine,3,0.8,all;sine,11,0.8,all&amp;smp=1&amp;rate=14&amp;noise=0" data-keep data-i18n="pre.alias">Troppo pochi campioni</button>
+              <button class="btn" type="button" data-preset="sig=sine,6,1,all&amp;noise=0.8&amp;smp=0" data-keep data-i18n="pre.noise">Nota nel rumore</button>
             </div>
       <h3 class="grp" data-i18n="g.parts">Componenti</h3>
       <div class="chips" id="parts"></div>
       <div data-controls="part"></div>
       <button class="btn" type="button" id="drop" data-i18n="b.drop">Togli questa componente</button>
       <div data-controls="noise"></div>
+      <div data-controls="smp"></div>
       <h3 class="grp" data-i18n="g.view">Vista</h3>
       <div data-controls="spec" data-only="spec"></div>
       <div data-controls="nu" data-only="wind 3d"></div>
       <div data-controls="tf" data-only="tf"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="pk.h">I picchi dello spettro</h3>
+      <div class="boxtable"><table class="ptable" id="peaks"></table></div>
+      <p class="note" data-i18n="pk.note">I picchi più alti, senza le ondine laterali che nascono perché il segnale dura solo 4 secondi.</p>
+      <h3 class="grp" data-i18n="sm.h">Misurare solo ogni tanto</h3>
+      <p class="note" id="says"></p>
+      <canvas class="boxchart" id="copies" role="img" data-i18n-aria="sm.aria" style="height: 210px"></canvas>
+      <p class="note" data-i18n="sm.note">Campionare copia lo spettro attorno a ogni multiplo della frequenza di campionamento. Finché le copie non toccano l'originale, nulla è perduto.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Ogni segnale si può scrivere come somma di oscillazioni. La trasformata di Fourier F(f) dice quanta oscillazione di frequenza f c'è dentro: ogni picco dello spettro è una componente.</p>
@@ -86,6 +99,7 @@
     <li data-i18n="info.how1">In basso c'è sempre il segnale. Aggiungi componenti nei comandi, o trascina i loro picchi nello spettro.</li>
     <li data-i18n="info.how2">«Avvia» fa scorrere il filtro, la frequenza o la finestra, secondo la vista. In 3D trascina per girare.</li>
     <li data-i18n="info.how3">Le frequenze sono basse per poter vedere le oscillazioni. Quando ascolti sono moltiplicate per 55: 8 Hz diventano 440 Hz, un la.</li>
+    <li data-i18n="info.how4">In Dati: la tabella dei picchi e il campionamento, con le copie dello spettro.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

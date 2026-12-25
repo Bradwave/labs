@@ -9,6 +9,9 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - Any number of notes from 5 to 60, from pure or equal steps of any interval, inside the octave or the twelfth
 - The continued fraction that says which numbers of notes work, as a chart to touch
 - A keyboard with as many rows of keys as the scale needs, and a hexagonal one where each chord has one shape
+- Which number of equal notes catches the pure intervals you choose: chart and table of the records
+- The notes of the scale in a table to press, as CSV or as a Scala file
+- Record and loop: the tune goes on with the nearest notes when the scale changes
 - Played with fingers, by sliding, or from the computer keyboard
 
 ## Run locally

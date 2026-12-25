@@ -10,6 +10,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - Spectrum with a filter to drag, and the filtered signal over the original one
 - The signal wound around the origin, and the Fourier transform as a curve in 3D
 - Time–frequency pictures: Gabor, two windows, wavelet-like, Wigner–Ville
+- Sampling: a few measures a second, the signal rebuilt from them, the copies of the spectrum and the false frequencies they bring
+- Table of the peaks
 - The sound of the signal, before and after the filter
 
 ## Run locally

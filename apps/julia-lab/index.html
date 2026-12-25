@@ -44,6 +44,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -57,6 +58,18 @@
               <button class="btn" type="button" data-preset="cx=0.36&amp;cy=0.36" data-keep data-stay data-i18n="pre.dust">Polvere</button>
             </div>
       <div id="controls"></div>
+      <h3 class="grp" data-i18n="pl.h">I miei posti</h3>
+      <p class="note" id="nokeep" data-i18n="pl.no">Hai trovato un punto che ti piace? Tienilo: resta su questo dispositivo, con zoom e colori.</p>
+      <div class="places" id="places"></div>
+      <button class="btn" type="button" id="keep" data-i18n="pl.keep">Tieni questo posto</button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="sz.h">Resta o scappa?</h3>
+      <canvas class="boxchart" id="size" role="img" data-i18n-aria="sz.aria"></canvas>
+      <p class="note" data-i18n="sz.note">La distanza da 0 dell'orbita di z₀. Superato il raggio R non torna più: il numero di passi per arrivarci è il colore del punto. Sposta z₀ sul piano di Julia e guarda.</p>
+      <h3 class="grp" data-i18n="fg.h">Lungo l'asse reale</h3>
+      <canvas class="boxchart" id="fig" role="img" data-i18n-aria="fg.aria" style="height: 230px"></canvas>
+      <p class="note" data-i18n="fg.note">Per ogni c reale, i valori su cui si posa l'orbita di 0: uno, poi 2, 4, 8… ogni volta che attraversi un disco dell'insieme di Mandelbrot, infine il caos. La finestra chiara vicino a −1,76 è la copia piccola dell'insieme sull'antenna.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Prendi un numero complesso z, elevalo al quadrato, aggiungi c. Ripeti. Se il punto non scappa mai, appartiene all'insieme di Julia di c (quello pieno, in colore scuro). Gli altri sono colorati secondo quanto ci mettono a scappare.</p>
@@ -76,6 +89,7 @@
     <li data-i18n="info.how1">Trascina il punto c, o toccane uno nuovo, sul piano di sinistra.</li>
     <li data-i18n="info.how2">Tocca il piano di destra per vedere dove va a finire quel punto, passo dopo passo.</li>
     <li data-i18n="info.how3">Rotella o due dita per ingrandire ciascun piano; trascina per spostarlo.</li>
+    <li data-i18n="info.how4">«Tieni questo posto» salva quello che vedi. In Dati ci sono l'orbita passo per passo e il diagramma dell'asse reale.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

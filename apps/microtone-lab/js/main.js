@@ -1,8 +1,8 @@
 // Microtone Lab · main.js
-import { initBox } from "../../kit/box.js";
+import { initBox, saveFile } from "../../kit/box.js";
 import { note, audio } from "../../kit/tone.js";
 import STRINGS from "./strings.js";
-import { cents, GENERATORS, PERIODS, PRESETS, CHORDS, continued, convergents, best, scale, gaps, rows, snap, lattice, fifthName } from "./model.js";
+import { cents, GENERATORS, PERIODS, PRESETS, CHORDS, continued, convergents, best, scale, gaps, rows, snap, lattice, fifthName, AIMS, misses, records, nearest, scala, loopOf } from "./model.js";
 
 const list = (id, vals, more = {}) => ({ id, type: "select", label: `p.${id}`, options: vals.map((v) => ({ v, label: `${id}.${v}` })), default: vals[0], ...more });
 const TOP = 60; // the most notes in a period
@@ -24,7 +24,12 @@ const IVORY = "#FFFDF8",
 let made = { key: "" },
   finger = null, // what the pointer plays
   song = null,
-  box = null;
+  box = null,
+  aims = [0, 1, 3], // which pure intervals count, by place in AIMS
+  taking = null, // recording: { from, events }
+  loop = null, // { long, notes, from, timer }
+  tape = null; // the last loop recorded, stopped or not
+const $ = (id) => document.getElementById(id);
 const on = new Map(); // key → { notes, at: [cents…] }
 
 // everything that follows from the controls
@@ -53,26 +58,50 @@ function press(key, c) {
   const { S } = box,
     m = build(S),
     at = CHORDS[S.chord].map((r) => (r === 1 ? c : snap(m.notes, c + cents(r), m.period)));
+  if (taking && key !== "song") taking.events.push({ t: clock() - taking.from, key, c, on: true });
   on.set(key, { at, notes: at.map((v) => note(S.base * 2 ** (v / 1200), { gain: 0.16 / at.length ** 0.7 })) });
   box.redraw();
 }
 function release(key) {
+  if (taking && on.has(key)) taking.events.push({ t: clock() - taking.from, key });
   on.get(key)?.notes.forEach((n) => n.stop());
   on.delete(key);
   box.redraw();
 }
 const silence = () => [...on.keys()].forEach(release);
+const clock = () => performance.now() / 1000;
+// The loop keeps the cents that were played: each turn looks for the nearest notes of the scale of that moment, so the same
+// tune can be heard with 5, 12 or 31 notes.
+function turn() {
+  const m = build(box.S),
+    t = clock() - loop.from,
+    round = Math.floor(t / loop.long),
+    s = t - round * loop.long;
+  loop.notes.forEach((q, i) => {
+    const key = `loop${i}`,
+      want = s >= q.at && s < q.to;
+    if (!want && on.has(key)) release(key);
+    else if (want && !on.has(key)) press(key, snap(m.notes, q.c, m.period));
+  });
+}
+function goRound(yes) {
+  clearInterval(loop?.timer);
+  [...on.keys()].filter((k) => k.startsWith("loop")).forEach(release);
+  loop = yes && tape ? { ...tape, from: clock(), timer: setInterval(turn, 15) } : null;
+}
 const lit = (m, c, exact) => [...on.values()].some((o) => o.at.some((v) => Math.abs(exact ? v - c : mod(v - c + 1, m.period) - 1) < 0.5));
 
 // ---------- places
 const frameOf = ({ w, h, up }) => {
   const phone = w < 600;
-  return { phone, l: 14, r: w - 14, t: phone ? 142 : 186, b: h - up - 10, H: h - up };
+  // on a low stage (a phone with the panel open) the notes take the place of the chart below, which is in the Data tab too
+  const small = phone && h - up < 400;
+  return { phone, small, l: 14, r: w - 14, t: small ? 84 : phone ? 142 : 186, b: h - up - 10, H: h - up };
 };
 const disc = (b) => {
   const f = frameOf(b),
-    low = 92,
-    t = f.phone ? 142 : 12,
+    low = f.small ? 6 : 92,
+    t = f.phone ? f.t : 12,
     room = f.H - low - t,
     R = Math.min(room / 2, f.phone ? b.w / 2 : (b.w - 294) / 2) - (f.phone ? 26 : 34);
   return { ...f, low, R, cx: f.phone ? b.w / 2 : (b.w - 144) / 2, cy: t + room / 2 };
@@ -170,6 +199,47 @@ initBox({
       if (q) release(q[0]);
     });
     addEventListener("blur", () => !b.S.hold && silence());
+    $("take").addEventListener("click", () => {
+      audio();
+      if (taking) {
+        const { from, events } = taking;
+        taking = null;
+        tape = loopOf(events, clock() - from) || tape;
+        silence();
+        goRound(true);
+      } else {
+        goRound(false);
+        silence();
+        taking = { from: clock(), events: [] };
+      }
+      b.sync();
+    });
+    $("round").addEventListener("click", () => {
+      goRound(!loop);
+      b.sync();
+    });
+    $("aims").addEventListener("click", (e) => {
+      const i = +(e.target.closest("[data-aim]")?.dataset.aim ?? -1);
+      if (i < 0) return;
+      aims = aims.includes(i) ? aims.filter((k) => k !== i) : [...aims, i].sort();
+      if (!aims.length) aims = [i];
+      b.sync();
+    });
+    $("table").addEventListener("click", (e) => {
+      const r = e.target.closest("[data-row]");
+      if (!r) return;
+      const c = +r.dataset.row;
+      release("row");
+      on.set("row", { at: [c], notes: [note(b.S.base * 2 ** (c / 1200), { gain: 0.15 })] });
+      setTimeout(() => release("row"), 500);
+      b.redraw();
+    });
+    $("scl").addEventListener("click", () => {
+      const m = build(b.S),
+        name = `microtone-${b.S.n}${b.S.equal ? "-equal" : ""}-${b.S.gen}`;
+      saveFile(`${name}.scl`, scala(m.notes, m.period, name), "text/plain");
+    });
+    document.addEventListener("visibilitychange", () => document.hidden && loop && (goRound(false), b.sync()));
   },
   key(e, b) {
     const q = typed(e.code, box);
@@ -191,7 +261,37 @@ initBox({
       b.play(false);
     }
   },
-  sync({ S }) {
+  charts: {
+    // the mean error on the chosen intervals for every number of notes; a press chooses it
+    best: {
+      range({ S, t }) {
+        const p = cents(PERIODS[S.per]);
+        return { x0: 4, x1: TOP + 1, y0: 0, y1: Math.max(...Array.from({ length: TOP - 4 }, (_, i) => misses(i + 5, wanted(S), p))) * 1.08, dx: 10, labelX: t("be.x"), labelY: t("be.y") };
+      },
+      draw(f, { S }) {
+        const p = cents(PERIODS[S.per]),
+          top = new Set(records(wanted(S), p, 5, TOP).map((q) => q.n));
+        for (let n = 5; n <= TOP; n++) {
+          const e = misses(n, wanted(S), p);
+          f.line([[n, 0], [n, e]], { color: "gridline", width: 1.5 });
+          f.dot(n, e, { r: n === S.n ? 7 : top.has(n) ? 5 : 3, fill: n === S.n ? "tile2" : top.has(n) ? "accent" : "muted", width: n === S.n || top.has(n) ? 2 : 0 });
+        }
+      },
+      pick(x, y, b) {
+        const n = Math.max(5, Math.min(TOP, Math.round(x)));
+        if (n === b.S.n) return;
+        b.S.n = n;
+        b.changed("n");
+      },
+    },
+  },
+  csv(b) {
+    const m = build(b.S);
+    return { name: `scale-${b.S.n}`, headers: ["n", b.t("sc.name"), "cent", "Hz", b.t("sc.near"), b.t("sc.off")], rows: [...m.notes, m.period].map((c, i) => ((q) => [i, i < b.S.n ? label(m, m.rank[i], i) : "", c, b.S.base * 2 ** (c / 1200), q ? `${q.p}/${q.q}` : "", q ? q.off : ""])(nearest(c))), decimals: 3 };
+  },
+  sync(b) {
+    const { S } = b;
+    tables(b);
     for (const el of document.querySelectorAll("[data-only]")) el.hidden = !el.dataset.only.split(" ").includes(S.view);
   },
   // the scale, up and with the last note
@@ -229,7 +329,7 @@ initBox({
     }
     if (phase === "start" && b.S.view === "circle") {
       const d = disc(b);
-      if (y > d.H - d.low + 6) {
+      if (!d.small && y > d.H - d.low + 6) {
         const n = Math.round(errors(b, d).ix(x));
         if (n >= 5 && n <= TOP) {
           b.S.n = n;
@@ -318,6 +418,7 @@ function drawCircle(g, b) {
       g.text(label(m, m.rank[i], i), tx, ty, { align: "center", dy: 4, size: d.phone ? 11 : 12 });
     }
   });
+  if (d.small) return;
   // how well each number of notes catches the generator
   const f = errors(b, d);
   f.begin();
@@ -403,4 +504,32 @@ function drawHex(g, b) {
     ctx.fillText(s1, x, y + 5);
   }
   if (m.loop < S.n) g.text(t("c.half"), h.l + 4, h.t - 8, { size: 12, color: "muted" });
+}
+
+// ---------- the Data tab, and the two buttons of the loop
+function wanted(S) {
+  return aims.map((i) => AIMS[S.per][i]);
+}
+function tables({ S, t, fmtNum }) {
+  const m = build(S),
+    sign = (v) => `${v >= 0.05 ? "+" : ""}${fmtNum(v, 1)}`,
+    list = AIMS[S.per],
+    p = m.period;
+  $("take").textContent = t(taking ? "lo.end" : tape ? "lo.again" : "lo.take");
+  $("take").classList.toggle("on", !!taking);
+  $("round").textContent = t(loop ? "lo.stop" : "lo.play");
+  $("round").hidden = !tape || !!taking;
+  $("aims").innerHTML = list.map(([a, b], i) => `<button type="button" class="boxchip${aims.includes(i) ? " on" : ""}" data-aim="${i}" aria-pressed="${aims.includes(i)}">${a}/${b}</button>`).join("");
+  const rowsOf = records(wanted(S), p, 5, TOP);
+  if (!rowsOf.some((q) => q.n === S.n)) rowsOf.push({ n: S.n, e: misses(S.n, wanted(S), p) });
+  $("records").innerHTML = `<thead><tr><th>${t("be.n")}</th>${list.map(([a, b]) => `<th>${a}/${b}</th>`).join("")}</tr></thead><tbody>${rowsOf
+    .sort((a, b) => a.n - b.n)
+    .map((q) => `<tr${q.n === S.n ? ' class="cur"' : ""}><td>${q.n}</td>${list.map(([a, b]) => `<td>${sign(best(q.n, cents(a / b), p).off)}</td>`).join("")}</tr>`)
+    .join("")}</tbody>`;
+  $("table").innerHTML = `<thead><tr><th>${t("sc.name")}</th><th>cent</th><th>Hz</th><th>${t("sc.near")}</th><th>${t("sc.off")}</th></tr></thead><tbody>${[...m.notes, p]
+    .map((c, i) => {
+      const q = nearest(c);
+      return `<tr data-row="${c}"><td>${i < S.n ? label(m, m.rank[i], i) : label(m, m.rank[0], m.fifths ? 0 : S.n)}</td><td>${fmtNum(c, 1)}</td><td>${fmtNum(S.base * 2 ** (c / 1200), 1)}</td><td>${q ? `${q.p}/${q.q}` : "–"}</td><td>${q ? sign(q.off) : ""}</td></tr>`;
+    })
+    .join("")}</tbody>`;
 }

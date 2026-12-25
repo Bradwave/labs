@@ -37,6 +37,7 @@
     <div class="quick card">
       <button class="lg" type="button" data-key="all"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.all">Tutte le rette</span></button>
       <button class="lg" type="button" data-key="step"><i class="sw" style="--c: var(--ek)"></i><span data-i18n="lg.step">Passo</span></button>
+      <button class="lg" type="button" data-key="pos"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.pos">Solo x, y ≥ 0</span></button>
       <button class="lg" type="button" data-key="names"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.names">Coordinate</span></button>
     </div>
   </section>
@@ -44,6 +45,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -60,6 +62,17 @@
       <p class="note" id="verdict"></p>
       <h3 class="grp" data-i18n="g.euclid">Algoritmo di Euclide</h3>
       <ol class="euclid" id="euclid"></ol>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="tb.h">Le soluzioni</h3>
+      <div class="boxtable"><table class="ptable" id="rows"></table></div>
+      <p class="note" data-i18n="tb.note">Riga evidenziata: la soluzione più vicina all'origine. In grassetto quelle con x e y non negativi.</p>
+      <h3 class="grp" data-i18n="cn.h">Pagare con due monete</h3>
+      <canvas class="boxchart" id="ways" role="img" data-i18n-aria="cn.aria" style="height: 150px"></canvas>
+      <p class="note" id="coins"></p>
+      <h3 class="grp" data-i18n="sq.h">Euclide con i quadrati</h3>
+      <canvas class="boxchart" id="tiles" role="img" data-i18n-aria="sq.aria"></canvas>
+      <p class="note" data-i18n="sq.note">Riempi il rettangolo a × b con i quadrati più grandi che ci stanno: ogni riga della divisione è un colore, il lato dell'ultimo quadrato è il MCD.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">L'equazione ax + by = c ha infinite soluzioni: sono i punti di una retta. Ma se x e y devono essere interi, contano solo i punti della griglia che la retta tocca.</p>
@@ -79,6 +92,7 @@
     <li data-i18n="info.how1">Scegli a, b e c con i cursori, o tocca un punto della griglia per scegliere c.</li>
     <li data-i18n="info.how2">Passa sopra un punto per leggere quanto vale lì ax + by.</li>
     <li data-i18n="info.how3">Il punto giallo è la soluzione più vicina all'origine; la freccia porta alla successiva.</li>
+    <li data-i18n="info.how4">In Dati: la tabella delle soluzioni e il problema delle monete, dove x e y non possono essere negativi.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

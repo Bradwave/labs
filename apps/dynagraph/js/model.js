@@ -48,3 +48,33 @@ export function fixedPoints(f, lo = -20, hi = 20, n = 800) {
   }
   return Math.abs(ga) < 1e-12 ? [...out, a] : out;
 }
+
+// ---------- the hidden function: guess it from how it moves the points
+/** A formula to guess. Level 0: a shift or a stretch; 1: lines and |x|; 2: curves. */
+export function mystery(level, random = Math.random) {
+  const one = (list) => list[Math.floor(random() * list.length)],
+    shift = (b) => (b ? ` ${b < 0 ? "-" : "+"} ${Math.abs(b)}` : ""),
+    b = one([-4, -3, -2, -1, 1, 2, 3, 4]);
+  if (level === 0) return one([`x${shift(b)}`, one(["2x", "3x", "x/2", "-x"])]);
+  if (level === 1) return one([`${one(["2x", "-x", "x/2", "3x", "-2x"])}${shift(b)}`, `|x|${shift(b)}`, `|x${shift(b)}|`]);
+  return one([`x²${shift(-Math.abs(b))}`, `x²/2${shift(b)}`, `${Math.abs(b)}/x`, `-x²${shift(b)}`, `2|x|${shift(-Math.abs(b))}`, "x³/4", `(x${shift(one([-2, -1, 1, 2]))})²`]);
+}
+/** Where two functions differ first, trying easy numbers before the others; null if they always agree. */
+export function differ(f, g) {
+  const xs = [0, 1, 2, -1, -2, 3, -3, 0.5, -0.5, 5, -5, 1.7, -1.3, 7.3, -6.1];
+  for (const x of xs) {
+    const [a, b] = [f(x), g(x)];
+    if (Number.isFinite(a) !== Number.isFinite(b) || (Number.isFinite(a) && Math.abs(a - b) > 1e-6 * (1 + Math.abs(a)))) return x;
+  }
+  return null;
+}
+/** x, f(x), f(f(x)), …: n + 1 numbers, fewer if one of them doesn't exist or runs away. */
+export function repeat(f, x, n = 12) {
+  const out = [x];
+  for (let i = 0; i < n; i++) {
+    x = f(x);
+    if (!Number.isFinite(x) || Math.abs(x) > 1e9) break;
+    out.push(x);
+  }
+  return out;
+}

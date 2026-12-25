@@ -1,7 +1,8 @@
 // Turing Lab · main.js
 import { initBox } from "../../kit/box.js";
+import { store, toast } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
-import { CASES, growth, fastest, Ring, bumps, TISSUES, edge, Tissue } from "./model.js";
+import { CASES, growth, fastest, Ring, bumps, TISSUES, edge, Tissue, mode, measure } from "./model.js";
 
 const num = (id, label, min, max, step, def, more = {}) => ({ id, type: "slider", label, min, max, step, decimals: String(step).split(".")[1]?.length || 0, default: def, ...more });
 const pick = (id, label, list, group) => ({ id, type: "select", label, options: [...list, "own"].map((v) => ({ v, label: `${id}.${v}` })), default: list[0], group });
@@ -36,7 +37,14 @@ let tissue = null, // made the first time it is seen
   seen = 0,
   frame = 0,
   chart = null,
-  brush = false;
+  brush = false,
+  amp = [], // the ring: [time, log₁₀ of the size of the fastest wave]
+  every = 4,
+  tick = 0,
+  now = null, // the tissue measured: { t, share, wave, power }
+  log = [], // [time, share covered in %]
+  recipes = []; // measures kept on the device: { f, k, d, wave, share, t }
+const RECIPES = 30;
 
 const system = (S) => {
   const c = CASES[S.kase];
@@ -49,7 +57,18 @@ function loadCase(S) {
   S.I = c.I;
   if (c.m.length === 2) [[S.a, S.b], [S.c, S.d], [S.mu, S.nu]] = [...c.m, c.D];
 }
+const clean = () => ((amp = []), (every = 4), (tick = 0));
+// a look at the tissue, about once a second and only when its tab is open
+function look(force) {
+  if (!tissue || (!force && now && Math.abs(tissue.t - now.t) < 200 && tissue.t >= now.t)) return now;
+  if (now && tissue.t < now.t) log = [];
+  now = { t: tissue.t, ...measure(tissue.y, tissue.n) };
+  log.push([now.t, now.share * 100]);
+  if (log.length > 400) log = log.filter((_, i) => i % 2);
+  return now;
+}
 function wipe(S) {
+  clean();
   ring.reset(S.n);
   history = [];
   size = 0.05;
@@ -66,6 +85,73 @@ const spec = {
   plane: null,
   playing: true,
   theme: () => (paints = null),
+  init(box) {
+    recipes = store.getJSON("recipes", []).filter((r) => r && Number.isFinite(r.f) && Number.isFinite(r.k));
+    document.getElementById("note").addEventListener("click", () => {
+      if (recipes.length >= RECIPES) return toast(box.t("tx.full", { n: RECIPES }));
+      const m = look(true);
+      recipes.push({ f: box.S.feed, k: box.S.kill, d: box.S.dy, wave: m.wave, share: m.share, t: m.t });
+      store.setJSON("recipes", recipes);
+      box.sync();
+    });
+    document.getElementById("recipes").addEventListener("click", (e) => {
+      const drop = e.target.closest("[data-drop]"),
+        row = e.target.closest("[data-row]");
+      if (drop) {
+        recipes.splice(+drop.dataset.drop, 1);
+        store.setJSON("recipes", recipes);
+        box.sync();
+      } else if (row) {
+        const r = recipes[+row.dataset.row];
+        Object.assign(box.S, { feed: r.f, kill: r.k, dy: r.d ?? 0.5 });
+        box.changed("feed");
+      }
+    });
+  },
+  charts: {
+    // how many times the pattern repeats across the tissue
+    waves: {
+      range({ S, t, fmtNum }) {
+        if (S.view !== "tissue" || !tissue) return null;
+        const m = look(),
+          says = document.getElementById("measured"),
+          text = m.wave ? t("tx.says", { w: fmtNum(m.wave, 1), s: fmtNum(m.share * 100, 0) }) : t("tx.flat");
+        if (says.textContent !== text) says.textContent = text;
+        return { x0: 0, x1: 40.5, y0: 0, y1: Math.max(0.1, ...m.power) * 115, dx: 10, labelX: t("tx.k"), labelY: "%" };
+      },
+      draw(f) {
+        now.power.forEach((p, k) => k && f.line([[k - 0.4, 0], [k - 0.4, p * 100], [k + 0.4, p * 100], [k + 0.4, 0]], { close: true, fill: "accent", width: 0 }));
+        if (now.wave) f.line([[tissue.n / now.wave, 0], [tissue.n / now.wave, f.y1]], { width: 1.5, dash: [4, 4] });
+      },
+    },
+    share: {
+      range: ({ S, t }) => (S.view === "tissue" && log.length > 1 ? { x0: log[0][0], x1: log.at(-1)[0], y0: 0, y1: Math.max(20, ...log.map((q) => q[1])) * 1.1, labelX: t("r.time"), labelY: t("tx.share") } : null),
+      draw: (f) => f.line(log, { color: "accent", width: 2.5 }),
+    },
+    // the fastest wave while it grows, beside the straight line that the theory foretells
+    grow: {
+      range({ S, t, fmtNum }) {
+        if (S.view !== "ring") return null;
+        const g = fastest(system(S), S.n),
+          fit = slope(),
+          text = g.re <= 1e-6 ? t("gr.none") : fit ? t("gr.says", { s: g.s, a: fmtNum(g.re, 2), b: fmtNum(fit.k, 2) }) : t("gr.wait", { s: g.s, a: fmtNum(g.re, 2) }),
+          says = document.getElementById("grown");
+        if (says.textContent !== text) says.textContent = text;
+        if (amp.length < 3) return null;
+        const ys = amp.map((q) => q[1]);
+        return { x0: amp[0][0], x1: Math.max(amp.at(-1)[0], amp[0][0] + 5), y0: Math.min(...ys) - 0.2, y1: Math.max(...ys, -0.5) + 0.3, logY: true, labelX: t("r.time"), labelY: t("gr.y", { s: g.s }) };
+      },
+      draw(f, { S }) {
+        const g = fastest(system(S), S.n),
+          fit = slope();
+        if (fit && g.re > 1e-6) {
+          const y = (t) => fit.y + ((t - fit.t) * g.re) / Math.LN10;
+          f.line([[f.x0, y(f.x0)], [f.x1, y(f.x1)]], { width: 1.5, dash: [5, 4] });
+        }
+        f.line(amp, { color: "accent", width: 2.8 });
+      },
+    },
+  },
   change(id, { S }) {
     if (id === "kase") loadCase(S);
     if (["a", "b", "c", "d", "mu", "nu"].includes(id)) S.kase = "own";
@@ -73,14 +159,22 @@ const spec = {
     if (id === "mix" && TISSUES[S.mix]) [S.feed, S.kill] = TISSUES[S.mix];
     if (id === "feed" || id === "kill") S.mix = "own";
     chart = null;
+    if (["I", "noise", "a", "b", "c", "d", "mu", "nu"].includes(id)) clean();
     if (S.view === "tissue" && !tissue) tissue = grown(S);
   },
-  sync({ S }) {
+  sync({ S, t, fmtNum }) {
     for (const el of document.querySelectorAll("[data-only]")) el.hidden = el.dataset.only !== S.view;
+    document.getElementById("recipes").innerHTML = recipes.length
+      ? `<thead><tr><th>f</th><th>k</th><th>${t("tx.wave")}</th><th>${t("tx.cover")}</th><th></th></tr></thead><tbody>${recipes.map((r, i) => `<tr data-row="${i}"${Math.abs(r.f - S.feed) + Math.abs(r.k - S.kill) < 1e-6 ? ' class="cur"' : ""}><td>${fmtNum(r.f, 4)}</td><td>${fmtNum(r.k, 4)}</td><td>${r.wave ? fmtNum(r.wave, 1) : "–"}</td><td>${fmtNum(r.share * 100, 0)}%</td><td><button type="button" class="boxmini" data-drop="${i}" aria-label="${t("tx.drop")} ${i + 1}">✕</button></td></tr>`).join("")}</tbody>`
+      : "";
   },
   restart({ S }) {
     if (S.view === "ring") wipe(S);
-    else tissue.reset();
+    else {
+      tissue.reset();
+      now = null;
+      log = [];
+    }
   },
   step(dt, { S }) {
     if (S.view === "tissue") for (let i = 0; i < S.speed; i++) tissue.step(soup(S));
@@ -88,6 +182,12 @@ const spec = {
       const sys = system(S);
       for (let i = 0; i < S.speed; i++) {
         ring.step(sys, 0.05, S.noise);
+        if (++tick % every === 0) {
+          const a = mode(ring.u[0], fastest(sys, S.n).s);
+          if (a > 0) amp.push([ring.t, Math.log10(a)]);
+          // a long story is kept with fewer points
+          if (amp.length > 500) (amp = amp.filter((_, j) => j % 2)), (every *= 2);
+        }
         if (++since >= 16) {
           since = 0;
           history.unshift(Float32Array.from(ring.u[0]));
@@ -158,6 +258,17 @@ const spec = {
     else drawRing(g, box);
   },
 };
+
+// the straight part of the growth: least squares on the points below a third of the largest size, without the first ones
+function slope() {
+  const cut = Math.max(...amp.map((q) => q[1])) - 0.5,
+    all = amp.slice(0, amp.findIndex((q) => q[1] > cut)),
+    pts = all.slice(Math.floor(all.length * 0.35));
+  if (pts.length < 5 || pts.at(-1)[1] - pts[0][1] < 0.2) return null;
+  const t = pts.reduce((s, q) => s + q[0], 0) / pts.length,
+    y = pts.reduce((s, q) => s + q[1], 0) / pts.length;
+  return { t, y, k: (Math.LN10 * pts.reduce((s, q) => s + (q[0] - t) * (q[1] - y), 0)) / pts.reduce((s, q) => s + (q[0] - t) ** 2, 0) };
+}
 
 // a tissue already grown for a while: the page opens on a pattern, not on a white sheet
 function grown(S) {

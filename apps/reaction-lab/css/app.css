@@ -42,4 +42,8 @@
 /* ---------- app-specific styles below ---------- */
 
 #cv { touch-action: manipulation; }
-#clear { margin-top: 14px; }
+#log td.act { white-space: nowrap; text-decoration: none; }
+#sum { font-size: 11px; }
+#sum th, #sum td { padding-left: 3px; padding-right: 3px; }
+.boxrow.two > div { flex: 1; min-width: 130px; }
+.boxrow.two .note { display: block; margin: 0 0 4px; }

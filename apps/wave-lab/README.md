@@ -10,6 +10,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - The radiated field as a map, the total field as vectors
 - The plane wave in 3D: E, B, components, linear, circular and elliptical polarisation, seen from any side
 - A polariser, with the fraction of intensity that goes through
+- A second polariser and the chart of Malus's law: with 0°, 45° and 90° some light gets through again
+- A listening point that records the field reaching it, beside the acceleration that made it: same curve, late by the time of light
 
 ## Run locally
 

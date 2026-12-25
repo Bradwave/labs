@@ -148,3 +148,26 @@ export function csv(M, n = 200) {
   }
   return rows.join("\n");
 }
+
+/** The way travelled along the path from time 0: n + 1 values at equal times, summing the chords of 4 n steps. */
+export function travelled(M, n = 400) {
+  const out = [0];
+  let p = M.pos(0),
+    s = 0;
+  for (let i = 1; i <= 4 * n; i++) {
+    const q = M.pos((i / (4 * n)) * M.dur),
+      d = Math.hypot(q.x - p.x, q.y - p.y);
+    if (Number.isFinite(d)) s += d;
+    p = q;
+    if (i % 4 === 0) out.push(s);
+  }
+  return out;
+}
+/** Displacement and mean velocity between t and t + dt. */
+export function between(M, t, dt) {
+  const p = M.pos(t),
+    q = M.pos(t + dt),
+    dx = q.x - p.x,
+    dy = q.y - p.y;
+  return { p, q, dx, dy, vx: dx / dt, vy: dy / dt, v: Math.hypot(dx, dy) / dt };
+}

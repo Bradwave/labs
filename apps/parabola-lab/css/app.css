@@ -41,6 +41,8 @@
 
 /* ---------- app-specific styles below ---------- */
 
+.solved { font-size: 15px; font-weight: 700; margin: 12px 0 4px; white-space: pre-line; }
+.solved:empty { display: none; }
 .eq { font-size: 16px; font-weight: 700; margin: 0; padding: 7px 0 7px 10px; border-left: 4px solid transparent; }
 .eq.on { border-left-color: var(--accent); }
 .game { border: 2px solid var(--ink); background: var(--tile2); color: #14202b; padding: 10px 12px; margin-bottom: 14px; }

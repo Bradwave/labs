@@ -40,3 +40,8 @@
 #cv { cursor: grab; }
 
 /* ---------- app-specific styles below ---------- */
+
+.places { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.place { position: relative; display: inline-block; }
+.place [data-go] { display: block; padding: 0; border: 2px solid var(--ink); background: none; cursor: pointer; line-height: 0; }
+.place .boxmini { position: absolute; top: 2px; right: 2px; background: var(--surface); }

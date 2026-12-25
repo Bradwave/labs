@@ -4,7 +4,7 @@ import { initBox, arrowPx } from "../../kit/box.js";
 import { play as playSound } from "../../kit/tone.js";
 import { icon } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
-import { T, N, FS, FMAX, times, build, spectrum, transform, turned, filtered, gain, timeFrequency, shortTime, sigmaAt, render, project } from "./model.js";
+import { T, N, FS, FMAX, times, build, spectrum, transform, turned, filtered, gain, timeFrequency, shortTime, sigmaAt, render, project, peaks, sampled, rebuilt, sampledSpectrum, alias } from "./model.js";
 
 const MAX = 6;
 const KINDS = ["sine", "square", "tri", "saw", "chirp"],
@@ -26,6 +26,8 @@ const schema = [
   { id: "stop", type: "toggle", label: "p.stop", default: false, group: "spec", showWhen: (s) => s.flt },
   num("fc", "p.fc", 0, 20, 0.1, 5, { unit: "Hz", group: "spec", showWhen: (s) => s.flt }),
   num("fw", "p.fw", 0.2, 20, 0.1, 3, { unit: "Hz", group: "spec", showWhen: (s) => s.flt }),
+  { id: "smp", type: "toggle", label: "lg.smp", default: false },
+  num("rate", "p.rate", 4, 60, 0.5, 14, { unit: "Hz", group: "smp", showWhen: (s) => s.smp }),
   { id: "reim", type: "toggle", label: "lg.reim", default: false },
   num("nu", "p.nu", 0, FMAX, 0.01, 3, { unit: "Hz", group: "nu" }),
   { ...seg("how", "p.how", ["gabor", "double", "wave", "wigner"], { group: "tf" }), type: "select" },
@@ -40,6 +42,7 @@ let parts = [],
   sp = [], // the spectrum
   coil = null, // the same, finer and with the clock from the beginning: the curve in 3D
   out = null, // after the filter
+  few = null, // the signal measured a few times a second: { dots, back (rebuilt from them), sp }
   picture = null, // time–frequency
   cam = { ...HOME, k: 1 },
   from = null,
@@ -65,9 +68,14 @@ const show = (S) => parts[sel] && PART.forEach((k) => (S[k] = parts[sel][k]));
 function compute(S) {
   x = build(parts, S.noise);
   sp = spectrum(x);
-  picture = coil = null;
+  picture = coil = few = null;
   refilter(S);
 }
+const sampling = (S) => {
+  if (few) return few;
+  const dots = sampled(x, S.rate);
+  return (few = { dots, back: rebuilt(dots, S.rate), sp: sampledSpectrum(dots, S.rate) });
+};
 const refilter = (S) => (out = S.flt ? filtered(x, S) : null);
 
 function hush(box) {
@@ -121,6 +129,7 @@ initBox({
     else if (PART.includes(id) && parts[sel]) parts[sel][id] = S[id];
     if (id === null || id === "part" || id === "noise" || PART.includes(id)) compute(S);
     if (["flt", "shape", "stop", "fc", "fw"].includes(id)) refilter(S);
+    if (id === "rate") few = null;
     if (id === "how" || id === "sigma") picture = null;
     if (id === "view" || PART.includes(id) || id === null) heard?.stop(), (heard = null);
   },
@@ -129,6 +138,7 @@ initBox({
     for (const el of document.querySelectorAll("[data-only]")) el.hidden = !el.dataset.only.split(" ").includes(S.view);
     document.getElementById("parts").innerHTML = parts.map((c, i) => `<button type="button" class="chip${i === sel ? " on" : ""}" data-i="${i}" aria-pressed="${i === sel}">${i + 1} · ${c.kind === "chirp" ? `${fmtNum(c.f, 1)}→${fmtNum(c.f2, 1)}` : fmtNum(c.f, 1)} Hz</button>`).join("") + (parts.length < MAX ? `<button type="button" class="chip" id="add" aria-label="${t("b.add")}">+</button>` : "");
     document.getElementById("drop").disabled = !parts.length;
+    table(box);
     const b = document.getElementById("listen"),
       word = t(heard ? "b.hush" : "b.listen");
     if (b.dataset.now !== word) {
@@ -228,6 +238,25 @@ initBox({
       cam.pitch = Math.max(-1.5, Math.min(1.5, from.pitch + (py - from.py) * 0.008));
     }
   },
+  charts: {
+    // the spectrum of the samples: the true one and its copies. A press moves half the rate
+    copies: {
+      range: ({ S, t }) => (S.smp ? { x0: 0, x1: FMAX, y0: 0, y1: Math.max(0.5, ...sp.map((q) => q.m), ...sampling(S).sp.map((q) => q[1])) * 1.12, dx: 4, labelX: "f (Hz)", labelY: t("sm.y") } : null),
+      draw(f, { S, t }) {
+        f.line([[0, 0], [S.rate / 2, 0], [S.rate / 2, f.y1], [0, f.y1]], { close: true, fill: "tile2", width: 0, alpha: 0.3 });
+        f.line(sampling(S).sp, { color: "vel", width: 2 });
+        f.line(sp.map((q) => [q.f, q.m]), { color: "accent", width: 2.6 });
+        if (S.rate / 2 <= FMAX) {
+          f.line([[S.rate / 2, 0], [S.rate / 2, f.y1]], { width: 1.5, dash: [5, 4] });
+          f.text(t("sm.half"), S.rate / 2, f.y1, { dx: S.rate / 2 > FMAX / 2 ? -5 : 5, dy: 14, align: S.rate / 2 > FMAX / 2 ? "right" : "left", size: 12 });
+        }
+      },
+      pick(px, y, box) {
+        box.S.rate = Math.max(4, Math.min(48, Math.round(px * 4) / 2));
+        box.changed("rate");
+      },
+    },
+  },
   readout({ S, fmtNum, t }) {
     if (S.view === "spec")
       return S.flt
@@ -313,6 +342,11 @@ function drawTime(box, f) {
   f.line([[f.x0, 0], [f.x1, 0]], { width: 1 });
   f.line(pts(x), { color: flt ? "muted" : "pos", width: flt ? 1.2 : 2, alpha: flt ? 0.6 : 1 });
   if (flt) f.line(pts(out.x), { color: "accent", width: 2.4 });
+  if (S.smp) {
+    const { dots, back } = sampling(S);
+    f.line(pts(back), { color: "vel", width: 2 });
+    for (const [q, v] of dots) f.dot(q, v, { r: dots.length > 90 ? 2.5 : 4, fill: "vel", width: 1 });
+  }
   if (S.view === "tf") {
     const s = S.sigma,
       bell = Array.from({ length: 121 }, (_, i) => {
@@ -516,4 +550,18 @@ function rgb(css) {
   c.fillStyle = css;
   c.fillRect(0, 0, 1, 1);
   return [...c.getImageData(0, 0, 1, 1).data];
+}
+
+// the peaks in a table, and what they become when the signal is measured only a few times a second
+function table(box) {
+  const { S, t, fmtNum } = box,
+    list = peaks(sp),
+    half = S.rate / 2,
+    low = list.filter((q) => q.f > half);
+  document.getElementById("peaks").innerHTML = list.length
+    ? `<thead><tr><th>f (Hz)</th><th>|F(f)|</th><th>${t("pk.period")}</th>${S.smp ? `<th>${t("pk.seen")}</th>` : ""}</tr></thead><tbody>` +
+      list.map((q) => `<tr${S.smp && q.f > half ? ' class="cur"' : ""}><td>${fmtNum(q.f, 2)}</td><td>${fmtNum(q.m, 2)}</td><td>${fmtNum(1 / q.f, 3)}</td>${S.smp ? `<td>${fmtNum(alias(q.f, S.rate), 2)}</td>` : ""}</tr>`).join("") +
+      "</tbody>"
+    : "";
+  document.getElementById("says").textContent = !S.smp ? t("sm.off") : low.length ? t("sm.bad", { h: fmtNum(half, 2), f: fmtNum(low[0].f, 1), a: fmtNum(alias(low[0].f, S.rate), 1) }) : t("sm.good", { h: fmtNum(half, 2) });
 }

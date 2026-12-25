@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { facts, fromVertex, fromRoots, value, standard, vertexForm, factored, target, same } from "../js/model.js";
+import { facts, fromVertex, fromRoots, value, standard, vertexForm, factored, target, same, against, where, writeWhere } from "../js/model.js";
 
 test("Italian and English strings have the same keys", () => {
   assert.deepEqual(Object.keys(STRINGS.it).sort(), Object.keys(STRINGS.en).sort());
@@ -38,4 +38,23 @@ test("the targets of the game can be reached with the handles", () => {
       { h, k } = facts(g);
     assert.ok(Math.abs(h) <= 3 && Math.abs(k) <= 3 && Number.isInteger(h * 2) && Number.isInteger(k * 2) && Number.isInteger(g.a * 4));
   }
+});
+test("line and parabola: crossing, tangent, apart", () => {
+  const p = { a: 1, b: 0, c: 0 };
+  assert.deepEqual(against(p, 1, 2).roots, [-1, 2]);
+  assert.deepEqual(against(p, 2, -1).roots, [1]);
+  assert.equal(against(p, 0, -1).roots.length, 0);
+});
+test("inequalities: every case of a, Δ and sign agrees with the values", () => {
+  for (const p of [{ a: 1, b: -2, c: -3 }, { a: -0.5, b: 1, c: 2 }, { a: 1, b: -2, c: 1 }, { a: -1, b: 0, c: -1 }, { a: 2, b: 0, c: 1 }])
+    for (const [m, q] of [[0, 0], [1, 2]])
+      for (const sign of [1, -1]) {
+        const list = where(p, m, q, sign);
+        for (let x = -9.97; x < 10; x += 0.31) assert.equal(list.some(([u, v]) => x > u && x < v), sign * (value(p, x) - m * x - q) > 1e-9, `${JSON.stringify(p)} ${m} ${q} ${sign} ${x}`);
+      }
+  const say = (p, s) => writeWhere(where(p, 0, 0, s), String, "all", "none");
+  assert.equal(say({ a: 1, b: -2, c: -3 }, 1), "x < −1 ∨ x > 3");
+  assert.equal(say({ a: 1, b: -2, c: -3 }, -1), "−1 < x < 3");
+  assert.equal(say({ a: 1, b: -2, c: 1 }, 1), "x ≠ 1");
+  assert.equal(say({ a: 1, b: 0, c: 1 }, -1), "none");
 });

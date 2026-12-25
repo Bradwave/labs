@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { euclid, bezout, solve, solutionsIn, equation } from "../js/model.js";
+import { euclid, bezout, solve, solutionsIn, equation, natural, largestImpossible, squares } from "../js/model.js";
 
 test("Italian and English strings have the same keys", () => {
   assert.deepEqual(Object.keys(STRINGS.it).sort(), Object.keys(STRINGS.en).sort());
@@ -31,4 +31,20 @@ test("how the equation is written", () => {
   assert.equal(equation(1, -1, -3), "x − y = −3");
   assert.equal(equation(0, 4, 0), "4y = 0");
   assert.equal(equation(-2, 0, 6), "−2x = 6");
+});
+test("coins of 3 and 5: 7 is the largest sum that can't be paid, 4 sums in all", () => {
+  assert.equal(largestImpossible(3, 5), 7);
+  const no = Array.from({ length: 40 }, (_, c) => c).filter((c) => !natural(3, 5, c).length);
+  assert.deepEqual(no, [1, 2, 4, 7]);
+  assert.deepEqual(natural(3, 5, 15), [[0, 3], [5, 0]]);
+  assert.equal(natural(3, -5, 1), null);
+  assert.equal(largestImpossible(4, 6), null);
+});
+test("the squares fill the rectangle and the last side is the gcd", () => {
+  for (const [a, b] of [[20, 14], [13, 8], [6, 6], [-9, 12]]) {
+    const q = squares(a, b);
+    assert.equal(q.reduce((s, k) => s + k.s ** 2, 0), Math.abs(a * b));
+    assert.equal(q.at(-1).s, solve(a, b, 0).g);
+    assert.ok(q.every((k) => k.x + k.s <= Math.max(Math.abs(a), Math.abs(b)) && k.y + k.s <= Math.min(Math.abs(a), Math.abs(b))));
+  }
 });

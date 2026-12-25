@@ -10,6 +10,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - The orbit of any starting point, and the length of the cycle inside each bulb
 - Walk: c runs along the edge of the main cardioid
 - z² + c up to z⁵ + c, three ways of colouring
+- Places to keep on the device, with a picture
+- |zₙ| step by step against the escape radius; the bifurcation diagram for real c, to press on
 
 ## Run locally
 

@@ -41,7 +41,9 @@
 
 /* ---------- app-specific styles below ---------- */
 
+.bad { margin: 3px 0 0; font-size: 12px; color: var(--err); }
 .conv { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
 .conv :is(th, td) { padding: 5px 8px 5px 0; text-align: left; border-bottom: 1px dotted var(--gridline); }
 .conv th { font-size: 12px; font-weight: 400; color: var(--muted); }
-.conv :is(th, td):last-child { text-align: right; padding-right: 0; }
+.conv :is(th, td):nth-child(n + 3) { text-align: right; }
+.conv :is(th, td):last-child { padding-right: 0; }

@@ -49,3 +49,16 @@ export function between(cf) {
 }
 
 export const show = (cf) => `[${cf[0]}${cf.length > 1 ? "; " + cf.slice(1).join(", ") : ""}]`;
+
+/** For each denominator q up to `top`, the nearest fraction p/q (only in lowest terms): { q, p, err } with err = |α − p/q|. */
+export function denominators(x, top = 200) {
+  const out = [],
+    gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  for (let q = 1; q <= top; q++) {
+    const p = Math.round(x * q);
+    if (gcd(p, q) === 1) out.push({ q, p, err: Math.abs(x - p / q) });
+  }
+  return out;
+}
+/** A fraction with an error under 1/(2q²) can only be a convergent (Legendre). */
+export const surely = ({ q, err }) => err < 1 / (2 * q * q);

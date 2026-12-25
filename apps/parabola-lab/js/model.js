@@ -46,3 +46,24 @@ export function target(level, random = Math.random) {
   return fromVertex(a, h, k);
 }
 export const same = (p, q) => ["a", "b", "c"].every((u) => Math.abs(p[u] - q[u]) < 1e-3);
+
+// ---------- a second line y = m x + q (or the x axis, m = q = 0): where they meet, and where the parabola is above or below
+/** The parabola minus the line, as facts(): its roots are the x of the meeting points, its Δ says how many they are. */
+export const against = ({ a, b, c }, m = 0, q = 0) => facts({ a, b: tidy(b - m), c: tidy(c - q) });
+/**
+ * The x where the parabola is above (sign 1) or below (−1) the line, as intervals [from, to] with ±Infinity; strict, so the
+ * meeting points are left out. An empty list: never.
+ */
+export function where(p, m, q, sign) {
+  const { roots } = against(p, m, q),
+    outside = p.a * sign > 0;
+  if (roots.length < 2) return !outside ? [] : roots.length ? [[-Infinity, roots[0]], [roots[0], Infinity]] : [[-Infinity, Infinity]];
+  return outside ? [[-Infinity, roots[0]], [roots[1], Infinity]] : [roots];
+}
+/** The intervals written as in class: "x < −1 ∨ x > 3", "−1 < x < 3"; `all` and `none` are the words for those cases. */
+export function writeWhere(list, num, all, none) {
+  const n = (v) => (v < 0 ? "−" : "") + num(Math.abs(v));
+  if (!list.length) return none;
+  if (list.length === 1) return Number.isFinite(list[0][0]) ? `${n(list[0][0])} < x < ${n(list[0][1])}` : all;
+  return list[0][1] === list[1][0] ? `x ≠ ${n(list[0][1])}` : `x < ${n(list[0][1])} ∨ x > ${n(list[1][0])}`;
+}

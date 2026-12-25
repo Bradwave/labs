@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "../../../kit/expr.js";
 import STRINGS from "../js/strings.js";
-import { PRESETS, equationMotion, recordedMotion, smooth, kinematics, scales, csv } from "../js/model.js";
+import { PRESETS, equationMotion, recordedMotion, smooth, kinematics, scales, csv, travelled, between } from "../js/model.js";
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) < e * (1 + Math.abs(b)), `${a} ≠ ${b}`);
 const ready = (id, more = {}) => equationMotion(PRESETS[id], { ...Object.fromEntries(Object.entries(PRESETS[id].p).map(([k, v]) => [k, v[0]])), ...more }, compile);
 
@@ -68,4 +68,14 @@ test("the table has a header and one row per instant", () => {
   const rows = csv(ready("circle"), 10).split("\n");
   assert.equal(rows.length, 12);
   assert.equal(rows[0], "t,x,y,vx,vy,ax,ay");
+});
+test("way travelled: a circle of radius 2 is 4π long, and there is no displacement", () => {
+  const M = { dur: 5, pos: (t) => ({ x: 2 * Math.cos((2 * Math.PI * t) / 5), y: 2 * Math.sin((2 * Math.PI * t) / 5) }) };
+  const w = travelled(M);
+  assert.ok(Math.abs(w.at(-1) - 4 * Math.PI) < 1e-3);
+  assert.ok(Math.abs(w[w.length >> 1] - 2 * Math.PI) < 1e-2);
+  assert.ok(between(M, 0, 5).v < 1e-9);
+  // the mean velocity tends to the instantaneous one
+  assert.ok(Math.abs(between(M, 1, 1e-4).v - (4 * Math.PI) / 5) < 1e-4);
+  assert.ok(between(M, 1, 1).v < (4 * Math.PI) / 5);
 });

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { cents, continued, convergents, best, scale, gaps, rows, snap, lattice, fifthName, PRESETS, GENERATORS, PERIODS } from "../js/model.js";
+import { cents, continued, convergents, best, scale, gaps, rows, snap, lattice, fifthName, PRESETS, GENERATORS, PERIODS, misses, records, AIMS, nearest, scala, loopOf } from "../js/model.js";
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
 const F = cents(3 / 2);
 
@@ -67,4 +67,21 @@ test("names go on along the chain of fifths", () => {
 });
 test("the ready-made instruments exist", () => {
   for (const [n, g, p] of Object.values(PRESETS)) assert.ok(n >= 5 && GENERATORS[g] && PERIODS[p] && GENERATORS[g] < PERIODS[p]);
+});
+test("records: with the fifth alone 7, 12, 29, 41, 53; with thirds 12, 19, 31, 53 are among them", () => {
+  const five = records([[3, 2]]).map((q) => q.n);
+  assert.deepEqual(five.slice(-5), [7, 12, 29, 41, 53]);
+  const both = records([[3, 2], [5, 4]]).map((q) => q.n);
+  for (const n of [12, 19, 31, 53]) assert.ok(both.includes(n), both.join());
+  assert.ok(Math.abs(misses(12, [[3, 2]]) - 1.955) < 0.001);
+  assert.equal(records(AIMS.tritave.slice(0, 2), cents(3)).some((q) => q.n === 13), true);
+});
+test("nearest ratio, Scala file and loop", () => {
+  assert.deepEqual([nearest(700).p, nearest(700).q], [3, 2]);
+  assert.deepEqual([nearest(0).p, nearest(1200).p], [1, 2]);
+  const s = scala([0, 700], 1200, "two");
+  assert.match(s, /\n 2\n!\n 700\.00000\n 1200\.00000\n$/);
+  const l = loopOf([{ t: 1, key: "a", c: 0, on: true }, { t: 1.5, key: "a" }, { t: 2, key: "b", c: 700, on: true }], 3);
+  assert.deepEqual(l, { long: 2, notes: [{ c: 0, at: 0, to: 0.5 }, { c: 700, at: 1, to: 2 }] });
+  assert.equal(loopOf([], 3), null);
 });

@@ -8,17 +8,20 @@ import { renderControls, defaultState, encodeSchemaState, decodeSchemaState } fr
 import { stageRoom, onStageRoom } from "./stage.js";
 import { initCompositions } from "./phone.js";
 import { drawMath } from "./mathtext.js";
+import { exportCSV } from "./plot.js";
 
 export const BOX_STRINGS = {
   it: {
     "box.play": "Avvia", "box.pause": "Pausa", "box.step": "Passo", "box.reset": "Ricomincia", "box.fit": "Vista intera",
-    "box.setup": "Comandi", "box.idea": "L'idea", "box.try": "Prova", "box.more": "Altro", "box.how": "Come si usa",
+    "box.setup": "Comandi", "box.data": "Dati", "box.idea": "L'idea", "box.try": "Prova", "box.more": "Altro", "box.how": "Come si usa",
     "box.link": "Copia il link", "box.copied": "Link copiato", "box.png": "Salva l'immagine", "box.defaults": "Valori iniziali",
+    "box.csv": "Salva i dati (CSV)", "box.nodata": "Ancora nessun dato",
   },
   en: {
     "box.play": "Play", "box.pause": "Pause", "box.step": "Step", "box.reset": "Restart", "box.fit": "Whole view",
-    "box.setup": "Controls", "box.idea": "The idea", "box.try": "Try", "box.more": "More", "box.how": "How to use it",
+    "box.setup": "Controls", "box.data": "Data", "box.idea": "The idea", "box.try": "Try", "box.more": "More", "box.how": "How to use it",
     "box.link": "Copy link", "box.copied": "Link copied", "box.png": "Save the picture", "box.defaults": "Starting values",
+    "box.csv": "Save the data (CSV)", "box.nodata": "No data yet",
   },
 };
 
@@ -232,6 +235,72 @@ export function arrowPx(ctx, x0, y0, x1, y1, color, width = 2.5, head = 9) {
   ctx.restore();
 }
 
+/** Give the user a file made here. */
+export function saveFile(name, data, type = "text/plain") {
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type })), download: name });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const power = (n) => `10${n < 0 ? "⁻" : ""}${String(Math.abs(n)).replace(/\d/g, (d) => SUP[d])}`;
+/**
+ * A small chart on a canvas of the panel. c: {
+ *   range(box) → { x0, x1, y0, y1, labelX, labelY, logX, logY, dx, dy, noY } or null when there is nothing to show,
+ *   draw(f, box, now),             // f is a Frame in units; on a log axis the units are powers of ten
+ *   pick(x, y, box, phase),        // press or drag on it, in units
+ * }
+ * The height comes from the CSS of the canvas.
+ */
+function paintChart(cv, c, box) {
+  const r = cv.getBoundingClientRect(),
+    q = c.range(box);
+  cv.hidden = !q;
+  if (!q || r.width < 40 || r.height < 30) return;
+  const dpr = Math.min(2, devicePixelRatio || 1),
+    W = Math.round(r.width * dpr),
+    H = Math.round(r.height * dpr);
+  if (cv.width !== W || cv.height !== H) Object.assign(cv, { width: W, height: H });
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, r.width, r.height);
+  const top = q.labelY ? 20 : 6,
+    foot = q.labelX ? 34 : 20,
+    ticks = (a, b, n, d, log) => {
+      if (log) {
+        const e = Math.max(1, Math.ceil((b - a) / n));
+        return Array.from({ length: Math.max(0, Math.floor(b / e + 1e-9) - Math.ceil(a / e - 1e-9) + 1) }, (_, i) => (Math.ceil(a / e - 1e-9) + i) * e);
+      }
+      if (d) return Array.from({ length: Math.max(0, Math.floor(b / d + 1e-9) - Math.ceil(a / d - 1e-9) + 1) }, (_, i) => (Math.ceil(a / d - 1e-9) + i) * d);
+      return niceTicks(a, b, n);
+    },
+    say = (list, log) => {
+      const d = list.length > 1 ? clamp(-Math.floor(Math.log10(Math.abs(list[1] - list[0])) + 1e-9), 0, 6) : 0;
+      return list.map((v) => (log ? power(v) : fmtNum(v, d)));
+    };
+  const ys = q.noY ? [] : ticks(q.y0, q.y1, Math.max(2, Math.round((r.height - top - foot) / 34)), q.dy, q.logY),
+    yt = say(ys, q.logY);
+  ctx.font = '11px "Space Mono", monospace';
+  const left = Math.max(18, ...yt.map((s) => ctx.measureText(s).width)) + 9;
+  const xs = ticks(q.x0, q.x1, Math.max(2, Math.round((r.width - left) / 52)), q.dx, q.logX),
+    f = new Frame(ctx, box.C, { l: left, t: top, w: r.width - left - 10, h: r.height - top - foot }, q);
+  f.begin();
+  for (const v of xs) f.line([[v, q.y0], [v, q.y1]], { color: "gridline", width: 1 });
+  for (const v of ys) f.line([[q.x0, v], [q.x1, v]], { color: "gridline", width: 1 });
+  c.draw(f, box);
+  f.end();
+  ctx.font = '11px "Space Mono", monospace';
+  ctx.fillStyle = box.C.muted;
+  ctx.textAlign = "right";
+  ys.forEach((v, i) => ctx.fillText(yt[i], left - 5, clamp(f.Y(v) + 4, top + 8, top + f.h)));
+  ctx.textAlign = "center";
+  say(xs, q.logX).forEach((s, i) => ctx.fillText(s, clamp(f.X(xs[i]), left + 4, r.width - 14), top + f.h + 14));
+  if (q.labelY) f.text(q.labelY, q.x0, q.y1, { dx: -left + 2, dy: -8, size: 12, color: "muted", halo: false });
+  if (q.labelX) f.text(q.labelX, q.x1, q.y0, { dy: 30, align: "right", size: 12, color: "muted", halo: false });
+  c.over?.(f, box); // what may stand on the border
+  return f;
+}
+
 /**
  * spec: {
  *   slug, name, version, strings,
@@ -247,6 +316,8 @@ export function arrowPx(ctx, x0, y0, x1, y1, color, width = 2.5, head = 9) {
  *   tap(x, y, box, e), hover(x, y, box),  // press on the view, pointer over it (null, null when it leaves)
  *   drag(x, y, box, phase, e),     // "start" (return true to take the drag instead of panning), "move", "end"
  *   wheel(f, x, y, box), fit(box), // a box without a plane that has views of its own: zoom by f around (x, y), and home
+ *   charts: { canvasId: { range(box), draw(f, box), pick(x, y, box, phase) } },  // small charts in the panel, see paintChart
+ *   csv(box),                      // { headers, rows, decimals, name }: adds "Save the data (CSV)" to the menu, and to #csvBtn
  *   menu: [],                      // more items for the settings menu
  * }
  * Markup it wires, when present: #cv, .readout, #playBtn, #stepBtn, #resetBtn, #fitBtn, #controls, [data-controls],
@@ -295,6 +366,7 @@ export function initBox(spec) {
       { icon: "link", label: "box.link", onClick: () => navigator.clipboard?.writeText(link()).then(() => toast(t("box.copied"))) },
       { icon: "qr", label: "kit.qr", onClick: () => showQR(link()) },
       { icon: "image", label: "box.png", onClick: savePNG },
+      ...(spec.csv ? [{ icon: "table", label: "box.csv", onClick: saveCSV }] : []),
       ...(spec.menu || []),
       { icon: "reset", label: "box.defaults", onClick: () => set("") },
     ],
@@ -412,7 +484,9 @@ export function initBox(spec) {
   // ---- drawing, on demand
   const ctx = cv.getContext("2d");
   let asked = 0,
-    homed = false;
+    homed = false,
+    drawn = 0;
+  const charts = Object.entries(spec.charts || {}).map(([id, c]) => [document.getElementById(id), { ...c }]).filter(([el]) => el);
   const redraw = () => (asked ||= requestAnimationFrame(paint));
   const out = document.querySelector(".readout");
   function paint(ms) {
@@ -443,6 +517,18 @@ export function initBox(spec) {
       if (out._html !== html) out.innerHTML = out._html = html;
     }
     if (box.running) redraw();
+    else drawn = 0;
+    // the charts follow at a slower pace while things move
+    if (ms - drawn > 90) {
+      drawn = box.running ? ms : 0;
+      for (const [cv, c] of charts) if (cv.parentElement.offsetParent) c.f = paintChart(cv, c, box);
+    }
+  }
+  function saveCSV() {
+    const { headers, rows, decimals, name = spec.slug } = spec.csv(box);
+    if (!rows.length) return toast(t("box.nodata"));
+    // the mark at the start tells spreadsheets that the letters are UTF-8
+    saveFile(`${name}.csv`, "\ufeff" + exportCSV({ headers, rows, decimals, language: getLang() }), "text/csv");
   }
   function savePNG() {
     const c = document.createElement("canvas");
@@ -451,11 +537,7 @@ export function initBox(spec) {
     x.fillStyle = box.C.surface;
     x.fillRect(0, 0, c.width, c.height);
     x.drawImage(cv, 0, 0);
-    c.toBlob((b) => {
-      const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(b), download: `${spec.slug}.png` });
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-    });
+    c.toBlob((b) => saveFile(`${spec.slug}.png`, b));
   }
 
   // ---- the loop
@@ -621,6 +703,20 @@ export function initBox(spec) {
       },
       { passive: false },
     );
+
+  for (const [el, c] of charts) {
+    new ResizeObserver(redraw).observe(el);
+    if (!c.pick) continue;
+    el.style.touchAction = "pan-y";
+    const touch = (e, phase) => {
+      const r = el.getBoundingClientRect();
+      if (c.f) c.pick(c.f.ix(e.clientX - r.left), c.f.iy(e.clientY - r.top), box, phase, c.f);
+      redraw();
+    };
+    el.addEventListener("pointerdown", (e) => (el.setPointerCapture(e.pointerId), touch(e, "start")));
+    el.addEventListener("pointermove", (e) => e.buttons && touch(e, "move"));
+  }
+  document.getElementById("csvBtn")?.addEventListener("click", saveCSV);
 
   Object.assign(box, { redraw, play, sync, save, set, fit, zoom, view, changed, link, frame: (rect, range) => new Frame(ctx, box.C, rect, range) });
   new ResizeObserver(redraw).observe(cv);

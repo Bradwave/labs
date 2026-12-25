@@ -1,25 +1,51 @@
 // Reaction Lab · main.js
-import { initBox } from "../../kit/box.js";
-import { store, sound, haptic } from "../../kit/kit.js";
+import { initBox, arrowPx } from "../../kit/box.js";
+import { store, sound, haptic, toast } from "../../kit/kit.js";
 import { audio, note } from "../../kit/tone.js";
 import STRINGS from "./strings.js";
-import { MIN, LATE, wait, stats, histogram, fallen, reactionDistance, brakingDistance } from "./model.js";
+import { MIN, LATE, wait, stats, histogram, outliers, running, trend, compare, fallen, reactionDistance, brakingDistance, readLog, times } from "./model.js";
 
-const MODES = { light: "accent", sound: "mom", ruler: "ek" };
+const MODES = { light: "accent", sound: "mom", ruler: "ek", choice: "vel" };
+const HUES = ["accent", "mom", "ek", "vel", "force", "pos", "ep", "acc"]; // for the people, in order
+const MOST = 1000; // attempts kept on the device
 const schema = [
   { id: "mode", type: "seg", label: "p.mode", options: Object.keys(MODES).map((v) => ({ v, label: `m.${v}` })), default: "light" },
   { id: "v", type: "slider", label: "p.v", unit: "km/h", min: 20, max: 130, step: 5, decimals: 0, default: 50 },
   { id: "road", type: "seg", label: "p.road", options: ["dry", "wet", "ice"].map((v) => ({ v, label: `r.${v}` })), default: "dry" },
+  { id: "by", type: "seg", label: "d.by", options: ["sig", "who"].map((v) => ({ v, label: `by.${v}` })), default: "sig", group: "by" },
 ];
+const WHY = { early: "d.early", late: "d.late", wrong: "d.wrongside" };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const sign = (v, d, f) => (v > 0 ? "+" : v < 0 ? "−" : "") + f(Math.abs(v), d);
 const GRIP = { dry: 7, wet: 4, ice: 1 }; // m/s²
-const trials = Object.fromEntries(Object.keys(MODES).map((m) => [m, (store.get(`t.${m}`) || []).filter(Number.isFinite)]));
-let phase = "idle", // idle → wait → go → done | early | late
+let log = [],
+  people = [""],
+  who = 0,
+  gone = null; // attempts just cleared, to be put back
+// what the device remembers: readable only once the kit knows the name of the lab
+function recall() {
+  const old = (m) => (store.get(`t.${m}`) || "").split(",").filter(Boolean).map(Number);
+  log = readLog(store.getJSON("log"), Object.fromEntries(["light", "sound", "ruler"].map((m) => [m, old(m)])));
+  people = store.getJSON("people", [""]).map(String);
+  who = Math.max(0, Math.min(people.length - 1, +store.get("who") || 0));
+}
+const keep = () => {
+  store.setJSON("log", log);
+  store.setJSON("people", people);
+  store.set("who", who);
+};
+const mine = (m) => times(log, m, who);
+const nameOf = (i) => people[i] || box.t("d.person", { n: i + 1 });
+let phase = "idle", // idle → wait → go → done | early | late | wrong
   due = 0,
   went = 0, // when the signal was shown or heard
   last = null,
   tone = null,
   box = null,
-  handled = 0;
+  handled = 0,
+  side = 0, // the arrow of the choice: −1 left, 1 right
+  picked = ["", ""]; // the two series to compare, "" for automatic
 
 function arm(S) {
   if (S.mode === "sound") audio(); // the first press is what lets the page make sounds
@@ -29,6 +55,7 @@ function arm(S) {
 }
 function signal(S) {
   phase = "go";
+  side = Math.random() < 0.5 ? -1 : 1;
   went = performance.now();
   if (S.mode === "sound") {
     const a = audio();
@@ -36,20 +63,34 @@ function signal(S) {
     went += ((a?.outputLatency || 0) + (a?.baseLatency || 0)) * 1000; // when it leaves the loudspeaker
   }
 }
-function hit(at) {
+function record(r, ms = null) {
+  const m = box.S.mode;
+  log = [...log, { m, ms: ms === null ? null : Math.round(ms * 10) / 10, at: Date.now(), who, r }].slice(-MOST);
+  gone = null;
+  keep();
+}
+// where: −1 or 1 when the answer has a side, 0 for the button and the space bar
+function hit(at, where = 0) {
   const { S } = box;
+  if (phase === "go" && S.mode === "choice" && !where) return; // the choice wants a side
   handled = performance.now();
   if (phase === "wait") {
     phase = "early";
-    sound("no");
+    record("early");
+    sound("stop");
   } else if (phase === "go") {
     const ms = at - went;
-    if (ms < MIN) phase = "early";
-    else {
+    if (ms < MIN) {
+      phase = "early";
+      record("early");
+    } else if (S.mode === "choice" && where !== side) {
+      phase = "wrong";
+      record("wrong", ms);
+      sound("stop");
+    } else {
       phase = "done";
       last = ms;
-      trials[S.mode] = [...trials[S.mode], Math.round(ms * 10) / 10].slice(-100);
-      store.set(`t.${S.mode}`, trials[S.mode]);
+      record("ok", ms);
       haptic("on");
     }
     hush();
@@ -61,10 +102,10 @@ function hush() {
   tone?.stop();
   tone = null;
 }
-const press = (e) => {
+const press = (e, where = 0) => {
   // the browser's own time of the press: more exact than the moment this runs
   const t = e?.timeStamp;
-  hit(t > 0 && Math.abs(performance.now() - t) < 1000 ? t : performance.now());
+  hit(t > 0 && Math.abs(performance.now() - t) < 1000 ? t : performance.now(), where);
 };
 
 box = initBox({
@@ -76,20 +117,24 @@ box = initBox({
   cursor: "pointer",
   init(b) {
     box = b;
-    document.getElementById("cv").addEventListener("pointerdown", (e) => e.isPrimary && press(e));
-    document.getElementById("playBtn").addEventListener("pointerdown", press);
-    document.getElementById("clear").addEventListener("click", () => {
-      trials[b.S.mode] = [];
-      store.set(`t.${b.S.mode}`, []);
-      last = null;
-      phase = "idle";
-      b.changed("clear");
+    recall();
+    const cv = document.getElementById("cv");
+    cv.addEventListener("pointerdown", (e) => {
+      const r = cv.getBoundingClientRect();
+      if (e.isPrimary) press(e, e.clientX - r.left < r.width / 2 ? -1 : 1);
     });
+    document.getElementById("playBtn").addEventListener("pointerdown", (e) => press(e));
+    wireData(b);
   },
   // the button counts from when it is pressed, not released; a click with no press before it comes from the keyboard
   press: () => performance.now() - handled > 700 && press(),
   step() {},
-  key(e) {
+  key(e, b) {
+    const arrow = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (arrow && b.S.mode === "choice" && !e.target.closest?.(".tabs, .seg")) {
+      if (!e.repeat) press(e, arrow);
+      return true;
+    }
     if (e.code !== "Space" && e.key !== "Enter") return false;
     if (e.target.closest?.("button:not(#playBtn)")) return false;
     if (!e.repeat) press(e);
@@ -103,11 +148,15 @@ box = initBox({
       hush();
     }
   },
-  sync({ S, t }) {
-    document.getElementById("clear").disabled = !trials[S.mode].length;
-  },
+  sync: dataTab,
+  csv: ({ t }) => ({
+    headers: [t("d.nth"), t("d.who"), t("d.signal"), "ms", t("d.res"), t("d.off"), t("d.when")],
+    rows: log.map((e, i) => [i + 1, nameOf(e.who), t(`m.${e.m}`), e.ms, e.r === "ok" ? "ok" : t(WHY[e.r]), e.off ? "x" : "", e.at ? new Date(e.at).toLocaleString("sv") : ""]),
+    decimals: 1,
+  }),
+  charts: { trend: TREND(), dots: DOTS() },
   readout({ S, fmtNum, t }) {
-    const s = stats(trials[S.mode]);
+    const s = stats(mine(S.mode));
     if (!s.n) return [[t("s.n"), "0"]];
     return [
       [t("s.n"), String(s.n)],
@@ -122,13 +171,15 @@ box = initBox({
     if (phase === "wait" && now >= due) signal(S);
     if (phase === "go" && now - went > LATE) {
       phase = "late";
+      record("late");
       hush();
+      b.sync();
     }
     if (phase === "wait" || phase === "go") b.redraw();
     const phone = w < 600,
       H = h - up,
       top = phone ? 130 : 0,
-      low = Math.min(H * 0.42, 230),
+      low = H < 380 ? 92 : Math.min(H * 0.42, 230), // on a low view the histogram stays in the Data tab
       stage = { l: 0, t: 0, w, h: H - low - (phone ? 6 : 10) },
       { ctx } = g;
     // the signal fills the upper part
@@ -142,15 +193,19 @@ box = initBox({
     const cx = phone ? w / 2 : Math.max(230, (w - 230) / 2),
       cy = top + (stage.h - top) * 0.5;
     if (S.mode === "ruler") ruler(g, b, cx, top + 6, stage.h - 8, now);
-    const say = { idle: "say.idle", wait: `say.wait.${S.mode}`, go: "say.go", early: "say.early", late: "say.late" }[phase];
+    const say = { idle: "say.idle", wait: `say.wait.${S.mode}`, go: "say.go", early: "say.early", late: "say.late", wrong: "say.wrong" }[phase];
     const x = S.mode === "ruler" ? (phone ? w * 0.7 : cx + 120) : cx;
     if (phase === "done") {
       big(ctx, `${fmtNum(last, 0)} ms`, x, cy, C.ink, phone ? 34 : 52, w - (phone ? 24 : 260));
       g.text(t("say.again"), x, cy, { dy: 30, align: "center", size: 14, color: "muted" });
+    } else if (phase === "go" && S.mode === "choice") {
+      const d = Math.min(phone ? w * 0.3 : 120, (stage.h - top) * 0.6);
+      arrowPx(ctx, x - side * d, cy, x + side * d, cy, C.err, 16, 52);
+      g.text(t("say.side"), x, stage.h, { dy: -16, align: "center", size: phone ? 12 : 14, color: "muted" });
     } else if (!(phase === "go" && S.mode === "ruler")) {
       lines(ctx, phase === "go" && S.mode === "sound" ? "♪" : t(say), x, cy, lit ? C.surface : C.ink, phone ? 19 : 24, S.mode === "ruler" ? (phone ? w * 0.5 : 240) : Math.min(phone ? w - 40 : w - 260, 460));
     }
-    hist(b, { l: 40, t: stage.h + 26, w: w - 62, h: low - 118 });
+    if (low > 160) hist(b, { l: 40, t: stage.h + 26, w: w - 62, h: low - 118 });
     road(b, { l: 14, t: H - 58, w: w - 28 });
   },
 });
@@ -226,7 +281,7 @@ function ruler(g, { C, w, t, fmtNum }, cx, top, bottom, now) {
 
 function hist(b, r) {
   const { S, fmtNum, t } = b,
-    bins = histogram(trials[S.mode]),
+    bins = histogram(mine(S.mode)),
     top = Math.max(4, ...bins),
     f = b.frame(r, { x0: 100, x1: 600, y0: 0, y1: top * 1.12 });
   f.begin();
@@ -238,7 +293,7 @@ function hist(b, r) {
     f.line([[a, 0], [a, n], [a + 20, n], [a + 20, 0]], { close: true, fill: on ? "tile2" : MODES[S.mode], width: 1.5 });
   });
   for (const m of Object.keys(MODES)) {
-    const s = stats(trials[m]);
+    const s = stats(mine(m));
     if (!s.n) continue;
     const here = m === S.mode;
     if (here && s.n > 1) f.line([[s.mean - s.sd, top], [s.mean + s.sd, top]], { color: MODES[m], width: 3 });
@@ -253,7 +308,7 @@ function hist(b, r) {
 function road(b, { l, t: y, w }) {
   const { S, C, fmtNum, t } = b,
     { ctx } = b.g,
-    s = stats(trials[S.mode]),
+    s = stats(mine(S.mode)),
     ms = phase === "done" ? last : s.n ? s.mean : 250,
     d1 = reactionDistance(S.v, ms / 1000),
     d2 = brakingDistance(S.v, GRIP[S.road]),
@@ -288,4 +343,165 @@ function road(b, { l, t: y, w }) {
   b.g.text(`${fmtNum(d1, 1)} m`, l, y + 13, { size: 14, color: "force" });
   const rest = `${t("road.brake")} ${fmtNum(d2, 0)} m`;
   b.g.text(rest, Math.max(l + a + 6, l + 68), y + 13, { size: 13, color: "muted" });
+}
+
+// ---------- the Data tab: who, summary, attempts in order, comparison, the list
+
+function wireData(b) {
+  $("who").addEventListener("click", (e) => {
+    const k = e.target.closest("button")?.dataset.who;
+    if (k === undefined) return;
+    if (k === "add") people.push("");
+    who = k === "add" ? people.length - 1 : +k;
+    phase = "idle";
+    last = null;
+    keep();
+    b.sync();
+    b.redraw();
+    if (k === "add") $("name").focus();
+  });
+  $("name").addEventListener("input", (e) => {
+    people[who] = e.target.value.slice(0, 24);
+    keep();
+    b.sync();
+    b.redraw();
+  });
+  $("log").addEventListener("click", (e) => {
+    const q = e.target.closest("button"),
+      i = +(q?.dataset.off ?? q?.dataset.del ?? -1);
+    if (i < 0) return;
+    if (q.dataset.del) log = log.filter((_, k) => k !== i);
+    else log = log.map((a, k) => (k === i ? { ...a, off: !a.off } : a));
+    keep();
+    b.sync();
+    b.redraw();
+  });
+  $("clear").addEventListener("click", () => {
+    if (gone) [log, gone] = [gone, null];
+    else {
+      gone = log;
+      log = log.filter((e) => e.m !== b.S.mode || e.who !== who);
+      toast(b.t("cleared"));
+    }
+    last = null;
+    phase = "idle";
+    keep();
+    b.sync();
+    b.redraw();
+  });
+  for (const [i, id] of [[0, "serA"], [1, "serB"]])
+    $(id).addEventListener("change", (e) => {
+      picked[i] = e.target.value;
+      b.sync();
+      b.redraw();
+    });
+}
+// the rows of the comparison: signals of this person, or people with this signal; only those with some data
+function series(S) {
+  return (S.by === "sig" ? Object.keys(MODES).map((m, i) => ({ id: m, name: box.t(`m.${m}`), color: MODES[m], xs: mine(m), here: m === S.mode })) : people.map((_, i) => ({ id: String(i), name: nameOf(i), color: HUES[i % HUES.length], xs: times(log, S.mode, i), here: i === who }))).filter((q) => q.xs.length);
+}
+function pairOf(S) {
+  const all = series(S),
+    a = all.find((q) => q.id === picked[0]) || all[0],
+    z = all.find((q) => q.id === picked[1] && q !== a) || all.find((q) => q !== a);
+  return { all, a, z };
+}
+function dataTab(b) {
+  const { S, t, fmtNum } = b,
+    here = log.map((e, i) => ({ ...e, i })).filter((e) => e.m === S.mode && e.who === who),
+    good = here.filter((e) => e.r === "ok"),
+    far = new Set(good.filter((_, k) => outliers(good.map((e) => e.ms))[k]).map((e) => e.i));
+  $("who").innerHTML = people.map((_, i) => `<button type="button" class="boxchip${i === who ? " on" : ""}" data-who="${i}" aria-pressed="${i === who}">${esc(nameOf(i))}</button>`).join("") + `<button type="button" class="boxchip" data-who="add" aria-label="${t("d.add")}" title="${t("d.add")}">+</button>`;
+  if (document.activeElement !== $("name")) $("name").value = people[who];
+  $("name").placeholder = t("d.person", { n: who + 1 });
+  // a row for each signal
+  const cell = (v, d = 0) => (Number.isFinite(v) ? fmtNum(v, d) : "–");
+  $("sum").innerHTML =
+    `<thead><tr>${["d.signal", "s.n", "s.mean", "s.sd", "d.median", "s.best", "d.wrong"].map((k) => `<th>${t(k)}</th>`).join("")}</tr></thead><tbody>` +
+    Object.keys(MODES)
+      .map((m) => {
+        const s = stats(mine(m)),
+          bad = log.filter((e) => e.m === m && e.who === who && e.r !== "ok").length;
+        return `<tr${m === S.mode ? ' class="cur"' : ""}><td>${t(`m.${m}`)}</td><td>${s.n}</td><td>${cell(s.mean)}${s.n > 1 ? ` ± ${cell(s.err)}` : ""}</td><td>${cell(s.sd)}</td><td>${cell(s.median)}</td><td>${cell(s.best)}</td><td>${bad}</td></tr>`;
+      })
+      .join("") +
+    "</tbody>";
+  // does practice help?
+  const line = trend(mine(S.mode));
+  $("slope").textContent = !line ? t("d.need") : `${t("d.slope", { d: sign(line.slope, 1, fmtNum), e: fmtNum(line.err, 1) })} ${t(line.p > 0.05 ? "d.flat" : line.slope < 0 ? "d.better" : "d.worse")}`;
+  // the comparison
+  const { all, a, z } = pairOf(S);
+  for (const [id, now] of [["serA", a], ["serB", z]]) {
+    const html = all.map((q) => `<option value="${q.id}">${esc(q.name)}</option>`).join("");
+    if ($(id)._html !== html) $(id).innerHTML = $(id)._html = html;
+    $(id).value = now?.id ?? "";
+    $(id).disabled = all.length < 2;
+  }
+  const c = a && z && compare(a.xs, z.xs);
+  $("verdict").textContent = !c ? t("d.few") : `${t("d.diff", { d: sign(c.diff, 0, fmtNum), e: fmtNum(c.err, 0) })} ${t("d.p", { p: c.p < 0.001 ? "< 0" + fmtNum(0.1, 1).slice(1) : fmtNum(c.p * 100, c.p < 0.1 ? 1 : 0) })} ${t(c.p < 0.01 ? "d.yes" : c.p < 0.05 ? "d.maybe" : "d.no")}`;
+  // the list, the last one first
+  $("log").innerHTML = !here.length
+    ? `<tbody><tr><td>${t("d.none")}</td></tr></tbody>`
+    : `<thead><tr><th>${t("d.nth")}</th><th>${t("d.res")}</th><th>${t("d.when")}</th><th></th></tr></thead><tbody>` +
+      here
+        .map((e, k) => {
+          const when = e.at ? new Date(e.at).toLocaleTimeString(b.getLang(), { hour: "2-digit", minute: "2-digit" }) : t("d.when0"),
+            what = e.r === "ok" ? `${fmtNum(e.ms, 0)} ms${far.has(e.i) ? " *" : ""}` : t(WHY[e.r]);
+          const toggle = e.r === "ok" ? `<button type="button" class="boxmini" data-off="${e.i}" aria-pressed="${!!e.off}" title="${t(e.off ? "d.on" : "d.off")}" aria-label="${t(e.off ? "d.on" : "d.off")} ${k + 1}">${e.off ? "+" : "−"}</button> ` : "";
+          return `<tr class="${e.off || e.r !== "ok" ? "off" : ""}"><td>${k + 1}</td><td${far.has(e.i) ? ` title="${t("d.out")}"` : ""}>${what}</td><td>${when}</td><td class="act">${toggle}<button type="button" class="boxmini" data-del="${e.i}" title="${t("d.del")}" aria-label="${t("d.del")} ${k + 1}">✕</button></td></tr>`;
+        })
+        .reverse()
+        .join("") +
+      "</tbody>";
+  $("mark").hidden = !far.size;
+  $("clear").disabled = !gone && !here.length;
+  $("clear").textContent = t(gone ? "undo" : "clear");
+}
+// the times in the order they came, the mean so far with its error, and the straight line through them
+function TREND() {
+  const xs = (b) => mine(b.S.mode);
+  return {
+    range(b) {
+      const v = xs(b);
+      if (v.length < 2) return null;
+      const lo = Math.min(...v),
+        hi = Math.max(...v),
+        m = Math.max(15, (hi - lo) * 0.12);
+      return { x0: 0.5, x1: v.length + 0.5, y0: lo - m, y1: hi + m, labelY: "ms", labelX: b.t("d.nth") };
+    },
+    draw(f, b) {
+      const v = xs(b),
+        color = MODES[b.S.mode],
+        run = running(v).map((q, i) => ({ ...q, x: i + 1 })),
+        sure = run.filter((q) => q.x > 1);
+      f.line([...sure.map((q) => [q.x, q.mean + q.err]), ...sure.map((q) => [q.x, q.mean - q.err]).reverse()], { close: true, fill: color, width: 0, alpha: 0.22 });
+      f.line(run.map((q) => [q.x, q.mean]), { color, width: 3 });
+      const l = trend(v);
+      if (l && l.p <= 0.05) f.line([[1, l.at(1)], [v.length, l.at(v.length)]], { color: "ink", width: 2, dash: [6, 5] });
+      v.forEach((ms, i) => f.dot(i + 1, ms, { r: v.length > 60 ? 2.5 : 4, fill: "surface", width: 1.5 }));
+    },
+  };
+}
+// every attempt as a dot, a row for each series; the bar is the mean, twice its error on each side
+function DOTS() {
+  return {
+    range(b) {
+      const all = series(b.S);
+      if (!all.length) return null;
+      $("dots").style.height = `${all.length * 46 + 44}px`;
+      const v = all.flatMap((q) => q.xs);
+      return { x0: Math.min(150, ...v) - 15, x1: Math.max(350, ...v) + 15, y0: 0, y1: all.length, noY: true, labelX: "ms" };
+    },
+    draw(f, b) {
+      const all = series(b.S);
+      all.forEach((q, i) => {
+        const y = all.length - i - 0.66,
+          s = stats(q.xs);
+        q.xs.forEach((ms, k) => f.dot(ms, y + (((k * 0.618) % 1) - 0.5) * 0.34, { r: 3, fill: q.color, width: 0, stroke: null }));
+        if (s.n > 1) f.line([[s.mean - 2 * s.err, y], [s.mean + 2 * s.err, y]], { color: "ink", width: 4 });
+        f.line([[s.mean, y - 0.24], [s.mean, y + 0.24]], { color: "ink", width: 3 });
+        f.text(q.name, f.x0, y, { dx: 6, dy: -14, size: 12, color: q.color });
+      });
+    },
+  };
 }

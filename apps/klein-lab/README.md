@@ -6,9 +6,10 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 
 ## Features
 
-- φ, √2, e, π, log₂(3/2) or any number up to 4
+- φ, √2, e, π, log₂(3/2) or any number typed as a formula: √7, 355/113, ln 2
 - The two threads (Klein polygons), their corners and the intermediate fractions
 - A second view with the line made horizontal, to see how small the gaps are
+- Table with error and q²·error; chart of every denominator up to 200, where the convergents stand out under 1/(2q²)
 
 ## Run locally
 

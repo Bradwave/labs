@@ -61,3 +61,29 @@ export function equation(a, b, c) {
   if (b) out += out ? (b < 0 ? " − " : " + ") + term(b, "y") : (b < 0 ? "−" : "") + term(b, "y");
   return `${out || "0"} = ${sup(c)}`;
 }
+
+// ---------- only x, y ≥ 0: paying the sum c with coins of a and b
+/** The solutions with x ≥ 0 and y ≥ 0 when a and b are positive (then they are finitely many), by growing x; null otherwise. */
+export function natural(a, b, c) {
+  if (a < 1 || b < 1) return null;
+  const out = [];
+  for (let x = 0; a * x <= c; x++) if ((c - a * x) % b === 0) out.push([x, (c - a * x) / b]);
+  return out;
+}
+/** The largest sum that can't be paid with coins of a and b: a b − a − b when they have no common factor (Sylvester), else null. */
+export const largestImpossible = (a, b) => (a > 0 && b > 0 && bezout(a, b)[0] === 1 ? a * b - a - b : null);
+/** Euclid's algorithm as a drawing: the squares that fill a rectangle m × n (m ≥ n), each { x, y, s, step }. */
+export function squares(a, b, most = 400) {
+  const out = [];
+  let x = 0,
+    y = 0,
+    across = true;
+  euclid(a, b).rows.forEach(({ b: s, q }, step) => {
+    for (let i = 0; i < q && out.length < most; i++) {
+      out.push({ x, y, s, step });
+      across ? (x += s) : (y += s);
+    }
+    across = !across;
+  });
+  return out;
+}

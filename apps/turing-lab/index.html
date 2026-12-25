@@ -46,6 +46,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -57,6 +58,24 @@
         <div data-controls="react"></div>
       </div>
       <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <div data-only="tissue">
+      <h3 class="grp" data-i18n="tx.h">Misura il disegno</h3>
+      <p class="note" id="measured"></p>
+      <canvas class="boxchart" id="waves" role="img" data-i18n-aria="tx.aria" style="height: 150px"></canvas>
+      <canvas class="boxchart" id="share" role="img" data-i18n-aria="tx.saria" style="height: 120px"></canvas>
+      <h3 class="grp" data-i18n="tx.table">Le mie ricette</h3>
+      <p class="note" data-i18n="tx.note">Lascia crescere il disegno, poi annota. Tocca una riga per tornare a quella ricetta. Quale f e quale k danno le macchie più fitte?</p>
+      <button class="btn" type="button" id="note" data-i18n="tx.keep">Annota questa misura</button>
+      <div class="boxtable"><table class="ptable" id="recipes"></table></div>
+      </div>
+      <div data-only="ring" hidden>
+      <h3 class="grp" data-i18n="gr.h">Cresce come previsto?</h3>
+      <p class="note" id="grown"></p>
+      <canvas class="boxchart" id="grow" role="img" data-i18n-aria="gr.aria" style="height: 220px"></canvas>
+      <p class="note" data-i18n="gr.note">Su questo asse una crescita esponenziale è una retta. Tratteggiata, la pendenza calcolata dai soli coefficienti.</p>
+      </div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Come fa un embrione, quasi uguale da tutte le parti, a decidere dove mettere una macchia? Nel 1952 Alan Turing propose una risposta: bastano due sostanze che reagiscono e si diffondono con velocità diverse.</p>
@@ -76,6 +95,7 @@
     <li data-i18n="info.how1">«Tessuto»: tocca o trascina per aggiungere la seconda sostanza; sposta il punto sulla mappa per cambiare rifornimento e rimozione. I bordi opposti sono uniti.</li>
     <li data-i18n="info.how2">«Anello»: il cerchio di cellule del 1952. La curva esce dove la prima sostanza è di più; il disco all'interno è la sua storia.</li>
     <li data-i18n="info.how3">Il tessuto usa il modello di Gray e Scott. Nell'anello il termine −x³ è un'aggiunta: senza, le macchie crescerebbero senza fine.</li>
+    <li data-i18n="info.how4">In Dati misuri il disegno del tessuto e tieni una tabella di ricette; nell'anello confronti la crescita con la teoria.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

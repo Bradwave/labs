@@ -2,7 +2,7 @@
 // "charge": a charge that moves, and its field that spreads at the speed of light. "wave": far away, the plane wave in 3D.
 import { initBox, arrowPx } from "../../kit/box.js";
 import STRINGS from "./strings.js";
-import { motionAt, Charge, phi, wave, polarise, passed, ellipse, project } from "./model.js";
+import { motionAt, Charge, phi, wave, polarise, polarise2, passed, passed2, ellipse, project } from "./model.js";
 
 const schema = [
   { id: "view", type: "seg", label: "p.view", options: ["charge", "wave"].map((v) => ({ v, label: `v.${v}` })), default: "charge" },
@@ -13,12 +13,15 @@ const schema = [
   { id: "field", type: "toggle", label: "lg.lines", default: true, group: "charge" },
   { id: "map", type: "toggle", label: "lg.map", default: true, group: "charge" },
   { id: "arrows", type: "toggle", label: "lg.arrows", default: false, group: "charge" },
+  { id: "ear", type: "toggle", label: "lg.ear", default: false, group: "charge" },
   { id: "ax", type: "slider", label: "p.ax", min: 0, max: 1, step: 0.01, decimals: 2, default: 1, group: "wave" },
   { id: "ay", type: "slider", label: "p.ay", min: 0, max: 1, step: 0.01, decimals: 2, default: 0, group: "wave" },
   { id: "delta", type: "slider", label: "p.delta", unit: "°", min: -180, max: 180, step: 5, decimals: 0, default: 0, group: "wave" },
   { id: "lambda", type: "slider", label: "p.lambda", min: 1, max: 6, step: 0.1, decimals: 1, default: 3, group: "wave" },
   { id: "pol", type: "toggle", label: "p.pol", default: false, group: "wave" },
   { id: "th", type: "slider", label: "p.th", unit: "°", min: 0, max: 180, step: 1, decimals: 0, default: 45, group: "wave", showWhen: (s) => s.pol },
+  { id: "pol2", type: "toggle", label: "p.pol2", default: false, group: "wave", showWhen: (s) => s.pol },
+  { id: "th2", type: "slider", label: "p.th2", unit: "°", min: 0, max: 180, step: 1, decimals: 0, default: 90, group: "wave", showWhen: (s) => s.pol && s.pol2 },
   { id: "e", type: "toggle", label: "lg.e", default: true, group: "wave" },
   { id: "b", type: "toggle", label: "lg.b", default: true, group: "wave" },
   { id: "comp", type: "toggle", label: "lg.comp", default: false, group: "wave" },
@@ -33,18 +36,38 @@ let q = new Charge(),
   speed = [0, 0],
   cam = { ...HOME, k: 1 },
   zoom = 1,
-  from = null;
+  from = null,
+  ear = { x: 2.2, y: 0 }, // the listening point
+  heard = []; // [t, field at the point × distance, −(acceleration of the charge, seen from there)]
+const SPAN = 9; // units of time in the chart
+const Z2 = 2.5; // the first polariser is at 0, the second here
+const two = (S) => S.pol && S.pol2;
+// the listening point keeps a diary; the field is multiplied by the distance, which it falls with
+function listen() {
+  const R = Math.hypot(ear.x, ear.y) || 1,
+    u = [-ear.y / R, ear.x / R],
+    { far } = q.field(ear.x, ear.y),
+    { ax, ay } = q.now;
+  heard.push([clock, (far[0] * u[0] + far[1] * u[1]) * R, -(ax * u[0] + ay * u[1])]);
+  while (heard[0][0] < clock - SPAN) heard.shift();
+}
 
 function begin(S) {
   q = new Charge(S.n, 10);
   clock = 0;
+  heard = [];
   speed = [0, 0];
   target = null;
   q.start(...(S.motion === "hand" ? [0, 0] : motionAt(S.motion, 0, S.beta, S.size)));
   // the wave is already there when the page opens
   if (S.motion !== "hand") for (let i = 0; i < 6 / DT; i++) advance(S);
 }
+let beat = 0;
 function advance(S) {
+  shift(S);
+  if (S.ear && ++beat % 6 === 0) listen();
+}
+function shift(S) {
   clock += DT;
   if (S.motion !== "hand") return q.push(clock, ...motionAt(S.motion, clock, S.beta, S.size));
   const { x, y } = q.now;
@@ -69,10 +92,16 @@ initBox({
   plane: null,
   playing: true,
   change(id, { S }) {
-    if (["motion", "beta", "size", "n", null].includes(id)) begin(S);
+    if (["motion", "beta", "size", "n", "ear", null].includes(id)) begin(S);
   },
   sync(box) {
     for (const el of document.querySelectorAll("[data-only]")) el.hidden = el.dataset.only !== box.S.view;
+    const { S, t, fmtNum } = box;
+    document.getElementById("noear").hidden = S.ear;
+    document.getElementById("nopol").hidden = S.pol;
+    const rows = [["ml.start", 1], ...(S.pol ? [["ml.one", passed(S, S.th)]] : []), ...(two(S) ? [["ml.two", passed2(S, S.th, S.th2)], ["ml.only2", passed(S, S.th2)]] : [])];
+    document.getElementById("steps").innerHTML = S.pol ? rows.map(([k, v]) => `<tr><td>${t(k)}</td><td><b>${fmtNum(v * 100, 1)}%</b></td></tr>`).join("") : "";
+    document.getElementById("magic").hidden = !(two(S) && passed(S, S.th2) < 0.005 && passed2(S, S.th, S.th2) > 0.05);
   },
   restart({ S }) {
     begin(S);
@@ -94,10 +123,15 @@ initBox({
   handles: (box) => {
     if (box.S.view !== "charge") return [];
     const f = plane(box);
-    return [{ id: "q", px: f.X(q.now.x), py: f.Y(q.now.y), r: 16 }];
+    return [{ id: "q", px: f.X(q.now.x), py: f.Y(q.now.y), r: 16 }, ...(box.S.ear ? [{ id: "ear", px: f.X(ear.x), py: f.Y(ear.y), r: 10 }] : [])];
   },
   move(id, x, y, box) {
     const f = plane(box);
+    if (id === "ear") {
+      ear = { x: f.ix(x), y: f.iy(y) };
+      heard = []; // from here the past is not known
+      return;
+    }
     if (box.S.motion !== "hand") {
       box.S.motion = "hand";
       speed = [q.now.bx, q.now.by];
@@ -118,15 +152,49 @@ initBox({
       cam.pitch = Math.max(-1.5, Math.min(1.5, from[3] + (y - from[1]) * 0.008));
     }
   },
+  charts: {
+    // what the listening point receives, and what the charge was doing: the same curve, later by the time light needs
+    echo: {
+      range({ S, t }) {
+        if (S.view !== "charge" || !S.ear || heard.length < 4) return null;
+        const m = Math.max(0.05, ...heard.flatMap((h) => [Math.abs(h[1]), Math.abs(h[2])])) * 1.12,
+          end = Math.max(SPAN, clock);
+        return { x0: end - SPAN, x1: end, y0: -m, y1: m, labelX: t("ea.t"), labelY: t("ea.y") };
+      },
+      draw(f) {
+        f.line([[f.x0, 0], [f.x1, 0]], { width: 1.2 });
+        f.line(heard.map((h) => [h[0], h[2]]), { color: "acc", width: 2, dash: [5, 4] });
+        f.line(heard.map((h) => [h[0], h[1]]), { color: "accent", width: 3 });
+      },
+    },
+    // Malus: the intensity after the last polariser for every angle of it; a press turns it
+    malus: {
+      range: ({ S, t }) => (S.view === "wave" && S.pol ? { x0: 0, x1: 180, y0: 0, y1: 1.05, dx: 45, dy: 0.5, labelX: t(two(S) ? "ml.x2" : "ml.x"), labelY: "I/I₀" } : null),
+      draw(f, { S }) {
+        if (two(S)) f.curve((a) => passed2(S, S.th, a), { color: "accent", width: 3 });
+        else f.curve((a) => passed(S, a), { color: "accent", width: 3 });
+        const a = two(S) ? S.th2 : S.th,
+          v = two(S) ? passed2(S, S.th, a) : passed(S, a);
+        f.line([[a, 0], [a, v]], { color: "muted", width: 1.5, dash: [4, 4] });
+        f.dot(a, v, { r: 6, fill: "tile2" });
+      },
+      pick(x, y, box) {
+        const id = two(box.S) ? "th2" : "th";
+        box.S[id] = Math.max(0, Math.min(180, Math.round(x)));
+        box.changed(id);
+      },
+    },
+  },
   readout({ S, fmtNum, t }) {
     if (S.view === "charge") {
       const { bx, by } = q.now;
-      return [[t("r.v"), `${fmtNum(Math.hypot(bx, by), 2)} c`]];
+      return [[t("r.v"), `${fmtNum(Math.hypot(bx, by), 2)} c`], ...(S.ear ? [[t("ea.late"), fmtNum(clock - q.retarded(ear.x, ear.y).t, 2)]] : [])];
     }
     const e = ellipse(S);
     return [
       [t("r.pol"), t(`e.${e.kind}`)],
       ...(S.pol ? [["I/I₀", fmtNum(passed(S, S.th), 2)]] : []),
+      ...(two(S) ? [["I₂/I₀", fmtNum(passed2(S, S.th, S.th2), 2)]] : []),
     ];
   },
   draw(g, box) {
@@ -176,6 +244,14 @@ function drawCharge(g, box) {
       }
   }
   const p = q.now;
+  if (S.ear) {
+    f.line([[p.x, p.y], [ear.x, ear.y]], { color: "muted", width: 1.2, dash: [4, 5] });
+    const [ex, ey] = q.field(ear.x, ear.y).far,
+      m = Math.hypot(ex, ey);
+    if (m > 1e-3) f.arrow(ear.x, ear.y, ear.x + (ex / m) * (m / (m + 0.4)), ear.y + (ey / m) * (m / (m + 0.4)), { color: "accent", width: 4, head: 12 });
+    f.dot(ear.x, ear.y, { r: 9, fill: "tile2" });
+    f.text("P", ear.x, ear.y, { dx: 12, dy: -10, size: 15 });
+  }
   f.arrow(p.x, p.y, p.x + p.bx, p.y + p.by, { color: "vel", width: 4, head: 12 });
   const a = Math.hypot(p.ax, p.ay);
   if (a > 0.02) f.arrow(p.x, p.y, p.x + (p.ax / a) * Math.min(1, a / 2), p.y + (p.ay / a) * Math.min(1, a / 2), { color: "acc", width: 4, head: 12 });
@@ -206,19 +282,20 @@ function draw3D(g, box) {
   const seg = (p, r, color, width, alpha = 1, dash = null, head = 0) => items.push({ d: (p[2] + r[2]) / 2, p, r, color, width, alpha, dash, head });
   const at = (z) => {
     const f = phi(z, tw, S.lambda);
-    return S.pol && z > 0 ? polarise(S, f, S.th) : wave(S, f);
+    return two(S) && z > Z2 ? polarise2(S, f, S.th, S.th2) : S.pol && z > 0 ? polarise(S, f, S.th) : wave(S, f);
   };
   // the axis, with the direction of travel
   for (let z = -L; z < L; z += 0.5) seg(P(0, 0, z), P(0, 0, z + 0.5), C.ink, 1.8);
   seg(P(0, 0, L), P(0, 0, L + 0.7), C.ink, 1.8, 1, null, 9);
   const step = S.lambda / 24;
+  // a curve is cut where a polariser changes the wave
+  const cut = (z) => (S.pol && z - step <= 0 && z > 0) || (two(S) && z - step <= Z2 && z > Z2);
   const field = (x, y, color) => {
     let last = null;
     for (let z = -L, i = 0; z <= L + 1e-9; z += step, i++) {
       const v = at(z),
         tip = P(v[x], v[y], z);
-      // the curve is cut at the polariser, where the wave changes
-      if (last && !(S.pol && z - step <= 0 && z > 0)) seg(last, tip, color, 3);
+      if (last && !cut(z)) seg(last, tip, color, 3);
       if (i % 2 === 0) seg(P(0, 0, z), tip, color, 1.6, 0.75, null, 6);
       last = tip;
     }
@@ -230,19 +307,19 @@ function draw3D(g, box) {
     for (let z = -L; z <= L + 1e-9; z += step) {
       const v = at(z),
         b = [P(v.ex, 0, z), P(0, v.ey, z)];
-      if (a && !(S.pol && z - step <= 0 && z > 0)) b.forEach((p, i) => seg(a[i], p, i ? C.mom : C.ek, 2, 1, [5, 4]));
+      if (a && !cut(z)) b.forEach((p, i) => seg(a[i], p, i ? C.mom : C.ek, 2, 1, [5, 4]));
       a = b;
     }
   }
   const sheetAt = (z, r, fill) => items.push({ d: P(0, 0, z)[2] - 0.01, poly: [[-r, -r], [r, -r], [r, r], [-r, r]].map(([x, y]) => P(x, y, z)), fill });
-  if (S.pol) {
-    sheetAt(0, 1.15, C.tile2);
-    const a = (S.th * Math.PI) / 180;
+  for (const [z0, th] of [...(S.pol ? [[0, S.th]] : []), ...(two(S) ? [[Z2, S.th2]] : [])]) {
+    sheetAt(z0, 1.15, C.tile2);
+    const a = (th * Math.PI) / 180;
     for (const o of [-0.7, -0.35, 0, 0.35, 0.7]) {
       const n = Math.sqrt(1.1 - o * o),
         c = Math.cos(a),
         s = Math.sin(a);
-      seg(P(-o * s - n * c, o * c - n * s, 0), P(-o * s + n * c, o * c + n * s, 0), C.ink, o ? 1.2 : 3, o ? 0.6 : 1);
+      seg(P(-o * s - n * c, o * c - n * s, z0), P(-o * s + n * c, o * c + n * s, z0), C.ink, o ? 1.2 : 3, o ? 0.6 : 1);
     }
   }
   sheetAt(L, 1.15, C.surface);
@@ -250,7 +327,7 @@ function draw3D(g, box) {
   let last = null;
   for (let i = 0; i <= 60; i++) {
     const f = (i / 60) * 2 * Math.PI,
-      v = S.pol ? polarise(S, f, S.th) : wave(S, f),
+      v = two(S) ? polarise2(S, f, S.th, S.th2) : S.pol ? polarise(S, f, S.th) : wave(S, f),
       p = P(v.ex, v.ey, L);
     if (last) seg(last, p, C.muted, 2, 1, [4, 3]);
     last = p;
@@ -301,7 +378,7 @@ function front(g, box) {
   const { S, w, h } = box,
     d = w < 600 ? 108 : 132,
     f = box.frame({ l: 14, t: h - box.up - d - (w < 600 ? 12 : -30), w: d, h: d }, { x0: -1.5, x1: 1.5, y0: -1.5, y1: 1.5 });
-  const v = (p) => (S.pol ? polarise(S, p, S.th) : wave(S, p)),
+  const v = (p) => (two(S) ? polarise2(S, p, S.th, S.th2) : S.pol ? polarise(S, p, S.th) : wave(S, p)),
     now = v(phi(L, tw, S.lambda));
   f.begin();
   f.line([[-1.5, 0], [1.5, 0]], { color: "gridline", width: 1.5 });

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { TEMPERAMENTS as T, cents, ratio, FIFTH, nearest, beats, fifths, thirds, shuffled, place, TUNES } from "../js/model.js";
+import { TEMPERAMENTS as T, cents, ratio, FIFTH, nearest, beats, fifths, thirds, shuffled, place, TUNES, quality, EAR, question, progress } from "../js/model.js";
 const near = (a, b, e = 0.01) => assert.ok(Math.abs(a - b) <= e, `${a} ≠ ${b}`);
 const COMMA = cents(531441 / 524288); // Pythagorean, 23.46 cents
 
@@ -50,4 +50,22 @@ test("notes of other octaves, and tunes that stay close to the keyboard", () => 
   near(place(T.equal, 13), 1300);
   near(place(T.equal, -1), -100);
   for (const l of Object.values(TUNES)) for (const [k] of l) for (const i of [].concat(k)) assert.ok(i >= -1 && i <= 12);
+});
+test("quality: equal has no wolf, meantone has good thirds and a wolf", () => {
+  const e = quality(T.equal),
+    m = quality(T.mean);
+  assert.ok(Math.abs(e.fifth - 1.955) < 0.01 && Math.abs(e.wolf - e.fifth) < 1e-6 && Math.abs(e.third - 13.686) < 0.01);
+  assert.equal(e.good, 12);
+  assert.equal(m.good, 8);
+  assert.ok(m.wolf > 35);
+});
+test("by ear: a question starts clearly out of tune, and attempts are summed by interval", () => {
+  let s = 9;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 100; i++) {
+    const q = question("mix", rnd);
+    assert.ok(Math.abs(q.off) >= 12 && Math.abs(q.off) <= 45 && EAR.some(([p, r]) => p === q.p && r === q.q));
+  }
+  assert.equal(question("5/4", rnd).p, 5);
+  assert.deepEqual(progress([{ r: "3/2", e: -2 }, { r: "3/2", e: 6 }, { r: "2/1", e: 1 }]), [{ r: "2/1", n: 1, mean: 1, best: 1, lean: 1 }, { r: "3/2", n: 2, mean: 4, best: 2, lean: 2 }]);
 });

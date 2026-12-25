@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-44dfab65b7",
+  "kitCache": "labs-kit-feb68940a4",
   "kitFiles": [
     "./kit/box.js",
     "./kit/dither.js",
@@ -838,7 +838,7 @@
     },
     {
       "slug": "motus2d-lab",
-      "cache": "motus2d-lab-df49440e51",
+      "cache": "motus2d-lab-3f44b22932",
       "files": [
         "./motus2d-lab/",
         "./motus2d-lab/apple-touch-icon.png",
@@ -856,7 +856,7 @@
     },
     {
       "slug": "reaction-lab",
-      "cache": "reaction-lab-8b2d6d6895",
+      "cache": "reaction-lab-321d8f765f",
       "files": [
         "./reaction-lab/",
         "./reaction-lab/apple-touch-icon.png",
@@ -874,7 +874,7 @@
     },
     {
       "slug": "field-lab",
-      "cache": "field-lab-fed68a53bc",
+      "cache": "field-lab-05cb902d15",
       "files": [
         "./field-lab/",
         "./field-lab/apple-touch-icon.png",
@@ -892,7 +892,7 @@
     },
     {
       "slug": "wave-lab",
-      "cache": "wave-lab-eef45d2dd5",
+      "cache": "wave-lab-f4838c0cab",
       "files": [
         "./wave-lab/",
         "./wave-lab/apple-touch-icon.png",
@@ -910,7 +910,7 @@
     },
     {
       "slug": "lattice-lab",
-      "cache": "lattice-lab-24b5defc99",
+      "cache": "lattice-lab-5a35ed1000",
       "files": [
         "./lattice-lab/",
         "./lattice-lab/apple-touch-icon.png",
@@ -928,7 +928,7 @@
     },
     {
       "slug": "klein-lab",
-      "cache": "klein-lab-60f93430a2",
+      "cache": "klein-lab-40a962e6d1",
       "files": [
         "./klein-lab/",
         "./klein-lab/apple-touch-icon.png",
@@ -946,7 +946,7 @@
     },
     {
       "slug": "parabola-lab",
-      "cache": "parabola-lab-91b50eec8d",
+      "cache": "parabola-lab-2898156c78",
       "files": [
         "./parabola-lab/",
         "./parabola-lab/apple-touch-icon.png",
@@ -964,7 +964,7 @@
     },
     {
       "slug": "harmonic-lab",
-      "cache": "harmonic-lab-0bc2870919",
+      "cache": "harmonic-lab-cec2de4775",
       "files": [
         "./harmonic-lab/",
         "./harmonic-lab/apple-touch-icon.png",
@@ -982,7 +982,7 @@
     },
     {
       "slug": "euler-lab",
-      "cache": "euler-lab-5017d76ee7",
+      "cache": "euler-lab-7e81654a8f",
       "files": [
         "./euler-lab/",
         "./euler-lab/apple-touch-icon.png",
@@ -1000,7 +1000,7 @@
     },
     {
       "slug": "julia-lab",
-      "cache": "julia-lab-355f89d14e",
+      "cache": "julia-lab-b56f015171",
       "files": [
         "./julia-lab/",
         "./julia-lab/apple-touch-icon.png",
@@ -1019,7 +1019,7 @@
     },
     {
       "slug": "chaos-lab",
-      "cache": "chaos-lab-d5fa427bae",
+      "cache": "chaos-lab-d983fc3c6c",
       "files": [
         "./chaos-lab/",
         "./chaos-lab/apple-touch-icon.png",
@@ -1037,7 +1037,7 @@
     },
     {
       "slug": "signal-lab",
-      "cache": "signal-lab-2bf1eae23e",
+      "cache": "signal-lab-f063ef486d",
       "files": [
         "./signal-lab/",
         "./signal-lab/apple-touch-icon.png",
@@ -1055,7 +1055,7 @@
     },
     {
       "slug": "dynagraph",
-      "cache": "dynagraph-3b67dbe1a4",
+      "cache": "dynagraph-c6ae50838f",
       "files": [
         "./dynagraph/",
         "./dynagraph/apple-touch-icon.png",
@@ -1073,7 +1073,7 @@
     },
     {
       "slug": "peano-lab",
-      "cache": "peano-lab-03eda9807b",
+      "cache": "peano-lab-c9c7d5c8f8",
       "files": [
         "./peano-lab/",
         "./peano-lab/apple-touch-icon.png",
@@ -1091,7 +1091,7 @@
     },
     {
       "slug": "turing-lab",
-      "cache": "turing-lab-6dddbd1440",
+      "cache": "turing-lab-c6591bbf89",
       "files": [
         "./turing-lab/",
         "./turing-lab/apple-touch-icon.png",
@@ -1109,7 +1109,7 @@
     },
     {
       "slug": "tuning-lab",
-      "cache": "tuning-lab-d8d6a8eddb",
+      "cache": "tuning-lab-c04b1d0ca5",
       "files": [
         "./tuning-lab/",
         "./tuning-lab/apple-touch-icon.png",
@@ -1127,7 +1127,7 @@
     },
     {
       "slug": "microtone-lab",
-      "cache": "microtone-lab-535b584dec",
+      "cache": "microtone-lab-3572aeb660",
       "files": [
         "./microtone-lab/",
         "./microtone-lab/apple-touch-icon.png",

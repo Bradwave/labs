@@ -2,7 +2,7 @@
 import { initBox, arrowPx } from "../../kit/box.js";
 import { toast } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
-import { field, potential, fieldLines, contours, move, kinetic } from "./model.js";
+import { field, potential, fieldLines, contours, move, kinetic, gauss, outward } from "./model.js";
 
 const MAX = 12;
 const schema = [
@@ -14,12 +14,14 @@ const schema = [
   { id: "equi", type: "toggle", label: "lg.equi", default: true },
   { id: "arrows", type: "toggle", label: "lg.arrows", default: false },
   { id: "map", type: "toggle", label: "lg.map", default: true },
+  { id: "gauss", type: "toggle", label: "lg.gauss", default: false },
   { id: "path", type: "toggle", label: "lg.path", default: true },
 ];
 const DIPOLE = "-1.5,0,2;1.5,0,-2";
 let ch = [],
   sel = 0,
   probe = { x: 0.4, y: 1.6 },
+  ball = { x: -1.5, y: 0, r: 0.9 }, // the closed surface of Gauss's law: a sphere, seen where it cuts the plane
   go = null, // the test charge while it moves
   landed = false,
   trail = [],
@@ -83,6 +85,7 @@ initBox({
   home: ({ w }) => ({ x0: -4.2, x1: w > 600 ? 5.2 : 4.2, y0: -3, y1: 3 }),
   extra: {
     ch: { get: () => (write() === DIPOLE ? "" : write() || "none"), set: (s) => ((ch = read(s || DIPOLE)), (sel = 0), dirty()) },
+    gs: { get: () => ([ball.x, ball.y, ball.r].join() === "-1.5,0,0.9" ? "" : [ball.x, ball.y, ball.r].map((v) => +v.toFixed(2)).join()), set: (s) => (([x = -1.5, y = 0, r = 0.9]) => (ball = { x, y, r: Math.max(0.2, r) }))(s ? s.split(",").map(Number) : []) },
     at: { get: () => `${+probe.x.toFixed(2)},${+probe.y.toFixed(2)}`, set: (s) => (([x = 0.4, y = 1.6]) => (probe = { x, y }))(s ? s.split(",").map(Number) : []) },
   },
   theme: dirty,
@@ -105,6 +108,7 @@ initBox({
   sync(box) {
     document.getElementById("which").textContent = ch.length ? box.t("p.which", { n: sel + 1, m: ch.length }) : box.t("p.nowhich");
     document.getElementById("del").disabled = !ch.length;
+    inventory(box);
   },
   press(box) {
     if (!box.running && (!go || landed)) {
@@ -128,8 +132,32 @@ initBox({
       box.play(false);
     }
   },
-  handles: () => [...ch.map((c, i) => ({ id: i, x: c.x, y: c.y, r: 15 })), { id: "probe", ...probe, r: 9 }],
+  // the rim has two knobs: up on the right to widen the sphere, down on the left to carry it
+  handles: ({ S }) => [...ch.map((c, i) => ({ id: i, x: c.x, y: c.y, r: 15 })), { id: "probe", ...probe, r: 9 }, ...(S.gauss ? [{ id: "wide", ...knob(1), r: 8 }, { id: "carry", ...knob(-1), r: 10 }] : [])],
+  charts: {
+    // E·n around the circle: above zero the field goes out, below it comes in
+    rim: {
+      range({ S, t }) {
+        if (!S.gauss || !ch.length) return null;
+        const m = Math.max(1, ...Array.from({ length: 72 }, (_, i) => Math.abs(outward(ch, ball, (i / 36) * Math.PI)))) * 1.15;
+        return { x0: 0, x1: 360, y0: -m, y1: m, dx: 90, labelX: t("ga.angle"), labelY: t("ga.out") };
+      },
+      draw(f) {
+        const pts = Array.from({ length: 181 }, (_, i) => [2 * i, outward(ch, ball, (i / 90) * Math.PI)]);
+        f.line([[0, 0], ...pts.map(([a, v]) => [a, Math.max(0, v)]), [360, 0]], { close: true, fill: "force", width: 0, alpha: 0.35 });
+        f.line([[0, 0], ...pts.map(([a, v]) => [a, Math.min(0, v)]), [360, 0]], { close: true, fill: "pos", width: 0, alpha: 0.35 });
+        f.line([[0, 0], [360, 0]], { width: 1.5 });
+        f.line(pts, { color: "ink", width: 2.5 });
+      },
+    },
+  },
   move(id, x, y, box) {
+    if (id === "wide") return void (ball.r = Math.max(0.2, Math.min(8, Math.hypot(x - ball.x, y - ball.y))));
+    if (id === "carry") {
+      ball.x = x + ball.r * Math.SQRT1_2;
+      ball.y = y + ball.r * Math.SQRT1_2;
+      return;
+    }
     if (id === "probe") {
       probe = { x, y };
       halt(box);
@@ -149,12 +177,12 @@ initBox({
     halt(box);
   },
   drop(id, box) {
-    if (id === "probe") return;
+    if (typeof id === "string") return;
     sel = id;
     box.S.q = ch[id].q;
     box.sync();
   },
-  readout({ S, fmtNum }) {
+  readout({ S, fmtNum, t }) {
     const p = go || probe,
       [ex, ey] = field(ch, p.x, p.y),
       v = potential(ch, p.x, p.y),
@@ -163,6 +191,7 @@ initBox({
     return [
       ["|E|", `${f(Math.hypot(ex, ey))} N/C`],
       ["V", `${f(v)} V`],
+      ...(S.gauss ? [[t("ga.in"), `${fmtNum(gauss(ch, ball).inside, 1)} nC`], ["Φ", `${f(gauss(ch, ball).flux)} N·m²/C`]] : []),
       ...(go ? [["½mv²/q", `${f(k * S.s)} V`], ["Σ", `${f(v + k * S.s)} V`]] : []),
     ];
   },
@@ -205,6 +234,19 @@ initBox({
           const l = (30 * m) / (m + 6);
           arrowPx(g.ctx, px - (ex / m) * l / 2, py + (ey / m) * l / 2, px + (ex / m) * l / 2, py - (ey / m) * l / 2, C.accent, 2, 7);
         }
+    }
+    if (S.gauss) {
+      g.circle(ball.x, ball.y, ball.r, { color: "ek", width: 3, fill: "ek", alpha: 0.16 });
+      g.circle(ball.x, ball.y, ball.r, { color: "ek", width: 3 });
+      // how much of the field crosses the surface, and which way
+      for (let i = 0; i < 28; i++) {
+        const a = ((i + 0.5) / 14) * Math.PI,
+          e = outward(ch, ball, a),
+          l = (Math.sign(e) * (34 * Math.abs(e))) / (Math.abs(e) + 9) / g.sx,
+          [x, y] = [ball.x + ball.r * Math.cos(a), ball.y + ball.r * Math.sin(a)];
+        g.arrow(x, y, x + l * Math.cos(a), y + l * Math.sin(a), { color: e > 0 ? "force" : "pos", width: 2.5, head: 7 });
+      }
+      for (const k of [1, -1]) g.dot(knob(k).x, knob(k).y, { r: k > 0 ? 7 : 9, fill: k > 0 ? "surface" : "ek" });
     }
     if (S.path && trail.length > 1) g.line(trail, { color: "vel", width: 3.5 });
     ch.forEach((c, i) => {
@@ -289,4 +331,18 @@ function rgb(c, css) {
   c.fillStyle = css;
   c.fillRect(0, 0, 1, 1);
   return [...c.getImageData(0, 0, 1, 1).data];
+}
+
+function knob(k) {
+  return { x: ball.x + k * ball.r * Math.SQRT1_2, y: ball.y + k * ball.r * Math.SQRT1_2 };
+}
+// the charges one by one: where they are, and whether the sphere holds them
+function inventory({ S, t, fmtNum }) {
+  const n = (v, d) => fmtNum(v, d),
+    { inside, flux } = gauss(ch, ball);
+  document.getElementById("list").innerHTML =
+    `<thead><tr><th>#</th><th>q (nC)</th><th>x (m)</th><th>y (m)</th><th>${S.gauss ? t("ga.has") : ""}</th></tr></thead><tbody>` +
+    ch.map((c, i) => `<tr${i === sel ? ' class="cur"' : ""}><td>${i + 1}</td><td>${n(c.q, 1)}</td><td>${n(c.x, 2)}</td><td>${n(c.y, 2)}</td><td>${S.gauss ? t(Math.hypot(c.x - ball.x, c.y - ball.y) < ball.r ? "ga.yes" : "ga.no") : ""}</td></tr>`).join("") +
+    `<tr><td></td><td><b>${n(ch.reduce((s, c) => s + c.q, 0), 1)}</b></td><td colspan="3">${t("ga.total")}</td></tr></tbody>`;
+  document.getElementById("flux").textContent = S.gauss ? t("ga.says", { q: n(inside, 1), f: n(flux, 0) }) : t("ga.off");
 }

@@ -10,6 +10,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - Tap a point of the grid to pass the line through it, hover to read ax + by
 - Every line ax + by = k that meets the grid
 - Euclid's algorithm step by step, and what the gcd decides
+- Table of the solutions; with x, y ≥ 0 only, the problem of the two coins: how many ways to pay each sum and the largest impossible one
+- The rectangle a × b filled with squares: Euclid's algorithm seen
 
 ## Run locally
 

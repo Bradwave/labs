@@ -9,7 +9,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - The series 1 + z + z²/2! + … as a chain of arrows
 - The product (1 + z/n)ⁿ as a fan of similar triangles
 - Drag the point e^z, or let the angle run; real part too
-- Distance from the exact value, for any number of steps
+- Distance from the exact value, for any number of steps: chart and table for sum and product together
+- The graphs of cos y and sin y, moving with the point
 
 ## Run locally
 

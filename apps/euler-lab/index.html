@@ -45,6 +45,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -58,6 +59,15 @@
               <button class="btn" type="button" data-preset="x=-1.2&amp;y=6.28" data-keep data-i18n="pre.spiral">Spirale</button>
             </div>
       <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="c.h">Chi arriva prima</h3>
+      <canvas class="boxchart" id="err" role="img" data-i18n-aria="c.aria" style="height: 210px"></canvas>
+      <div class="boxtable"><table class="ptable"><thead><tr><th data-i18n="th.n">n</th><th data-i18n="w.ser">Somma</th><th data-i18n="w.lim">Prodotto</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <p class="note" data-i18n="c.note">Ogni riga del grafico verticale vale 10 volte la precedente. Il prodotto migliora piano: raddoppi i passi e l'errore si dimezza. La somma all'inizio può perfino peggiorare, poi i fattoriali vincono e crolla.</p>
+      <h3 class="grp" data-i18n="cs.h">Coseno e seno</h3>
+      <canvas class="boxchart" id="waves" role="img" data-i18n-aria="cs.aria" style="height: 150px"></canvas>
+      <p class="note" data-i18n="cs.note">Le due coordinate di e^{iy} mentre y cresce: coseno e seno sono le ombre dello stesso giro.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Che cosa vuol dire elevare e a un numero immaginario? Non «moltiplicare e per sé stesso». Ci sono due strade che funzionano con i numeri reali e continuano a funzionare con quelli complessi.</p>
@@ -77,6 +87,7 @@
     <li data-i18n="info.how1">Trascina il punto, o premi Avvia per far girare l'angolo.</li>
     <li data-i18n="info.how2">«Somma» e «Prodotto» sono due modi di arrivare allo stesso punto; n dice quanti passi fare.</li>
     <li data-i18n="info.how3">Con x diverso da 0 il punto esce dal cerchio: la parte reale allunga o accorcia.</li>
+    <li data-i18n="info.how4">In Dati: la distanza dal valore esatto per ogni n, e i grafici di coseno e seno.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

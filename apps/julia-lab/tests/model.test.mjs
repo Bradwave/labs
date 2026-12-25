@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { next, orbit, escape, period, cardioid } from "../js/model.js";
+import { next, orbit, escape, period, cardioid, settles } from "../js/model.js";
 
 test("Italian and English strings have the same keys", () => {
   assert.deepEqual(Object.keys(STRINGS.it).sort(), Object.keys(STRINGS.en).sort());
@@ -31,4 +31,12 @@ test("the walk stays just outside the cardioid", () => {
     const w = next(z, [x, y]);
     assert.ok(Math.hypot(w[0] - z[0], w[1] - z[1]) < 1e-12);
   }
+});
+test("on the real axis: one value, then two, then four, and three in the window", () => {
+  const kinds = (c) => new Set(settles(c, 2, 4000).map((x) => x.toFixed(4))).size;
+  assert.equal(kinds(0.1), 1);
+  assert.equal(kinds(-1), 2);
+  assert.equal(kinds(-1.3), 4);
+  assert.equal(kinds(-1.7549), 3);
+  assert.equal(settles(0.4).length, 0);
 });

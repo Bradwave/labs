@@ -26,20 +26,22 @@ export function buildBoxShelf(k, shelf) {
   batch.box(W + 0.14, 0.08, D, oak, x, topY + 0.02, z);
   // a paper label on the edge of the shelf under every box
   for (const s of shelf.slots) batch.box(0.26, 0.045, 0.012, p.cream, s.worldX, s.worldY - 0.027, z + D / 2 + (s.worldY > 0.5 ? -0.025 : 0.006));
-  // the first instruments go on top, the others in the free places, among books and bins
+  // the first pieces go on top, the others among the boxes, with books, bins and rolled maps here and there
   const pieces = TOPS[k.roomId] || TOPS[k.theme] || TOPS.generic;
   const put = (piece, px, py, pz) => (batch.frame(null), (typeof piece === "string" ? PIECES[piece] : piece)(k, px, py, pz));
   const onTop = Math.min(pieces.length, shelf.cols);
   for (let i = 0; i < onTop; i++) put(pieces[i], x + (i - (onTop - 1) / 2) * SHELF.step, topY + 0.06, z + 0.04);
   const inside = pieces.slice(onTop);
-  shelf.free.forEach((s, i) => (i % 2 && inside.length ? put(inside.shift(), s.worldX, s.worldY, s.worldZ) : fillPlace(k, s, i >> 1, r)));
+  let filled = 0;
+  shelf.free.forEach((s, i) => (i % 3 !== 1 && inside.length ? put(inside.shift(), s.worldX, s.worldY, s.worldZ) : fillPlace(k, s, filled++, r)));
 }
 
-// a place with no box yet: books, a storage bin or a pile of paper
+// a place without a box or a piece: books, a storage bin, a pile of paper or rolled maps
 function fillPlace(k, s, i, r) {
   const { batch, p } = k;
   const { worldX: x, worldY: y, worldZ: z } = s;
-  const kind = (i + (k.roomId.length % 3)) % 3;
+  const kind = (i + (k.roomId.length % 3)) % 4;
+  if (kind === 3) return PIECES.maps(k, x, y, z);
   if (kind === 1) {
     const m = [p.blue, p.coral, p.lilac, p.yellow][Math.floor(r() * 4)];
     batch.box(0.72, 0.4, 0.5, m, x, y + 0.2, z);
@@ -219,6 +221,108 @@ const PIECES = {
     batch.cyl(0.1, 0.2, 0.2, 12, p.green, x, y + 0.52, z);
     lampGlow(k, k.root, x, y + 0.42, z, { radius: 0.045, reach: 1.4 });
   },
+  cube(k, x, y, z) {
+    const { batch, p } = k,
+      faces = [p.red, p.yellow, p.blue, p.green, p.coral, p.white];
+    batch.box(0.4, 0.05, 0.36, p.darkWood, x, y + 0.025, z);
+    // a colour cube left unsolved, standing askew
+    const s = 0.1,
+      a = 0.5;
+    batch.box(3 * s, 3 * s, 3 * s, p.rubber, x, y + 0.05 + 1.5 * s, z, 0, a, 0);
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) {
+        const u = (i - 1) * s,
+          h = y + 0.05 + (j + 0.5) * s,
+          o = 1.5 * s + 0.003;
+        batch.box(0.084, 0.084, 0.006, faces[(i * 2 + j * 3) % 6], x + u * Math.cos(a) + o * Math.sin(a), h, z - u * Math.sin(a) + o * Math.cos(a), 0, a, 0);
+        batch.box(0.006, 0.084, 0.084, faces[(i + j * 2 + 3) % 6], x - o * Math.cos(a) + u * Math.sin(a), h, z + o * Math.sin(a) + u * Math.cos(a), 0, a, 0);
+        batch.box(0.084, 0.006, 0.084, faces[(i * 3 + j + 1) % 6], x + u * Math.cos(a) + (j - 1) * s * Math.sin(a), y + 0.05 + 3 * s + 0.003, z - u * Math.sin(a) + (j - 1) * s * Math.cos(a), 0, a, 0);
+      }
+  },
+  metronome(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.geo(new THREE.CylinderGeometry(0.09, 0.21, 0.5, 4, 1), p.darkWood, x, y + 0.25, z, 0, Math.PI / 4, 0);
+    batch.box(0.09, 0.34, 0.012, p.cream, x, y + 0.27, z + 0.108, -0.17, 0, 0);
+    const arm = new THREE.Group(),
+      own = new DecorBatch();
+    own.box(0.014, 0.42, 0.01, mats.steel, 0, 0.21, 0);
+    own.box(0.06, 0.055, 0.03, mats.brass, 0, 0.3, 0);
+    own.build(arm);
+    arm.position.set(x, y + 0.1, z + 0.165);
+    k.root.add(arm);
+    k.animators.push((t) => (arm.rotation.z = 0.42 * Math.sin(t * 3.1)));
+  },
+  microscope(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.box(0.26, 0.05, 0.34, p.rubber, x, y + 0.025, z);
+    batch.box(0.07, 0.36, 0.07, p.cream, x, y + 0.23, z - 0.12);
+    batch.box(0.07, 0.07, 0.2, p.cream, x, y + 0.42, z - 0.05);
+    batch.box(0.2, 0.025, 0.2, p.rubber, x, y + 0.17, z + 0.03);
+    batch.cyl(0.035, 0.035, 0.24, 10, p.cream, x, y + 0.42, z + 0.05, 0.25);
+    batch.cyl(0.028, 0.028, 0.08, 8, p.rubber, x, y + 0.56, z + 0.09, 0.25);
+    batch.cyl(0.018, 0.024, 0.08, 8, mats.brass, x, y + 0.27, z + 0.015, 0.25);
+    for (const s of [-1, 1]) batch.cyl(0.035, 0.035, 0.03, 10, mats.steel, x + s * 0.05, y + 0.2, z - 0.12, 0, 0, Math.PI / 2);
+  },
+  balance(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.box(0.42, 0.05, 0.24, p.darkWood, x, y + 0.025, z);
+    batch.cyl(0.014, 0.02, 0.46, 6, mats.brass, x, y + 0.28, z);
+    batch.geo(ball(0.028, 8, 6), mats.brass, x, y + 0.52, z);
+    const beam = new THREE.Group(),
+      own = new DecorBatch();
+    own.box(0.56, 0.018, 0.018, mats.brass, 0, 0, 0);
+    own.build(beam);
+    beam.position.set(x, y + 0.47, z);
+    k.root.add(beam);
+    // the pans hang straight whatever the beam does
+    const pans = [-1, 1].map((s) => {
+      const g = new THREE.Group(),
+        b = new DecorBatch();
+      for (const d of [-1, 1]) b.cyl(0.004, 0.004, 0.25, 3, mats.steel, d * 0.045, -0.12, 0, 0, 0, d * 0.36);
+      b.cyl(0.1, 0.07, 0.025, 12, mats.brass, 0, -0.245, 0);
+      if (s < 0) b.box(0.07, 0.07, 0.07, p.coral, 0, -0.197, 0);
+      else for (const d of [-0.035, 0.035]) b.cyl(0.026, 0.026, 0.06, 8, p.blue, d, -0.2, 0);
+      b.build(g);
+      k.root.add(g);
+      return g;
+    });
+    const at = (t) => {
+      const a = 0.09 * Math.sin(t * 0.9);
+      beam.rotation.z = a;
+      pans.forEach((g, i) => ((s) => g.position.set(x + s * 0.27 * Math.cos(a), y + 0.47 + s * 0.27 * Math.sin(a), z))(i ? 1 : -1));
+    };
+    at(0);
+    k.animators.push(at);
+  },
+  maps(k, x, y, z) {
+    const { batch, p } = k;
+    batch.cyl(0.17, 0.14, 0.3, 10, p.coral, x - 0.06, y + 0.15, z);
+    batch.cyl(0.175, 0.175, 0.03, 10, p.cream, x - 0.06, y + 0.3, z);
+    [[-0.13, 0.05, 0.52, 0.14, p.cream], [0, -0.05, 0.6, -0.06, p.paper], [0.03, 0.07, 0.5, -0.2, p.blue], [-0.09, -0.07, 0.56, 0.06, p.yellow]].forEach(([dx, dz, h, lean, m]) => batch.cyl(0.04, 0.04, h, 8, m, x + dx, y + h / 2 + 0.04, z + dz, 0, 0, lean));
+    // one has rolled away
+    batch.cyl(0.04, 0.04, 0.4, 8, p.white, x + 0.24, y + 0.04, z + 0.03, Math.PI / 2, 0, 0.25);
+  },
+  frame(k, x, y, z) {
+    const { batch, p, mats } = k;
+    batch.box(0.4, 0.5, 0.035, p.darkWood, x, y + 0.26, z - 0.02, -0.16);
+    batch.box(0.32, 0.42, 0.012, p.cream, x, y + 0.263, z + 0.004, -0.16);
+    // a parabola of dots: the first plot of the lab
+    for (let i = -3; i <= 3; i++) batch.geo(ball(0.017, 6, 5), i ? p.blue : p.red, x + i * 0.042, y + 0.15 + i * i * 0.025, z + 0.03 - i * i * 0.004);
+    batch.cyl(0.05, 0.05, 0.09, 10, mats.brass, x + 0.27, y + 0.045, z + 0.08);
+    batch.cyl(0.008, 0.008, 0.2, 5, p.yellow, x + 0.26, y + 0.15, z + 0.08, 0, 0, -0.15);
+    batch.cyl(0.008, 0.008, 0.18, 5, p.red, x + 0.285, y + 0.14, z + 0.08, 0.1, 0, 0.12);
+  },
+  radio(k, x, y, z) {
+    const { batch, p, mats } = k;
+    batch.box(0.6, 0.36, 0.24, p.green, x, y + 0.2, z);
+    batch.box(0.54, 0.3, 0.01, p.cream, x, y + 0.2, z + 0.122);
+    for (let i = 0; i < 6; i++) batch.box(0.26, 0.014, 0.012, p.darkWood, x - 0.11, y + 0.1 + i * 0.04, z + 0.128);
+    batch.box(0.18, 0.05, 0.012, p.yellow, x + 0.15, y + 0.29, z + 0.128);
+    batch.box(0.008, 0.05, 0.016, p.red, x + 0.17, y + 0.29, z + 0.13);
+    for (const s of [0.09, 0.21]) batch.cyl(0.036, 0.036, 0.03, 10, mats.brass, x + s, y + 0.15, z + 0.135, Math.PI / 2);
+    batch.cyl(0.006, 0.006, 0.34, 4, mats.steel, x + 0.2, y + 0.5, z - 0.06, 0, 0, -0.45);
+    for (const s of [-1, 1]) batch.box(0.05, 0.02, 0.2, p.rubber, x + s * 0.22, y + 0.01, z);
+  },
   robot(k, x, y, z) {
     const { batch, p, mats } = k;
     batch.box(0.26, 0.24, 0.18, p.blue, x, y + 0.2, z);
@@ -233,13 +337,14 @@ const PIECES = {
   },
 };
 
+// The first three or four stand on top; the others are inside, among the boxes.
 const TOPS = {
-  mechanics: ["globe", "books", "gyroscope", PIECES.plant("pothos", 1.05), "trophy", "row"],
-  modern: ["telescope", "row", PIECES.plant("fern", 0.75), "prism", "atom", "books"],
-  math: [PIECES.plant("pothos", 1.1), "solids", "row", "abacus", "lamp", "knot", "books", "hourglass", "globe", PIECES.plant("cactus", 1)],
-  physics: ["atom", "books", PIECES.plant("pothos", 1.05), "prism", "globe", "row"],
-  xr: ["robot", PIECES.plant("cactus", 1), "knot", "row", "atom", "solids"],
-  generic: [PIECES.plant("snake", 0.75), "robot", "books", "hourglass", "trophy", "row"],
+  mechanics: ["globe", "books", "gyroscope", "metronome", PIECES.plant("pothos", 0.8), "balance", "trophy", "frame", "row", "hourglass"],
+  modern: ["telescope", "row", PIECES.plant("fern", 0.75), "microscope", "prism", "radio", "atom", PIECES.plant("cactus", 0.9), "frame", "books"],
+  math: [PIECES.plant("pothos", 1.1), "solids", "row", "abacus", "cube", "knot", "hourglass", PIECES.plant("cactus", 0.9), "metronome", "lamp", "globe", "books"],
+  physics: ["atom", "books", PIECES.plant("pothos", 1.05), "balance", "prism", "globe", "microscope", "radio", "row"],
+  xr: ["robot", PIECES.plant("cactus", 1), "knot", "cube", "radio", "row", "atom", "solids", "frame"],
+  generic: [PIECES.plant("snake", 0.75), "robot", "books", "hourglass", "cube", "trophy", "radio", "metronome", "row"],
 };
 
 // ─────────────────────────────────────────────────────────── a box

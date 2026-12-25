@@ -170,3 +170,79 @@ export class Tissue {
     this.t++;
   }
 }
+
+/** Size of the wave with s bumps in a ring of values. */
+export function mode(x, s) {
+  const n = x.length;
+  let re = 0,
+    im = 0;
+  for (let r = 0; r < n; r++) {
+    const a = (2 * Math.PI * ((s * r) % n)) / n;
+    re += x[r] * Math.cos(a);
+    im += x[r] * Math.sin(a);
+  }
+  return (Math.hypot(re, im) * (s === 0 || 2 * s === n ? 1 : 2)) / n;
+}
+/**
+ * The pattern of a square of n × n cells in numbers: share (of cells where the substance is above `cut`) and the spectrum:
+ * power[k] is how much of the pattern repeats k times across the square, whatever the direction. wave: the mean distance
+ * from one spot or stripe to the next, in cells (null when there is no pattern).
+ */
+export function measure(y, n, cut = 0.2, most = 40) {
+  let over = 0,
+    mean = 0;
+  for (const v of y) {
+    if (v > cut) over++;
+    mean += v;
+  }
+  mean /= y.length;
+  const c = Float32Array.from({ length: n }, (_, i) => Math.cos((2 * Math.PI * i) / n)),
+    s = Float32Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * i) / n)),
+    w = most + 1,
+    A = new Float32Array(n * w),
+    B = new Float32Array(n * w);
+  for (let j = 0; j < n; j++)
+    for (let k = 0; k < w; k++) {
+      let re = 0,
+        im = 0;
+      for (let i = 0, a = 0; i < n; i++) {
+        const v = y[j * n + i] - mean;
+        re += v * c[a];
+        im -= v * s[a];
+        if ((a += k) >= n) a -= n;
+      }
+      A[j * w + k] = re;
+      B[j * w + k] = im;
+    }
+  const power = new Float64Array(w);
+  let all = 0,
+    sum = 0;
+  for (let k = 0; k < w; k++)
+    for (let q = -most; q <= most; q++) {
+      const d = Math.hypot(k, q);
+      if (d < 0.5 || d > most) continue;
+      let re = 0,
+        im = 0;
+      const h = ((q % n) + n) % n;
+      for (let j = 0, a = 0; j < n; j++) {
+        const [u, v] = [A[j * w + k], B[j * w + k]];
+        re += u * c[a] + v * s[a];
+        im += v * c[a] - u * s[a];
+        if ((a += h) >= n) a -= n;
+      }
+      const p = (re * re + im * im) * (k ? 2 : 1);
+      power[Math.round(d)] += p;
+    }
+  // repeats longer than a fifth of the square are the shape of the patch while it spreads, not its pattern
+  let top = 5;
+  for (let k = 1; k < w; k++) {
+    all += power[k];
+    if (k > 5 && power[k] > power[top]) top = k;
+  }
+  // the centre of the highest hill, not only its highest step
+  for (let k = Math.max(1, top - 2); k <= Math.min(most, top + 2); k++) sum += power[k];
+  let at = 0;
+  for (let k = Math.max(1, top - 2); k <= Math.min(most, top + 2); k++) at += (k * power[k]) / (sum || 1);
+  const flat = all / n ** 4 < 1e-6;
+  return { share: over / y.length, power: Array.from(power, (p) => (all ? p / all : 0)), wave: flat ? null : n / at };
+}

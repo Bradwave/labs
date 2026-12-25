@@ -9,7 +9,7 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - Regular polygons from 3 to 12 vertices, with midpoints and centre; every vertex can be dragged
 - Jump ratio, and rules that forbid vertices depending on the last ones used
 - One move at a time, or thousands
-- Similarity dimension of the free game
+- Similarity dimension of the free game, and the dimension measured by counting boxes for any game
 
 ## Run locally
 

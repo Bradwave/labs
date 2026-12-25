@@ -9,6 +9,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - Ring: Turing's 1952 model with two or three substances, its six kinds of behaviour, and its history as a disc
 - The growth rate of every wave, and the number of waves foretold beside the number seen
 - Tissue: the Gray–Scott model on 192 × 192 cells, to touch, with a map of feed and removal
+- Measures: spacing of the pattern from its spectrum, share covered in time, and a table of recipes kept on the device
+- The growth of the fastest wave on a logarithmic axis, beside the slope foretold
 
 ## Run locally
 

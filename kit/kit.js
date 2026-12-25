@@ -254,6 +254,17 @@ export const store = {
       /* the page works without storage */
     }
   },
+  // lists and objects, as JSON; what can't be read gives the fallback
+  getJSON(name, fallback = null) {
+    try {
+      return JSON.parse(this.get(name)) ?? fallback;
+    } catch (e) {
+      return fallback;
+    }
+  },
+  setJSON(name, value) {
+    this.set(name, JSON.stringify(value));
+  },
   remove(name) {
     try {
       localStorage.removeItem(`${cfg.slug}.${name}`);

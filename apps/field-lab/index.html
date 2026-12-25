@@ -45,12 +45,14 @@
       <button class="lg" type="button" data-key="map"><i class="sw" style="--c: var(--force)"></i><span data-i18n="lg.map">Mappa di V</span></button>
       <button class="lg" type="button" data-key="arrows"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.arrows">Vettori E</span></button>
       <button class="lg" type="button" data-key="path"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="lg.path">Percorso</span></button>
+      <button class="lg" type="button" data-key="gauss"><i class="sw" style="--c: var(--ek)"></i><span data-i18n="lg.gauss">Superficie di Gauss</span></button>
     </div>
   </section>
 
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -59,6 +61,7 @@
               <button class="btn" type="button" data-preset="ch=-1.5,0,2;1.5,0,2" data-i18n="pre.same">Due uguali</button>
               <button class="btn" type="button" data-preset="ch=-1,0,3;1,0,-1&amp;at=1,1.6" data-i18n="pre.three">+3 e −1</button>
               <button class="btn" type="button" data-preset="ch=-1.2,1.2,2;1.2,1.2,-2;1.2,-1.2,2;-1.2,-1.2,-2&amp;at=0.5,0.2" data-i18n="pre.quad">Quadrupolo</button>
+              <button class="btn" type="button" data-preset="gauss=1&amp;gs=0.2,0,1.1&amp;ch=0,0.3,3;0.6,-0.4,-1;2.2,0.8,4" data-i18n="pre.gauss">Gauss</button>
               <button class="btn" type="button" data-preset="ch=-2,1,1;-1.2,1,1;-0.4,1,1;0.4,1,1;1.2,1,1;2,1,1;-2,-1,-1;-1.2,-1,-1;-0.4,-1,-1;0.4,-1,-1;1.2,-1,-1;2,-1,-1&amp;at=0,0.5" data-i18n="pre.plates">Condensatore</button>
               <button class="btn" type="button" data-preset="ch=1.8,0,1;1.27,1.27,1;0,1.8,1;-1.27,1.27,1;-1.8,0,1;-1.27,-1.27,1;0,-1.8,1;1.27,-1.27,1&amp;at=0.3,0.4" data-i18n="pre.ring">Anello</button>
             </div>
@@ -70,6 +73,14 @@
       <div data-controls="test"></div>
       <h3 class="grp" data-i18n="g.draw">Disegno</h3>
       <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="ga.h">Il teorema di Gauss</h3>
+      <p class="note" id="flux"></p>
+      <canvas class="boxchart" id="rim" role="img" data-i18n-aria="ga.aria" style="height: 190px"></canvas>
+      <p class="note" data-i18n="ga.note">Il grafico mostra solo il cerchio che vedi. Il flusso somma tutta la sfera, che sporge davanti e dietro il disegno.</p>
+      <h3 class="grp" data-i18n="ga.list">Le cariche</h3>
+      <div class="boxtable"><table class="ptable" id="list"></table></div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Il campo elettrico in un punto dice quale forza sentirebbe lì una carica di prova positiva. Le linee di campo escono dalle cariche positive ed entrano in quelle negative, e dove sono fitte il campo è forte.</p>
@@ -89,6 +100,7 @@
     <li data-i18n="info.how1">Aggiungi le cariche con + e −, trascinale, e cambia il valore di quella scelta. Canc la toglie.</li>
     <li data-i18n="info.how2">Sposta la carica di prova e premi «Lascia andare». L'energia è divisa per la carica, così si misura in volt come il potenziale.</li>
     <li data-i18n="info.how3">Le cariche stanno nello spazio e si vede il piano che le contiene: qui il numero di linee dà un'idea della forza del campo, non una misura esatta.</li>
+    <li data-i18n="info.how4">La superficie di Gauss si allarga dal pallino chiaro e si sposta da quello pieno. In Dati ci sono il flusso e l'elenco delle cariche.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

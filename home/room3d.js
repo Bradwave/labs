@@ -904,7 +904,8 @@ export function buildLabRoom3D(scene, layout, lang) {
   // Free stretch of back wall right of the chalkboard
   const backFree = {
     x0: boardW / 2 + 0.5,
-    x1: roomWidth > 17 ? halfW - 3.6 - 1.35 - 0.2 : door ? dx0 - 0.25 : halfW - 0.25,
+    // up to the last bookcase, which can be wider when it is the one of the boxes
+    x1: roomWidth > 17 ? bookcaseXs(roomWidth).at(-1) - Math.max(1.35, (layout.shelf?.width || 0) / 2 + 0.07) - 0.2 : door ? dx0 - 0.25 : halfW - 0.25,
   };
 
   // ── THE DOOR (architrave & static open leaf batched into staticBatch!) ──

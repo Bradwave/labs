@@ -6,9 +6,11 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 
 ## Features
 
-- Three signals: light, sound, and a ruler that falls
-- Waiting times that can't be guessed, false starts and missed trials
-- Histogram, mean with its error, standard deviation; the other signals' means beside it
+- Four signals: light, sound, a ruler that falls, and an arrow that says which side to answer on
+- Waiting times that can't be guessed; false starts, missed attempts and wrong sides are counted
+- Every attempt is kept, for as many people as you like: summary table, times in order with the mean settling and the trend, list with attempts to leave out or delete
+- Comparison between signals or between people: difference with its error and how likely it is by chance (Welch's t test)
+- CSV file of all the attempts
 - The same time on the road: metres before braking, and metres of braking
 
 ## Run locally

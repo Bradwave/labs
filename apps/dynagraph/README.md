@@ -9,6 +9,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - One or two functions f and g between parallel axes, written as on paper
 - Composition h(f(x)) or h(g(x)) on a third axis
 - Trace of the motion, many inputs at once, and the usual graph beside
+- A game: the lab hides a function on three levels, and answers each wrong guess with a point where the two disagree; the guesses stay in a table
+- f repeated: the staircase between the graph and y = x, the table, and where it ends up
 - Stretch (derivative), fixed points, and the point where the segments of a line meet
 
 ## Run locally

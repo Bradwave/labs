@@ -11,7 +11,8 @@ Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header
 - Tests: `node --test 'tests/**/*.test.*'`.
 
 ## Notes
-- Ported from `Bradwave/reactiontime` (white page turning red); sound, ruler, statistics and road are new.
+- Ported from `Bradwave/reactiontime` (white page turning red); sound, ruler, choice, statistics, data and road are new.
 - Times come from `event.timeStamp` and, for the signal, from the frame that shows it; for sounds the audio latency reported by the browser is added.
-- The canvas and the button answer to pointerdown: a click would add the time to lift the finger.
-- The last 100 trials for each signal are kept on the device (`store` keys `t.light`, `t.sound`, `t.ruler`).
+- The canvas and the button answer to pointerdown: a click would add the time to lift the finger. In the choice the side is the half of the stage; button and space can't answer.
+- The diary is in `store` key `log` (last 1000 attempts, `{ m, ms, at, who, r, off }`), with `people` and `who`. `t.light`, `t.sound`, `t.ruler` are the bare numbers of the first version: `readLog` reads them when there is no `log`.
+- Names of the people never leave the device: they are not in the link, only in the CSV the user saves.

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { NUMBERS, quotients, corners, threads, between, show } from "../js/model.js";
+import { NUMBERS, quotients, corners, threads, between, show, denominators, surely } from "../js/model.js";
 
 test("Italian and English strings have the same keys", () => {
   assert.deepEqual(Object.keys(STRINGS.it).sort(), Object.keys(STRINGS.en).sort());
@@ -38,4 +38,12 @@ test("no nail lies between the threads and the line", () => {
 });
 test("intermediate fractions: a[n] − 1 for each quotient", () => {
   assert.equal(between([3, 7, 15]).length, 2 + 6 + 14);
+});
+test("under 1/(2q²) there are only convergents (Legendre)", () => {
+  for (const x of [Math.PI, Math.E, Math.SQRT2, Math.sqrt(7), 0.37]) {
+    const v = corners(quotients(x, 12)).map(([q, p]) => `${p}/${q}`);
+    const good = denominators(x, 200).filter((d) => surely(d) && d.err > 1e-12);
+    assert.ok(good.length > 1);
+    assert.ok(good.every((d) => v.includes(`${d.p}/${d.q}`)), `${x}: ${good.map((d) => `${d.p}/${d.q}`)}`);
+  }
 });

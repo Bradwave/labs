@@ -14,6 +14,7 @@ export const BENCH_TOP_Y = 1.0;
  * The box shelf (docs/LANDING.md, "The box shelf"): small apps ("tier": "box" in apps.json) don't take a bench, they are
  * game boxes in one of the bookcases on the back wall: the only one of a small room, the right-hand one of a large room.
  * It has the size of the bookcase it replaces, and grows by a tier, then (large rooms) by a column, when boxes need it.
+ * It is never only boxes: on every tier at least one place is for something else (a plant, an instrument, books).
  */
 export const SHELF = { tiers: 4, maxTiers: 5, cols: 3, step: 0.86, tierH: 0.86, tightH: 0.77, base: 0.12, depth: 0.72 };
 export const isBox = (app) => app.tier === "box";
@@ -25,7 +26,7 @@ export function bookcaseXs(roomWidth) {
   return isLarge(roomWidth) ? [-halfW + 3.2, halfW - 3.6] : [-halfW + 1.8];
 }
 /** Boxes that fit on the shelf of a room of this width. */
-export const shelfCapacity = (roomWidth) => SHELF.maxTiers * (SHELF.cols + (isLarge(roomWidth) ? 1 : 0));
+export const shelfCapacity = (roomWidth) => SHELF.maxTiers * (SHELF.cols - 1 + (isLarge(roomWidth) ? 1 : 0));
 const NARROW = 13.8;
 
 export const ROOMS = [
@@ -402,22 +403,35 @@ function buildRoomLayout(room, roomApps, locate) {
 }
 
 const TIER_ORDER = [1, 2, 0, 3, 4]; // counted from the top
-/** The bookcase of boxes: where each box stands. Boxes fill the tiers at eye level first, left to right; the places left
- * over are for books, storage bins and instruments (shelf3d.js). */
+const OTHERS = { 3: [1, 0, 2, 1, 0], 4: [2, 0, 3, 1, 2] }; // the first place that is not for a box, tier by tier
+/** The bookcase of boxes: where each box stands. Boxes are spread over the tiers, two or more together, from eye level;
+ * the other places, at least one on each tier and in a different column each time, are for plants, instruments and books
+ * (shelf3d.js). */
 function buildShelfLayout(boxes, { roomWidth, roomDepth }) {
   if (!boxes.length) return null;
   const n = boxes.length;
-  const cols = n > SHELF.maxTiers * SHELF.cols ? SHELF.cols + 1 : SHELF.cols;
-  const tiers = Math.min(SHELF.maxTiers, Math.max(SHELF.tiers, Math.ceil(n / cols)));
+  const cols = n > SHELF.maxTiers * (SHELF.cols - 1) ? SHELF.cols + 1 : SHELF.cols;
+  const tiers = Math.min(SHELF.maxTiers, Math.max(SHELF.tiers, Math.ceil(n / (cols - 1))));
   const tierH = tiers > SHELF.tiers ? SHELF.tightH : SHELF.tierH;
   const width = cols * SHELF.step + 0.02;
   const x = bookcaseXs(roomWidth).at(-1);
   const z = -roomDepth / 2 + 0.5;
-  const places = Array.from({ length: cols * tiers }, (_, i) => ({
-    worldX: x - ((cols - 1) * SHELF.step) / 2 + (i % cols) * SHELF.step,
-    worldY: SHELF.base + (tiers - 1 - TIER_ORDER[Math.floor(i / cols)]) * tierH,
-    worldZ: z + 0.04,
-  }));
+  const used = Math.min(tiers, Math.ceil(n / 2));
+  const places = [],
+    free = [];
+  for (let k = 0; k < tiers; k++) {
+    const count = k < used ? Math.floor(n / used) + (k < n % used ? 1 : 0) : 0;
+    const first = OTHERS[cols][k];
+    // the columns in the order in which something else takes them: every other one first
+    const order = Array.from({ length: cols }, (_, i) => (first + i * 2 + (cols % 2 === 0 && i >= cols / 2 ? 1 : 0)) % cols);
+    const others = order.slice(0, cols - count);
+    for (let c = 0; c < cols; c++)
+      (others.includes(c) ? free : places).push({
+        worldX: x - ((cols - 1) * SHELF.step) / 2 + c * SHELF.step,
+        worldY: SHELF.base + (tiers - 1 - TIER_ORDER[k]) * tierH,
+        worldZ: z + 0.04,
+      });
+  }
   return {
     id: "shelf",
     tableId: "shelf",
@@ -431,6 +445,6 @@ function buildShelfLayout(boxes, { roomWidth, roomDepth }) {
     depth: SHELF.depth,
     topY: SHELF.base + tiers * tierH,
     slots: boxes.map((app, i) => ({ app, ...places[i] })),
-    free: places.slice(n),
+    free,
   };
 }

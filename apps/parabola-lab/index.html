@@ -39,6 +39,7 @@
       <button class="lg" type="button" data-key="roots"><i class="sw" style="--c: var(--surface)"></i><span data-i18n="lg.roots">Intersezioni</span></button>
       <button class="lg" type="button" data-key="axis"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.axis">Asse</span></button>
       <button class="lg" type="button" data-key="focus"><i class="sw" style="--c: var(--ep)"></i><span data-i18n="lg.focus">Fuoco e direttrice</span></button>
+      <button class="lg" type="button" data-key="line"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.line">Retta</span></button>
     </div>
   </section>
 
@@ -54,6 +55,12 @@
       <p class="eq" id="eq-std"></p>
       <p class="eq" id="eq-ver"></p>
       <p class="eq" id="eq-fac"></p>
+      <div id="lines">
+      <h3 class="grp" data-i18n="g.line">Retta e disequazione</h3>
+      <div data-controls="line"></div>
+      <p class="solved" id="solved" role="status"></p>
+      <p class="note" data-i18n="g.lineNote">Senza la retta il confronto è con l'asse x: è il segno di ax² + bx + c.</p>
+      </div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Le tre scritture dicono la stessa cosa ma mostrano numeri diversi. La forma normale mostra dove la curva taglia l'asse y, quella col vertice mostra il punto più basso (o più alto), quella a fattori mostra dove taglia l'asse x.</p>
@@ -73,6 +80,7 @@
     <li data-i18n="info.how1">Trascina il vertice per spostarla, il punto accanto per aprirla o chiuderla, le intersezioni per cambiare le radici.</li>
     <li data-i18n="info.how2">«Copia»: rifai la parabola rossa. «Disegna»: hai solo l'equazione.</li>
     <li data-i18n="info.how3">Nel gioco, «Un'altra» cambia la parabola e azzera la serie.</li>
+    <li data-i18n="info.how4">Accendi «Retta» per cercare le intersezioni e la tangente; «Dove la parabola è…» risolve la disequazione sul disegno.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

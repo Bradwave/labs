@@ -43,6 +43,7 @@
       <button class="lg" type="button" data-key="comp"><i class="sw" style="--c: var(--mom)"></i><span data-i18n="lg.comp">aₜ e aₙ</span></button>
       <button class="lg" type="button" data-key="osc"><i class="sw" style="--c: var(--mom)"></i><span data-i18n="lg.osc">Cerchio osculatore</span></button>
       <button class="lg" type="button" data-key="tan"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.tan">Tangente</span></button>
+      <button class="lg" type="button" data-key="mean"><i class="sw" style="--c: var(--force)"></i><span data-i18n="lg.mean">Velocità media</span></button>
       <button class="lg" type="button" data-key="strobe"><i class="sw" style="--c: var(--surface)"></i><span data-i18n="lg.strobe">Stroboscopio</span></button>
       <button class="lg" type="button" data-key="frame"><i class="sw" style="--c: var(--ep)"></i><span data-i18n="lg.frame">Versori polari</span></button>
       <button class="lg" type="button" data-key="ghost"><i class="sw" style="--c: var(--ep)"></i><span data-i18n="lg.ghost">La mia registrazione</span></button>
@@ -52,6 +53,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -71,11 +73,17 @@
         <p class="bad" id="er-T" role="status"></p>
         <div id="params"></div>
       </div>
+      <div data-controls="mean"></div>
+      <h3 class="grp" data-i18n="g.time">Tempo</h3>
+      <div data-controls="time"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
       <h3 class="grp" data-i18n="g.graphs">Grafici</h3>
       <div class="chips" id="plotkeys"></div>
       <canvas id="plots" data-i18n-aria="g.graphs"></canvas>
-      <h3 class="grp" data-i18n="g.time">Tempo</h3>
-      <div data-controls="time"></div>
+      <h3 class="grp" data-i18n="g.sum">Tutto il moto</h3>
+      <table class="ptable" id="sum" data-i18n-aria="sum.aria"></table>
+      <div class="boxrow"><button class="btn" type="button" id="csvBtn" data-ic="download"><span data-i18n="csv">Scarica i dati (CSV)</span></button></div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Un moto nel piano sono due moti insieme: x(t) e y(t). La traiettoria mostra dove passi, ma non quando. I grafici dicono quando.</p>
@@ -95,6 +103,7 @@
     <li data-i18n="info.how1">«Formule»: scegli un moto pronto e cambia i parametri, o scrivi le tue formule. Ogni lettera nuova diventa un cursore.</li>
     <li data-i18n="info.how2">«Disegna»: trascina la pallina. L'ultima registrazione resta sullo sfondo quando torni alle formule, per confrontarle.</li>
     <li data-i18n="info.how3">Trascina sui grafici per spostarti nel tempo. Dal menu puoi scaricare i dati.</li>
+    <li data-i18n="info.how4">Accendi «Velocità media» e accorcia Δt: la corda diventa la tangente e la velocità media diventa quella istantanea.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

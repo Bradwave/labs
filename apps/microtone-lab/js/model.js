@@ -110,3 +110,51 @@ export function fifthName(rank, it = false) {
     k = Math.floor(rank / 7);
   return (it ? SOLFA[l] : l) + (k > 0 ? (k % 2 ? "♯" : "") + "x".repeat(Math.floor(k / 2)) : "♭".repeat(-k));
 }
+
+// pure intervals worth catching, inside each period
+export const AIMS = { octave: [[3, 2], [5, 4], [6, 5], [7, 4], [11, 8]], tritave: [[5, 3], [7, 3], [7, 5], [9, 7], [9, 5]] };
+/** Root mean square of the errors, in cents, of n equal parts of the period on some ratios [[p, q]…]. */
+export const misses = (n, aims, period = 1200) => Math.sqrt(aims.reduce((s, [p, q]) => s + best(n, cents(p / q), period).off ** 2, 0) / Math.max(1, aims.length));
+/** The numbers of notes that do better than all the smaller ones: [{ n, e }]. */
+export function records(aims, period = 1200, from = 5, to = 60) {
+  const out = [];
+  for (let n = from; n <= to; n++) {
+    const e = misses(n, aims, period);
+    if (!out.length || e < out.at(-1).e - 1e-9) out.push({ n, e });
+  }
+  return out;
+}
+const SIMPLE = [[1, 1], [2, 1], [3, 1], [3, 2], [4, 3], [5, 3], [5, 4], [6, 5], [7, 3], [7, 4], [7, 5], [7, 6], [8, 5], [8, 7], [9, 5], [9, 7], [9, 8], [10, 7], [10, 9], [11, 8], [11, 9], [12, 7], [15, 8], [16, 9], [16, 15], [25, 24]];
+/** The simple ratio nearest to c cents, within 25: { p, q, off }, or null. A more complicated one must be clearly nearer to win. */
+export function nearest(c) {
+  let hit = null;
+  for (const [p, q] of SIMPLE) {
+    const off = c - cents(p / q),
+      cost = Math.abs(off) + 1.5 * Math.log2(p * q);
+    if (Math.abs(off) <= 25 && (!hit || cost < hit.cost)) hit = { p, q, off, cost };
+  }
+  return hit;
+}
+/** The scale as a Scala file (.scl), read by many synthesisers: the notes after the first, in cents, and the period last. */
+export function scala(notes, period, name) {
+  const list = [...notes.slice(1), period];
+  return [`! ${name}.scl`, "!", name, ` ${list.length}`, "!", ...list.map((c) => ` ${c.toFixed(5)}`), ""].join("\n");
+}
+/** What is recorded, ready to go round: notes { c, at, to } in seconds inside a loop of `long` seconds, from the presses and releases. */
+export function loopOf(events, end) {
+  const open = new Map(),
+    notes = [];
+  for (const e of events) {
+    if (e.on) {
+      const q = { c: e.c, at: e.t, to: end };
+      open.set(e.key, q);
+      notes.push(q);
+    } else if (open.has(e.key)) {
+      open.get(e.key).to = e.t;
+      open.delete(e.key);
+    }
+  }
+  if (!notes.length) return null;
+  const from = notes[0].at; // the wait before the first note is not music
+  return { long: Math.max(0.4, end - from), notes: notes.map((q) => ({ c: q.c, at: q.at - from, to: Math.max(q.at + 0.05, q.to) - from })) };
+}

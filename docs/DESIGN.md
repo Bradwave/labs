@@ -414,8 +414,20 @@ A **box** is a small lab: one idea, one view, one panel. It stands as a game box
 | `handles`, `move`, `drop`, `tap`, `hover`, `drag`, `wheel`, `key` | what a finger, a mouse or a key can do |
 | `readout(box)` | rows `[label, value]` of the legend |
 | `extra` | state that no control shows (points, formulas) but links must hold |
+| `init(box)` | once, when the page is ready. Read what the device remembers here (`store.getJSON`), never while the module loads: the store does not know the lab yet |
+| `charts` | the charts of the panel, `{ canvasId: { range(box), draw(f, box), pick?(x, y, box, phase) } }`. `range` gives `{ x0, x1, y0, y1, labelX, labelY, logX, logY, dx, dy }`, or `null` to hide the chart; on a logarithmic axis the units are powers of ten. `draw` has the same words as the view. `pick` answers a press on the chart |
+| `csv(box)` | `{ name, headers, rows, decimals }`: adds "Save the data" to the settings menu and to a button `#csvBtn` |
 
 `box.frame(rect, range)` gives a small chart inside the view with the same drawing words. `box.up` is the height the console covers.
+
+### The Data tab
+Between the controls and the idea a box may have a tab **Data** (`data-tab="data"`, string `box.data`): what the view cannot say at a glance, measured. A chart (`<canvas class="boxchart" id="…">`), a table (`.boxtable` > `table.ptable`; `tr.cur` is the row of now, `tr[data-row]` can be pressed), a sentence that reads the result in plain words.
+
+- It answers a question ("does it grow as foretold?", "how many notes are best?"); it does not repeat the readout.
+- A chart or a row that can change the view does: press the chart to choose *n*, press a row to go back to that recipe.
+- Attempts, places and recipes stay on the device (`store.setJSON`), can be deleted one by one or cleared with an undo, and never enter a link. Say so where it matters.
+- Statistics are honest: how many attempts, how wide the spread, and "too few to tell" when it is so.
+- `saveFile(name, data, type)` gives any other file (a Scala scale, for instance).
 
 Two more modules, for any lab: `kit/tone.js` (notes, chords and samples with Web Audio, started by a gesture) and `kit/expr.js` (formulas typed by the user, compiled without `eval`).
 

@@ -44,6 +44,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -52,6 +53,22 @@
       <h3 class="grp" data-i18n="g.play">Da suonare</h3>
       <div data-controls="play"></div>
       <div data-controls="more"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="ea.h">Accorda a orecchio</h3>
+      <p class="note" id="verdict" role="status"></p>
+      <div data-controls="ear"></div>
+      <div class="bend" hidden><input type="range" id="bend" min="-100" max="100" step="0.5" value="0" data-i18n-aria="ea.bend"></div>
+      <button class="btn" type="button" id="go"></button>
+      <canvas class="boxchart" id="tries" role="img" data-i18n-aria="ea.aria" style="height: 180px"></canvas>
+      <div id="kept">
+        <div class="boxtable"><table class="ptable" id="sums"></table></div>
+        <p class="note" data-i18n="ea.note">Nella fascia verde l'errore è sotto i 5 cent: quasi nessuno lo nota in una melodia. La tendenza dice se lasci le note troppo alte (+) o troppo basse (−).</p>
+        <div class="boxrow"><button class="btn" type="button" id="csvBtn" data-ic="download"><span data-i18n="box.csv">Salva i dati (CSV)</span></button><button class="btn" type="button" id="wipe"></button></div>
+      </div>
+      <h3 class="grp" data-i18n="tq.h">I temperamenti a confronto</h3>
+      <div class="boxtable"><table class="ptable" id="temps"></table></div>
+      <p class="note" data-i18n="tq.note">Distanza media in cent dalle quinte 3/2 e dalle terze 5/4 pure. Una tonalità si può usare se la terza sbaglia meno di 16 cent e la quinta meno di 8. Tocca una riga per usarla: nessuna vince su tutto.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Due note suonano bene insieme quando le loro frequenze stanno in un rapporto semplice: 2/1 è l'ottava, 3/2 la quinta, 5/4 la terza maggiore. Se il rapporto è quasi giusto, il suono pulsa: sono i battimenti.</p>
@@ -71,6 +88,7 @@
     <li data-i18n="info.how1">Tocca un tasto per suonarlo; trascinalo di lato per cambiarne la nota. I due Do restano fermi. Dalla tastiera del computer: A W S E D F T G Y H U J K.</li>
     <li data-i18n="info.how2">Con «Tieni le note» un tocco accende una nota e un altro la spegne: comodo per ascoltare i battimenti.</li>
     <li data-i18n="info.how3">«Quinte»: tocca una nota per il suo accordo maggiore, un lato per la quinta. Il numero dice di quanti cent la quinta è diversa da 3/2, la barra esterna quanto è sbagliata la terza.</li>
+    <li data-i18n="info.how4">In Dati: accordare a orecchio, con la storia dei tentativi, e la tabella dei temperamenti.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

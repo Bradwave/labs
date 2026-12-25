@@ -50,3 +50,15 @@ export function cardioid(t, k = 1.02) {
     q = (k * k) / 4;
   return [r * Math.cos(t) - q * Math.cos(2 * t), r * Math.sin(t) - q * Math.sin(2 * t)];
 }
+
+/** For c real and the critical orbit: where it settles, `keep` values after `skip` steps (empty if it escapes). */
+export function settles(c, d = 2, skip = 300, keep = 90) {
+  let x = 0;
+  const out = [];
+  for (let i = 0; i < skip + keep; i++) {
+    x = x ** d + c;
+    if (Math.abs(x) > 4) return [];
+    if (i >= skip) out.push(x);
+  }
+  return out;
+}

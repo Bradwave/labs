@@ -171,3 +171,12 @@ export function project([x, y, z], yaw, pitch) {
     sp = Math.sin(pitch);
   return [a, y * cp - b * sp, y * sp + b * cp];
 }
+
+/** Through two polarisers in turn, at th and th2: the second meets a wave already along the first (Malus' law again). */
+export function polarise2(w, p, th, th2) {
+  const e = polarise(w, p, th),
+    a = (th2 * Math.PI) / 180,
+    k = e.ex * Math.cos(a) + e.ey * Math.sin(a);
+  return { ex: k * Math.cos(a), ey: k * Math.sin(a), bx: -k * Math.sin(a), by: k * Math.cos(a) };
+}
+export const passed2 = (w, th, th2) => passed(w, th) * Math.cos(((th2 - th) * Math.PI) / 180) ** 2;

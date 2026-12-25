@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { motionAt, Charge, phi, wave, polarise, passed, ellipse, project } from "../js/model.js";
+import { motionAt, Charge, phi, wave, polarise, passed, ellipse, project, polarise2, passed2 } from "../js/model.js";
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e * (1 + Math.abs(b)), `${a} ≠ ${b}`);
 const run = (kind, T, beta = 0.6, A = 0.4, dt = 1 / 400) => {
   const q = new Charge(16, 12);
@@ -86,3 +86,12 @@ test("names of the polarisation, and half axes", () => {
   near(e.b, 0.5);
 });
 test("the projection keeps lengths", () => near(Math.hypot(...project([1, 2, 3], 0.7, 0.4)), Math.sqrt(14)));
+test("two polarisers: 45° and then 90° let a quarter through, 90° alone nothing", () => {
+  const w = { ax: 1, ay: 0, delta: 0 };
+  assert.ok(Math.abs(passed2(w, 45, 90) - 0.25) < 1e-12);
+  assert.ok(passed(w, 90) < 1e-12);
+  // the intensity is the mean square of the field
+  let s = 0;
+  for (let i = 0; i < 360; i++) s += (({ ex, ey }) => ex * ex + ey * ey)(polarise2(w, (i * Math.PI) / 180, 30, 75));
+  assert.ok(Math.abs(s / 180 - passed2(w, 30, 75)) < 1e-9);
+});

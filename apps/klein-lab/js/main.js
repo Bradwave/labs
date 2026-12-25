@@ -1,17 +1,34 @@
 // Klein Lab · main.js
 import { initBox } from "../../kit/box.js";
+import { compile, EXPR_STRINGS } from "../../kit/expr.js";
 import STRINGS from "./strings.js";
-import { NUMBERS, quotients, threads, corners, between, show } from "./model.js";
+import { NUMBERS, quotients, threads, corners, between, show, denominators, surely } from "./model.js";
 
 const schema = [
   { id: "num", type: "select", label: "p.num", options: [...Object.keys(NUMBERS), "own"].map((v) => ({ v, label: `n.${v}` })), default: "phi" },
-  { id: "x", type: "slider", label: "p.x", min: 0.05, max: 4, step: 0.001, decimals: 3, default: 1.4, showWhen: (s) => s.num === "own" },
   { id: "k", type: "slider", label: "p.k", min: 1, max: 9, step: 1, decimals: 0, default: 4 },
   { id: "view", type: "seg", label: "p.view", options: [{ v: "grid", label: "v.grid" }, { v: "gap", label: "v.gap" }], default: "grid" },
   { id: "nails", type: "toggle", label: "lg.nails", default: true },
   { id: "mids", type: "toggle", label: "lg.mids", default: true },
   { id: "names", type: "toggle", label: "lg.names", default: true },
 ];
+const START = "√7";
+let own = START, // the number typed, as it was written
+  bad = null, // what is wrong with it: a key of the strings
+  mine = Math.sqrt(7);
+function read(text) {
+  own = text;
+  try {
+    const e = compile(text, []),
+      v = e.f({});
+    if (e.names.length || !Number.isFinite(v)) bad = "x.num";
+    else if (v < 0.02 || v > 50) bad = "x.far";
+    else [bad, mine] = [null, v];
+  } catch (e) {
+    bad = `ex.${e.code}`;
+  }
+}
+const TOP = 200; // denominators in the chart
 let al = NUMBERS.phi,
   cf = [],
   all = [];
@@ -20,7 +37,8 @@ const last = () => corners(cf).at(-1);
 initBox({
   slug: "klein-lab",
   name: "Klein Lab",
-  strings: STRINGS,
+  strings: { it: { ...EXPR_STRINGS.it, ...STRINGS.it }, en: { ...EXPR_STRINGS.en, ...STRINGS.en } },
+  extra: { x: { get: () => (own === START ? "" : own), set: (s) => read(s || START) } },
   schema,
   plane: { x0: -0.6, x1: 10, y0: -0.6, y1: 9, min: 0.3, max: 40 },
   // the home view holds the corners up to the chosen one; seen as gaps, the line is the horizontal axis
@@ -31,16 +49,47 @@ initBox({
       h = Math.max(3, p);
     return { x0: -w * 0.07, x1: w * 1.1, y0: -h * 0.06, y1: h * 1.1, equal: true };
   },
+  init(box) {
+    document.getElementById("own").addEventListener("input", (e) => {
+      read(e.target.value);
+      box.S.num = "own";
+      box.changed("x");
+    });
+  },
   change(id, box) {
     const { S } = box;
-    al = S.num === "own" ? S.x : NUMBERS[S.num];
+    al = S.num === "own" ? mine : NUMBERS[S.num];
     all = quotients(al, 10);
     cf = all.slice(0, S.k);
     if (["num", "k", "view", "x"].includes(id)) box.fit();
   },
-  sync({ fmtNum }) {
+  sync({ S, t, fmtNum }) {
+    const el = document.getElementById("own");
+    document.getElementById("ownbox").hidden = S.num !== "own";
+    if (document.activeElement !== el && el.value !== own) el.value = own;
+    el.toggleAttribute("aria-invalid", !!bad);
+    document.getElementById("bad").textContent = bad ? t(bad) : "";
     const v = corners(cf).slice(2);
-    document.getElementById("table").innerHTML = v.map(([q, p], i) => `<tr><td>${cf[i]}</td><td><b>${p}/${q}</b></td><td>${fmtNum(p / q - al, 6)}</td></tr>`).join("");
+    document.getElementById("table").innerHTML = v.map(([q, p], i) => `<tr><td>${cf[i]}</td><td><b>${p}/${q}</b></td><td>${fmtNum(p / q - al, 7)}</td><td>${fmtNum(q * q * Math.abs(p / q - al), 3)}</td></tr>`).join("");
+  },
+  // every denominator up to 200: how far its best fraction is, on logarithmic axes
+  charts: {
+    all: {
+      range({ t }) {
+        return { x0: 0, x1: Math.log10(TOP) + 0.05, y0: -7, y1: 0, logX: true, logY: true, labelX: t("c.q"), labelY: t("c.err") };
+      },
+      draw(f) {
+        f.line([[0, -Math.log10(2)], [3, -Math.log10(2) - 6]], { color: "ek", width: 2, dash: [6, 4] });
+        const list = denominators(al, TOP).filter((d) => d.err > 1e-12);
+        for (const d of list) if (!surely(d)) f.dot(Math.log10(d.q), Math.log10(d.err), { r: 2, fill: "muted", width: 0 });
+        for (const d of list)
+          if (surely(d)) {
+            const [x, y] = [Math.log10(d.q), Math.log10(d.err)];
+            f.dot(x, y, { r: 5, fill: "accent", width: 1.5 });
+            f.text(`${d.p}/${d.q}`, x, Math.max(y, -6.8), { dx: x > 1.7 ? -9 : 9, dy: 5, align: x > 1.7 ? "right" : "left", size: 11 });
+          }
+      },
+    },
   },
   readout({ S, fmtNum }) {
     const [q, p] = last();

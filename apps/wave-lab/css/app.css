@@ -40,3 +40,7 @@
 #cv { cursor: grab; }
 
 /* ---------- app-specific styles below ---------- */
+
+#steps { margin: 4px 0 12px; }
+#steps td:first-child { text-align: left; }
+#magic { color: var(--ink); font-weight: 700; }

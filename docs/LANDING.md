@@ -47,8 +47,8 @@ The station can borrow from the lab's animated logo (see the roadmap), but it is
 Small labs (`"tier": "box"`, DESIGN.md §21) do not take a bench. In each room one bookcase on the back wall is theirs: the only one of a small room, the right-hand one of a large room (`bookcaseXs()` in `home/benches.js`).
 
 - **Each box is a game box**: its front is the lab's `favicon.svg` on its brand colour, so a new box needs no drawing for the landing page. Hovering pulls it out of the shelf and shows its name; a click opens it like any station.
-- **The shelf has the size of the bookcase it replaces** (4 rows of 3) and adapts: a fifth row when it is needed, a fourth column in large rooms, then the boxes go to another room of the same theme, then to a storeroom (`createLabPlan()`).
-- **Never empty, never bare**: the instruments of the room's theme stand on top, books and bins fill the places that no box has taken (`home/shelf3d.js`).
+- **The shelf has the size of the bookcase it replaces** (4 rows of 3) and adapts: a fifth row when it is needed, a fourth column in large rooms (at most 10 boxes in a small room, 15 in a large one), then the boxes go to another room of the same theme, then to a storeroom (`createLabPlan()`).
+- **Never only boxes, never bare**: on every row at least one place, in a different column each time, is for something else. Plants, instruments and toys of the room's theme stand on top and among the boxes, with books, bins and rolled maps here and there (`TOPS` and `PIECES` in `home/shelf3d.js`; the places are chosen by `buildShelfLayout()` in `home/benches.js`).
 - The room of a box is `"room"` in `apps.json`. In the list below the room, boxes are listed like the other labs.
 
 ## Rules

@@ -40,6 +40,7 @@
       <button data-only="charge" class="lg" type="button" data-key="field"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.lines">Linee di campo</span></button>
       <button data-only="charge" class="lg" type="button" data-key="map"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.map">Campo irradiato</span></button>
       <button data-only="charge" class="lg" type="button" data-key="arrows"><i class="sw" style="--c: var(--force)"></i><span data-i18n="lg.arrows">Vettori E</span></button>
+      <button data-only="charge" class="lg" type="button" data-key="ear"><i class="sw" style="--c: var(--tile2)"></i><span data-i18n="lg.ear">Punto d'ascolto P</span></button>
       <button data-only="wave" class="lg" type="button" data-key="e"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.e">Campo elettrico E</span></button>
       <button data-only="wave" class="lg" type="button" data-key="b"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.b">Campo magnetico B</span></button>
       <button data-only="wave" class="lg" type="button" data-key="comp"><i class="sw" style="--c: var(--ek)"></i><span data-i18n="lg.comp">Eₓ ed E_y</span></button>
@@ -49,6 +50,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -67,11 +69,28 @@
               <button class="btn" type="button" data-preset="view=wave&amp;ax=0.7&amp;ay=0.7&amp;delta=0&amp;pol=0" data-keep data-stay data-i18n="pre.45">Lineare a 45°</button>
               <button class="btn" type="button" data-preset="view=wave&amp;ax=0.8&amp;ay=0.8&amp;delta=90&amp;pol=0" data-keep data-stay data-i18n="pre.circ">Circolare</button>
               <button class="btn" type="button" data-preset="view=wave&amp;ax=1&amp;ay=0.5&amp;delta=90&amp;pol=0" data-keep data-stay data-i18n="pre.ell">Ellittica</button>
-              <button class="btn" type="button" data-preset="view=wave&amp;ax=1&amp;ay=0&amp;delta=0&amp;pol=1&amp;th=45" data-keep data-stay data-i18n="pre.malus">Con polarizzatore</button>
+              <button class="btn" type="button" data-preset="view=wave&amp;ax=1&amp;ay=0&amp;delta=0&amp;pol=1&amp;pol2=0&amp;th=45" data-keep data-stay data-i18n="pre.malus">Con polarizzatore</button>
+              <button class="btn" type="button" data-preset="view=wave&amp;ax=1&amp;ay=0&amp;delta=0&amp;pol=1&amp;th=45&amp;pol2=1&amp;th2=90" data-keep data-stay data-i18n="pre.three">Due polarizzatori</button>
             </div>
       <div data-controls="wave"></div>
       </div>
       <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <div data-only="charge">
+      <h3 class="grp" data-i18n="ea.h">Il campo arriva in ritardo</h3>
+      <p class="note" id="noear" data-i18n="ea.off">Accendi «Punto d'ascolto P» nella legenda: un punto da mettere dove vuoi, che registra il campo che gli arriva.</p>
+      <canvas class="boxchart" id="echo" role="img" data-i18n-aria="ea.aria" style="height: 220px"></canvas>
+      <p class="note" data-i18n="ea.note">Linea piena: il campo irradiato in P, per la distanza. Tratteggiata: l'accelerazione della carica vista da P, cambiata di segno. A bassa velocità è la stessa curva, spostata del tempo che la luce impiega ad arrivare. Vicino a c la curva si deforma: picchi stretti e alti.</p>
+      </div>
+      <div data-only="wave" hidden>
+      <h3 class="grp" data-i18n="ml.h">La legge di Malus</h3>
+      <p class="note" id="nopol" data-i18n="ml.off">Metti un polarizzatore dai comandi per misurare quanta luce passa.</p>
+      <canvas class="boxchart" id="malus" role="img" data-i18n-aria="ml.aria" style="height: 190px"></canvas>
+      <table class="ptable" id="steps"></table>
+      <p class="note" id="magic" data-i18n="ml.magic" hidden>Sembra impossibile: il secondo da solo ferma tutta la luce, ma se ne aggiungi un altro prima, un po' ne passa. Il primo non toglie soltanto: gira la polarizzazione.</p>
+      <p class="note" data-i18n="ml.note">Un'onda polarizzata lungo una direzione passa con intensità cos²θ, dove θ è l'angolo con l'asse del polarizzatore. Con la luce circolare la curva è piatta: passa sempre metà.</p>
+      </div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Il campo di una carica non si aggiorna subito dappertutto: la notizia che la carica si è mossa viaggia alla velocità della luce. Lontano, le linee di campo puntano ancora dove la carica sarebbe se non fosse successo nulla.</p>
@@ -91,6 +110,7 @@
     <li data-i18n="info.how1">«La carica»: scegli un movimento, o prendi la carica e muovila tu. I due colori dello sfondo sono i due versi del campo irradiato.</li>
     <li data-i18n="info.how2">«L'onda»: trascina per girare la vista. Nel riquadro, lo schermo visto di fronte.</li>
     <li data-i18n="info.how3">Qui la luce attraversa il lato corto della vista in circa 8 secondi: le velocità sono vere rispetto a c, il resto è rallentato. Per una carica che si muove in tre dimensioni si vede il piano del moto.</li>
+    <li data-i18n="info.how4">In Dati: il campo che arriva in un punto P con il suo ritardo, e l'intensità dopo uno o due polarizzatori.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

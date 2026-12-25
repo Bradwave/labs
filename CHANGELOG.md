@@ -3,9 +3,10 @@
 ## 1.3.0 · 2026-12-25
 
 - **Boxes, a second kind of lab** (`docs/DESIGN.md` §21): small labs with one idea and one view, shown as game boxes on a shelf of the landing room instead of a bench. `"tier": "box"` in `apps.json`, engine `kit/box.js` (`initBox()`), template `template/box/`.
-- New in the kit, for every lab: `kit/tone.js` (notes, chords and samples) and `kit/expr.js` (typed formulas, no `eval`). Nothing changed in the existing modules.
-- **The box shelf** in the landing room (`home/shelf3d.js`): it stands in for the only bookcase of a small room, for one of the two in a large room, with instruments on top; it grows by a row, then by a column, and past that a storeroom opens.
+- New in the kit, for every lab: `kit/tone.js` (notes, chords and samples) and `kit/expr.js` (typed formulas, no `eval`). `store.getJSON()` and `store.setJSON()` for what is not a plain string.
+- **The box shelf** in the landing room (`home/shelf3d.js`): it stands in for the only bookcase of a small room, for one of the two in a large room, with instruments on top; it grows by a row, then by a column, and past that a storeroom opens. On every row at least one place is for something else: plants, instruments, books.
 - **17 boxes**, most of them ported from older apps: Motus 2D Lab, Reaction Lab, Field Lab, Wave Lab, Lattice Lab, Klein Lab, Parabola Lab, Harmonic Lab, Euler Lab, Julia Lab, Chaos Lab, Signal Lab, Dynagraph, Peano Lab, Turing Lab, Tuning Lab, Microtone Lab.
+- **A Data tab in the boxes**: charts to press, tables and CSV (`charts` and `csv` in `initBox()`, `docs/DESIGN.md` §21). Reaction keeps a diary of the attempts of several people, with trend and comparison; Tuning has an ear-training game; Dynagraph a hidden function to guess; Chaos measures the dimension of its figures; Turing the pattern of the tissue; Signal samples too slowly on purpose; Field has Gauss's law, Wave a second polariser and a listening point, Microtone a looper and Scala files, Julia places to keep.
 - `check-palettes` lets boxes share a hue; `new-app` accepts `sharesPaletteWith`.
 
 ## 1.2.0 · 2026-12-25

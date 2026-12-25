@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { N, T, FS, FMAX, build, transform, turned, spectrum, fft, filtered, analytic, timeFrequency, shortTime, sigmaAt, render, phase, envelope } from "../js/model.js";
+import { N, T, FS, FMAX, build, transform, turned, spectrum, fft, filtered, analytic, timeFrequency, shortTime, sigmaAt, render, phase, envelope, peaks, sampled, rebuilt, sampledSpectrum, alias, resample } from "../js/model.js";
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e * (1 + Math.abs(b)), `${a} ≠ ${b}`);
 const part = (p = {}) => ({ kind: "sine", f: 5, f2: 15, a: 1, env: "all", t0: 0, w: 1, ...p });
 const mag = (x, f) => Math.hypot(...transform(x, f));
@@ -83,4 +83,22 @@ test("the sound never goes over 1, and the filter silences what it removes", () 
   const z = render([part({ f: 9 })], 0, { shape: "box", fc: 5, fw: 2, stop: false }, 55, 4000);
   assert.ok(z.every((v) => v === 0));
   near(envelope(part({ env: "gauss", w: 1 }), 0.5), Math.exp(-0.5));
+});
+test("peaks: two sines give two rows, whatever their side lobes", () => {
+  const p = peaks(spectrum(build([{ kind: "sine", f: 5, a: 1, env: "all" }, { kind: "sine", f: 9, a: 0.6, env: "all" }])));
+  assert.equal(p.length, 2);
+  assert.ok(Math.abs(p[0].f - 5) < 0.03 && Math.abs(p[1].f - 9) < 0.03);
+  assert.ok(Math.abs(p[0].m - 1) < 0.05 && Math.abs(p[1].m - 0.6) < 0.05);
+});
+test("sampling: enough samples give the signal back, too few a slower one", () => {
+  const x = build([{ kind: "sine", f: 5.3, a: 1, env: "gauss", t0: 0, w: 1.4 }]);
+  assert.ok(Math.abs(resample(x, 0.013) - Math.sin(2 * Math.PI * 5.3 * 0.013) * Math.exp(-(0.013 ** 2) / (2 * 0.49))) < 2e-3);
+  const back = rebuilt(sampled(x, 16), 16);
+  assert.ok(Math.max(...back.map((v, i) => Math.abs(v - x[i]))) < 0.02);
+  assert.equal(alias(11, 14), 3);
+  assert.equal(alias(5, 14), 5);
+  assert.equal(alias(30, 14), 2);
+  const sp = sampledSpectrum(sampled(build([{ kind: "sine", f: 11, a: 1, env: "all" }]), 14), 14),
+    at = (f) => sp.reduce((a, b) => (Math.abs(b[0] - f) < Math.abs(a[0] - f) ? b : a))[1];
+  assert.ok(Math.abs(at(3) - at(11)) < 0.05 && at(3) > 0.9);
 });

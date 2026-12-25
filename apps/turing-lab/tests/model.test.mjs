@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { CASES, growth, fastest, Ring, bumps, TISSUES, edge, Tissue } from "../js/model.js";
+import { CASES, growth, fastest, Ring, bumps, TISSUES, edge, Tissue, mode, measure } from "../js/model.js";
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e * (1 + Math.abs(b)), `${a} ≠ ${b}`);
 const random = (s = 5) => () => ((s = (s * 48271) % 2147483647), s / 2147483647);
 
@@ -58,4 +58,27 @@ test("tissue: an even mixture stays even, and the patterns live", () => {
 test("the curve on the map: at the edge the two uniform states meet", () => {
   // x = (f + k)/y with f(1 − x) = x y²: a double root when f = 4 (f + k)²
   for (const f of [0.02, 0.05]) near(f, 4 * (f + edge(f)) ** 2);
+});
+test("measuring: stripes 12 cells apart, half covered; a flat tissue has no pattern", () => {
+  const n = 96,
+    y = Float32Array.from({ length: n * n }, (_, k) => (Math.sin((2 * Math.PI * ((k % n) + Math.floor(k / n))) / 12) > 0 ? 0.3 : 0)),
+    m = measure(y, n);
+  // the stripes are diagonal: 12 cells along a side are 12/√2 across them
+  assert.ok(Math.abs(m.wave - 12 / Math.SQRT2) < 0.3, String(m.wave));
+  assert.ok(Math.abs(m.share - 0.5) < 0.1);
+  assert.equal(measure(new Float32Array(n * n), n).wave, null);
+  assert.ok(Math.abs(mode(Float64Array.from({ length: 50 }, (_, i) => 0.7 * Math.cos((2 * Math.PI * 4 * i) / 50 + 1)), 4) - 0.7) < 1e-9);
+});
+test("the fastest wave grows at the rate foretold", () => {
+  let s = 3;
+  const r = new Ring(60, () => (s = (s * 16807) % 2147483647) / 2147483647),
+    c = CASES.spots,
+    sys = { m: c.m, D: c.D, I: c.I },
+    g = fastest(sys, 60);
+  r.u.forEach((u) => u.forEach((v, i) => (u[i] = v * 1e-4)));
+  const dt = 0.01;
+  for (let i = 0; i < 6 / dt; i++) r.step(sys, dt);
+  const a = mode(r.u[0], g.s);
+  for (let i = 0; i < 4 / dt; i++) r.step(sys, dt);
+  assert.ok(Math.abs(Math.log(mode(r.u[0], g.s) / a) / 4 - g.re) < 0.03 * (1 + g.re), `${Math.log(mode(r.u[0], g.s) / a) / 4} ${g.re}`);
 });

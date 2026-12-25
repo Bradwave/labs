@@ -2660,8 +2660,65 @@ kbd {
   border-bottom: 1px dotted var(--gridline);
 }
 .ptable tr.cur td {
-  background: var(--tile2);
+  background: color-mix(in srgb, var(--tile2) 42%, var(--surface));
   color: var(--ink);
+}
+
+/* ---------- boxes: charts and tables of the Data tab ---------- */
+.boxchart {
+  display: block;
+  width: 100%;
+  height: 170px;
+  margin: 6px 0 10px;
+}
+.boxtable {
+  max-height: 264px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 6px 0 12px;
+}
+.boxtable .ptable th:first-child,
+.boxtable .ptable td:first-child {
+  text-align: left;
+}
+.boxtable .ptable tr.off td {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.boxtable .ptable tr[data-row] {
+  cursor: pointer;
+}
+.boxchip {
+  font: inherit;
+  font-size: 13px;
+  padding: 6px 10px;
+  min-width: 40px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.boxchip.on {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 700;
+}
+.boxmini {
+  font: inherit;
+  font-size: 12px;
+  min-width: 28px;
+  padding: 2px 6px;
+  background: none;
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+}
+.boxrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
 }
 
 /* ---------- phone portrait: app bar, stacked layout ---------- */

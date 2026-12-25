@@ -1,8 +1,9 @@
 // Julia Lab · main.js
 // Two planes on one canvas, each with its own view: the Mandelbrot set, where c is chosen, and the Julia set of that c.
 import { Frame, initBox } from "../../kit/box.js";
+import { store, toast } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
-import { orbit, period, cardioid } from "./model.js";
+import { orbit, period, cardioid, settles, escapeRadius } from "./model.js";
 import { createRenderer } from "./render.js";
 
 const schema = [
@@ -21,7 +22,10 @@ const views = { m: { ...HOME.m }, j: { ...HOME.j } };
 let z0 = [0, 0],
   angle = 0,
   grab = null,
-  colors = null;
+  colors = null,
+  places = [], // kept on the device: { h: the link, p: a small picture, c }
+  tree = null; // where the real orbits settle, an image for each power
+const PLACES = 12;
 
 const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 const rgb = (css) => {
@@ -60,6 +64,82 @@ initBox({
   extra: {
     m: { get: () => at(views.m, HOME.m), set: (s) => put(views.m, HOME.m, s) },
     j: { get: () => at(views.j, HOME.j), set: (s) => put(views.j, HOME.j, s) },
+  },
+  init(box) {
+    places = store.getJSON("places", []).filter((q) => q && typeof q.h === "string" && /^data:image/.test(q.p));
+    document.getElementById("keep").addEventListener("click", () => {
+      if (places.length >= PLACES) return toast(box.t("pl.full", { n: PLACES }));
+      const cv = document.getElementById("cv"),
+        c = Object.assign(document.createElement("canvas"), { width: 96, height: 60 }),
+        // of the two planes, the picture takes the Julia set
+        [, l, top, w, h] = panes(box).at(-1),
+        k = Math.min(w / 96, h / 60);
+      c.getContext("2d").drawImage(cv, (l + (w - 96 * k) / 2) * box.dpr, (top + (h - 60 * k) / 2) * box.dpr, 96 * k * box.dpr, 60 * k * box.dpr, 0, 0, 96, 60);
+      places.push({ h: box.link().split("#")[1] || "", p: c.toDataURL("image/jpeg", 0.8), c: [box.S.cx, box.S.cy] });
+      store.setJSON("places", places);
+      box.sync();
+    });
+    document.getElementById("places").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-go], [data-drop]");
+      if (!b) return;
+      if (b.dataset.drop) {
+        places.splice(+b.dataset.drop, 1);
+        store.setJSON("places", places);
+        box.sync();
+      } else {
+        box.play(false);
+        box.set(places[+b.dataset.go].h);
+      }
+    });
+  },
+  sync({ t, fmtNum }) {
+    const el = document.getElementById("places"),
+      name = (q) => `c = ${fmtNum(q.c?.[0] ?? 0, 4)} ${q.c?.[1] < 0 ? "−" : "+"} ${fmtNum(Math.abs(q.c?.[1] ?? 0), 4)}i`,
+      html = places.map((q, i) => `<span class="place"><button type="button" data-go="${i}" title="${name(q)}" aria-label="${t("pl.go")} ${name(q)}"><img src="${q.p}" alt="" width="96" height="60"></button><button type="button" class="boxmini" data-drop="${i}" aria-label="${t("pl.drop")} ${i + 1}">✕</button></span>`).join("");
+    if (el._html !== html) el.innerHTML = el._html = html;
+    document.getElementById("nokeep").hidden = !!places.length;
+  },
+  charts: {
+    // |z| step by step: bounded, or past the radius from which it can only escape
+    size: {
+      range({ S, t }) {
+        const R = escapeRadius([S.cx, S.cy]);
+        return { x0: -0.5, x1: 60.5, y0: 0, y1: R * 1.25, dx: 10, labelX: "n", labelY: "|zₙ|" };
+      },
+      draw(f, { S }) {
+        const c = [S.cx, S.cy],
+          R = escapeRadius(c),
+          pts = orbit(z0, c, S.deg, 60).map((z, i) => [i, Math.hypot(...z)]);
+        f.line([[f.x0, R], [f.x1, R]], { color: "err", width: 2, dash: [6, 4] });
+        f.text("R", f.x1, R, { dx: -6, dy: -5, align: "right", size: 13, color: "err" });
+        f.line(pts, { color: "accent", width: 1.8 });
+        for (const p of pts) if (p[1] <= f.y1) f.dot(...p, { r: 3.5, fill: p[1] > R ? "err" : "accent", width: 1.2 });
+      },
+    },
+    // c on the real axis: the values where the orbit of 0 settles. A press chooses c
+    fig: {
+      range: () => ({ x0: -2, x1: 0.5, y0: -2, y1: 2, labelX: "c", labelY: "zₙ" }),
+      draw(f, box) {
+        const { S } = box;
+        if (tree?.deg !== S.deg) {
+          tree = { deg: S.deg, pts: [] };
+          for (let i = 0; i < 520; i++) {
+            const c = -2 + (2.5 * i) / 520;
+            tree.pts.push([c, settles(c, S.deg)]);
+          }
+        }
+        f.ctx.fillStyle = box.C.accent;
+        f.ctx.globalAlpha = 0.55;
+        for (const [c, xs] of tree.pts) for (const x of xs) f.ctx.fillRect(f.X(c), f.Y(x), 1, 1);
+        f.ctx.globalAlpha = 1;
+        f.line([[S.cx, f.y0], [S.cx, f.y1]], { color: S.cy ? "muted" : "ink", width: 1.5, dash: S.cy ? [4, 4] : [] });
+      },
+      pick(x, y, box) {
+        box.play(false);
+        box.S.cy = 0;
+        setC(box, x, 0);
+      },
+    },
   },
   step(dt, box) {
     angle += dt * 0.25;

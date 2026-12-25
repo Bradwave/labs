@@ -2,7 +2,7 @@
 // Points of the game are kept in units and painted on an offscreen image, so panning and zooming never lose them.
 import { initBox } from "../../kit/box.js";
 import STRINGS from "./strings.js";
-import { RULES, vertices, pick, jump, dimension } from "./model.js";
+import { RULES, vertices, pick, jump, dimension, boxes, measured } from "./model.js";
 
 const MAX = 400000;
 const xy = new Float32Array(MAX * 2),
@@ -12,7 +12,16 @@ let count = 0,
   history = [],
   verts = [],
   last = null, // the last jump { from, to, v }
-  wait = 0;
+  wait = 0,
+  tally = null; // the box counting, done again when the points have grown by a fifth
+const counted = () => {
+  const n = Math.min(count, MAX);
+  if (!tally || n < tally.n || n > tally.n * 1.2) {
+    const list = boxes(xy, n);
+    tally = { n, list, fit: measured(list, n) };
+  }
+  return tally;
+};
 
 const schema = [
   { id: "n", type: "slider", label: "p.n", min: 3, max: 12, step: 1, decimals: 0, default: 3 },
@@ -30,6 +39,7 @@ let moved = ""; // vertices moved by hand, "x,y;x,y;…"
 
 function clear() {
   count = 0;
+  tally = null;
   history = [];
   last = null;
   now = [0.1, 0.2];
@@ -120,6 +130,28 @@ initBox({
     now = [x, y];
     history = [];
     last = null;
+  },
+  charts: {
+    count: {
+      range(box) {
+        const { t, fmtNum, S } = box;
+        const { fit, n } = counted(),
+          exact = S.rule === "free" && !moved ? dimension(verts.length, S.r) : null;
+        const says = document.getElementById("found"),
+          text = fit ? `${t("bc.found", { d: fmtNum(fit.slope, 2) })}${exact ? " " + t("bc.exact", { d: fmtNum(exact, 3) }) : ""}` : t("bc.few");
+        if (says.textContent !== text) says.textContent = text;
+        return n < 200 ? null : { x0: 0.5, x1: 9.5, y0: 0, y1: 18.5, dx: 1, dy: 4, labelX: t("bc.x"), labelY: t("bc.y") };
+      },
+      draw(f) {
+        const { list, fit } = counted();
+        f.line([[0, 0], [9.5, 19]], { color: "muted", width: 1.2, dash: [4, 4] });
+        f.line([[0, 0], [9.5, 9.5]], { color: "muted", width: 1.2, dash: [4, 4] });
+        f.text("D = 2", 7, 14, { dx: -8, align: "right", dy: -6, size: 11, color: "muted" });
+        f.text("D = 1", 8, 8, { dx: 2, dy: 18, size: 11, color: "muted" });
+        if (fit) f.line([[0, fit.at(0)], [9.5, fit.at(9.5)]], { color: "accent", width: 2.5 });
+        for (const c of list) f.dot(c.k, Math.log2(Math.max(1, c.full)), { r: 5, fill: fit && c.k >= fit.from && c.k <= fit.to ? "accent" : "surface" });
+      },
+    },
   },
   readout({ S, fmtNum, t }) {
     const rows = [[t("r.points"), fmtNum(count, 0)]];

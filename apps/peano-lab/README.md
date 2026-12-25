@@ -9,7 +9,9 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - Hilbert, Peano, Moore, dragon, Gosper and Koch curves, order by order
 - The unit segment and the curve in the same colours, with a point to drag on both
 - A piece of the segment and the cells it fills, compared with a row-by-row path
-- Steps, length and dimension
+- Steps, length and dimension, for every order in a table
+- Chart of the distance between two points against the way between them: the slope gives back the dimension
+- The two coordinates along the way
 
 ## Run locally
 

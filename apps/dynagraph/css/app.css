@@ -41,6 +41,7 @@
 
 /* ---------- app-specific styles below ---------- */
 
+#form .field { flex: 1; min-width: 120px; font-size: 16px; }
 .fx { display: flex; align-items: center; gap: 8px; border: 2px solid var(--ink); border-left: 8px solid var(--c); background: var(--surface); padding: 0 8px; margin-top: 8px; }
 .fx i { font-style: normal; font-weight: 700; white-space: nowrap; }
 .fx input { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 9px 0; }

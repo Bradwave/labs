@@ -62,3 +62,21 @@ export function unpack(s) {
   }
   return c;
 }
+
+/** Only the arrows with |k| ≤ top. */
+export const cut = (c, top) => Object.fromEntries(Object.entries(c).filter(([k]) => Math.abs(k) <= top));
+/**
+ * Order of the rotational symmetry of the curve about its centre: every k ≠ 0 in use leaves the same remainder when divided
+ * by it, so a turn of 1/m only moves the starting point. 1: none; Infinity: a circle.
+ */
+export function symmetry(c) {
+  const ks = KS.filter((k) => k && c[k] && Math.hypot(...c[k]) > 1e-6),
+    gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
+  if (ks.length < 2) return ks.length ? Infinity : 1;
+  const m = ks.reduce((g, k) => gcd(g, k - ks[0]), 0);
+  // all the arrows multiples of a common number: the curve is walked several times, each time the same
+  const laps = ks.reduce((g, k) => gcd(g, k), 0);
+  return m / gcd(m, laps);
+}
+/** Root mean square distance between a curve given by points equally spaced in time and the one the arrows draw. */
+export const distance = (points, c) => Math.sqrt(points.reduce((s, [u, v], j) => (([x, y]) => s + (x - u) ** 2 + (y - v) ** 2)(at(c, (2 * Math.PI * j) / points.length)), 0) / points.length);

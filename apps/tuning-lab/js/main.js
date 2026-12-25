@@ -2,8 +2,9 @@
 // Each key hangs from the pitch it plays: drag it and its note changes. Keys: a w s e d f t g y h u j k.
 import { initBox } from "../../kit/box.js";
 import { note, audio } from "../../kit/tone.js";
+import { store, sound } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
-import { TEMPERAMENTS, shuffled, isBlack, cents, ratio, nearest, beats, fifths, thirds, TUNES, place } from "./model.js";
+import { TEMPERAMENTS, shuffled, isBlack, cents, ratio, nearest, beats, fifths, thirds, TUNES, place, quality, EAR, question, progress } from "./model.js";
 
 const NAMES = { it: ["Do", "Do♯", "Re", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "Si♭", "Si"], en: ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "G♯", "A", "B♭", "B"] };
 // keys are ivory and ebony in the dark theme too
@@ -18,6 +19,7 @@ const schema = [
   { id: "root", type: "select", label: "p.root", options: Array.from({ length: 12 }, (_, v) => ({ v, label: `root.${v}` })), default: 0, group: "play" },
   { id: "pace", type: "slider", label: "p.pace", min: 60, max: 240, step: 10, decimals: 0, default: 130, group: "play" },
   { id: "base", type: "slider", label: "p.base", unit: "Hz", min: 130, max: 400, step: 0.1, decimals: 1, default: 261.6, group: "more" },
+  { id: "ear", type: "select", label: "ea.which", options: ["mix", ...EAR.map((r) => r.join("/"))].map((v) => ({ v, label: v === "mix" ? "ea.mix" : v })), default: "3/2", group: "ear" },
   { id: "hold", type: "toggle", label: "lg.hold", default: false },
   { id: "pure", type: "toggle", label: "lg.pure", default: true },
   { id: "even", type: "toggle", label: "lg.even", default: false },
@@ -29,7 +31,11 @@ let pair = [], // the last keys pressed, to compare
   song = null, // { i, next }
   ring = [], // notes of the song
   drag = null,
-  box = null;
+  box = null,
+  ask = null, // tuning by ear: the question, with what sounds and where the player has put the high note
+  tries = [], // attempts on this device: { r: "3/2", e: error in cents, at }
+  gone = null; // the ones just cleared
+const $ = (id) => document.getElementById(id);
 
 const hz = (i) => box.S.base * ratio(place(tune, i));
 const names = () => NAMES[box.getLang()] || NAMES.en;
@@ -122,6 +128,7 @@ initBox({
       if (i >= 0 && !b.S.hold) release(i);
     });
     addEventListener("blur", () => !b.S.hold && silence());
+    ear(b);
   },
   key(e) {
     const i = e.key.length === 1 ? KEYS.indexOf(e.key.toLowerCase()) : -1;
@@ -143,12 +150,35 @@ initBox({
     if (id === "base") for (const [i, n] of on) n.set(hz(i));
     if (id === "hold" && !S.hold) silence();
     if (id === "view") silence();
+    if (id === "ear" || id === null) stopEar();
     if (id === "tune" || id === "root") {
       song = null;
       b.play(false);
     }
   },
+  charts: {
+    // each attempt with its sign: above zero the note was left too high
+    tries: {
+      range({ t }) {
+        if (!tries.length) return null;
+        const list = tries.slice(-40),
+          m = Math.min(50, Math.max(6, ...list.map((a) => Math.abs(a.e) * 1.15)));
+        return { x0: 0, x1: Math.max(11, list.length + 1), y0: -m, y1: m, labelX: t("ea.x"), labelY: t("ea.y") };
+      },
+      draw(f) {
+        const list = tries.slice(-40);
+        f.line([[0, -5], [f.x1, -5], [f.x1, 5], [0, 5]], { close: true, fill: "vel", width: 0, alpha: 0.18 });
+        f.line([[0, 0], [f.x1, 0]], { width: 1.5 });
+        list.forEach((a, i) => {
+          f.line([[i + 1, 0], [i + 1, a.e]], { color: "muted", width: 1.5 });
+          f.dot(i + 1, Math.max(f.y0, Math.min(f.y1, a.e)), { r: 5, fill: Math.abs(a.e) < 5 ? "vel" : Math.abs(a.e) < 12 ? "ek" : "err" });
+        });
+      },
+    },
+  },
+  csv: ({ t }) => ({ name: "ear", headers: [t("ea.when"), t("ea.int"), t("ea.y")], rows: tries.map((a) => [new Date(a.at).toISOString(), a.r, a.e]), decimals: 2 }),
   sync({ S }) {
+    tables();
     for (const el of document.querySelectorAll("[data-only]")) el.hidden = el.dataset.only !== S.view;
   },
   press(b) {
@@ -348,4 +378,74 @@ function tapCircle(b, x, y) {
     sample([f, f + 7]);
   }
   b.redraw();
+}
+
+// ---------- tuning by ear: two notes sound, a slider without numbers moves the high one until the beats stop
+function ear(b) {
+  tries = store.getJSON("ear", []).filter((a) => a && typeof a.r === "string" && Number.isFinite(a.e)).slice(-500);
+  $("temps").addEventListener("click", (e) => {
+    const r = e.target.closest("[data-row]");
+    if (!r || !TEMPERAMENTS[r.dataset.row]) return;
+    b.S.temp = r.dataset.row;
+    b.changed("temp");
+  });
+  $("go").addEventListener("click", () => {
+    if (ask?.live) return answer(b);
+    silence();
+    stopEar();
+    ask = { ...question(b.S.ear), live: true, move: 0 };
+    $("bend").value = 0;
+    const play = (f) => note(f, { gain: 0.13 });
+    ask.notes = [play(ask.low), play(high())];
+    b.sync();
+  });
+  $("bend").addEventListener("input", () => {
+    if (!ask?.live) return;
+    ask.move = +$("bend").value;
+    ask.notes[1].set(high());
+  });
+  $("wipe").addEventListener("click", () => {
+    // the same button brings them back, until the next attempt
+    [tries, gone] = gone ? [gone, null] : [[], tries];
+    store.setJSON("ear", tries);
+    b.sync();
+  });
+}
+// the slider spans 60 cents each way
+const high = () => (ask.low * ask.p) / ask.q * ratio(ask.off + ask.move * 0.6);
+function stopEar() {
+  ask?.notes?.forEach((n) => n.stop());
+  if (ask) ask.live = false;
+}
+function answer(b) {
+  stopEar();
+  ask.e = +(ask.off + ask.move * 0.6).toFixed(2);
+  gone = null;
+  tries.push({ r: `${ask.p}/${ask.q}`, e: ask.e, at: Date.now() });
+  tries = tries.slice(-500);
+  store.setJSON("ear", tries);
+  sound(Math.abs(ask.e) < 5 ? "done" : "tick");
+  b.sync();
+  // now the pure interval, to compare
+  ring = [ask.low, (ask.low * ask.p) / ask.q].map((f) => note(f, { gain: 0.13, seconds: 1.6 }));
+}
+function tables() {
+  const { S, t, fmtNum } = box,
+    f = (v, d = 1) => fmtNum(v, d),
+    sign = (v) => `${v > 0 ? "+" : ""}${f(v)}`,
+    list = [...Object.entries(TEMPERAMENTS), ...(S.temp === "own" ? [["own", tune]] : [])];
+  $("temps").innerHTML = `<thead><tr><th>${t("p.temp")}</th><th>${t("tq.fifth")}</th><th>${t("tq.wolf")}</th><th>${t("tq.third")}</th><th>${t("tq.keys")}</th></tr></thead><tbody>${list
+    .map(([k, v]) => {
+      const q = quality(v);
+      return `<tr data-row="${k}"${k === S.temp ? ' class="cur"' : ""}><td>${t(`temp.${k}`)}</td><td>${f(q.fifth)}</td><td>${f(q.wolf)}</td><td>${f(q.third)}</td><td>${q.good}</td></tr>`;
+    })
+    .join("")}</tbody>`;
+  const live = !!ask?.live;
+  $("go").textContent = t(live ? "ea.done" : "ea.start");
+  $("bend").closest(".bend").hidden = !live;
+  $("verdict").textContent = live ? t("ea.now", { r: `${ask.p}/${ask.q}` }) : ask?.e !== undefined ? t(Math.abs(ask.e) < 2 ? "ea.great" : ask.e > 0 ? "ea.high" : "ea.low", { e: f(Math.abs(ask.e)), r: `${ask.p}/${ask.q}` }) : t("ea.how");
+  const sums = progress(tries);
+  $("sums").innerHTML = sums.length ? `<thead><tr><th>${t("ea.int")}</th><th>${t("ea.n")}</th><th>${t("ea.mean")}</th><th>${t("ea.best")}</th><th>${t("ea.lean")}</th></tr></thead><tbody>${sums.map((q) => `<tr><td>${q.r}</td><td>${q.n}</td><td>${f(q.mean)}</td><td>${f(q.best)}</td><td>${sign(q.lean)}</td></tr>`).join("")}</tbody>` : "";
+  $("kept").hidden = !tries.length && !gone;
+  $("wipe").textContent = t(gone ? "ea.back" : "ea.wipe");
 }

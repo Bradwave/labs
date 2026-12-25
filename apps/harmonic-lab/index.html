@@ -46,6 +46,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -62,6 +63,16 @@
       <h3 class="grp" data-i18n="g.spec">Lunghezze delle frecce</h3>
       <div class="spectrum" id="spectrum"></div>
       <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="g.shadow">Le ombre sui due assi</h3>
+      <canvas class="boxchart" id="gx" role="img" data-i18n-aria="c.x" style="height: 150px"></canvas>
+      <canvas class="boxchart" id="gy" role="img" data-i18n-aria="c.y" style="height: 150px"></canvas>
+      <h3 class="grp" data-i18n="sy.h">Simmetria</h3>
+      <p class="note" id="sym"></p>
+      <h3 class="grp" data-i18n="ft.h">Quanto si avvicinano al tuo disegno</h3>
+      <p class="note" id="nofit" data-i18n="ft.no">Disegna una curva con la matita: qui vedrai quanto migliora con ogni coppia di frecce in più.</p>
+      <div class="boxtable"><table class="ptable" id="fits"></table></div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Ogni termine cₖ e^{ikt} è una freccia lunga |cₖ| che gira a velocità costante: k giri mentre la prima ne fa uno. Se k è negativo gira al contrario. Mettile in fila: la punta dell'ultima disegna la curva.</p>
@@ -81,6 +92,7 @@
     <li data-i18n="info.how1">Trascina la punta di una freccia, oppure sceglila nel grafico a barre e usa i cursori.</li>
     <li data-i18n="info.how2">La matita: disegna una curva chiusa e guarda le frecce che la rifanno.</li>
     <li data-i18n="info.how3">Il colore dice |k|, cioè quanti giri fa la freccia.</li>
+    <li data-i18n="info.how4">In Dati ci sono i grafici di x e y nel tempo, la simmetria della curva e l'errore sul tuo disegno.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

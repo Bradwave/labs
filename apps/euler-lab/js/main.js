@@ -4,6 +4,8 @@ import STRINGS from "./strings.js";
 import { exp, series, limit, gap } from "./model.js";
 
 const PI = Math.PI;
+const MOST = 40; // steps, as in the slider
+const errors = (z) => [series, limit].map((way) => Array.from({ length: MOST }, (_, i) => gap(exp(z), way(z, i + 1).at(-1))));
 const schema = [
   { id: "way", type: "seg", label: "p.way", options: ["ser", "lim"].map((v) => ({ v, label: `w.${v}` })), default: "ser" },
   { id: "y", type: "slider", label: "p.y", min: -7, max: 7, step: 0.01, decimals: 2, default: 2.2 },
@@ -48,6 +50,51 @@ initBox({
     const r = Math.log(Math.max(0.05, Math.hypot(x, y)));
     S.x = Math.abs(r) < 0.06 ? 0 : Math.max(-2, Math.min(1.5, r));
     box.sync();
+  },
+  sync({ S, fmtNum, getLang }) {
+    const [a, b] = errors([S.x, S.y]),
+      f = (v) => (v < 5e-13 ? "0" : v < 1e-3 ? v.toExponential(0).replace("e-", "·10⁻").replace(/\d+$/, (n) => n.replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d])) : fmtNum(v, 3));
+    document.getElementById("rows").innerHTML = [1, 2, 3, 5, 8, 12, 20, 40].map((n) => `<tr${n === S.n ? ' class="cur"' : ""}><td>${n}</td><td>${f(a[n - 1])}</td><td>${f(b[n - 1])}</td></tr>`).join("");
+  },
+  charts: {
+    // how far the sum and the product are from e^z after n steps; a press chooses n
+    err: {
+      range: ({ t }) => ({ x0: 0, x1: MOST + 1, y0: -8, y1: 3, logY: true, dx: 10, labelX: "n", labelY: t("c.err") }),
+      draw(f, { S }) {
+        const [a, b] = errors([S.x, S.y]).map((list) => list.map((e, i) => [i + 1, Math.log10(Math.max(e, 1e-14))]));
+        f.line([[S.n, f.y0], [S.n, f.y1]], { color: "muted", width: 1.5 });
+        f.line(b, { color: "force", width: 3 });
+        f.line(a, { color: "accent", width: 3 });
+        for (const [list, color] of [[b, "force"], [a, "accent"]]) f.dot(S.n, list[S.n - 1][1], { r: 5, fill: color });
+      },
+      pick(x, y, box) {
+        const n = Math.max(1, Math.min(MOST, Math.round(x)));
+        if (n === box.S.n) return;
+        box.S.n = n;
+        box.changed("n");
+      },
+    },
+    // the two coordinates of e^{iy} as y grows; a press moves y
+    waves: {
+      range: () => ({ x0: -7, x1: 7, y0: -1.15, y1: 1.15, dy: 0.5, labelX: "y" }),
+      draw(f, { S }) {
+        f.line([[-7, 0], [7, 0]], { width: 1.2 });
+        for (const k of [-2, -1, 1, 2]) {
+          f.line([[k * PI, -1.15], [k * PI, 1.15]], { color: "muted", width: 1, dash: [4, 4] });
+          f.text(`${k === 1 ? "" : k === -1 ? "−" : String(k).replace("-", "−")}π`, k * PI, 1.15, { dx: 4, dy: 12, size: 11, color: "muted" });
+        }
+        f.curve(Math.cos, { color: "pos", width: 3 });
+        f.curve(Math.sin, { color: "force", width: 3 });
+        f.line([[S.y, -1.15], [S.y, 1.15]], { color: "ek", width: 2 });
+        f.dot(S.y, Math.cos(S.y), { r: 5, fill: "pos" });
+        f.dot(S.y, Math.sin(S.y), { r: 5, fill: "force" });
+      },
+      pick(x, y, box) {
+        box.play(false);
+        box.S.y = Math.max(-7, Math.min(7, +x.toFixed(2)));
+        box.changed("y");
+      },
+    },
   },
   readout({ S, fmtNum, t }) {
     const z = [S.x, S.y],

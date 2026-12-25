@@ -44,6 +44,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -56,6 +57,16 @@
               <button class="btn" type="button" data-preset="kind=koch&amp;n=4" data-i18n="c.koch">Koch</button>
             </div>
       <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="nr.h">Vicini nel tempo, vicini nello spazio?</h3>
+      <canvas class="boxchart" id="near" role="img" data-i18n-aria="nr.aria" style="height: 210px"></canvas>
+      <p class="note" id="near-says"></p>
+      <h3 class="grp" data-i18n="al.h">Le coordinate lungo la strada</h3>
+      <canvas class="boxchart" id="along" role="img" data-i18n-aria="al.aria" style="height: 170px"></canvas>
+      <p class="note" data-i18n="al.note">In colore x, in grigio y. Al limite sono funzioni continue senza tangente in nessun punto: ogni ordine aggiunge scalini più fini.</p>
+      <h3 class="grp" data-i18n="od.h">Ordine per ordine</h3>
+      <div class="boxtable"><table class="ptable" id="orders"></table></div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Una linea può passare per tutti i punti di un quadrato? Peano nel 1890 trovò che sì: dividi il quadrato in caselle, visitale tutte senza saltare, poi rifai lo stesso dentro ogni casella. La curva è il limite.</p>
@@ -76,6 +87,7 @@
     <li data-i18n="info.how1">Scegli la curva e l'ordine; Traccia la disegna dall'inizio.</li>
     <li data-i18n="info.how2">Il segmento in basso e la curva hanno gli stessi colori: trascina il punto e guarda dove finisce.</li>
     <li data-i18n="info.how3">Trascina il secondo punto per evidenziare un pezzo; ampiezza dice quanto è largo nel quadrato.</li>
+    <li data-i18n="info.how4">In Dati: quanto restano vicini due punti della curva, le coordinate lungo la strada e la tabella degli ordini.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

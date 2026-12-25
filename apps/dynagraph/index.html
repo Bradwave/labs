@@ -44,6 +44,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -63,8 +64,23 @@
       <p class="bad" id="er-g" role="status"></p>
       <label class="fx" style="--c: var(--vel)"><i>h(x) =</i><input type="text" id="in-h" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <p class="bad" id="er-h" role="status"></p>
+      <p class="note" id="hidden" data-i18n="my.hid" hidden>f(x) = ? · la trovi in Dati</p>
       <p class="note" id="facts"></p>
       <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="my.h">La funzione misteriosa</h3>
+      <p class="note" id="told" role="status"></p>
+      <div data-controls="game"></div>
+      <form class="boxrow" id="form" hidden><input class="field" type="text" id="guess" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-aria="my.field"><button class="btn" type="submit" data-i18n="my.check">Prova</button></form>
+      <p class="bad" id="oops" role="status"></p>
+      <div class="boxtable"><table class="ptable" id="tries"></table></div>
+      <div class="boxrow"><button class="btn" type="button" id="hide"></button><button class="btn" type="button" id="reveal" data-i18n="my.reveal" hidden>Mostrala</button></div>
+      <p class="note" id="score"></p>
+      <h3 class="grp" data-i18n="rp.h">E se ripeti f?</h3>
+      <canvas class="boxchart" id="web" role="img" data-i18n-aria="rp.aria" style="height: 260px"></canvas>
+      <p class="note" id="fate"></p>
+      <div class="boxtable"><table class="ptable" id="chain"></table></div>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Un grafico cartesiano mostra tutta la funzione in una volta, ferma. Un dinagrafo la mostra come movimento: tu muovi x, lei muove f(x). Si vede subito chi corre, chi rallenta, chi torna indietro.</p>
@@ -84,6 +100,7 @@
     <li data-i18n="info.how1">Trascina il punto x, o premi Avvia. Scrivi le tue funzioni come sul quaderno: 2x, x², sin x, |x|.</li>
     <li data-i18n="info.how2">Accendi g per confrontare due funzioni, o il terzo asse per comporle.</li>
     <li data-i18n="info.how3">Trascina lo sfondo per spostare gli assi, rotella o due dita per cambiare scala.</li>
+    <li data-i18n="info.how4">In Dati: la funzione misteriosa da indovinare, e la scala che nasce ripetendo f.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

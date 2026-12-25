@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { CURVES, curve, snake, pointAt, nearest, reach } from "../js/model.js";
+import { CURVES, curve, snake, pointAt, nearest, reach, apart, nearness } from "../js/model.js";
 const near = (a, b, e = 1e-9) => assert.ok(Math.abs(a - b) < e, `${a} ≠ ${b}`);
 
 test("Italian and English strings have the same keys", () => {
@@ -39,4 +39,12 @@ test("a tenth of Hilbert's curve is more compact than a tenth of the rows", () =
   let a = 0, b = 0;
   for (let s = 0; s < 0.9; s += 0.05) [a, b] = [a + reach(h, s, 0.1), b + reach(r, s, 0.1)];
   assert.ok(a < 0.7 * b);
+});
+test("the distance goes like the way to the power 1/D", () => {
+  for (const [kind, n] of [["hilbert", 6], ["koch", 6], ["dragon", 12], ["peano", 3]]) {
+    const { slope } = nearness(curve(kind, n).pts);
+    assert.ok(Math.abs(1 / slope - CURVES[kind].dim) < 0.16, `${kind}: ${1 / slope}`);
+  }
+  assert.equal(nearness(curve("hilbert", 1).pts), null);
+  assert.ok(apart(snake(32), 0.02) > 1.5 * apart(curve("hilbert", 5).pts, 0.02));
 });

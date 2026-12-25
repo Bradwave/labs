@@ -1,19 +1,25 @@
 // Dynagraph · main.js
 import { Frame, initBox } from "../../kit/box.js";
 import { compile, EXPR_STRINGS } from "../../kit/expr.js";
+import { store, sound, haptic } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
-import { stretch, linear, focus, fixedPoints } from "./model.js";
+import { stretch, linear, focus, fixedPoints, mystery, differ, repeat } from "./model.js";
 
 const START = { f: "x + 1", g: "x²/2", h: "sin x" };
 const src = { ...START };
 const fn = {}; // f, g, h as functions of a number
 const bad = {};
+let secret = null, // the game: { src, f, mine (the function of the player), tries: [{ text, at }], won, seen }
+  solved = [0, 0, 0]; // functions found at each level, on this device
+const make = (text) => {
+  const e = compile(text, ["x"]);
+  if (e.names.length) throw Object.assign(new Error("name"), { code: "name", name: e.names[0] });
+  return (x) => e.f({ x });
+};
 function use(k, text) {
   src[k] = text;
   try {
-    const e = compile(text, ["x"]);
-    if (e.names.length) throw Object.assign(new Error("name"), { code: "name", name: e.names[0] });
-    fn[k] = (x) => e.f({ x });
+    fn[k] = make(text);
     bad[k] = null;
   } catch (e) {
     fn[k] = () => NaN;
@@ -28,6 +34,7 @@ const schema = [
   { id: "g", type: "toggle", label: "p.g", default: false },
   { id: "link", type: "toggle", label: "p.link", default: true, showWhen: (s) => s.g },
   { id: "h", type: "seg", label: "p.h", options: ["no", "f", "g"].map((v) => ({ v, label: `h.${v}` })), default: "no" },
+  { id: "level", type: "seg", label: "p.level", options: [0, 1, 2].map((v) => ({ v, label: `l.${v}` })), default: 0, group: "game" },
   { id: "every", type: "slider", label: "p.every", min: 0.25, max: 2, step: 0.25, decimals: 2, default: 0.5, level: "more" },
   { id: "all", type: "toggle", label: "lg.all", default: false },
   { id: "trace", type: "toggle", label: "lg.trace", default: true },
@@ -37,6 +44,7 @@ const view = { x: 0, u: 46 }; // centre of the axes, px per unit
 let trail = [],
   dir = 1,
   grabbed = null;
+const $ = (id) => document.getElementById(id);
 const inputs = (S) => [["f", S.x], ...(S.g ? [["g", S.link ? S.x : S.x2]] : [])];
 const color = { f: "accent", g: "force", h: "vel" };
 
@@ -54,9 +62,59 @@ initBox({
         trail = [];
         box.changed(k);
       });
+    solved = solved.map((_, i) => +store.getJSON("solved", [])[i] || 0);
+    const refresh = () => {
+      trail = [];
+      box.sync();
+      box.redraw();
+    };
+    $("hide").addEventListener("click", () => {
+      if (secret) {
+        fn.f = secret.mine;
+        secret = null;
+        return refresh();
+      }
+      let text = mystery(box.S.level);
+      while (text === src.f) text = mystery(box.S.level);
+      secret = { src: text, f: make(text), mine: fn.f, tries: [], won: false, seen: false };
+      fn.f = secret.f;
+      box.S.x = 1;
+      $("guess").value = "";
+      refresh();
+    });
+    $("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = $("guess").value.trim();
+      if (!secret || secret.won || !text) return;
+      try {
+        const f = make(text),
+          at = differ(secret.f, f);
+        $("oops").textContent = "";
+        secret.tries.push({ text, at, his: at === null ? 0 : secret.f(at), yours: at === null ? 0 : f(at) });
+        if (at === null) {
+          secret.won = true;
+          if (!secret.seen) solved[box.S.level]++;
+          store.setJSON("solved", solved);
+          sound("done");
+          haptic("on");
+        } else {
+          box.S.x = at; // go and look where they differ
+          sound("stop");
+        }
+        refresh();
+      } catch (err) {
+        $("oops").textContent = err.code === "name" ? box.t("e.name", { n: err.name }) : box.t(`ex.${err.code || "end"}`);
+      }
+    });
+    $("reveal").addEventListener("click", () => {
+      secret.seen = true;
+      refresh();
+    });
   },
   change: (id) => (["x", "x2", "trace", "all"].includes(id) ? 0 : (trail = [])),
-  sync({ S, t }) {
+  sync(box) {
+    const { S, t, fmtNum } = box;
+    game(box);
     for (const k of Object.keys(START)) {
       const el = document.getElementById(`in-${k}`),
         e = bad[k];
@@ -68,7 +126,7 @@ initBox({
     const { f } = fn,
       line = linear(f);
     const fix = fixedPoints(f).slice(0, 4).map((v) => +v.toFixed(2));
-    document.getElementById("facts").textContent = bad.f ? "" : line ? (line.a === 1 ? t(line.b ? "n.shift" : "n.same", { b: line.b }) : t(line.a === 0 ? "n.flat" : "n.line", { a: line.a, b: line.b })) : fix.length ? t("n.fix", { p: fix.join("; ").replace(/-/g, "−") }) : t("n.nofix");
+    $("facts").textContent = secret || bad.f ? "" : line ? (line.a === 1 ? t(line.b ? "n.shift" : "n.same", { b: line.b }) : t(line.a === 0 ? "n.flat" : "n.line", { a: line.a, b: line.b })) : fix.length ? t("n.fix", { p: fix.join("; ").replace(/-/g, "−") }) : t("n.nofix");
   },
   step(dt, box) {
     const { S } = box,
@@ -104,11 +162,38 @@ initBox({
     box.redraw();
   },
   fit: () => Object.assign(view, { x: 0, u: 46 }),
+  charts: {
+    // f again and again: up to the graph, across to the line y = x, and so on
+    web: {
+      range({ S }) {
+        if (bad.f || (secret && !secret.won)) return null;
+        const list = repeat(fn.f, S.x).filter((v) => Math.abs(v) < 60),
+          m = Math.min(12, Math.max(4, ...list.map((v) => Math.abs(v) * 1.15)));
+        return { x0: -m, x1: m, y0: -m, y1: m, labelX: "xₙ", labelY: "xₙ₊₁" };
+      },
+      draw(f, { S }) {
+        f.line([[f.x0, 0], [f.x1, 0]], { width: 1 });
+        f.line([[0, f.y0], [0, f.y1]], { width: 1 });
+        f.line([[f.x0, f.x0], [f.x1, f.x1]], { color: "muted", width: 1.5, dash: [5, 4] });
+        f.curve((x) => (Math.abs(fn.f(x)) < 1e3 ? fn.f(x) : NaN), { color: "accent", width: 3 });
+        const list = repeat(fn.f, S.x, 30),
+          pts = [[list[0], 0]];
+        for (let i = 1; i < list.length; i++) pts.push([list[i - 1], list[i]], [list[i], list[i]]);
+        f.line(pts, { color: "force", width: 1.8 });
+        f.dot(S.x, 0, { r: 6, fill: "tile2" });
+      },
+      pick(x, y, box) {
+        box.play(false);
+        box.S.x = Math.max(-8, Math.min(8, Math.round(x * 20) / 20));
+        box.changed("x");
+      },
+    },
+  },
   readout({ S, fmtNum, t }) {
     const n = (v) => (Number.isFinite(v) ? fmtNum(v, 2) : t("r.none"));
     const out = inputs(S).flatMap(([k, x]) => [[`${k}(${n(x)})`, n(fn[k](x))]]);
     if (S.h !== "no") out.push([`h(${S.h}(x))`, n(fn.h(fn[S.h](S.h === "g" && !S.link ? S.x2 : S.x)))]);
-    out.push([t("r.stretch"), Number.isFinite(stretch(fn.f, S.x)) ? "×" + fmtNum(stretch(fn.f, S.x), 2) : t("r.none")]);
+    if (!secret || secret.won) out.push([t("r.stretch"), Number.isFinite(stretch(fn.f, S.x)) ? "×" + fmtNum(stretch(fn.f, S.x), 2) : t("r.none")]);
     return out;
   },
   draw(g, box) {
@@ -170,7 +255,7 @@ initBox({
       else g.dot(x(v), r[1], { r: 7, fill: color[S.h] });
       if (Number.isFinite(o)) g.dot(x(o), r[a + 1], { r: 8, fill: color[k] });
     }
-    if (S.cart) cartesian(g, box, maps);
+    if (S.cart && !(secret && !secret.won)) cartesian(g, box, maps); // the usual graph would give the game away
   },
 });
 
@@ -197,4 +282,30 @@ function cartesian(g, box, maps) {
   for (const m of maps) f.curve((x) => (Math.abs(m.f(x)) < 200 ? m.f(x) : NaN), { color: color[m.k], width: 2.5 });
   for (const m of maps) if (Number.isFinite(m.f(m.v))) f.dot(m.v, m.f(m.v), { r: 5, fill: color[m.k] });
   f.end();
+}
+
+// ---------- the Data tab: the game with its table of guesses, and what happens when f is repeated
+function game(box) {
+  const { S, t, fmtNum } = box,
+    open = !secret || secret.won,
+    n = (v) => (Number.isFinite(v) ? fmtNum(v, 2).replace(/[.,]00$/, "") : t("r.none"));
+  $("in-f").closest(".fx").hidden = !!secret;
+  $("er-f").hidden = !!secret;
+  $("hidden").hidden = !secret;
+  $("hide").textContent = t(secret ? "my.stop" : "my.start");
+  $("form").hidden = !secret || secret.won;
+  $("reveal").hidden = !secret || secret.won || secret.seen;
+  $("score").textContent = t("my.score", { n: solved[S.level] });
+  $("told").textContent = !secret ? t("my.how") : secret.won ? t("my.won", { f: secret.src, n: secret.tries.length }) : secret.seen ? t("my.seen", { f: secret.src }) : t("my.on");
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  $("tries").innerHTML = !secret?.tries.length
+    ? ""
+    : `<thead><tr><th>${t("my.guess")}</th><th>x</th><th>${t("my.yours")}</th><th>${t("my.his")}</th></tr></thead><tbody>${secret.tries.map((q) => (q.at === null ? `<tr class="cur"><td>${esc(q.text)}</td><td colspan="3">${t("my.right")}</td></tr>` : `<tr><td>${esc(q.text)}</td><td>${n(q.at)}</td><td>${n(q.yours)}</td><td>${n(q.his)}</td></tr>`)).join("")}</tbody>`;
+  // the chain x, f(x), f(f(x))…
+  const list = open && !bad.f ? repeat(fn.f, S.x) : [];
+  $("chain").innerHTML = list.length ? `<thead><tr><th>n</th><th>xₙ</th><th>xₙ − xₙ₋₁</th></tr></thead><tbody>${list.map((v, i) => `<tr><td>${i}</td><td>${fmtNum(v, 4)}</td><td>${i ? fmtNum(v - list[i - 1], 4) : ""}</td></tr>`).join("")}</tbody>` : "";
+  const a = list.at(-1),
+    long = repeat(fn.f, S.x, 400),
+    end = long.at(-1);
+  $("fate").textContent = !open ? t("rp.hidden") : bad.f ? "" : Math.abs(fn.f(S.x) - S.x) < 1e-9 ? t("rp.still", { x: n(S.x) }) : long.length < 401 ? t(Number.isFinite(fn.f(end)) ? "rp.away" : "rp.stop", { x: n(end) }) : Math.abs(fn.f(end) - end) < 1e-6 * (1 + Math.abs(end)) ? t("rp.fixed", { x: fmtNum(end, 3) }) : Math.abs(fn.f(fn.f(end)) - end) < 1e-6 * (1 + Math.abs(end)) ? t("rp.two", { a: fmtNum(end, 3), b: fmtNum(fn.f(end), 3) }) : Math.abs(a) > 1e6 || Math.abs(end) > 1e3 ? t("rp.away") : t("rp.wild");
 }

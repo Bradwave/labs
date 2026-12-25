@@ -93,3 +93,28 @@ export function reach(pts, s, w) {
   }
   return Math.hypot(x1 - x0, y1 - y0);
 }
+
+/** Mean distance between two points a fraction w of the way apart, over `n` starting points. */
+export function apart(pts, w, n = 240) {
+  let sum = 0;
+  for (let i = 0; i < n; i++) {
+    const s = ((i + 0.5) / n) * (1 - w),
+      [a, b] = [pointAt(pts, s), pointAt(pts, s + w)];
+    sum += Math.hypot(a[0] - b[0], a[1] - b[1]);
+  }
+  return sum / n;
+}
+/**
+ * How the distance grows with the way in between: { list: [[log₁₀ w, log₁₀ distance]], slope } for w from a few steps to a
+ * tenth of the way. On a curve of dimension D the distance goes like w^(1/D). null if the curve has too few steps.
+ */
+export function nearness(pts) {
+  const lo = Math.log10(3 / (pts.length - 1)),
+    hi = -1;
+  if (hi - lo < 0.6) return null;
+  const list = Array.from({ length: 16 }, (_, i) => lo + ((hi - lo) * i) / 15).map((u) => [u, Math.log10(apart(pts, 10 ** u))]),
+    mx = list.reduce((s, p) => s + p[0], 0) / 16,
+    my = list.reduce((s, p) => s + p[1], 0) / 16;
+  const slope = list.reduce((s, p) => s + (p[0] - mx) * (p[1] - my), 0) / list.reduce((s, p) => s + (p[0] - mx) ** 2, 0);
+  return { list, slope, at: (u) => my + slope * (u - mx) };
+}

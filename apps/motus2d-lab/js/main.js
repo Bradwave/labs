@@ -4,10 +4,10 @@ import { toast, store, sound, haptic } from "../../kit/kit.js";
 import { renderControls } from "../../kit/schema.js";
 import { compile, EXPR_STRINGS } from "../../kit/expr.js";
 import STRINGS from "./strings.js";
-import { PRESETS, defaultParam, equationMotion, recordedMotion, smooth, kinematics, scales, csv } from "./model.js";
+import { PRESETS, defaultParam, equationMotion, recordedMotion, smooth, kinematics, scales, csv, travelled, between } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
-const PLOTS = { x: ["x", "pos"], y: ["y", "ek"], vx: ["vₓ", "pos"], vy: ["v_y", "ek"], v: ["|v|", "vel"], a: ["|a|", "acc"], r: ["r", "ep"], th: ["θ", "mom"] };
+const PLOTS = { x: ["x", "pos"], y: ["y", "ek"], vx: ["vₓ", "pos"], vy: ["v_y", "ek"], v: ["|v|", "vel"], a: ["|a|", "acc"], s: ["s", "force"], r: ["r", "ep"], th: ["θ", "mom"] };
 const schema = [
   { id: "mode", type: "seg", label: "p.mode", options: ["eq", "draw"].map((v) => ({ v, label: `m.${v}` })), default: "eq" },
   { id: "pre", type: "select", label: "p.pre", options: ["own", ...Object.keys(PRESETS)].map((v) => ({ v, label: `e.${v}` })), default: "lissajous", group: "eq" },
@@ -16,11 +16,13 @@ const schema = [
   { id: "speed", type: "slider", label: "p.speed", unit: "×", min: 0.1, max: 3, step: 0.1, decimals: 1, default: 1, group: "time" },
   { id: "loop", type: "seg", label: "p.loop", options: ["loop", "once", "ping"].map((v) => ({ v, label: `o.${v}` })), default: "loop", group: "time" },
   { id: "vec", type: "slider", label: "p.vec", unit: "×", min: 0.3, max: 3, step: 0.1, decimals: 1, default: 1, group: "time" },
+  { id: "dt", type: "slider", label: "p.dt", unit: "s", min: 0.02, max: 3, step: 0.02, decimals: 2, default: 0.8, group: "mean", showWhen: (s) => s.mean },
   { id: "vel", type: "toggle", label: "lg.vel", default: true },
   { id: "acc", type: "toggle", label: "lg.acc", default: true },
   { id: "comp", type: "toggle", label: "lg.comp", default: false },
   { id: "osc", type: "toggle", label: "lg.osc", default: false },
   { id: "tan", type: "toggle", label: "lg.tan", default: false },
+  { id: "mean", type: "toggle", label: "lg.mean", default: false },
   { id: "strobe", type: "toggle", label: "lg.strobe", default: false },
   { id: "frame", type: "toggle", label: "lg.frame", default: false },
   { id: "ghost", type: "toggle", label: "lg.ghost", default: true },
@@ -35,10 +37,17 @@ let motion = null,
   dir = 1,
   path = [],
   curves = {},
+  way = [0], // the way travelled, at equal times
   panel = null;
+// everything the graphs can show, at time s
+const values = (s) => {
+  const k = Math.max(0, Math.min(1, s / motion.dur)) * (way.length - 1),
+    i = Math.min(way.length - 2, Math.floor(k));
+  return Object.assign(kinematics(motion, s), { s: way[i] + (k - i) * (way[i + 1] - way[i]) });
+};
 let shown = ["x", "y"];
-let recs = (store.get("recs") || []).filter((r) => Array.isArray(r) && r.length > 4),
-  sel = recs.length - 1,
+let recs = [], // read in init(), once the kit knows the name of the lab
+  sel = -1,
   live = null, // points of the recording in progress
   ball = { x: 2, y: 1 };
 
@@ -96,6 +105,7 @@ function measure() {
     const { x, y } = motion.pos((i / 800) * motion.dur);
     path.push(Math.abs(x) < 1e5 && Math.abs(y) < 1e5 ? [x, y] : null);
   }
+  way = travelled(motion);
   size = scales(motion);
   t = Math.min(t, motion.dur);
 }
@@ -113,6 +123,7 @@ function params(box) {
           translate: (s) => s,
           onChange: () => {
             measure();
+            summary(box);
             box.save();
             box.redraw();
           },
@@ -143,6 +154,8 @@ initBox({
     plots: { get: () => (shown.join() === "x,y" ? "" : shown.join() || "none"), set: (s) => (shown = s ? s.split(",").filter((k) => k in PLOTS) : ["x", "y"]) },
   },
   init(box) {
+    recs = store.getJSON("recs", []).filter((r) => Array.isArray(r) && r.length > 4);
+    sel = recs.length - 1;
     for (const [id, k] of [["in-a", "a"], ["in-b", "b"], ["in-T", "T"]])
       $(id).addEventListener("input", (e) => {
         eq[k] = e.target.value;
@@ -155,6 +168,7 @@ initBox({
       shown = shown.includes(k) ? shown.filter((q) => q !== k) : Object.keys(PLOTS).filter((q) => q === k || shown.includes(q));
       box.changed("plots");
     });
+    $("csvBtn").addEventListener("click", saveCSV);
     const cv = $("plots");
     const scrub = (e) => {
       if (!motion) return;
@@ -172,7 +186,7 @@ initBox({
       if (b.dataset.del) {
         recs.splice(+b.dataset.del, 1);
         sel = Math.min(sel, recs.length - 1);
-        store.set("recs", recs);
+        store.setJSON("recs", recs);
       } else sel = +b.dataset.rec;
       t = 0;
       box.changed("rec");
@@ -263,6 +277,7 @@ initBox({
       $(`er-${k}`).textContent = !e ? "" : e.code === "dep" ? tr("er.dep", { n: e.name }) : tr(`ex.${e.code}`);
     }
     params(box);
+    summary(box);
     $("recs").innerHTML = recs.map((r, i) => `<span class="rec${i === sel ? " on" : ""}"><button type="button" data-rec="${i}" aria-pressed="${i === sel}">${i + 1} · ${box.fmtNum(r.at(-1)[0], 1)} s</button><button type="button" data-del="${i}" aria-label="${tr("rec.del")} ${i + 1}">✕</button></span>`).join("") || `<p class="note">${tr("rec.none")}</p>`;
     $("plotkeys").innerHTML = Object.entries(PLOTS).map(([k, [name, c]]) => `<button type="button" class="chip${shown.includes(k) ? " on" : ""}" data-plot="${k}" aria-pressed="${shown.includes(k)}" style="--c: var(--${c})">${name.replace("_y", "<sub>y</sub>")}</button>`).join("");
     $("plots").style.height = `${shown.length * 104 + (shown.length ? 18 : 0)}px`;
@@ -278,6 +293,7 @@ initBox({
       ["|a|", f(q.a)],
       ...(S.kind === "polar" && S.mode === "eq" ? [["(r; θ)", `(${f(q.r)}; ${fmtNum((q.th * 180) / Math.PI, 0)}°)`]] : []),
       ...(S.comp ? [["aₜ; aₙ", `${f(q.at)}; ${f(q.an)}`]] : []),
+      ...(S.mean ? [["|Δr/Δt|", f(between(motion, t, S.dt).v)]] : []),
       ...(S.osc ? [[tr("r.radius"), Math.abs(q.kappa) > 1e-6 ? f(1 / Math.abs(q.kappa)) : "∞"]] : []),
     ];
   },
@@ -320,7 +336,7 @@ function stopRec(box) {
   if (r.length < 8) return;
   recs = [...recs, r].slice(-6);
   sel = recs.length - 1;
-  store.set("recs", recs);
+  store.setJSON("recs", recs);
   sound("done");
   haptic("on");
   t = 0;
@@ -359,6 +375,17 @@ function plane(g, { S, w, h, up }) {
     }
   }
   const q = kinematics(motion, t);
+  if (S.mean) {
+    // the chord from now to Δt later, and the mean velocity along it
+    const b = between(motion, t, S.dt),
+      long = 1e3 / (Math.hypot(b.dx, b.dy) || 1);
+    if (Number.isFinite(b.v) && b.v > 1e-9) {
+      g.line([[b.p.x - b.dx * long, b.p.y - b.dy * long], [b.p.x + b.dx * long, b.p.y + b.dy * long]], { color: "force", width: 1.2, dash: [3, 5] });
+      g.arrow(b.p.x, b.p.y, b.q.x, b.q.y, { color: "force", width: 3.5, head: 11 });
+      g.text("Δr", (b.p.x + b.q.x) / 2, (b.p.y + b.q.y) / 2, { dx: 8, dy: -8, color: "force", size: 15 });
+      g.dot(b.q.x, b.q.y, { r: 6, fill: "force" });
+    }
+  }
   if (!Number.isFinite(q.x) || !Number.isFinite(q.y)) return;
   const reach = (Math.min(w, h - up) * 0.28 * S.vec) / g.sx, // length in units of a typical top speed or acceleration
     u = [q.vx / (q.v || 1), q.vy / (q.v || 1)],
@@ -413,7 +440,7 @@ function plots(box) {
   const c = cv.getContext("2d");
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, r.width, r.height);
-  const now = kinematics(motion || recordedMotion([{ t: 0, x: 0, y: 0 }, { t: 1, x: 0, y: 0 }]), t);
+  const now = motion ? values(t) : {};
   shown.forEach((k, i) => {
     const [name, color] = PLOTS[k];
     const data = (curves[k] ||= sample(k));
@@ -440,7 +467,7 @@ function sample(k) {
     hi = 0;
   for (let i = 0; i <= 240; i++) {
     const s = (i / 240) * motion.dur,
-      v = kinematics(motion, s)[k];
+      v = values(s)[k];
     if (!Number.isFinite(v) || Math.abs(v) > 1e6) {
       pts.push(null);
       continue;
@@ -451,4 +478,22 @@ function sample(k) {
   }
   const m = Math.max(0.05, (hi - lo) * 0.08);
   return { pts, lo: lo - m, hi: hi + m };
+}
+
+// the whole motion in a few numbers
+function summary({ fmtNum, t: tr }) {
+  const el = $("sum");
+  el.hidden = !motion;
+  if (!motion) return;
+  let v = 0,
+    a = 0;
+  for (let i = 1; i < 200; i++) {
+    const q = kinematics(motion, (i / 200) * motion.dur);
+    if (Number.isFinite(q.v)) v = Math.max(v, q.v);
+    if (Number.isFinite(q.a)) a = Math.max(a, q.a);
+  }
+  const D = motion.dur,
+    all = between(motion, 0, D),
+    f = (x) => (Number.isFinite(x) ? fmtNum(x, 2) : "–");
+  el.innerHTML = [["sm.time", `${f(D)} s`], ["sm.way", f(way.at(-1))], ["sm.shift", f(all.v * D)], ["sm.speed", f(way.at(-1) / D)], ["sm.mean", f(all.v)], ["sm.vmax", f(v)], ["sm.amax", f(a)]].map(([k, x]) => `<tr><td>${tr(k)}</td><td><b>${x}</b></td></tr>`).join("");
 }

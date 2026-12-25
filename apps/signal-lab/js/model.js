@@ -254,3 +254,60 @@ export function project([x, y, z], yaw, pitch) {
     b = x * Math.sin(yaw) + z * Math.cos(yaw);
   return [a, y * Math.cos(pitch) - b * Math.sin(pitch), y * Math.sin(pitch) + b * Math.cos(pitch)];
 }
+
+/**
+ * The peaks of a spectrum, highest first: { f, m }. A signal that lasts 4 s spreads each frequency into a comb of small side
+ * lobes, 1/(πTΔf) of the peak at most: what is not clearly above the lobes of a higher peak is left out.
+ */
+export function peaks(sp, most = 8) {
+  const top = Math.max(...sp.map((q) => q.m)),
+    out = [];
+  for (let i = 1; i < sp.length - 1; i++) {
+    const [a, b, c] = [sp[i - 1].m, sp[i].m, sp[i + 1].m];
+    if (b < 0.06 * top || b < 1e-3 || b < a || b <= c) continue;
+    const s = (a - c) / (2 * (a - 2 * b + c) || 1);
+    out.push({ f: sp[i].f + s * (sp[1].f - sp[0].f), m: b - ((a - c) * s) / 4 });
+  }
+  out.sort((a, b) => b.m - a.m);
+  const good = [];
+  // the lobes of all the higher peaks (and of their mirror images below zero) can add up
+  for (const q of out) if (q.m > good.reduce((sum, p) => sum + (1.15 * p.m * (1 / Math.max(0.05, Math.abs(q.f - p.f)) + 1 / (q.f + p.f))) / (Math.PI * T), 0)) good.push(q);
+  return good.slice(0, most);
+}
+/** The value of the samples x between two of them, at time t: a sum of windowed sinc functions. */
+export function resample(x, t) {
+  const u = (t - times[0]) * FS,
+    i = Math.floor(u);
+  let s = 0;
+  for (let j = i - 7; j <= i + 8; j++) {
+    const d = u - j;
+    s += (x[Math.min(N - 1, Math.max(0, j))] || 0) * sinc(d) * (Math.abs(d) < 8 ? sinc(d / 8) : 0);
+  }
+  return s;
+}
+const sinc = (d) => (Math.abs(d) < 1e-9 ? 1 : Math.sin(Math.PI * d) / (Math.PI * d));
+/** The signal measured `rate` times a second only: [[t, value]]. */
+export const sampled = (x, rate) => Array.from({ length: Math.floor(T * rate) }, (_, n) => -T / 2 + n / rate).map((t) => [t, resample(x, t)]);
+/** The smoothest signal through those samples, with no frequency above rate/2. */
+export function rebuilt(samples, rate) {
+  return Float64Array.from(times, (t) => {
+    let s = 0;
+    for (const [q, v] of samples) s += v * sinc((t - q) * rate);
+    return s;
+  });
+}
+/** |F| computed from the samples alone: the spectrum and all its copies, one every `rate`. */
+export function sampledSpectrum(samples, rate, n = 300) {
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const f = (i / n) * FMAX;
+    let re = 0,
+      im = 0;
+    for (const [t, v] of samples) {
+      re += v * Math.cos(TAU * f * t);
+      im -= v * Math.sin(TAU * f * t);
+    }
+    return [f, (2 * Math.hypot(re, im)) / (rate * T)];
+  });
+}
+/** The frequency below rate/2 with the same samples as f. */
+export const alias = (f, rate) => Math.abs(f - rate * Math.round(f / rate));

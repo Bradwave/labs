@@ -9,7 +9,9 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 - Standard, vertex and factored form of the same parabola, always in step
 - Vertex, opening and intercepts to drag
 - Focus and directrix, with a point that shows the two equal distances
-- A game: copy a curve, or draw one from its equation, on three levels
+- A game: copy a curve, or draw one from its equation, on three levels, with the best streak kept on the device
+- A line to drag: crossings, tangent, Δ of the system
+- Second-degree inequalities solved on the drawing, against the x axis or the line
 
 ## Run locally
 

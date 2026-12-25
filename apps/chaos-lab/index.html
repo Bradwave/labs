@@ -45,6 +45,7 @@
   <section class="panel">
     <div class="tabs" role="tablist">
       <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
       <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-setup">
@@ -59,6 +60,13 @@
               <button class="btn" type="button" data-preset="n=6&amp;r=0.665" data-i18n="pre.hexa">Fiocco</button>
             </div>
       <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="bc.h">Misura la dimensione</h3>
+      <canvas class="boxchart" id="count" role="img" data-i18n-aria="bc.aria" style="height: 250px"></canvas>
+      <p class="found" id="found"></p>
+      <p class="note" data-i18n="bc.note1">Copri la figura con quadretti sempre più piccoli e conta quanti ne tocca. Dimezzando il lato, una linea ne tocca il doppio, una superficie il quadruplo: la pendenza della retta è la dimensione, e può non essere un numero intero.</p>
+      <p class="note" data-i18n="bc.note2">I punti vuoti non entrano nel calcolo: griglie troppo grosse, o così fini che i punti giocati non bastano a riempirle. Con le regole la formula semplice non vale più: qui la misura è l'unica risposta.</p>
     </div>
     <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
       <p data-i18n="idea.1">Parti da un punto. Scegli un vertice a caso e spostati a metà strada. Segna un punto e ripeti. Una mossa per volta non si vede niente; dopo qualche migliaio compare un frattale.</p>
@@ -78,6 +86,7 @@
     <li data-i18n="info.how1">Scegli una mossa per volta per vedere il salto, poi molte per vedere la figura.</li>
     <li data-i18n="info.how2">Trascina i vertici per deformare la figura; Ricomincia cancella i punti.</li>
     <li data-i18n="info.how3">Il numero r dice quanta parte della distanza dal vertice percorri a ogni mossa.</li>
+    <li data-i18n="info.how4">In Dati misuri la dimensione della figura, anche con regole e vertici spostati.</li>
   </ul>
   <p class="meta kit-meta"></p>
 </dialog>

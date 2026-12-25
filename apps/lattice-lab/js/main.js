@@ -1,7 +1,7 @@
 // Lattice Lab · main.js
 import { initBox } from "../../kit/box.js";
 import STRINGS from "./strings.js";
-import { euclid, solve, solutionsIn, equation } from "./model.js";
+import { euclid, solve, solutionsIn, equation, natural, largestImpossible, squares } from "./model.js";
 
 const schema = [
   { id: "a", type: "slider", label: "a", min: -20, max: 20, step: 1, decimals: 0, default: 3 },
@@ -9,10 +9,14 @@ const schema = [
   { id: "c", type: "slider", label: "c", min: -60, max: 60, step: 1, decimals: 0, default: 7 },
   { id: "all", type: "toggle", label: "lg.all", default: false },
   { id: "step", type: "toggle", label: "lg.step", default: true },
+  { id: "pos", type: "toggle", label: "lg.pos", default: false },
   { id: "names", type: "toggle", label: "lg.names", default: true },
 ];
 let sol = solve(3, 5, 7),
   over = null;
+const SUMS = 60; // the sums shown in the chart of the coins, like the slider of c
+const TONES = ["accent", "tile2", "ek", "vel", "mom", "force", "pos"];
+const $ = (id) => document.getElementById(id);
 const pt = ([x, y]) => `(${String(x).replace("-", "−")}, ${String(y).replace("-", "−")})`;
 
 initBox({
@@ -28,6 +32,68 @@ initBox({
     document.getElementById("euclid").innerHTML = rows.map((r) => `<li>${r.a} = ${r.q} · ${r.b} + <b${r.r ? "" : ' class="zero"'}>${r.r}</b></li>`).join("") || `<li>${t("eu.zero")}</li>`;
     document.getElementById("verdict").textContent =
       sol.kind === "all" ? t("vd.all") : sol.kind === "none" ? t(sol.g ? "vd.none" : "vd.never", { g: gcd, c: S.c }) : t("vd.line", { g: gcd, c: S.c, p: pt(sol.p), v: pt(sol.v) });
+    // the solutions around the yellow one, those with x, y ≥ 0 in bold
+    const minus = (v) => String(v).replace("-", "−");
+    $("rows").innerHTML =
+      sol.kind !== "line"
+        ? `<tbody><tr><td>${t(sol.kind === "all" ? "vd.all" : "tb.none")}</td></tr></tbody>`
+        : `<thead><tr><th>k</th><th>x</th><th>y</th><th>${minus(S.a)}x</th><th>${minus(S.b)}y</th></tr></thead><tbody>` +
+          Array.from({ length: 11 }, (_, i) => i - 5)
+            .map((k) => {
+              const x = sol.p[0] + k * sol.v[0],
+                y = sol.p[1] + k * sol.v[1],
+                w = x >= 0 && y >= 0 ? "b" : "span";
+              return `<tr${k ? "" : ' class="cur"'}><td>${minus(k)}</td><td><${w}>${minus(x)}</${w}></td><td><${w}>${minus(y)}</${w}></td><td>${minus(S.a * x)}</td><td>${minus(S.b * y)}</td></tr>`;
+            })
+            .join("") +
+          "</tbody>";
+    const ways = natural(S.a, S.b, S.c),
+      top = largestImpossible(S.a, S.b);
+    $("coins").textContent = !ways ? t("cn.sign") : `${ways.length ? t(ways.length === 1 ? "cn.one" : "cn.many", { c: S.c, a: S.a, b: S.b, n: ways.length }) : t("cn.no", { c: S.c, a: S.a, b: S.b })} ${top === null ? t("cn.gcd", { g: gcd }) : top < 0 ? t("cn.all") : t("cn.top", { top, n: ((S.a - 1) * (S.b - 1)) / 2 })}`;
+  },
+  charts: {
+    // in how many ways each sum can be paid with coins of a and b; a press chooses the sum
+    ways: {
+      range({ S, t }) {
+        if (!natural(S.a, S.b, 0)) return null;
+        const most = Math.max(...Array.from({ length: SUMS + 1 }, (_, c) => natural(S.a, S.b, c).length));
+        return { x0: -0.6, x1: SUMS + 0.6, y0: 0, y1: most + 0.4, dy: Math.ceil(most / 4), dx: 10, labelX: t("cn.sum"), labelY: t("cn.ways") };
+      },
+      draw(f, { S }) {
+        for (let c = 0; c <= SUMS; c++) {
+          const n = natural(S.a, S.b, c).length,
+            here = c === S.c;
+          if (n) f.line([[c - 0.38, 0], [c - 0.38, n], [c + 0.38, n], [c + 0.38, 0]], { close: true, fill: here ? "tile2" : "accent", width: here ? 1.5 : 0 });
+          else f.line([[c - 0.38, 0.06], [c + 0.38, 0.06]], { color: here ? "ink" : "err", width: here ? 6 : 3 });
+        }
+      },
+      pick(x, y, box) {
+        const c = Math.max(0, Math.min(SUMS, Math.round(x)));
+        if (c === box.S.c) return;
+        box.S.c = c;
+        box.changed("c");
+      },
+    },
+    // the rectangle |a| × |b| filled with the largest squares: Euclid's algorithm seen
+    tiles: {
+      range({ S }) {
+        const m = Math.max(Math.abs(S.a), Math.abs(S.b)),
+          n = Math.min(Math.abs(S.a), Math.abs(S.b));
+        if (!n) return null;
+        const el = $("tiles"),
+          W = (el.parentElement.clientWidth || 380) - 37 - 28,
+          high = Math.min(250, (W * n) / m),
+          tall = `${Math.round(high) + 26}px`;
+        if (el.style.height !== tall) el.style.height = tall;
+        return { x0: 0, x1: (W * n) / high, y0: 0, y1: n, noY: true };
+      },
+      draw(f, { S }) {
+        for (const q of squares(S.a, S.b)) {
+          f.line([[q.x, q.y], [q.x + q.s, q.y], [q.x + q.s, q.y + q.s], [q.x, q.y + q.s]], { close: true, fill: TONES[q.step % TONES.length], width: 2 });
+          if (q.s * f.sx > 22) f.text(String(q.s), q.x + q.s / 2, q.y + q.s / 2, { dy: 5, align: "center", size: 14 });
+        }
+      },
+    },
   },
   // a tap on a point of the lattice makes the line pass through it
   tap(x, y, box) {
@@ -67,10 +133,20 @@ initBox({
     ctx.fillStyle = C.muted;
     const x0 = Math.ceil(g.x0), x1 = Math.floor(g.x1), y0 = Math.ceil(g.y0), y1 = Math.floor(g.y1), r = Math.min(3, g.sx * 0.12);
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) ctx.fillRect(g.X(x) - r / 2, g.Y(y) - r / 2, r, r);
+    if (S.pos) {
+      // what lies outside the quarter x, y ≥ 0 is out of play
+      const [px, py] = [Math.max(0, Math.min(g.w, g.X(0))), Math.max(0, Math.min(g.h, g.Y(0)))];
+      ctx.save();
+      ctx.globalAlpha = 0.14;
+      ctx.fillStyle = C.ink;
+      ctx.fillRect(0, 0, px, g.h);
+      ctx.fillRect(px, py, g.w - px, g.h - py);
+      ctx.restore();
+    }
     along(c, { color: "accent", width: 3 });
     const pts = solutionsIn(sol, g);
     if (S.step && sol.kind === "line") g.arrow(...sol.p, sol.p[0] + sol.v[0], sol.p[1] + sol.v[1], { color: "ek", width: 3 });
-    for (const [x, y, k] of pts) g.dot(x, y, { r: k ? 6 : 8, fill: k ? "accent" : "tile2" });
+    for (const [x, y, k] of pts) S.pos && (x < 0 || y < 0) ? g.dot(x, y, { r: 4, fill: "surface", width: 1.5 }) : g.dot(x, y, { r: k ? 6 : 8, fill: k ? "accent" : "tile2" });
     if (S.names && g.sx > 18) for (const [x, y] of pts) if (pts.length < 24) g.text(pt([x, y]), x, y, { dx: 9, dy: -9, size: 11 });
     if (over) g.circle(...over, 9 / g.sx, { color: "ink", width: 2 });
   },

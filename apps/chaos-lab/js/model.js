@@ -39,3 +39,41 @@ export const jump = (p, v, r) => [p[0] + (v[0] - p[0]) * r, p[1] + (v[1] - p[1])
 
 /** Similarity dimension of the free game: n copies, each scaled by 1 − r (when they don't overlap; never more than 2). */
 export const dimension = (n, r) => Math.min(2, Math.log(n) / -Math.log(1 - r));
+
+/**
+ * Box counting: the square [−1.25, 1.25]² is cut into 2^k × 2^k boxes, k = 1…most, and those holding a point are counted.
+ * xy: x₀, y₀, x₁, y₁…; n points. Returns [{ k, full }]; NaN points are skipped.
+ */
+export function boxes(xy, n, most = 9) {
+  const top = 1 << most;
+  let grid = new Uint8Array(top * top);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(((xy[2 * i] + 1.25) / 2.5) * top),
+      b = Math.floor(((xy[2 * i + 1] + 1.25) / 2.5) * top);
+    if (a >= 0 && b >= 0 && a < top && b < top) grid[b * top + a] = 1;
+  }
+  const out = [];
+  for (let k = most, s = top; k >= 1; k--, s >>= 1) {
+    let full = 0;
+    for (let i = 0; i < s * s; i++) full += grid[i];
+    out.unshift({ k, full });
+    // four boxes into one: the coarser grid
+    const next = new Uint8Array((s * s) / 4);
+    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if (grid[y * s + x]) next[(y >> 1) * (s >> 1) + (x >> 1)] = 1;
+    grid = next;
+  }
+  return out;
+}
+/**
+ * The dimension from the counts: slope of log₂(full) against k. Left out: the two coarsest grids, and those so fine that the
+ * n points are too few to fill their boxes. null when fewer than three are left.
+ */
+export function measured(counts, n) {
+  const ok = counts.filter((c) => c.k > 2 && c.full * 12 < n);
+  if (ok.length < 3) return null;
+  const mx = ok.reduce((s, c) => s + c.k, 0) / ok.length,
+    ys = ok.map((c) => Math.log2(c.full)),
+    my = ys.reduce((a, b) => a + b, 0) / ok.length,
+    slope = ok.reduce((s, c, i) => s + (c.k - mx) * (ys[i] - my), 0) / ok.reduce((s, c) => s + (c.k - mx) ** 2, 0);
+  return { slope, at: (k) => my + slope * (k - mx), from: ok[0].k, to: ok.at(-1).k };
+}

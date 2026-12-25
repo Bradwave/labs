@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { K, field, potential, trace, fieldLines, contours, move, kinetic } from "../js/model.js";
+import { K, field, potential, trace, fieldLines, contours, move, kinetic, gauss, outward } from "../js/model.js";
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e * (1 + Math.abs(b)), `${a} ≠ ${b}`);
 const dipole = [{ x: -1, y: 0, q: 2 }, { x: 1, y: 0, q: -2 }];
 
@@ -52,4 +52,26 @@ test("it stops when it reaches a charge", () => {
   for (let i = 0; i < 2000 && on; i++) on = move(dipole, p, 1 / 60);
   assert.equal(on, false);
   near(p.x, 0.88, 0.02);
+});
+test("Gauss: the flux summed over the sphere is 4πkQ, whatever is outside", () => {
+  const ch = [{ x: 0, y: 0.2, q: 3 }, { x: 0.4, y: -0.3, q: -1 }, { x: 2.4, y: 0.5, q: 5 }],
+    s = { x: 0.1, y: 0, r: 1.2 },
+    N = 160;
+  let sum = 0;
+  for (let i = 0; i < N; i++)
+    for (let j = 0; j < 2 * N; j++) {
+      // the charges lie in the plane z = 0; the sphere sticks out of it
+      const th = ((i + 0.5) / N) * Math.PI,
+        ph = (j / N) * Math.PI,
+        n = [Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th)],
+        [x, y, z] = [s.x + s.r * n[0], s.y + s.r * n[1], s.r * n[2]];
+      for (const c of ch) {
+        const d = [x - c.x, y - c.y, z],
+          R = Math.hypot(...d);
+        sum += ((K * c.q) / R ** 3) * (d[0] * n[0] + d[1] * n[1] + d[2] * n[2]) * s.r ** 2 * Math.sin(th) * (Math.PI / N) ** 2;
+      }
+    }
+  assert.ok(Math.abs(sum - gauss(ch, s).flux) < 0.5, `${sum} ${gauss(ch, s).flux}`);
+  assert.equal(gauss(ch, s).inside, 2);
+  assert.ok(Math.abs(outward([{ x: 0, y: 0, q: 1 }], { x: 0, y: 0, r: 2 }, 1) - K / 4) < 1e-9);
 });

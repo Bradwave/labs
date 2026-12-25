@@ -147,3 +147,15 @@ export function move(ch, p, dt, s = 1) {
 }
 /** Kinetic energy for each unit of charge, in volts: together with the potential it stays constant. */
 export const kinetic = (p) => (p.vx * p.vx + p.vy * p.vy) / 2 / SPECIFIC;
+
+/** Gauss: the flux of E out of the sphere of centre (x, y) and radius r depends only on the charge inside: { inside, flux }. */
+export function gauss(ch, { x, y, r }) {
+  const inside = ch.filter((c) => Math.hypot(c.x - x, c.y - y) < r).reduce((s, c) => s + c.q, 0);
+  return { inside, flux: 4 * Math.PI * K * inside };
+}
+/** The outward component of E on the circle where the sphere cuts the plane, at angle a. */
+export function outward(ch, { x, y, r }, a) {
+  const [u, v] = [Math.cos(a), Math.sin(a)],
+    [ex, ey] = field(ch, x + r * u, y + r * v);
+  return ex * u + ey * v;
+}
