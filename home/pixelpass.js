@@ -239,6 +239,9 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     tOut: { value: null },
     uActiveRes: edgeUniforms.uActiveRes,
     uTexRes: edgeUniforms.uTexRes,
+    uReveal: { value: 1.0 },
+    uView: { value: new THREE.Vector2(viewW, viewH) },
+    uOver: { value: [new THREE.Vector2(), new THREE.Vector2(), new THREE.Vector2()] },
   };
 
   const blitMat = new THREE.ShaderMaterial({
@@ -257,8 +260,28 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
       uniform sampler2D tOut;
       uniform vec2 uActiveRes;
       uniform vec2 uTexRes;
-      varying vec2 vUv;
+      uniform highp float uReveal;
+      uniform highp vec2 uView;
+      uniform highp vec2 uOver[3];
+      varying highp vec2 vUv;
+
+      highp float bayer2(highp vec2 p) {
+        p = mod(p, 2.0);
+        return mod(2.0 * p.x + 3.0 * p.y, 4.0);
+      }
+
       void main() {
+        // coming out over the page under it (the map of the labs): clear where the dither has not got to yet, from the
+        // middle of that page outwards; beside it the room is whole. The cells stay put on the screen, so none flickers.
+        if (uReveal < 1.0) {
+          highp vec2 on = uOver[0] * vUv.x + uOver[1] * vUv.y + uOver[2]; // -1..1 across the page under
+          highp vec2 cell = floor(vUv * uView / 4.0);
+          highp float t = (16.0 * bayer2(cell) + 4.0 * bayer2(floor(cell / 2.0)) + bayer2(floor(cell / 4.0)) + 0.5) / 64.0;
+          if (max(abs(on.x), abs(on.y)) < 0.997 && uReveal * 1.4 - min(1.0, length(on) * 0.7) * 0.4 < t) {
+            gl_FragColor = vec4(0.0);
+            return;
+          }
+        }
         vec2 pix = clamp(floor(vUv * uActiveRes), vec2(0.0), uActiveRes - 1.0);
         gl_FragColor = texture2D(tOut, (pix + 0.5) / uTexRes);
       }
@@ -382,6 +405,16 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     if (toHex != null) edgeUniforms.uBgTo.value.setHex(toHex);
   }
 
+  /**
+   * How much of the room is out over what is under the canvas, 0–1. over: where that is, as [x, y] for the bottom left
+   * corner of the canvas and the steps to its right and top edges, in units that go from -1 to 1 across it.
+   */
+  function setReveal(k, over = null) {
+    blitUniforms.uReveal.value = k;
+    blitUniforms.uView.value.set(viewW, viewH);
+    if (over) over.forEach(([x, y], i) => blitUniforms.uOver.value[i].set(x, y));
+  }
+
   function setTheme(dark) {
     edgeUniforms.uInkColor.value.setHex(dark ? 0x070d14 : 0x14202b);
     edgeUniforms.uOutlineStrength.value = dark ? 0.94 : 0.9;
@@ -462,6 +495,7 @@ export function createPixelPipeline(renderer, initialPixelSize = 2.0) {
     getResolution: () => (hasDepthTex ? { width: curW, height: curH } : { width: viewW, height: viewH }),
     setTheme,
     setRoomTransition,
+    setReveal,
     precompile,
     render,
     dispose,

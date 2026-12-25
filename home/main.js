@@ -357,8 +357,58 @@ const camState = {
   goalPitch: ISO_PITCH,
   zoom: 1.0,
   goalZoom: 1.0,
+  // 1 at the board, where the pixels are as large as those of the map, whatever the zoom
+  atBoard: 0,
   snapWeight: 1.0,
 };
+const goalAtBoard = () => (activeBenchId === "map" ? 1 : 0);
+
+// A flight: from where the camera is to its goals in a given time, slow at both ends. Everywhere else the camera runs after
+// its goals, which starts with a jerk: fine under a hand, not for a long way. It is over as soon as the goals change.
+let flight = null; // { ms, t, from, to, near: called just before it lands }
+const FLIGHT_NEAR = 0.84; // of its time: less than 2% of the way is left
+function fly(ms, near = null) {
+  flight = { ms, t: 0, from: null, to: null, near };
+  markDirty();
+}
+function snapCamera() {
+  flight = null;
+  camState.target.copy(camState.goalTarget);
+  camState.yaw = camState.goalYaw;
+  camState.pitch = camState.goalPitch;
+  camState.zoom = camState.goalZoom;
+  camState.atBoard = goalAtBoard();
+}
+const flightGoals = () => [...camState.goalTarget.toArray(), camState.goalYaw, camState.goalPitch, camState.goalZoom, goalAtBoard()];
+/** One step of the flight; false when there is none. */
+function stepFlight(dt) {
+  const f = flight;
+  if (!f) return false;
+  f.from ||= [...camState.target.toArray(), camState.yaw, camState.pitch, camState.zoom, camState.atBoard];
+  f.to ||= flightGoals();
+  if (flightGoals().some((v, i) => v !== f.to[i])) {
+    flight = null;
+    return false;
+  }
+  f.t = isReducedMotion() ? 1 : Math.min(1, f.t + (dt * 1000) / f.ms);
+  const s = f.t < 0.5 ? 4 * f.t ** 3 : 1 - 4 * (1 - f.t) ** 3,
+    [z0, z1] = [f.from[5], f.to[5]],
+    z = z0 * (z1 / z0) ** s,
+    // the way across is tied to the zoom, so that what we go to moves straight to the middle of the window
+    way = Math.abs(z1 / z0 - 1) > 0.05 ? (1 / z0 - 1 / z) / (1 / z0 - 1 / z1) : s,
+    at = (i, k) => f.from[i] + (f.to[i] - f.from[i]) * k;
+  camState.target.set(at(0, way), at(1, way), at(2, way));
+  camState.yaw = at(3, s);
+  camState.pitch = at(4, s);
+  camState.zoom = z;
+  camState.atBoard = at(6, s);
+  if (f.near && f.t >= FLIGHT_NEAR) {
+    f.near();
+    f.near = null;
+  }
+  if (f.t >= 1) snapCamera();
+  return true;
+}
 
 function matchesQuery(app, q) {
   if (!q) return true;
@@ -400,11 +450,13 @@ function computePixelSize(zoom) {
   const ratio = Math.max(0.5, zoom / baseZoom);
   const mobileFactor = viewW <= 600 ? 0.85 : 1.0;
   const presetMult = PIXEL_PRESETS[pixelPresetIdx].mult;
-  const raw = 1.65 * Math.pow(ratio, 0.62) * mobileFactor * presetMult;
-  return Math.max(1.35, Math.min(4.8, raw));
+  const raw = Math.max(1.35, Math.min(4.8, 1.65 * Math.pow(ratio, 0.62) * mobileFactor * presetMult));
+  const k = camState.atBoard;
+  return k ? raw ** (1 - k) * (viewW > 900 ? 2 : 1.65) ** k : raw;
 }
 
 function flyToOverview(snapImmediate = false, playAudio = false) {
+  if (activeBenchId === "map" && !labMap?.isOpen()) fly(MAP_OUT_MS / 2); // called off on the way there
   closeMap();
   if (playAudio && activeBenchId !== "overview") sound("close");
   activeBenchId = "overview";
@@ -413,12 +465,7 @@ function flyToOverview(snapImmediate = false, playAudio = false) {
   camState.goalYaw = ISO_YAW;
   camState.goalPitch = ISO_PITCH;
   camState.goalZoom = getOverviewZoom();
-  if (snapImmediate) {
-    camState.target.copy(camState.goalTarget);
-    camState.yaw = camState.goalYaw;
-    camState.pitch = camState.goalPitch;
-    camState.zoom = camState.goalZoom;
-  }
+  if (snapImmediate) snapCamera();
   markDirty();
   updateZoneButtons();
 }
@@ -488,26 +535,57 @@ function flyBack() {
 }
 
 // ── THE MAP OF THE LABS ── on the board of the room (home/map.js), loaded the first time it is opened. The camera goes to the
-// board while the map gets ready; then the map covers the room, which stops being drawn until it is closed.
+// board while the map gets ready, until the board fills the window; there the map takes over, an eraser wiping that very
+// board. Once nothing of the room shows, it stops being drawn. On the way back it comes out, dithered, over the map, which
+// stays stuck to the board while the camera goes away from it.
 let labMap = null;
 let mapCovers = false;
 let mapCall = 0;
-const MAP_FLIGHT_MS = 520;
-async function openMap() {
-  const board = room3d?.board;
-  if (activeBenchId === "map" || !board || roomAnim.phase !== "idle" || labTransition.isActive()) return;
-  dismissHint();
-  sound("open");
-  activeBenchId = "map";
+let mapLeaving = null; // { t, from } while the room comes out over the map
+const MAP_IN_MS = 1000;
+const MAP_OUT_MS = 1100;
+const MAP_DISSOLVE_MS = 620;
+
+/** The camera in front of a board, so close that nothing else is seen. */
+function aimAtBoard(board) {
   camState.goalTarget.copy(board.center);
   camState.goalYaw = 0;
-  camState.goalPitch = 0.1;
-  camState.goalZoom = Math.min(4.2, (viewW * BASE_FRUSTUM_H) / (viewH * board.width * 1.12));
+  camState.goalPitch = 0;
+  camState.goalZoom = 1.03 * Math.max(BASE_FRUSTUM_H / board.height, (viewW * BASE_FRUSTUM_H) / (viewH * board.width));
+}
+/** Where the board is in the window from there. */
+function boardRect(board) {
+  const px = (viewH * camState.goalZoom) / BASE_FRUSTUM_H,
+    w = (board.width * px) / 2,
+    h = (board.height * px) / 2;
+  return { left: viewW / 2 - w, right: viewW / 2 + w, top: viewH / 2 - h, bottom: viewH / 2 + h };
+}
+/** atOnce: with no flight, as when the page is opened on the map. */
+async function openMap(atOnce = false) {
+  atOnce = atOnce === true || isReducedMotion(); // it is also a listener
+  const board = room3d?.board;
+  if (activeBenchId === "map" || !board || roomAnim.phase !== "idle" || labTransition.isActive()) return;
+  endMapLeaving();
+  dismissHint();
+  if (!atOnce) sound("open");
+  activeBenchId = "map";
+  aimAtBoard(board);
+  const rect = boardRect(board),
+    landed = new Promise((near) => {
+      if (atOnce) {
+        snapCamera();
+        near();
+      } else {
+        fly(MAP_IN_MS, near);
+        setTimeout(near, MAP_IN_MS * 4); // whatever happens to the drawing of the room
+      }
+    });
+  setHovered(null);
   markDirty();
   updateZoneButtons();
 
   const mine = ++mapCall,
-    landing = performance.now() + (isReducedMotion() ? 0 : MAP_FLIGHT_MS);
+    hurry = performance.now() + (atOnce ? 0 : MAP_IN_MS * FLIGHT_NEAR);
   // whatever moves the camera meanwhile (Back, a drag, a search, another room) calls the map off
   const wanted = () => mine === mapCall && activeBenchId === "map" && room3d?.board === board && roomAnim.phase === "idle" && !labTransition.isActive();
   let ready = false;
@@ -527,8 +605,8 @@ async function openMap() {
       onBack: () => flyToOverview(false, true),
       onAim: prefetchSoon,
     });
-    ready = await labMap.prepare({ writing: board.image, white: board.white, id: board.id }, landing);
-    await new Promise((r) => setTimeout(r, landing - performance.now()));
+    ready = await labMap.prepare({ writing: board.image, white: board.white, id: board.id, rect }, hurry);
+    if (wanted()) await landed;
   } catch (err) {
     console.error(err);
   }
@@ -537,11 +615,9 @@ async function openMap() {
     return;
   }
   if (!ready) return flyToOverview();
-  setHovered(null);
   renderSearchTray([]);
-  document.body.classList.add("map-open");
   labMap.open({
-    from: boardRect(board),
+    atOnce,
     covered: () => {
       mapCovers = true;
       syncChromeToRoom();
@@ -549,14 +625,24 @@ async function openMap() {
   });
   if (query.trim()) applySearch(false);
 }
+/** Leaves the map; the camera then goes wherever its goals are set, from the board. */
 function closeMap() {
   if (!labMap) return;
   const wasOpen = labMap.isOpen(),
     hadFocus = labMap.hasFocus();
-  labMap.close(wasOpen && room3d?.board ? boardRect(room3d.board) : null);
+  labMap.close();
   if (!wasOpen) return;
   mapCovers = false;
-  document.body.classList.remove("map-open");
+  // the window or the room may have changed under the map
+  activeBenchId = "map";
+  aimAtBoard(room3d.board);
+  snapCamera();
+  activeBenchId = "";
+  mapLeaving = { t: 0, from: null };
+  document.body.classList.add("from-map");
+  if (isReducedMotion()) endMapLeaving();
+  else setTimeout((it) => it === mapLeaving && endMapLeaving(), MAP_DISSOLVE_MS * 5, mapLeaving); // if the room can't be drawn
+  fly(MAP_OUT_MS);
   if (hadFocus) document.getElementById("mapBtn")?.focus({ preventScroll: true });
   syncChromeToRoom();
   // what was searched on the map stays there
@@ -564,26 +650,79 @@ function closeMap() {
   applySearch(false);
   markDirty();
 }
-/** Where a board is in the window, with the camera in front of it. */
-function boardRect(board) {
-  const px = (viewH * camState.zoom) / BASE_FRUSTUM_H,
-    w = (board.width * px) / 2,
-    h = (board.height * px * Math.cos(camState.pitch)) / 2;
-  return { left: viewW / 2 - w, right: viewW / 2 + w, top: viewH / 2 - h, bottom: viewH / 2 + h };
+function endMapLeaving() {
+  if (!mapLeaving) return;
+  mapLeaving = null;
+  pixelPass.setReveal(1);
+  labMap.gone();
+  document.body.classList.remove("from-map", "off-map");
 }
-function showInRoom(slug) {
+/** Before the room is drawn: how much of it is out, and where the map is, stuck to the board. */
+function stepMapLeaving(dt) {
+  const it = mapLeaving,
+    board = room3d.board,
+    at = (x, y) => {
+      const v = new THREE.Vector3(x, y, 0).add(board.center).project(cameraRef);
+      return [(v.x * viewW) / 2, (-v.y * viewH) / 2]; // px from the middle of the window
+    },
+    o = at(0, 0),
+    r = at(1, 0),
+    d = at(0, -1),
+    now = { o, x: [r[0] - o[0], r[1] - o[1]], y: [d[0] - o[0], d[1] - o[1]] };
+  it.from ||= now;
+  it.t = Math.min(1, it.t + (dt * 1000) / MAP_DISSOLVE_MS);
+  const k = 1 / it.from.x[0],
+    q = 1 / it.from.y[1],
+    [a, b, c, e] = [now.x[0] * k, now.x[1] * k, now.y[0] * q, now.y[1] * q],
+    det = a * e - b * c,
+    // from a point of the window to one of the map, -1..1 across it
+    back = (x, y) => [((x - o[0]) * e - (y - o[1]) * c) / det / (viewW / 2), ((y - o[1]) * a - (x - o[0]) * b) / det / (viewH / 2)],
+    from = back(-viewW / 2, viewH / 2),
+    [right, up] = [back(viewW / 2, viewH / 2), back(-viewW / 2, -viewH / 2)];
+  labMap.follow(`matrix(${[a, b, c, e, ...o].map((v) => v.toFixed(5)).join()})`);
+  pixelPass.setReveal(it.t * it.t * (3 - 2 * it.t), [[right[0] - from[0], right[1] - from[1]], [up[0] - from[0], up[1] - from[1]], from]);
+}
+async function showInRoom(slug) {
   const app = apps.find((a) => a.slug === slug);
   if (!app) return;
   const { roomId } = plan.locate(app);
-  const go = () => {
-    const st = stations.find((s) => s.slug === slug);
-    if (st) flyToStation(st);
-  };
-  closeMap();
+  if (roomId !== activeRoomId) {
+    // the room is changed under the map, which leaves the board of the new one
+    await preloadDecorTheme(plan.rooms.find((r) => r.id === roomId)?.theme || "generic").catch(() => {});
+    if (!labMap.isOpen()) return;
+    loadRoom(roomId, true);
+    activeBenchId = "map";
+    aimAtBoard(room3d.board);
+    snapCamera();
+    fly(MAP_OUT_MS);
+  } else closeMap();
   activeBenchId = "";
-  if (roomId === activeRoomId) go();
-  else switchRoom(roomId, go);
+  const st = stations.find((s) => s.slug === slug);
+  if (st) flyToStation(st);
+  else flyToOverview();
 }
+
+// The browser's Back closes the map, and Forward opens it again: while it is open there is an entry for it in the history,
+// taken back when it is closed in another way. It also brings back to the map who opened a lab from it.
+let mapEntry = ""; // "on": the entry is the current one; "off": it is being taken back
+function syncMapEntry() {
+  const on = activeBenchId === "map";
+  document.body.classList.toggle("at-map", on);
+  if (on && !mapEntry) {
+    if (!history.state?.map) history.pushState({ map: true }, "");
+    mapEntry = "on";
+  } else if (!on && mapEntry === "on") {
+    mapEntry = "off";
+    history.back();
+  }
+}
+window.addEventListener("popstate", (e) => {
+  const reopened = mapEntry === "off"; // or closed: either way what is on the screen is right
+  mapEntry = e.state?.map ? "on" : "";
+  if (reopened) syncMapEntry();
+  else if (mapEntry) openMap();
+  else if (activeBenchId === "map") flyToOverview(false, true);
+});
 
 const openProjVec = new THREE.Vector3();
 function openLab(slug, originX, originY) {
@@ -711,6 +850,7 @@ function renderRoomTabs(highlightId = activeRoomId) {
 }
 
 function updateZoneButtons() {
+  syncMapEntry();
   const btn = dom.overviewBtn;
   if (!btn) return;
   const awayFromOverview =
@@ -1189,7 +1329,7 @@ function bootScene(allApps, initialRoomId) {
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas: canvasRef, antialias: false, powerPreference: "default" });
+    renderer = new THREE.WebGLRenderer({ canvas: canvasRef, antialias: false, alpha: true, powerPreference: "default" });
   } catch (e) {
     renderFallbackLinks(allApps);
     return;
@@ -1253,7 +1393,10 @@ function bootScene(allApps, initialRoomId) {
   const openBg = `#${roomBgHex(activeRoomId).toString(16).padStart(6, "0")}`;
   // the wordmark's one motion on load comes once the reveal has finished
   requestAnimationFrame(() => {
-    labTransition.revealOnOpen(allApps, openBg, pixelPass.getPixelSize(), () => swingWordmark(false));
+    const reveal = () => labTransition.revealOnOpen(allApps, openBg, pixelPass.getPixelSize(), () => swingWordmark(false));
+    // the page was on the map (a reload, or Back from a lab opened there)
+    if (history.state?.map) openMap(true).finally(reveal);
+    else reveal();
   });
 
   // Refresh text-bearing canvas textures once Space Mono finishes loading
@@ -1727,7 +1870,10 @@ function bootScene(allApps, initialRoomId) {
       camState.target.distanceToSquared(camState.goalTarget) > 1e-6 ||
       Math.abs(camState.goalZoom - camState.zoom) > 1e-4 ||
       Math.abs(camState.goalYaw - camState.yaw) > 1e-4 ||
-      Math.abs(camState.goalPitch - camState.pitch) > 1e-4;
+      Math.abs(camState.goalPitch - camState.pitch) > 1e-4 ||
+      Math.abs(goalAtBoard() - camState.atBoard) > 1e-3 ||
+      !!flight ||
+      !!mapLeaving;
     const active = camMoving || needsRender || pointerMode !== null || hoverPending;
 
     // Under prefers-reduced-motion, stop rAF completely once settled (markDirty wakes it on interaction)
@@ -1768,11 +1914,16 @@ function bootScene(allApps, initialRoomId) {
       }
     }
 
-    const ease = Math.min(1, dt * 8.0);
-    camState.target.lerp(camState.goalTarget, ease);
-    camState.yaw += (camState.goalYaw - camState.yaw) * ease;
-    camState.pitch += (camState.goalPitch - camState.pitch) * ease;
-    camState.zoom += (camState.goalZoom - camState.zoom) * ease;
+    // a slow frame slows the flight down, instead of skipping a part of it
+    if (!stepFlight(Math.min(dt, 1 / 30))) {
+      const ease = Math.min(1, dt * 8.0);
+      camState.target.lerp(camState.goalTarget, ease);
+      camState.yaw += (camState.goalYaw - camState.yaw) * ease;
+      camState.pitch += (camState.goalPitch - camState.pitch) * ease;
+      camState.zoom += (camState.goalZoom - camState.zoom) * ease;
+      camState.atBoard += (goalAtBoard() - camState.atBoard) * ease;
+      if (Math.abs(goalAtBoard() - camState.atBoard) < 1e-3) camState.atBoard = goalAtBoard();
+    }
 
     if (Math.abs(camera.zoom - camState.zoom) > 1e-5) {
       camera.zoom = camState.zoom;
@@ -1895,8 +2046,11 @@ function bootScene(allApps, initialRoomId) {
       }
     }
 
+    if (mapLeaving) stepMapLeaving(Math.min(dt, 1 / 30));
     pixelPass.render(sceneRef, camera, true);
     needsRender = lampsMoving;
+    if (mapLeaving?.t >= 1) endMapLeaving();
+    else if (mapLeaving) document.body.classList.add("off-map"); // over the map, now that it is clear
 
     // ── SEMANTIC ZOOM LABEL VISIBILITY (dirty-checked: 0 DOM writes when camera is stationary!) ──
     const w = viewW;

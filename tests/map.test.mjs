@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { IDEAS, ARRIVALS, ideasFor } from "../home/map-links.js";
 import { eraserSweeps, pixelCurve, random, wipedBoard } from "../home/map-art.js";
+import { drawFrame, frameTone } from "../home/map-frame.js";
 import { bendLinks, restLayout } from "../home/map-layout.js";
 
 const { apps } = JSON.parse(readFileSync(new URL("../apps.json", import.meta.url), "utf8"));
@@ -103,7 +104,28 @@ test("the wiped board is quiet: every pixel is close to the colour of the board"
     h = 180,
     r = random(41),
     sweeps = eraserSweeps(w, h, r),
-    data = run(wipedBoard({ w, h, lum: new Float32Array(w * h).fill(1), sweeps, ground: [35, 57, 54], depth: 15, r }));
+    when = new Uint8Array(w * h),
+    data = run(wipedBoard({ w, h, lum: new Float32Array(w * h).fill(1), sweeps, ground: [35, 57, 54], depth: 15, r, when }));
   assert.equal(data.length, w * h * 4);
   for (let i = 0; i < data.length; i += 4) assert.ok(data[i] >= 32 && data[i] <= 55, String(data[i]));
+  // the eraser goes from the top down, and has been everywhere by the end
+  const mean = (from, to) => when.subarray(from * w, to * w).reduce((a, b) => a + b, 0) / ((to - from) * w);
+  assert.ok(Math.max(...when) < 255);
+  assert.ok(mean(0, 40) < mean(70, 110) && mean(70, 110) < mean(140, 180));
 });
+
+for (const [name, w, h, rim, white] of [["computer", 720, 450, 9, false], ["computer, whiteboard", 720, 450, 9, true], ["phone", 234, 506, 6, false], ["tiny", 120, 90, 5, false]])
+  test(`the frame (${name}) leaves the board clear and covers all around it`, () => {
+    const tray = h - 27,
+      px = drawFrame({ w, h, rim, tray, white, night: false, inks: [[238, 246, 242], [150, 205, 240], [243, 160, 168]], x0: Math.min(70, w >> 1), x1: w - 8 }),
+      alpha = (x, y) => px[(y * w + x) * 4 + 3];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const over = x >= rim && x < w - rim && y >= rim && y < tray - 12; // the eraser sticks out above the tray
+        if (over) assert.ok(alpha(x, y) < 140, `${x},${y}`);
+        else if (y >= tray || x < rim || x >= w - rim || y < rim) assert.equal(alpha(x, y), 255, `${x},${y}`);
+      }
+    }
+    assert.equal(alpha(w >> 1, (rim + tray) >> 1), 0);
+    assert.match(frameTone(white, true), /^#[0-9a-f]{6}$/);
+  });
