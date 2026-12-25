@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Signal Lab</title>
+<meta name="description" content="Build a signal and look at it in four ways: spectrum with a filter, wound signal, transform in 3D, time–frequency.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#47D2E8">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#024048">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Signal Lab"><span class="a">s</span><span>i</span><span class="b">g</span><span>n</span><span class="k">a</span><span>l</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
+      <button class="btn" type="button" id="listen"></button>
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="spec" data-ic="chart"><span class="t" data-i18n="view.spec">Filtro</span></button><button type="button" data-view="wind" data-ic="spiral"><span class="t" data-i18n="view.wind">Avvolto</span></button><button type="button" data-view="3d" data-ic="axes"><span class="t" data-i18n="view.3d">In 3D</span></button><button type="button" data-view="tf" data-ic="grid"><span class="t" data-i18n="view.tf">Tempo–freq.</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Trascina i pallini sui picchi, o cambia vista</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button data-only="spec" class="lg" type="button" data-key="flt"><i class="sw" style="--c: var(--tile2)"></i><span data-i18n="lg.flt">Filtro</span></button>
+      <button data-only="spec" class="lg" type="button" data-key="reim"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.reim">Re e Im</span></button>
+      <button class="lg" type="button" data-key="smp"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="lg.smp">Campioni</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="sig=&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.two">Due note</button>
+              <button class="btn" type="button" data-preset="sig=sine,9,0.8,all;sine,10,0.8,all&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.beat">Battimenti</button>
+              <button class="btn" type="button" data-preset="sig=square,2,1,all&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.square">Onda quadra</button>
+              <button class="btn" type="button" data-preset="sig=sine,5,1,box,-1,2;sine,12,1,box,1,2&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.seq">Una dopo l'altra</button>
+              <button class="btn" type="button" data-preset="sig=sine,8,1.2,gauss,0,0.4&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.pulse">Impulso</button>
+              <button class="btn" type="button" data-preset="sig=chirp,2,1,all,0,1,18&amp;noise=0&amp;smp=0" data-keep data-i18n="pre.chirp">Chirp</button>
+              <button class="btn" type="button" data-preset="sig=sine,3,0.8,all;sine,11,0.8,all&amp;smp=1&amp;rate=14&amp;noise=0" data-keep data-i18n="pre.alias">Troppo pochi campioni</button>
+              <button class="btn" type="button" data-preset="sig=sine,6,1,all&amp;noise=0.8&amp;smp=0" data-keep data-i18n="pre.noise">Nota nel rumore</button>
+            </div>
+      <h3 class="grp" data-i18n="g.parts">Componenti</h3>
+      <div class="chips" id="parts"></div>
+      <div data-controls="part"></div>
+      <button class="btn" type="button" id="drop" data-i18n="b.drop">Togli questa componente</button>
+      <div data-controls="noise"></div>
+      <div data-controls="smp"></div>
+      <h3 class="grp" data-i18n="g.view">Vista</h3>
+      <div data-controls="spec" data-only="spec"></div>
+      <div data-controls="nu" data-only="wind 3d"></div>
+      <div data-controls="tf" data-only="tf"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="pk.h">I picchi dello spettro</h3>
+      <div class="boxtable"><table class="ptable" id="peaks"></table></div>
+      <p class="note" data-i18n="pk.note">I picchi più alti, senza le ondine laterali che nascono perché il segnale dura solo 4 secondi.</p>
+      <h3 class="grp" data-i18n="sm.h">Misurare solo ogni tanto</h3>
+      <p class="note" id="says"></p>
+      <canvas class="boxchart" id="copies" role="img" data-i18n-aria="sm.aria" style="height: 210px"></canvas>
+      <p class="note" data-i18n="sm.note">Campionare copia lo spettro attorno a ogni multiplo della frequenza di campionamento. Finché le copie non toccano l'originale, nulla è perduto.</p>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Ogni segnale si può scrivere come somma di oscillazioni. La trasformata di Fourier F(f) dice quanta oscillazione di frequenza f c'è dentro: ogni picco dello spettro è una componente.</p>
+      <p data-i18n="idea.2">Come si trova? Si avvolge il segnale attorno all'origine, facendo f giri al secondo. Se f non c'entra col segnale, tutto si compensa e il baricentro resta al centro. Quando f è giusta, il baricentro scappa di lato. In 3D vedi tutti i baricentri in fila, uno per ogni frequenza: è la curva che si avvolge a molla attorno all'asse.</p>
+      <p data-i18n="idea.3">Lo spettro dice quali note ci sono, ma non quando. Per saperlo si guarda attraverso una finestra che scorre. Ma c'è un prezzo: finestra stretta, frequenza sfocata; finestra larga, tempo sfocato. Il prodotto Δt·Δf non scende mai sotto 1/4π.</p>
+      <p data-i18n="idea.4">Da provare: scegli «Una dopo l'altra» e confronta il suo spettro con quello di «Due note». Quale vista le distingue bene? Poi prova a ripulire la «Nota nel rumore» con il filtro.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">s</span><span>i</span><span class="b">g</span><span>n</span><span class="k">a</span><span>l</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Costruisci un segnale e guardalo in quattro modi: spettro con filtro, segnale avvolto, trasformata in 3D, tempo e frequenza insieme.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">In basso c'è sempre il segnale. Aggiungi componenti nei comandi, o trascina i loro picchi nello spettro.</li>
+    <li data-i18n="info.how2">«Avvia» fa scorrere il filtro, la frequenza o la finestra, secondo la vista. In 3D trascina per girare.</li>
+    <li data-i18n="info.how3">Le frequenze sono basse per poter vedere le oscillazioni. Quando ascolti sono moltiplicate per 55: 8 Hz diventano 440 Hz, un la.</li>
+    <li data-i18n="info.how4">In Dati: la tabella dei picchi e il campionamento, con le copie dello spettro.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

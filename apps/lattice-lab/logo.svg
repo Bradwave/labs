@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Lattice Lab">
+<title>Lattice Lab</title>
+<style>
+.p { animation: hop 3s steps(1) infinite; }
+@keyframes hop { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(27px, -18px); } 66% { transform: translate(54px, -36px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#3BCABB" stroke="#001B18" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#F0FBF9" stroke="#001B18" stroke-width="3.5"/>
+<g fill="#3A605B"><path d="M30 28h6v6h-6zM57 28h6v6h-6zM84 28h6v6h-6zM30 46h6v6h-6zM57 46h6v6h-6zM84 46h6v6h-6zM30 64h6v6h-6zM57 64h6v6h-6zM84 64h6v6h-6zM30 82h6v6h-6zM57 82h6v6h-6zM84 82h6v6h-6z"/></g>
+<path d="M18 95L102 39" stroke="#B71532" stroke-width="6"/>
+<g fill="#B71532" stroke="#001B18" stroke-width="3.5"><circle cx="33" cy="85" r="8"/><circle cx="60" cy="67" r="8"/><circle cx="87" cy="49" r="8"/></g>
+<circle class="p" cx="33" cy="85" r="8" fill="#FECE34" stroke="#001B18" stroke-width="3.5"/>
+</svg>

@@ -187,7 +187,7 @@ function drawGlowWash() {
 // ─────────────────────────────────────────────────────────── builder
 
 export default function buildXR(k) {
-  const { root, halfW, halfD, roomWidth, shelfXs, backFree, batch, leftFrame, leftGroup, backGroup, backFrame, L, p, mats, T, plane, floorBlob, animators } = k;
+  const { root, halfW, halfD, roomWidth, shelfXs, posterX, backFree, batch, leftFrame, leftGroup, backGroup, backFrame, L, p, mats, T, plane, floorBlob, animators } = k;
   const { rubber, slate, cream, white, blue, coral, lilac, yellow, scopeCase } = p;
   const yellowSign = yellow;
   const beanBag = k.M(0xf07a2a, 0x7c3d14);
@@ -259,7 +259,7 @@ export default function buildXR(k) {
       }
     }),
   );
-  if (shelfXs.length) framed(k, backGroup, backFrame, 2.0, 0.75, drawThemePoster("xr"), shelfXs[0], 4.75, "black");
+  framed(k, backGroup, backFrame, 2.0, 0.75, drawThemePoster("xr"), posterX, 4.75, "black");
 
   // ── BACK WALL, RIGHT OF THE BOARD: server rack (the cat on top), acoustic foam, flight case ──
   const freeW = backFree.x1 - backFree.x0;

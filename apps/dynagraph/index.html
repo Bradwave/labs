@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dynagraph</title>
+<meta name="description" content="Functions drawn between parallel axes: move the input x and watch the outputs of f, g and the composition.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#68C945">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C401D">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Dynagraph"><span class="a">d</span><span>y</span><span class="b">n</span><span>a</span><b class="lab">graph</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Trascina il punto x e segui dove va f(x)</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="all"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.all">Molti ingressi</span></button>
+      <button class="lg" type="button" data-key="trace"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.trace">Traccia</span></button>
+      <button class="lg" type="button" data-key="cart"><i class="sw" style="--c: var(--surface)"></i><span data-i18n="lg.cart">Grafico solito</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="fx=x + 1" data-i18n="pre.shift">x + 1</button>
+              <button class="btn" type="button" data-preset="fx=2x&amp;all=1" data-i18n="pre.double">2x</button>
+              <button class="btn" type="button" data-preset="fx=x/2 + 1&amp;all=1" data-i18n="pre.half">x/2 + 1</button>
+              <button class="btn" type="button" data-preset="fx=-x&amp;all=1" data-i18n="pre.flip">−x</button>
+              <button class="btn" type="button" data-preset="fx=x²&amp;all=1&amp;every=0.25" data-i18n="pre.square">x²</button>
+              <button class="btn" type="button" data-preset="fx=1/x&amp;x=2&amp;all=1&amp;every=0.25" data-i18n="pre.inv">1/x</button>
+              <button class="btn" type="button" data-preset="fx=sin x&amp;hx=2x&amp;h=f" data-i18n="pre.comp">sin x, poi 2x</button>
+            </div>
+      <h3 class="grp" data-i18n="g.fun">Funzioni</h3>
+      <label class="fx" style="--c: var(--accent)"><i>f(x) =</i><input type="text" id="in-f" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="bad" id="er-f" role="status"></p>
+      <label class="fx" style="--c: var(--force)"><i>g(x) =</i><input type="text" id="in-g" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="bad" id="er-g" role="status"></p>
+      <label class="fx" style="--c: var(--vel)"><i>h(x) =</i><input type="text" id="in-h" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="bad" id="er-h" role="status"></p>
+      <p class="note" id="hidden" data-i18n="my.hid" hidden>f(x) = ? · la trovi in Dati</p>
+      <p class="note" id="facts"></p>
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="my.h">La funzione misteriosa</h3>
+      <p class="note" id="told" role="status"></p>
+      <div data-controls="game"></div>
+      <form class="boxrow" id="form" hidden><input class="field" type="text" id="guess" maxlength="60" autocomplete="off" autocapitalize="off" spellcheck="false" data-i18n-aria="my.field"><button class="btn" type="submit" data-i18n="my.check">Prova</button></form>
+      <p class="bad" id="oops" role="status"></p>
+      <div class="boxtable"><table class="ptable" id="tries"></table></div>
+      <div class="boxrow"><button class="btn" type="button" id="hide"></button><button class="btn" type="button" id="reveal" data-i18n="my.reveal" hidden>Mostrala</button></div>
+      <p class="note" id="score"></p>
+      <h3 class="grp" data-i18n="rp.h">E se ripeti f?</h3>
+      <canvas class="boxchart" id="web" role="img" data-i18n-aria="rp.aria" style="height: 260px"></canvas>
+      <p class="note" id="fate"></p>
+      <div class="boxtable"><table class="ptable" id="chain"></table></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Un grafico cartesiano mostra tutta la funzione in una volta, ferma. Un dinagrafo la mostra come movimento: tu muovi x, lei muove f(x). Si vede subito chi corre, chi rallenta, chi torna indietro.</p>
+      <p data-i18n="idea.2">Accendi «Molti ingressi» con f(x) = 2x: i segmenti si aprono a ventaglio da un punto. Per ogni retta con pendenza diversa da 1 quel punto esiste. Dove sta, se la pendenza è negativa?</p>
+      <p data-i18n="idea.3">Lo stiramento è la derivata: quanto si sposta f(x) per ogni passetto di x. Se è negativo, f(x) va nel verso opposto. Dove vale zero f(x) si ferma un attimo e di solito inverte la marcia.</p>
+      <p data-i18n="idea.4">La composizione è una staffetta: l'uscita di f diventa l'ingresso di h. Da provare: con f = 2x e h = x + 1, e poi scambiandole, si arriva allo stesso posto?</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">d</span><span>y</span><span class="b">n</span><span>a</span><b class="lab">graph</b></h1>
+  <p data-i18n="info.about">Le funzioni viste come movimento: x su un asse, f(x) su un asse parallelo, e una freccia che li unisce.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Trascina il punto x, o premi Avvia. Scrivi le tue funzioni come sul quaderno: 2x, x², sin x, |x|.</li>
+    <li data-i18n="info.how2">Accendi g per confrontare due funzioni, o il terzo asse per comporle.</li>
+    <li data-i18n="info.how3">Trascina lo sfondo per spostare gli assi, rotella o due dita per cambiare scala.</li>
+    <li data-i18n="info.how4">In Dati: la funzione misteriosa da indovinare, e la scala che nasce ripetendo f.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

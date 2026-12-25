@@ -1,0 +1,47 @@
+/* Julia Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #7B82FD;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #F7F8FE;
+  --ink: #12132A;
+  --muted: color-mix(in srgb, #12132A 65%, #F7F8FE);
+  --accent: #AB1D72;
+  --onaccent: #FFFFFF;
+  --tile2: #FECE34;
+  --gridline: color-mix(in srgb, #12132A 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #2E3165;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #1A1C31;
+    --ink: #EFF1FC;
+    --muted: color-mix(in srgb, #EFF1FC 65%, #1A1C31);
+    --accent: #F786BE;
+    --onaccent: #1E0914;
+    --tile2: #EABF3A;
+    --gridline: color-mix(in srgb, #EFF1FC 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #2E3165;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #1A1C31;
+  --ink: #EFF1FC;
+  --muted: color-mix(in srgb, #EFF1FC 65%, #1A1C31);
+  --accent: #F786BE;
+  --onaccent: #1E0914;
+  --tile2: #EABF3A;
+  --gridline: color-mix(in srgb, #EFF1FC 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+.places { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 10px; }
+.place { position: relative; display: inline-block; }
+.place [data-go] { display: block; padding: 0; border: 2px solid var(--ink); background: none; cursor: pointer; line-height: 0; }
+.place .boxmini { position: absolute; top: 2px; right: 2px; background: var(--surface); }

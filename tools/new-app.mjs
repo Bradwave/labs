@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Labs · tools/new-app.mjs
-// Creates a new lab from template/ (DESIGN.md §18). The app must already be in apps.json with a palette.
+// Creates a new lab from template/ (DESIGN.md §18), or from template/box/ for a box ("tier": "box", §21). The app must already be in apps.json with a palette.
 // Usage: node tools/new-app.mjs <slug>
 // Then: start porting the prototype into the new folder.
 import { existsSync } from "node:fs";
@@ -23,7 +23,8 @@ if (existsSync(dest)) {
   console.error(`${dest} already exists: nothing done.`);
   process.exit(1);
 }
-if (!app.palette?.light || !app.palette?.dark) {
+const palette = app.palette || loadApps().find((a) => a.slug === app.sharesPaletteWith)?.palette;
+if (!palette?.light || !palette?.dark) {
   console.error("apps.json needs palette.light and palette.dark (bg, surface, ink, accent, tile2).");
   process.exit(1);
 }

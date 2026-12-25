@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Microtone Lab</title>
+<meta name="description" content="How many notes in an octave? Continued fractions pick 5, 7, 12, 19, 31, 53… and each one becomes a keyboard to play.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#E08EE5">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#4E2551">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Microtone Lab"><span class="a">m</span><span>i</span><span class="b">c</span><span>r</span><span class="k">o</span><span>t</span><span class="a">o</span><span>n</span><span class="b">e</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="circle" data-ic="target"><span class="t" data-i18n="view.circle">Cerchio</span></button><button type="button" data-view="keys" data-ic="sound"><span class="t" data-i18n="view.keys">Tasti</span></button><button type="button" data-view="hex" data-ic="grid"><span class="t" data-i18n="view.hex">Esagoni</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Tocca le note, o scegli quante sono</div>
+      <div class="readout"></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="hold"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.hold">Tieni le note</span></button>
+      <button class="lg" type="button" data-key="names"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.names">Nomi</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <h3 class="grp" data-i18n="g.make">La scala</h3>
+      <div data-controls="make"></div>
+      <h3 class="grp" data-i18n="g.play">Il suono</h3>
+      <div data-controls="play"></div>
+      <h3 class="grp" data-i18n="lo.h">Registra e ripeti</h3>
+      <div class="boxrow"><button class="btn" type="button" id="take"></button><button class="btn" type="button" id="round"></button></div>
+      <p class="note" data-i18n="lo.note">Suona qualcosa, poi cambia il numero di note: la melodia continua sulle note più vicine della nuova scala. E puoi suonarci sopra.</p>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="be.h">Quante note conviene?</h3>
+      <p class="note" data-i18n="be.which">Conta l'errore su questi intervalli puri:</p>
+      <div class="boxrow" id="aims"></div>
+      <canvas class="boxchart" id="best" role="img" data-i18n-aria="be.aria" style="height: 190px"></canvas>
+      <div class="boxtable"><table class="ptable" id="records"></table></div>
+      <p class="note" data-i18n="be.note">In colore i record: nessun numero più piccolo fa meglio. Con 3/2 da sola vincono 7, 12, 29, 41 e 53; se aggiungi 5/4 cambia tutto. La tabella dà gli errori in cent, per passi uguali.</p>
+      <h3 class="grp" data-i18n="sc.h">Le note di questa scala</h3>
+      <div class="boxtable"><table class="ptable" id="table"></table></div>
+      <p class="note" data-i18n="sc.note">Tocca una riga per sentirla. Il file Scala (.scl) porta la scala dentro un sintetizzatore.</p>
+      <div class="boxrow"><button class="btn" type="button" id="csvBtn" data-ic="download"><span data-i18n="box.csv">Salva i dati (CSV)</span></button><button class="btn" type="button" id="scl" data-i18n="sc.scl">File Scala (.scl)</button></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Perché l'ottava ha proprio dodici note? Parti da un Do e sali di quinta in quinta, riportando ogni nota nella stessa ottava. Dopo dodici quinte sei quasi tornato al Do: il cerchio quasi si chiude.</p>
+      <p data-i18n="idea.2">«Quasi» si può misurare. Serve una frazione vicina a log₂(3/2) = 0,58496…: le frazioni continue danno le migliori, 3/5, 7/12, 24/41, 31/53. I denominatori sono i numeri di note che funzionano: 5 è la pentatonica, 12 il pianoforte.</p>
+      <p data-i18n="idea.3">Con le quinte pure i passi della scala hanno al massimo tre misure diverse, qualunque sia il numero di note: è il teorema dei tre intervalli. Quando sono solo due la scala è regolare, e lì finisce ogni fila di tasti.</p>
+      <p data-i18n="idea.4">Da provare: suona l'accordo maggiore con 12 note e poi con 31, dove la terza è quasi pura. Poi cambia l'intervallo da ripetere: quali numeri di note funzionano per la terza 5/4?</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">m</span><span>i</span><span class="b">c</span><span>r</span><span class="k">o</span><span>t</span><span class="a">o</span><span>n</span><span class="b">e</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Costruisci scale con quante note vuoi e suonale su tastiere microtonali fatte apposta.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">«Cerchio»: un giro è un'ottava. Le linee sono la catena delle quinte, i colori dell'anello la misura dei passi. Nel grafico in basso tocca una colonna per scegliere quante note; quelle colorate vengono dalla frazione continua.</li>
+    <li data-i18n="info.how2">«Tasti»: come un pianoforte, con più file di tasti corti. «Esagoni»: a destra si sale di un tono, in alto a destra di una quinta, e ogni accordo ha la stessa forma ovunque.</li>
+    <li data-i18n="info.how3">Si suona anche dalla tastiera del computer, dalla Z in su; scorri il dito per passare da una nota all'altra. Accanto a 3/2, 5/4 e 7/4 c'è l'errore della nota più vicina, in cent.</li>
+    <li data-i18n="info.how4">In Dati: quante note servono per gli intervalli che ti interessano, la tabella della scala e i file da scaricare. Nei comandi puoi registrare e ripetere quello che suoni.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

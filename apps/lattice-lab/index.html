@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lattice Lab</title>
+<meta name="description" content="Equations ax + by = c: the line, the integer solutions on the grid, the gcd and Euclid's algorithm.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#3BCABB">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#04413C">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Lattice Lab"><span class="a">l</span><span>a</span><span class="b">t</span><span>t</span><span class="k">i</span><span>c</span><span class="a">e</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Tocca un punto della griglia per farci passare la retta</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="all"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.all">Tutte le rette</span></button>
+      <button class="lg" type="button" data-key="step"><i class="sw" style="--c: var(--ek)"></i><span data-i18n="lg.step">Passo</span></button>
+      <button class="lg" type="button" data-key="pos"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.pos">Solo x, y ≥ 0</span></button>
+      <button class="lg" type="button" data-key="names"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.names">Coordinate</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="a=3&amp;b=5&amp;c=1">3x + 5y = 1</button>
+              <button class="btn" type="button" data-preset="a=6&amp;b=9&amp;c=4">6x + 9y = 4</button>
+              <button class="btn" type="button" data-preset="a=4&amp;b=6&amp;c=10">4x + 6y = 10</button>
+              <button class="btn" type="button" data-preset="a=7&amp;b=-5&amp;c=3">7x − 5y = 3</button>
+              <button class="btn" type="button" data-preset="a=13&amp;b=8&amp;c=0">13x + 8y = 0</button>
+            </div>
+      <h3 class="grp" data-i18n="g.eq">Equazione</h3>
+      <p class="eq" id="eq"></p>
+      <div id="controls"></div>
+      <p class="note" id="verdict"></p>
+      <h3 class="grp" data-i18n="g.euclid">Algoritmo di Euclide</h3>
+      <ol class="euclid" id="euclid"></ol>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="tb.h">Le soluzioni</h3>
+      <div class="boxtable"><table class="ptable" id="rows"></table></div>
+      <p class="note" data-i18n="tb.note">Riga evidenziata: la soluzione più vicina all'origine. In grassetto quelle con x e y non negativi.</p>
+      <h3 class="grp" data-i18n="cn.h">Pagare con due monete</h3>
+      <canvas class="boxchart" id="ways" role="img" data-i18n-aria="cn.aria" style="height: 150px"></canvas>
+      <p class="note" id="coins"></p>
+      <h3 class="grp" data-i18n="sq.h">Euclide con i quadrati</h3>
+      <canvas class="boxchart" id="tiles" role="img" data-i18n-aria="sq.aria"></canvas>
+      <p class="note" data-i18n="sq.note">Riempi il rettangolo a × b con i quadrati più grandi che ci stanno: ogni riga della divisione è un colore, il lato dell'ultimo quadrato è il MCD.</p>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">L'equazione ax + by = c ha infinite soluzioni: sono i punti di una retta. Ma se x e y devono essere interi, contano solo i punti della griglia che la retta tocca.</p>
+      <p data-i18n="idea.2">Con a e b interi, ax + by è sempre un multiplo del loro MCD. Quindi se c non è multiplo del MCD non c'è speranza. Il bello è che vale anche il contrario: se lo è, una soluzione c'è sempre, e l'algoritmo di Euclide la trova.</p>
+      <p data-i18n="idea.3">Trovata una soluzione, le altre stanno a passi uguali: x cresce di b/MCD e y cala di a/MCD. Il valore di ax + by non cambia.</p>
+      <p data-i18n="idea.4">Da provare: accendi «Tutte le rette» e cerca due numeri a e b per cui ogni punto della griglia sta su una retta diversa dalle vicine. Quanto dista una retta dalla successiva?</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">l</span><span>a</span><span class="b">t</span><span>t</span><span class="k">i</span><span>c</span><span class="a">e</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Equazioni ax + by = c con soluzioni intere: la retta, i punti della griglia, il MCD e l'algoritmo di Euclide.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Scegli a, b e c con i cursori, o tocca un punto della griglia per scegliere c.</li>
+    <li data-i18n="info.how2">Passa sopra un punto per leggere quanto vale lì ax + by.</li>
+    <li data-i18n="info.how3">Il punto giallo è la soluzione più vicina all'origine; la freccia porta alla successiva.</li>
+    <li data-i18n="info.how4">In Dati: la tabella delle soluzioni e il problema delle monete, dove x e y non possono essere negativi.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

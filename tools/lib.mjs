@@ -75,7 +75,7 @@ export function hueDistance(a, b) {
 // ---------- template ----------
 // Copies template/ to dest, filling the placeholders from an apps.json entry (DESIGN.md §18).
 export function renderTemplate(app, dest) {
-  const p = app.palette;
+  const p = app.palette || loadApps().find((a) => a.slug === app.sharesPaletteWith).palette;
   const topic = app.name.replace(/ Lab( XR)?$/, "").toLowerCase().replace(/[^a-z0-9]/g, "");
   const roles = ["a", "", "b", "", "k", ""];
   const tiles = [...topic].map((ch, i) => `<span${roles[i % roles.length] ? ` class="${roles[i % roles.length]}"` : ""}>${ch}</span>`).join("");
@@ -91,7 +91,7 @@ export function renderTemplate(app, dest) {
     mkdirSync(dst, { recursive: true });
     for (const name of readdirSync(src)) {
       const s = join(src, name), d = join(dst, name);
-      if (src === join(KIT_ROOT, "template") && name === "xr") continue; // the XR template is a template of its own
+      if (src === join(KIT_ROOT, "template") && (name === "xr" || name === "box")) continue; // templates of their own
       if (statSync(s).isDirectory()) copyDir(s, d);
       else if (name === "single-file.html") continue;
       else if (/\.(html|css|js|mjs|md|json|svg)$/.test(name)) writeFileSync(d, fill(readFileSync(s, "utf8")));
@@ -100,6 +100,7 @@ export function renderTemplate(app, dest) {
   };
   // XR labs ("kind": "xr") start from template/xr: the kit's XR shell, a stage, a window, shared ../kit/three.min.js
   const xr = app.kind === "xr";
-  copyDir(join(KIT_ROOT, "template", xr ? "xr" : ""), dest);
+  // boxes ("tier": "box") start from template/box: one view, one panel, on kit/box.js (DESIGN.md §21)
+  copyDir(join(KIT_ROOT, "template", xr ? "xr" : app.tier === "box" ? "box" : ""), dest);
   writeFileSync(join(dest, "LICENSE"), readFileSync(join(KIT_ROOT, "LICENSE"), "utf8").replace(/\(c\) \d{4}(-\d{4})?/, `(c) ${new Date().getFullYear()}`));
 }

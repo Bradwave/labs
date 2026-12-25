@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Reaction Lab</title>
+<meta name="description" content="Measure your reaction time to a visual or sound signal and see how far a car goes before you brake.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FA695C">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#5E211C">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Reaction Lab"><span class="a">r</span><span>e</span><span class="b">a</span><span>c</span><span class="k">t</span><span>i</span><span class="a">o</span><span>n</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" data-word="go" data-icon="hand"></button>
+      <div class="seg small" role="group" data-views data-bind="mode" data-i18n-aria="p.mode"><button type="button" data-view="light" data-ic="light"><span class="t" data-i18n="m.light">Luce</span></button><button type="button" data-view="sound" data-ic="sound"><span class="t" data-i18n="m.sound">Suono</span></button><button type="button" data-view="ruler" data-ic="drop"><span class="t" data-i18n="m.ruler">Righello</span></button><button type="button" data-view="choice" data-ic="split"><span class="t" data-i18n="m.choice">Scelta</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Tocca per cominciare; ritocca appena arriva il segnale</div>
+      <div class="readout"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="d.who">Chi prova</h3>
+      <div class="boxrow" id="who"></div>
+      <input class="field" type="text" id="name" maxlength="24" autocomplete="off" data-i18n-aria="d.name">
+      <h3 class="grp" data-i18n="d.sum">Riassunto</h3>
+      <div class="boxtable"><table class="ptable" id="sum"></table></div>
+      <h3 class="grp" data-i18n="d.trend">Prova dopo prova</h3>
+      <canvas class="boxchart" id="trend" role="img" data-i18n-aria="d.trendAria"></canvas>
+      <p class="note" id="slope"></p>
+      <h3 class="grp" data-i18n="d.cmp">Confronto</h3>
+      <div data-controls="by"></div>
+      <canvas class="boxchart" id="dots" role="img" data-i18n-aria="d.cmpAria"></canvas>
+      <div class="boxrow two"><div><span class="note" data-i18n="d.a">Serie A</span><label class="sel"><select id="serA" data-i18n-aria="d.a"></select></label></div><div><span class="note" data-i18n="d.b">Serie B</span><label class="sel"><select id="serB" data-i18n-aria="d.b"></select></label></div></div>
+      <p class="note" id="verdict"></p>
+      <h3 class="grp" data-i18n="d.log">Tutte le prove</h3>
+      <div class="boxtable"><table class="ptable" id="log"></table></div>
+      <p class="note" id="mark" data-i18n="d.mark">* lontana dalle altre: puoi escluderla, ma solo se sai perché.</p>
+      <div class="boxrow"><button class="btn" type="button" id="csvBtn" data-ic="download"><span data-i18n="box.csv">Salva i dati (CSV)</span></button><button class="btn" type="button" id="clear"></button></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Tra il segnale e il dito che si muove c'è tutto un viaggio: occhio o orecchio, nervi, cervello, muscoli. Dura circa due decimi di secondo e non si può azzerare.</p>
+      <p data-i18n="idea.2">Una prova sola dice poco: ogni volta esce un numero diverso. Fanne almeno dieci e guarda la media e quanto i dati si allargano (la deviazione standard). L'errore sulla media, dopo il ±, diminuisce come 1/√n.</p>
+      <p data-i18n="idea.3">Un righello che cade misura il tempo senza orologio: in caduta libera d = ½gt², quindi i centimetri diventano secondi.</p>
+      <p data-i18n="idea.4">Da provare: reagisci prima alla luce o al suono? Raccogli una decina di prove per ciascuno e apri Dati: il confronto dice se la differenza è reale o può essere un caso. Poi prova con la scelta: decidere da che parte rispondere costa altri decimi.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">r</span><span>e</span><span class="b">a</span><span>c</span><span class="k">t</span><span>i</span><span class="a">o</span><span>n</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Quanto tempo passa tra un segnale e la tua risposta, misurato con luce, suono, un righello che cade e una freccia da seguire.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Tocca il foglio (o premi spazio), aspetta il segnale e tocca di nuovo. L'attesa cambia ogni volta e non si può indovinare. Con la scelta si risponde dalla parte della freccia, o con ← e →.</li>
+    <li data-i18n="info.how2">Sotto il decimo di secondo la risposta non conta: hai tirato a indovinare. In Dati ci sono tutte le prove, anche di più persone: grafici, confronti, file CSV. Restano solo su questo dispositivo.</li>
+    <li data-i18n="info.how3">Schermo e altoparlante hanno un loro ritardo, di solito da 10 a 100 ms, che finisce nella misura (di più con le cuffie Bluetooth). Il confronto tra persone vale solo sullo stesso dispositivo.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

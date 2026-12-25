@@ -1,0 +1,41 @@
+{
+  "name": "Microtone Lab",
+  "short_name": "Microtone",
+  "description": "How many notes in an octave? Continued fractions pick 5, 7, 12, 19, 31, 53… and each one becomes a keyboard to play.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#E08EE5",
+  "theme_color": "#E08EE5",
+  "color_scheme_dark": {
+    "background_color": "#4E2551",
+    "theme_color": "#4E2551"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

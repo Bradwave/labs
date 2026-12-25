@@ -10,6 +10,30 @@ Where the labs project stands and what comes next. Updated 2026-12-19 (Kit `1.0.
 - ✅ **USB-C WebUSB-ADB spectator link hardened (`kit/xr/adb.js`, `spectator.js`, `app.js`)**: packet-aligned bulk-IN reads, USB stall recovery, RFC 6455 Ping/Pong keepalive, multi-window/PWA `BroadcastChannel` yield, silent-first reconnect, and `?debug=usb` diagnostics.
 - ✅ **Palette workflow (`demo.html`, `tools/apply-palettes.mjs`)**: interactive Palette Editor in `demo.html` (live preview, contrast & hue-clash checks, 1-click JSON export) + `npm run palettes:apply` to propagate changes from `apps.json` across CSS, HTML, manifests, and service workers.
 
+## Older apps, ported as boxes (Kit 1.3.0)
+
+| Older repository | Now |
+|---|---|
+| DiophEq | Lattice Lab |
+| KleinInt | Klein Lab |
+| parabolawhat | Parabola Lab (freely remade) |
+| trigonopoly | Harmonic Lab |
+| complexp | Euler Lab |
+| juliaset | Julia Lab |
+| chaosgame | Chaos Lab |
+| dynagraph (2D) | Dynagraph |
+| peanocurve | Peano Lab (extended to other space-filling curves) |
+| fourier3d, timefreq, ftfilter, gabor | Signal Lab |
+| turingpattern (1D and 2D) | Turing Lab |
+| PianoFreq | Tuning Lab |
+| MuseFraction (idea only) | Microtone Lab |
+| motus2d, movplots | Motus 2D Lab |
+| efield | Field Lab |
+| emwave | Wave Lab |
+| reactiontime | Reaction Lab |
+
+Left out on purpose: inertia, drawingfourier (Epicycle Lab does it), spaziotempo; motus was already Motus 1D Lab.
+
 ## Next
 
 1. **Meta Quest 3 hardware testing**

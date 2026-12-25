@@ -310,5 +310,175 @@ export default {
       "bg": "#0F3C62",
       "line": "rgba(255, 255, 255, 0.07)"
     }
+  },
+  "motus2d-lab": {
+    "light": {
+      "bg": "#75DCAC",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#01432C",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "reaction-lab": {
+    "light": {
+      "bg": "#FA695C",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#5E211C",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "field-lab": {
+    "light": {
+      "bg": "#F9B64F",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#4E3100",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "wave-lab": {
+    "light": {
+      "bg": "#47B7F1",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#003D58",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "lattice-lab": {
+    "light": {
+      "bg": "#3BCABB",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#04413C",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "klein-lab": {
+    "light": {
+      "bg": "#EF8F51",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#5B2700",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "parabola-lab": {
+    "light": {
+      "bg": "#D7D958",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#3B3B00",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "harmonic-lab": {
+    "light": {
+      "bg": "#73A3FD",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#1D3666",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "euler-lab": {
+    "light": {
+      "bg": "#BC88F4",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#432A5D",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "julia-lab": {
+    "light": {
+      "bg": "#7B82FD",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#2E3165",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "chaos-lab": {
+    "light": {
+      "bg": "#F779BA",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#59213E",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "signal-lab": {
+    "light": {
+      "bg": "#47D2E8",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#024048",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "dynagraph": {
+    "light": {
+      "bg": "#68C945",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#0C401D",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "peano-lab": {
+    "light": {
+      "bg": "#FF939C",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#5E2029",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "turing-lab": {
+    "light": {
+      "bg": "#89CE5F",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#224209",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "tuning-lab": {
+    "light": {
+      "bg": "#FDCDA0",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#532E00",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "microtone-lab": {
+    "light": {
+      "bg": "#E08EE5",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#4E2551",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
   }
 };

@@ -1,0 +1,44 @@
+/* Chaos Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #F779BA;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FDF6F9;
+  --ink: #250C19;
+  --muted: color-mix(in srgb, #250C19 65%, #FDF6F9);
+  --accent: #006C97;
+  --onaccent: #FFFFFF;
+  --tile2: #FECE34;
+  --gridline: color-mix(in srgb, #250C19 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #59213E;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #2C1621;
+    --ink: #FAEEF3;
+    --muted: color-mix(in srgb, #FAEEF3 65%, #2C1621);
+    --accent: #3DBEFE;
+    --onaccent: #001421;
+    --tile2: #EABF3A;
+    --gridline: color-mix(in srgb, #FAEEF3 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #59213E;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #2C1621;
+  --ink: #FAEEF3;
+  --muted: color-mix(in srgb, #FAEEF3 65%, #2C1621);
+  --accent: #3DBEFE;
+  --onaccent: #001421;
+  --tile2: #EABF3A;
+  --gridline: color-mix(in srgb, #FAEEF3 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+.found { font-size: 14px; font-weight: 700; margin: 4px 0 10px; }

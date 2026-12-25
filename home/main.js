@@ -8,8 +8,9 @@
 //   and automatic pixel-CRT fallback consoles for future apps.
 
 import { initKit, KIT_VERSION, t, getLang, onLang, isDark, onTheme, sound, haptic, toast, setChromeColor } from "../kit/kit.js";
-import { ROOMS, createLabPlan } from "./benches.js";
+import { ROOMS, SHELF, createLabPlan } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
+import { createBox3D } from "./shelf3d.js";
 import { buildLabRoom3D, refreshRoomTextTextures } from "./room3d.js";
 import { preloadDecorTheme, preloadAllDecorThemes } from "./decor3d.js";
 import { createPixelPipeline } from "./pixelpass.js";
@@ -186,6 +187,7 @@ const WING_HEADINGS_FROM = 6;
 let layout = null;
 let stations = [];
 let benchPins = [];
+let topicPins = [];
 let hitTargets = [];
 let room3d = null;
 let roomStage = null;
@@ -332,6 +334,8 @@ const roomAnim = {
 
 let query = "";
 let activeBenchId = "overview";
+let hoveredTopic = null; // the subject of the shelf whose name is under the pointer
+let litTopic = null; // the subject shown together: its boxes come forward, its name has the accent rule
 let hoveredSlug = null;
 let focusedSlug = null;
 
@@ -394,7 +398,8 @@ function computePixelSize(zoom) {
 function flyToOverview(snapImmediate = false, playAudio = false) {
   if (playAudio && activeBenchId !== "overview") sound("close");
   activeBenchId = "overview";
-  camState.goalTarget.set(0, 0.85, -0.25);
+  // in a small room the bookcase of boxes stands in the far corner: look a little higher to keep it in view
+  camState.goalTarget.set(0, layout?.shelves?.length && layout.roomWidth <= 17 ? 1.9 : 0.85, -0.25);
   camState.goalYaw = ISO_YAW;
   camState.goalPitch = ISO_PITCH;
   camState.goalZoom = getOverviewZoom();
@@ -416,9 +421,60 @@ function flyToBench(bench) {
   camState.goalYaw = 0.22;
   camState.goalPitch = 0.56;
   const aspect = viewW / Math.max(1, viewH);
+  if (bench.id === "shelf") {
+    // as close as the whole shelf allows, but never so far that the names of the boxes don't fit
+    camState.goalTarget.set(bench.x, bench.topY / 2 + 0.2, bench.z);
+    camState.goalYaw = 0.16;
+    camState.goalZoom = shelfZoom(bench);
+    markDirty();
+    updateZoneButtons();
+    return;
+  }
   camState.goalZoom = Math.max(getOverviewZoom() * 1.65, aspect < 0.85 ? 1.55 : 2.15);
   markDirty();
   updateZoneButtons();
+}
+
+// boxes stand closer to each other than apparatuses: their names show, all together, from this zoom on
+const BOX_NAME_PX = 104;
+const boxNamesZoom = () => (BOX_NAME_PX * BASE_FRUSTUM_H) / (SHELF.step * Math.max(1, viewH));
+
+// From this zoom the whole shelf is in view. With subjects (bench.topics) there are two cases: where there is room for the
+// names of the boxes and, beside the shelf, for those of the subjects, both show; elsewhere (a phone) only the subjects
+// do, and one of them leads to its boxes (flyToTopic).
+const TOPIC_W = 182; // px, the longest name of a subject and some air
+function shelfZoom(bench) {
+  const fit = (w) => (Math.max(1, w) * BASE_FRUSTUM_H) / (viewH * (bench.width + 0.3)),
+    tall = BASE_FRUSTUM_H / (bench.topY + 2.4),
+    names = boxNamesZoom();
+  if (!bench.topics?.length) return Math.max(names, Math.min(3.4, tall, (viewW * BASE_FRUSTUM_H) / (viewH * (bench.width + 1.2))));
+  const beside = fit(viewW - 2 * TOPIC_W);
+  return beside >= names && tall >= names * 0.78 ? Math.max(names, Math.min(3.4, tall, beside)) : Math.min(tall, fit(viewW), names * 0.95);
+}
+
+// activeBenchId of a subject is "topic:<shelf>:<subject>"
+const activeTopic = () => (activeBenchId.startsWith("topic:") ? activeBenchId.split(":")[2] : null);
+const topicShelf = () => (activeTopic() ? layout?.shelves?.find((s) => s.tableId === activeBenchId.split(":")[1]) : null);
+function flyToTopic(shelf, id) {
+  const topic = shelf.topics.find((q) => q.id === id);
+  if (!topic) return;
+  dismissHint();
+  sound("open");
+  activeBenchId = `topic:${shelf.tableId}:${id}`;
+  hoveredTopic = null; // its name may leave from under a still pointer
+  const { x0, x1, y0, y1 } = topic.box;
+  camState.goalTarget.set((x0 + x1) / 2, (y0 + y1) / 2, shelf.z);
+  camState.goalYaw = 0.16;
+  camState.goalPitch = 0.56;
+  camState.goalZoom = Math.max(boxNamesZoom(), Math.min(4, BASE_FRUSTUM_H / (y1 - y0 + 2.4), (viewW * BASE_FRUSTUM_H) / (viewH * (x1 - x0 + 0.25))));
+  markDirty();
+  updateZoneButtons();
+}
+// one level back: from a subject to its shelf, from anything else to the room
+function flyBack() {
+  const shelf = topicShelf();
+  if (shelf) flyToBench(shelf);
+  else flyToOverview(false, true);
 }
 
 const openProjVec = new THREE.Vector3();
@@ -462,7 +518,7 @@ function flyToStation(st) {
   camState.goalTarget.set(p.x, p.y + 0.55, p.z);
   camState.goalYaw = ISO_YAW * 0.72;
   camState.goalPitch = 0.52;
-  camState.goalZoom = Math.max(getOverviewZoom() * 2.1, 3.1);
+  camState.goalZoom = Math.max(getOverviewZoom() * 2.1, 3.1, st.isBox ? boxNamesZoom() : 0);
   markDirty();
   updateZoneButtons();
 }
@@ -553,6 +609,13 @@ function updateZoneButtons() {
     Math.abs(camState.goalZoom - cachedOverviewZoom) > 0.25 ||
     Math.hypot(camState.goalTarget.x, camState.goalTarget.z + 0.25) > 1.2;
   if (btn.hidden === awayFromOverview) btn.hidden = !awayFromOverview;
+  const shelf = topicShelf(),
+    text = shelf ? shelf.title[getLang()] || shelf.title.en : t("overviewBtn");
+  const lbl = btn.querySelector(".lbl");
+  if (lbl.textContent !== text) {
+    lbl.textContent = text;
+    btn.setAttribute("aria-label", text);
+  }
 }
 
 function renderZoneBar() {
@@ -625,10 +688,20 @@ function syncEntryLang(entry, lang) {
     bp.ui.halfW = 0;
     bp.ui.w = 0;
   }
+  for (const tp of entry.topicPins) {
+    nameTopic(tp, lang);
+    tp.ui.w = 0;
+  }
   for (const st of entry.stations) {
     const desc = st.app.description?.[lang] || st.app.description?.en || "";
     st.pinEl.setAttribute("aria-label", `${st.app.name} — ${desc}`);
   }
+}
+
+function nameTopic({ el, topic }, lang) {
+  const title = topic.title[lang] || topic.title.en;
+  el.innerHTML = `<span>${esc(title)}</span>`;
+  el.setAttribute("aria-label", `${title}: ${topic.slugs.map((s) => apps.find((a) => a.slug === s)?.name || s).join(", ")}`);
 }
 
 /**
@@ -653,13 +726,16 @@ function getOrBuildRoomEntry(roomId) {
 
   const entryStations = [];
   const entryBenchPins = [];
+  const entryTopicPins = [];
   const entryHitTargets = [];
   if (builtRoom.doorHit) entryHitTargets.push(builtRoom.doorHit);
 
   const pinWrap = document.createElement("div");
   pinWrap.style.cssText = "position:absolute;inset:0;pointer-events:none;";
 
-  for (const bench of roomLayout.benches) {
+  // benches with their apparatuses, then the shelf with its boxes
+  for (const bench of [...roomLayout.benches, ...roomLayout.shelves]) {
+    const onShelf = bench.id === "shelf";
     const bPin = document.createElement("button");
     bPin.type = "button";
     bPin.className = "bench-pin hidden-lod";
@@ -670,17 +746,39 @@ function getOrBuildRoomEntry(roomId) {
     entryBenchPins.push({
       bench,
       el: bPin,
-      anchor: new THREE.Vector3(bench.x, 0.56, bench.z + bench.depth / 2 + 0.04),
+      anchor: new THREE.Vector3(bench.x, onShelf ? 0 : 0.56, bench.z + bench.depth / 2 + (onShelf ? (bench.index ? 0.62 : 1.1) : 0.04)),
       ui: { visible: false, sx: NaN, sy: NaN, z: "" },
     });
 
+    // the names of the subjects of a shelf: like the bench names, one level closer
+    for (const topic of bench.topics || []) {
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "bench-pin topic-pin hidden-lod";
+      const tp = { shelf: bench, topic, el, ui: { visible: false, sx: NaN, sy: NaN } };
+      nameTopic(tp, lang);
+      el.addEventListener("click", () => flyToTopic(bench, topic.id));
+      el.addEventListener("pointerenter", (e) => {
+        if (e.pointerType === "touch") return;
+        hoveredTopic = topic.id;
+        markDirty();
+      });
+      el.addEventListener("pointerleave", () => {
+        hoveredTopic = null;
+        markDirty();
+      });
+      pinWrap.append(el);
+      entryTopicPins.push(tp);
+    }
+
     for (const slot of bench.slots) {
-      const st = createApparatus3D(slot.app, apps);
+      const st = onShelf ? createBox3D(slot.app, apps, markDirty) : createApparatus3D(slot.app, apps);
       st.group.position.set(slot.worldX, slot.worldY, slot.worldZ);
       group.add(st.group);
       entryHitTargets.push(st.hitBox);
 
       const pin = document.createElement("a");
+      st.topic = slot.topic?.id || null;
       pin.className = "lab-pin hidden-lod";
       pin.href = `${slot.app.slug}/`;
       pin.dataset.slug = slot.app.slug;
@@ -711,7 +809,7 @@ function getOrBuildRoomEntry(roomId) {
       pinWrap.append(pin);
       st.pinEl = pin;
       st.isMatch = false;
-      st.anchor = new THREE.Vector3(slot.worldX, slot.worldY + 0.04, slot.worldZ + 0.72);
+      st.anchor = new THREE.Vector3(slot.worldX, slot.worldY + 0.04, slot.worldZ + (onShelf ? SHELF.depth / 2 + 0.05 : 0.72));
       st.ui = { visible: false, sx: NaN, sy: NaN, z: "" };
       entryStations.push(st);
     }
@@ -742,6 +840,7 @@ function getOrBuildRoomEntry(roomId) {
     group,
     stations: entryStations,
     benchPins: entryBenchPins,
+    topicPins: entryTopicPins,
     hitTargets: entryHitTargets,
     pinWrap,
     lang,
@@ -785,6 +884,9 @@ function loadRoom(roomId, snapCamera = false) {
   room3d = entry.room3d;
   stations = entry.stations;
   benchPins = entry.benchPins;
+  topicPins = entry.topicPins;
+  hoveredTopic = null;
+  litTopic = null;
   hitTargets = entry.hitTargets;
 
   recomputeOverviewZoom();
@@ -803,8 +905,15 @@ function loadRoom(roomId, snapCamera = false) {
     bp.ui.sy = NaN;
     bp.ui.z = "";
   }
+  for (const tp of topicPins) {
+    tp.el.classList.add("hidden-lod");
+    tp.el.classList.remove("on");
+    tp.ui.visible = false;
+    tp.ui.sx = NaN;
+  }
   for (const st of stations) {
     st.setHovered(false);
+    st.setKin?.(false);
     st.setSearchState("normal");
     st.isMatch = false;
     st.group.scale.setScalar(1);
@@ -1148,7 +1257,7 @@ function bootScene(allApps, initialRoomId) {
   document.addEventListener("click", (e) => {
     if (roomMenu && !roomMenu.hidden && !roomPicker?.contains(e.target)) closeRoomMenu(false);
   });
-  document.getElementById("overviewBtn")?.addEventListener("click", () => flyToOverview(false, true));
+  document.getElementById("overviewBtn")?.addEventListener("click", flyBack);
 
   // Clicking the wordmark swings the cradle again and goes back to the room view
   document.getElementById("homeWord")?.addEventListener("click", () => {
@@ -1210,7 +1319,7 @@ function bootScene(allApps, initialRoomId) {
     camState.goalTarget.x = Math.max(b.minX + 1.5, Math.min(b.maxX - 1.5, camState.goalTarget.x));
     camState.goalTarget.z = Math.max(b.minZ + 1.5, Math.min(b.maxZ - 1.5, camState.goalTarget.z));
     camState.goalPitch = Math.max(0.32, Math.min(1.15, camState.goalPitch));
-    camState.goalZoom = Math.max(0.55, Math.min(4.2, camState.goalZoom));
+    camState.goalZoom = Math.max(0.55, Math.min(Math.max(4.2, boxNamesZoom()), camState.goalZoom));
   }
 
   function panByPixels(dx, dy) {
@@ -1356,7 +1465,16 @@ function bootScene(allApps, initialRoomId) {
     if (wasTap) {
       const slug = pickAtClient(e.clientX, e.clientY);
       if (slug?.startsWith("room:")) switchRoom(slug.slice(5));
-      else if (slug) openLab(slug, e.clientX, e.clientY);
+      else if (slug) {
+        // a finger can't hover to read a name: while the names of the boxes don't show, a tap comes closer instead
+        const st = e.pointerType === "touch" && stations.find((s) => s.slug === slug);
+        const near = st?.isBox && camState.zoom < boxNamesZoom() * 0.97;
+        const shelf = near && layout.shelves.find((s) => s.slots.some((q) => q.app.slug === slug));
+        if (!shelf) openLab(slug, e.clientX, e.clientY);
+        else if (!shelf.inFocus) flyToBench(shelf);
+        else if (st.topic) flyToTopic(shelf, st.topic);
+        else flyToStation(st);
+      }
     }
   }
   canvasRef.addEventListener("pointerup", endPointer);
@@ -1367,6 +1485,7 @@ function bootScene(allApps, initialRoomId) {
     (e) => {
       e.preventDefault();
       dismissHint();
+      if (activeTopic()) activeBenchId = ""; // the names of all the boxes again
       camState.goalZoom *= 1 - Math.sign(e.deltaY) * Math.min(0.15, Math.abs(e.deltaY) * 0.0014);
       clampCamera();
       markDirty();
@@ -1381,7 +1500,9 @@ function bootScene(allApps, initialRoomId) {
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
       keys.add(k);
       markDirty();
-    } else if (k === "r" || k === "escape") {
+    } else if (k === "escape") {
+      flyBack();
+    } else if (k === "r") {
       flyToOverview(false, true);
     } else if (k === "q") {
       camState.goalYaw -= Math.PI / 4;
@@ -1561,6 +1682,13 @@ function bootScene(allApps, initialRoomId) {
     const zoomRatio = camState.zoom / Math.max(0.45, cachedOverviewZoom);
     const lampsMoving = room3d?.updateLamps(camera, zoomRatio, dt, reduced) || false;
     room3d?.update(elapsed, reduced);
+    const hot = hoveredSlug || focusedSlug,
+      lit = hoveredTopic || (hot && stations.find((s) => s.slug === hot)?.topic) || activeTopic();
+    if (lit !== litTopic) {
+      litTopic = lit;
+      for (const st of stations) st.setKin?.(!!lit && st.topic === lit);
+      for (const tp of topicPins) tp.el.classList.toggle("on", tp.topic.id === lit);
+    }
     for (const st of stations) st.update(elapsed, dt, reduced);
 
     const completeRoomSwap = (nextId, cb) => {
@@ -1635,6 +1763,7 @@ function bootScene(allApps, initialRoomId) {
     const w = viewW;
     const h = viewH;
     const zoomedIn = camState.zoom >= cachedOverviewZoom * 1.38;
+    const boxNames = camState.zoom >= boxNamesZoom() * 0.97;
     const hasSearch = query.trim().length > 0;
     const isSwapping = roomAnim.phase !== "idle";
 
@@ -1685,10 +1814,61 @@ function bootScene(allApps, initialRoomId) {
       }
     }
 
+    // ── the subjects of the shelf ── beside it where there is room, else under their boxes while these have no names
+    let besideShelf = null,
+      besideFits = false,
+      edgeL = 0,
+      edgeR = 0;
+    for (const tp of topicPins) {
+      const { ui, shelf, topic } = tp;
+      if (shelf !== besideShelf) {
+        besideShelf = shelf;
+        edgeL = Infinity;
+        edgeR = -Infinity;
+        for (const dx of [-1, 1])
+          for (const dz of [-1, 1]) {
+            proj.set(shelf.x + dx * (shelf.width / 2 + 0.1), shelf.topY / 2, shelf.z + (dz * shelf.depth) / 2).project(camera);
+            const px = (proj.x * 0.5 + 0.5) * w;
+            edgeL = Math.min(edgeL, px);
+            edgeR = Math.max(edgeR, px);
+          }
+        besideFits = edgeL >= TOPIC_W - 8 && w - edgeR >= TOPIC_W - 8;
+        proj.set(shelf.x, shelf.topY / 2, shelf.z).project(camera);
+        shelf.inFocus = !isSwapping && zoomedIn && !hasSearch && Math.abs(proj.x) < 0.5 && Math.abs(proj.y) < 0.55;
+      }
+      if (!shelf.inFocus || (!besideFits && boxNames)) {
+        if (ui.visible) {
+          tp.el.classList.add("hidden-lod");
+          ui.visible = false;
+        }
+        continue;
+      }
+      if (!ui.visible) {
+        tp.el.classList.remove("hidden-lod");
+        ui.visible = true;
+      }
+      if (!ui.w) {
+        measurePin(tp.el, ui);
+        ui.sx = NaN;
+      }
+      if (besideFits) proj.set(shelf.x + topic.side * (shelf.width / 2), topic.sideY, shelf.z + shelf.depth / 2).project(camera);
+      else proj.set(topic.x, topic.y + 0.04, shelf.z + shelf.depth / 2).project(camera);
+      const sx = besideFits ? (topic.side < 0 ? edgeL - 10 : edgeR + 10) : (proj.x * 0.5 + 0.5) * w,
+        sy = (-proj.y * 0.5 + 0.5) * h,
+        ax = besideFits ? (topic.side < 0 ? 1 : 0) : 0.5;
+      if (Math.abs(sx - ui.sx) + Math.abs(sy - ui.sy) > 0.4 || ax !== ui.ax || Number.isNaN(ui.sx)) {
+        tp.el.style.transform = pinTransform(ui, sx, sy, ax, besideFits ? 0.5 : 0.18);
+        ui.sx = sx;
+        ui.sy = sy;
+        ui.ax = ax;
+      }
+    }
+    const onlyTopic = activeTopic();
+
     for (const st of stations) {
       const ui = st.ui;
       const isHot = st.slug === hoveredSlug || st.slug === focusedSlug;
-      const shouldShow = zoomedIn || isHot || st.isMatch;
+      const shouldShow = (st.isBox ? boxNames && (!onlyTopic || st.topic === onlyTopic) : zoomedIn) || isHot || st.isMatch;
 
       if (!shouldShow) {
         if (ui.visible) {

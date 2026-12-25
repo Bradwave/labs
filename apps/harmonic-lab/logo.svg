@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Harmonic Lab">
+<title>Harmonic Lab</title>
+<style>
+.a { animation: turn 8s linear infinite; transform-origin: 53px 65px; }
+.b { animation: turn 4s linear infinite reverse; transform-origin: 75px 43px; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#73A3FD" stroke="#0A152A" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#F5F9FE" stroke="#0A152A" stroke-width="3.500"/>
+<circle cx="53" cy="65" r="31" fill="none" stroke="#935000" stroke-width="5"/>
+<g class="a">
+<path d="M53 65L75 43" stroke="#0A152A" stroke-width="6" stroke-linecap="round"/>
+<circle cx="75" cy="43" r="17" fill="#7AF299" stroke="#0A152A" stroke-width="3.500"/>
+<g class="b"><path d="M75 43L87 31" stroke="#0A152A" stroke-width="5" stroke-linecap="round"/><circle cx="87" cy="31" r="6" fill="#935000" stroke="#0A152A" stroke-width="3"/></g>
+</g>
+<circle cx="53" cy="65" r="5.500" fill="#0A152A"/>
+</svg>

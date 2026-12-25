@@ -8,6 +8,7 @@
 import { toonMat, markNoPixelEdge, SHARED_RESOURCES } from "./cel.js";
 import { DecorBatch } from "./decor-common.js";
 import buildPhysics from "./decor-physics.js";
+import { buildBoxShelf } from "./shelf3d.js";
 
 const KITS = { physics: buildPhysics };
 const KIT_LOADERS = {
@@ -126,6 +127,7 @@ export function buildDecor(ctx) {
 
   const kitFn = KITS[ctx.theme] || KITS.generic || buildPhysics;
   kitFn(k);
+  for (const shelf of ctx.shelves || []) buildBoxShelf(k, shelf);
   if (ownsBatch) batch.build(root);
 
   function applyTheme(isDark) {

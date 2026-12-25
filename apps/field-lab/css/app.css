@@ -1,0 +1,44 @@
+/* Field Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #F9B64F;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FDF7F0;
+  --ink: #221200;
+  --muted: color-mix(in srgb, #221200 65%, #FDF7F0);
+  --accent: #1E59CD;
+  --onaccent: #FFFFFF;
+  --tile2: #20F1F2;
+  --gridline: color-mix(in srgb, #221200 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #4E3100;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #291B06;
+    --ink: #F8F1E7;
+    --muted: color-mix(in srgb, #F8F1E7 65%, #291B06);
+    --accent: #86B1FF;
+    --onaccent: #081123;
+    --tile2: #14DFE0;
+    --gridline: color-mix(in srgb, #F8F1E7 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #4E3100;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #291B06;
+  --ink: #F8F1E7;
+  --muted: color-mix(in srgb, #F8F1E7 65%, #291B06);
+  --accent: #86B1FF;
+  --onaccent: #081123;
+  --tile2: #14DFE0;
+  --gridline: color-mix(in srgb, #F8F1E7 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+#del { margin-top: 10px; }

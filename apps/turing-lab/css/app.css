@@ -1,0 +1,42 @@
+/* Turing Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #89CE5F;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #F5FAF2;
+  --ink: #0D1A05;
+  --muted: color-mix(in srgb, #0D1A05 65%, #F5FAF2);
+  --accent: #9A2A95;
+  --onaccent: #FFFFFF;
+  --tile2: #FECA80;
+  --gridline: color-mix(in srgb, #0D1A05 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #224209;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #16220E;
+    --ink: #EEF4EA;
+    --muted: color-mix(in srgb, #EEF4EA 65%, #16220E);
+    --accent: #E68CDE;
+    --onaccent: #1B0A1A;
+    --tile2: #FCB442;
+    --gridline: color-mix(in srgb, #EEF4EA 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #224209;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #16220E;
+  --ink: #EEF4EA;
+  --muted: color-mix(in srgb, #EEF4EA 65%, #16220E);
+  --accent: #E68CDE;
+  --onaccent: #1B0A1A;
+  --tile2: #FCB442;
+  --gridline: color-mix(in srgb, #EEF4EA 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */

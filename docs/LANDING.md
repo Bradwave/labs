@@ -42,6 +42,18 @@ The station can borrow from the lab's animated logo (see the roadmap), but it is
 - **Bench names** are a section rule, like the kit's More line (`.more`): small uppercase Space Mono on the HUD glass under a 2 px `--ink` rule, at the bench's front edge. A bench is an area, so unlike the apparatus pins its name has no box and no shadow. The rule turns `--accent` on hover and on keyboard focus (a bench you flew to is not marked: its name hides while you are there). No number: only rooms are numbered (the selector, the door pin `→ 02`). Clicking a name flies to the bench.
 - Below the room: a short intro, and an **"all labs" list** (text, filters by subject) for people who want to find a lab quickly or use a screen reader.
 
+## The box shelf
+
+Small labs (`"tier": "box"`, DESIGN.md §21) do not take a bench. In each room the bookcase left of the blackboard is theirs: the only one of a small room, the first of the two of a large room (`bookcaseXs()` in `home/benches.js`). The one on the right of a large room stays a plain bookcase until the first is full; then it becomes the other shelf.
+
+- **Each box is a game box**: its front is the lab's `favicon.svg` on its brand colour, so a new box needs no drawing for the landing page. Hovering pulls it out of the shelf and shows its name; a click opens it like any station.
+- **The shelf has the size of the bookcase it replaces** (4 rows of 3) and adapts: a fifth row when it is needed, a fourth column in large rooms (at most 10 boxes in a small room, 15 on each of the two shelves of a large one), then the boxes go to another room of the same theme, then to a storeroom (`createLabPlan()`).
+- **A bookcase with games in it, not a grid.** A row has no fixed places: the boxes stand two or more together, and the stretches between and beside them, different on every row (`MIXES` in `home/benches.js`), are packed from end to end (`fillStretch()` in `home/shelf3d.js`) with the room's own books, upright, in sets, leaning or lying flat. A piece (plant, instrument, toy: `TOPS` and `PIECES`) stands against the books or on a flat pile, never alone in an empty place; bins go at the bottom. On top, two groups, one at each end.
+- **Subjects.** The boxes of a room can be listed by subject (`topics` in `ROOMS`, `home/benches.js`; for a new box `"topic"` in `apps.json`). The subjects don't change the places: the boxes, sorted by subject, take them row by row from the top, and a subject that goes on in the next row starts from the side where it was (`seat()`). The objects named in `pieces` stand near their subject.
+- **One kind of name per level.** The names of the subjects look like the bench names. Where there is room they stand on the wall beside the shelf, level with their boxes, and cover nothing. Where there is not (a phone), the whole shelf shows the names of the subjects instead of those of the boxes; a press on one comes closer, and there its boxes have their names. Back goes up one level. Pointing at a box or at a subject brings the boxes of the subject a little forward; without a pointer, choosing the subject does.
+- **Touch**: while the names of the boxes don't show, a tap on a box comes closer (room, shelf, subject) instead of opening a lab nobody could read the name of.
+- The room of a box is `"room"` in `apps.json`. In the list below the room, boxes are listed like the other labs.
+
 ## Rules
 
 - **Style:** the kit's language (tiles, 2 px ink, hard shadows, graph-paper background, Space Mono). Equipment is drawn with ink outlines and palette fills, no gradients, no realism. Each station uses its lab's palette (from `apps.json`) for its fills, so the room is colourful but every colour means "that lab".

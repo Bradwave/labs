@@ -37,7 +37,7 @@ function drawHazard() {
 }
 
 export default function buildGeneric(k) {
-  const { halfW, halfD, shelfXs, backFree, batch, leftFrame, backGroup, backFrame, L, p, mats, T, floorBlob } = k;
+  const { halfW, halfD, shelfXs, posterX, backFree, batch, leftFrame, backGroup, backFrame, L, p, mats, T, floorBlob } = k;
   const { rubber, red, cream, white, yellow, blue, slate, darkWood, scopeCase } = p;
   const { oak, steel, brass } = mats;
   const plastic = [k.M(0x4f86c6, 0x24405f), k.M(0xf2b33d, 0x7a5a1f), k.M(0x5aa36d, 0x2a4d34)];
@@ -98,7 +98,7 @@ export default function buildGeneric(k) {
       }
     }),
   );
-  if (shelfXs.length) poster(k, backGroup, backFrame, 2.1, 0.79, drawThemePoster("generic"), shelfXs[0], 4.75);
+  poster(k, backGroup, backFrame, 2.1, 0.79, drawThemePoster("generic"), posterX, 4.75);
 
   // ── BACK WALL, RIGHT OF THE BOARD: workbench with vise, tool pegboard, the cat in a box ──
   const cx = (backFree.x0 + backFree.x1) / 2;

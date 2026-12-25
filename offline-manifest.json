@@ -1,7 +1,9 @@
 {
-  "kitCache": "labs-kit-335385fa77",
+  "kitCache": "labs-kit-857027e369",
   "kitFiles": [
+    "./kit/box.js",
     "./kit/dither.js",
+    "./kit/expr.js",
     "./kit/fonts/space-mono-latin-400-normal.woff2",
     "./kit/fonts/space-mono-latin-700-normal.woff2",
     "./kit/fonts/space-mono-latin-ext-400-normal.woff2",
@@ -24,6 +26,7 @@
     "./kit/schema.js",
     "./kit/stage.js",
     "./kit/three.min.js",
+    "./kit/tone.js",
     "./kit/xr/adb.js",
     "./kit/xr/app.js",
     "./kit/xr/draw.js",
@@ -831,6 +834,313 @@
         "./epicycle-lab/js/svg.js",
         "./epicycle-lab/js/view.js",
         "./epicycle-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "motus2d-lab",
+      "cache": "motus2d-lab-3f44b22932",
+      "files": [
+        "./motus2d-lab/",
+        "./motus2d-lab/apple-touch-icon.png",
+        "./motus2d-lab/css/app.css",
+        "./motus2d-lab/favicon.svg",
+        "./motus2d-lab/icon-192.png",
+        "./motus2d-lab/icon-512.png",
+        "./motus2d-lab/icon-maskable-512.png",
+        "./motus2d-lab/index.html",
+        "./motus2d-lab/js/main.js",
+        "./motus2d-lab/js/model.js",
+        "./motus2d-lab/js/strings.js",
+        "./motus2d-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "reaction-lab",
+      "cache": "reaction-lab-321d8f765f",
+      "files": [
+        "./reaction-lab/",
+        "./reaction-lab/apple-touch-icon.png",
+        "./reaction-lab/css/app.css",
+        "./reaction-lab/favicon.svg",
+        "./reaction-lab/icon-192.png",
+        "./reaction-lab/icon-512.png",
+        "./reaction-lab/icon-maskable-512.png",
+        "./reaction-lab/index.html",
+        "./reaction-lab/js/main.js",
+        "./reaction-lab/js/model.js",
+        "./reaction-lab/js/strings.js",
+        "./reaction-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "field-lab",
+      "cache": "field-lab-05cb902d15",
+      "files": [
+        "./field-lab/",
+        "./field-lab/apple-touch-icon.png",
+        "./field-lab/css/app.css",
+        "./field-lab/favicon.svg",
+        "./field-lab/icon-192.png",
+        "./field-lab/icon-512.png",
+        "./field-lab/icon-maskable-512.png",
+        "./field-lab/index.html",
+        "./field-lab/js/main.js",
+        "./field-lab/js/model.js",
+        "./field-lab/js/strings.js",
+        "./field-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "wave-lab",
+      "cache": "wave-lab-f4838c0cab",
+      "files": [
+        "./wave-lab/",
+        "./wave-lab/apple-touch-icon.png",
+        "./wave-lab/css/app.css",
+        "./wave-lab/favicon.svg",
+        "./wave-lab/icon-192.png",
+        "./wave-lab/icon-512.png",
+        "./wave-lab/icon-maskable-512.png",
+        "./wave-lab/index.html",
+        "./wave-lab/js/main.js",
+        "./wave-lab/js/model.js",
+        "./wave-lab/js/strings.js",
+        "./wave-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "lattice-lab",
+      "cache": "lattice-lab-5a35ed1000",
+      "files": [
+        "./lattice-lab/",
+        "./lattice-lab/apple-touch-icon.png",
+        "./lattice-lab/css/app.css",
+        "./lattice-lab/favicon.svg",
+        "./lattice-lab/icon-192.png",
+        "./lattice-lab/icon-512.png",
+        "./lattice-lab/icon-maskable-512.png",
+        "./lattice-lab/index.html",
+        "./lattice-lab/js/main.js",
+        "./lattice-lab/js/model.js",
+        "./lattice-lab/js/strings.js",
+        "./lattice-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "klein-lab",
+      "cache": "klein-lab-40a962e6d1",
+      "files": [
+        "./klein-lab/",
+        "./klein-lab/apple-touch-icon.png",
+        "./klein-lab/css/app.css",
+        "./klein-lab/favicon.svg",
+        "./klein-lab/icon-192.png",
+        "./klein-lab/icon-512.png",
+        "./klein-lab/icon-maskable-512.png",
+        "./klein-lab/index.html",
+        "./klein-lab/js/main.js",
+        "./klein-lab/js/model.js",
+        "./klein-lab/js/strings.js",
+        "./klein-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "parabola-lab",
+      "cache": "parabola-lab-2898156c78",
+      "files": [
+        "./parabola-lab/",
+        "./parabola-lab/apple-touch-icon.png",
+        "./parabola-lab/css/app.css",
+        "./parabola-lab/favicon.svg",
+        "./parabola-lab/icon-192.png",
+        "./parabola-lab/icon-512.png",
+        "./parabola-lab/icon-maskable-512.png",
+        "./parabola-lab/index.html",
+        "./parabola-lab/js/main.js",
+        "./parabola-lab/js/model.js",
+        "./parabola-lab/js/strings.js",
+        "./parabola-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "harmonic-lab",
+      "cache": "harmonic-lab-cec2de4775",
+      "files": [
+        "./harmonic-lab/",
+        "./harmonic-lab/apple-touch-icon.png",
+        "./harmonic-lab/css/app.css",
+        "./harmonic-lab/favicon.svg",
+        "./harmonic-lab/icon-192.png",
+        "./harmonic-lab/icon-512.png",
+        "./harmonic-lab/icon-maskable-512.png",
+        "./harmonic-lab/index.html",
+        "./harmonic-lab/js/main.js",
+        "./harmonic-lab/js/model.js",
+        "./harmonic-lab/js/strings.js",
+        "./harmonic-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "euler-lab",
+      "cache": "euler-lab-7e81654a8f",
+      "files": [
+        "./euler-lab/",
+        "./euler-lab/apple-touch-icon.png",
+        "./euler-lab/css/app.css",
+        "./euler-lab/favicon.svg",
+        "./euler-lab/icon-192.png",
+        "./euler-lab/icon-512.png",
+        "./euler-lab/icon-maskable-512.png",
+        "./euler-lab/index.html",
+        "./euler-lab/js/main.js",
+        "./euler-lab/js/model.js",
+        "./euler-lab/js/strings.js",
+        "./euler-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "julia-lab",
+      "cache": "julia-lab-b56f015171",
+      "files": [
+        "./julia-lab/",
+        "./julia-lab/apple-touch-icon.png",
+        "./julia-lab/css/app.css",
+        "./julia-lab/favicon.svg",
+        "./julia-lab/icon-192.png",
+        "./julia-lab/icon-512.png",
+        "./julia-lab/icon-maskable-512.png",
+        "./julia-lab/index.html",
+        "./julia-lab/js/main.js",
+        "./julia-lab/js/model.js",
+        "./julia-lab/js/render.js",
+        "./julia-lab/js/strings.js",
+        "./julia-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "chaos-lab",
+      "cache": "chaos-lab-d983fc3c6c",
+      "files": [
+        "./chaos-lab/",
+        "./chaos-lab/apple-touch-icon.png",
+        "./chaos-lab/css/app.css",
+        "./chaos-lab/favicon.svg",
+        "./chaos-lab/icon-192.png",
+        "./chaos-lab/icon-512.png",
+        "./chaos-lab/icon-maskable-512.png",
+        "./chaos-lab/index.html",
+        "./chaos-lab/js/main.js",
+        "./chaos-lab/js/model.js",
+        "./chaos-lab/js/strings.js",
+        "./chaos-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "signal-lab",
+      "cache": "signal-lab-f063ef486d",
+      "files": [
+        "./signal-lab/",
+        "./signal-lab/apple-touch-icon.png",
+        "./signal-lab/css/app.css",
+        "./signal-lab/favicon.svg",
+        "./signal-lab/icon-192.png",
+        "./signal-lab/icon-512.png",
+        "./signal-lab/icon-maskable-512.png",
+        "./signal-lab/index.html",
+        "./signal-lab/js/main.js",
+        "./signal-lab/js/model.js",
+        "./signal-lab/js/strings.js",
+        "./signal-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "dynagraph",
+      "cache": "dynagraph-c6ae50838f",
+      "files": [
+        "./dynagraph/",
+        "./dynagraph/apple-touch-icon.png",
+        "./dynagraph/css/app.css",
+        "./dynagraph/favicon.svg",
+        "./dynagraph/icon-192.png",
+        "./dynagraph/icon-512.png",
+        "./dynagraph/icon-maskable-512.png",
+        "./dynagraph/index.html",
+        "./dynagraph/js/main.js",
+        "./dynagraph/js/model.js",
+        "./dynagraph/js/strings.js",
+        "./dynagraph/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "peano-lab",
+      "cache": "peano-lab-c9c7d5c8f8",
+      "files": [
+        "./peano-lab/",
+        "./peano-lab/apple-touch-icon.png",
+        "./peano-lab/css/app.css",
+        "./peano-lab/favicon.svg",
+        "./peano-lab/icon-192.png",
+        "./peano-lab/icon-512.png",
+        "./peano-lab/icon-maskable-512.png",
+        "./peano-lab/index.html",
+        "./peano-lab/js/main.js",
+        "./peano-lab/js/model.js",
+        "./peano-lab/js/strings.js",
+        "./peano-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "turing-lab",
+      "cache": "turing-lab-c6591bbf89",
+      "files": [
+        "./turing-lab/",
+        "./turing-lab/apple-touch-icon.png",
+        "./turing-lab/css/app.css",
+        "./turing-lab/favicon.svg",
+        "./turing-lab/icon-192.png",
+        "./turing-lab/icon-512.png",
+        "./turing-lab/icon-maskable-512.png",
+        "./turing-lab/index.html",
+        "./turing-lab/js/main.js",
+        "./turing-lab/js/model.js",
+        "./turing-lab/js/strings.js",
+        "./turing-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "tuning-lab",
+      "cache": "tuning-lab-c04b1d0ca5",
+      "files": [
+        "./tuning-lab/",
+        "./tuning-lab/apple-touch-icon.png",
+        "./tuning-lab/css/app.css",
+        "./tuning-lab/favicon.svg",
+        "./tuning-lab/icon-192.png",
+        "./tuning-lab/icon-512.png",
+        "./tuning-lab/icon-maskable-512.png",
+        "./tuning-lab/index.html",
+        "./tuning-lab/js/main.js",
+        "./tuning-lab/js/model.js",
+        "./tuning-lab/js/strings.js",
+        "./tuning-lab/manifest.webmanifest"
+      ]
+    },
+    {
+      "slug": "microtone-lab",
+      "cache": "microtone-lab-3572aeb660",
+      "files": [
+        "./microtone-lab/",
+        "./microtone-lab/apple-touch-icon.png",
+        "./microtone-lab/css/app.css",
+        "./microtone-lab/favicon.svg",
+        "./microtone-lab/icon-192.png",
+        "./microtone-lab/icon-512.png",
+        "./microtone-lab/icon-maskable-512.png",
+        "./microtone-lab/index.html",
+        "./microtone-lab/js/main.js",
+        "./microtone-lab/js/model.js",
+        "./microtone-lab/js/strings.js",
+        "./microtone-lab/manifest.webmanifest"
       ]
     }
   ]

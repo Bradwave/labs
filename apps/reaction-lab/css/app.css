@@ -1,0 +1,49 @@
+/* Reaction Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #FA695C;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FEF7F5;
+  --ink: #270D0A;
+  --muted: color-mix(in srgb, #270D0A 65%, #FEF7F5);
+  --accent: #0061BE;
+  --onaccent: #FFFFFF;
+  --tile2: #FECE34;
+  --gridline: color-mix(in srgb, #270D0A 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #5E211C;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #2E1613;
+    --ink: #FCEEEC;
+    --muted: color-mix(in srgb, #FCEEEC 65%, #2E1613);
+    --accent: #7BB4FD;
+    --onaccent: #051223;
+    --tile2: #EABF3A;
+    --gridline: color-mix(in srgb, #FCEEEC 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #5E211C;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #2E1613;
+  --ink: #FCEEEC;
+  --muted: color-mix(in srgb, #FCEEEC 65%, #2E1613);
+  --accent: #7BB4FD;
+  --onaccent: #051223;
+  --tile2: #EABF3A;
+  --gridline: color-mix(in srgb, #FCEEEC 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+#cv { touch-action: manipulation; }
+#log td.act { white-space: nowrap; text-decoration: none; }
+#sum { font-size: 11px; }
+#sum th, #sum td { padding-left: 3px; padding-right: 3px; }
+.boxrow.two > div { flex: 1; min-width: 130px; }
+.boxrow.two .note { display: block; margin: 0 0 4px; }

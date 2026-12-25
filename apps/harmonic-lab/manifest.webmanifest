@@ -1,0 +1,41 @@
+{
+  "name": "Harmonic Lab",
+  "short_name": "Harmonic",
+  "description": "Trigonometric polynomials: add harmonics, see the graph, the orbit in the complex plane and hear the timbre.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#73A3FD",
+  "theme_color": "#73A3FD",
+  "color_scheme_dark": {
+    "background_color": "#1D3666",
+    "theme_color": "#1D3666"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

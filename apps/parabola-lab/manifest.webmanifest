@@ -1,0 +1,41 @@
+{
+  "name": "Parabola Lab",
+  "short_name": "Parabola",
+  "description": "The parabola in four ways: coefficients, focus and directrix, envelope of folds, and mirror that gathers rays.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#D7D958",
+  "theme_color": "#D7D958",
+  "color_scheme_dark": {
+    "background_color": "#3B3B00",
+    "theme_color": "#3B3B00"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

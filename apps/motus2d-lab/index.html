@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Motus 2D Lab</title>
+<meta name="description" content="Motion in the plane: draw a path by hand or write x(t) and y(t), and read velocity, acceleration, osculating circle and graphs.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#75DCAC">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#01432C">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Motus 2D Lab"><span class="a">m</span><span>o</span><span class="b">t</span><span>u</span><span class="k">s</span><span>2</span><span class="a">d</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <button class="btn" type="button" id="stepBtn" aria-keyshortcuts="ArrowRight" data-ic="step" data-i18n-title="box.step" data-i18n-aria="box.step"></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
+      <div class="seg small" role="group" data-views data-bind="mode" data-i18n-aria="p.mode"><button type="button" data-view="eq" data-ic="curve"><span class="t" data-i18n="m.eq">Formule</span></button><button type="button" data-view="draw" data-ic="hand"><span class="t" data-i18n="m.draw">Disegna</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Scegli un moto, o passa a «Disegna» e muovi tu la pallina</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="vel"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="lg.vel">Velocità</span></button>
+      <button class="lg" type="button" data-key="acc"><i class="sw" style="--c: var(--acc)"></i><span data-i18n="lg.acc">Accelerazione</span></button>
+      <button class="lg" type="button" data-key="comp"><i class="sw" style="--c: var(--mom)"></i><span data-i18n="lg.comp">aₜ e aₙ</span></button>
+      <button class="lg" type="button" data-key="osc"><i class="sw" style="--c: var(--mom)"></i><span data-i18n="lg.osc">Cerchio osculatore</span></button>
+      <button class="lg" type="button" data-key="tan"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.tan">Tangente</span></button>
+      <button class="lg" type="button" data-key="mean"><i class="sw" style="--c: var(--force)"></i><span data-i18n="lg.mean">Velocità media</span></button>
+      <button class="lg" type="button" data-key="strobe"><i class="sw" style="--c: var(--surface)"></i><span data-i18n="lg.strobe">Stroboscopio</span></button>
+      <button class="lg" type="button" data-key="frame"><i class="sw" style="--c: var(--ep)"></i><span data-i18n="lg.frame">Versori polari</span></button>
+      <button class="lg" type="button" data-key="ghost"><i class="sw" style="--c: var(--ep)"></i><span data-i18n="lg.ghost">La mia registrazione</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="data" data-ic="chart"><span class="t" data-i18n="box.data">Dati</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div data-mode="draw" hidden>
+        <p class="note" data-i18n="rec.how">Prendi la pallina e muovila: la registrazione comincia quando la tocchi e finisce quando la lasci.</p>
+        <h3 class="grp" data-i18n="g.recs">Registrazioni</h3>
+        <div class="recs" id="recs"></div>
+        <div data-controls="rec"></div>
+      </div>
+      <div data-mode="eq">
+        <div data-controls="eq"></div>
+        <label class="fx"><i id="la">x(t) =</i><input type="text" id="in-a" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <p class="bad" id="er-a" role="status"></p>
+        <label class="fx"><i id="lb">y(t) =</i><input type="text" id="in-b" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <p class="bad" id="er-b" role="status"></p>
+        <label class="fx"><i id="lT" data-i18n="T">durata =</i><input type="text" id="in-T" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <p class="bad" id="er-T" role="status"></p>
+        <div id="params"></div>
+      </div>
+      <div data-controls="mean"></div>
+      <h3 class="grp" data-i18n="g.time">Tempo</h3>
+      <div data-controls="time"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-data" hidden>
+      <h3 class="grp" data-i18n="g.graphs">Grafici</h3>
+      <div class="chips" id="plotkeys"></div>
+      <canvas id="plots" data-i18n-aria="g.graphs"></canvas>
+      <h3 class="grp" data-i18n="g.sum">Tutto il moto</h3>
+      <table class="ptable" id="sum" data-i18n-aria="sum.aria"></table>
+      <div class="boxrow"><button class="btn" type="button" id="csvBtn" data-ic="download"><span data-i18n="csv">Scarica i dati (CSV)</span></button></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Un moto nel piano sono due moti insieme: x(t) e y(t). La traiettoria mostra dove passi, ma non quando. I grafici dicono quando.</p>
+      <p data-i18n="idea.2">La velocità è sempre tangente alla traiettoria. L'accelerazione no: la parte aₜ lungo la traiettoria cambia quanto vai veloce, la parte aₙ di lato cambia la direzione.</p>
+      <p data-i18n="idea.3">In ogni punto c'è un cerchio che si appoggia meglio di tutti alla curva: il cerchio osculatore. Se il suo raggio è R, allora aₙ = v²/R, come nel moto circolare.</p>
+      <p data-i18n="idea.4">Da provare: registra un giro fatto con la mano il più tondo e regolare possibile, poi torna alle formule e cerca il moto circolare che gli somiglia di più. In quale grafico si vede meglio che non eri regolare?</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">m</span><span>o</span><span class="b">t</span><span>u</span><span class="k">s</span><span>2</span><span class="a">d</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Moti nel piano: scritti con le formule, in coordinate cartesiane o polari, oppure registrati muovendo la pallina con la mano.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">«Formule»: scegli un moto pronto e cambia i parametri, o scrivi le tue formule. Ogni lettera nuova diventa un cursore.</li>
+    <li data-i18n="info.how2">«Disegna»: trascina la pallina. L'ultima registrazione resta sullo sfondo quando torni alle formule, per confrontarle.</li>
+    <li data-i18n="info.how3">Trascina sui grafici per spostarti nel tempo. Dal menu puoi scaricare i dati.</li>
+    <li data-i18n="info.how4">Accendi «Velocità media» e accorcia Δt: la corda diventa la tangente e la velocità media diventa quella istantanea.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

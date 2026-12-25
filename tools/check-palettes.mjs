@@ -14,7 +14,7 @@ const rows = apps
     const p = a.palette;
     const bg = useProposed && p.proposed ? p.proposed.bg : p.light.bg;
     const [h, s, l] = hsl(bg);
-    return { slug: a.slug, bg, h, s, l, light: p.light, dark: p.dark };
+    return { slug: a.slug, box: a.tier === "box", bg, h, s, l, light: p.light, dark: p.dark };
   })
   .sort((a, b) => a.h - b.h);
 
@@ -29,6 +29,7 @@ for (let i = 0; i < rows.length; i++)
     const dh = hueDistance(a.h, b.h),
       dl = Math.abs(a.l - b.l);
     const grey = a.s < 0.15 || b.s < 0.15;
+    if (a.box || b.box) continue; // boxes may share a hue (DESIGN.md §21), only their contrast is checked
     if (!grey && dh < 18 && dl < 0.2) clashes.push(`${a.slug} ${a.bg} ↔ ${b.slug} ${b.bg}: hue ${dh.toFixed(0)}° apart, lightness ${(dl * 100).toFixed(0)} points apart`);
   }
 console.log(clashes.length ? `\nClashes (${clashes.length}):\n  ${clashes.join("\n  ")}` : "\nNo clashes.");

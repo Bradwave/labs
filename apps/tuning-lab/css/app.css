@@ -1,0 +1,46 @@
+/* Tuning Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #FDCDA0;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FEF7F0;
+  --ink: #241100;
+  --muted: color-mix(in srgb, #241100 65%, #FEF7F0);
+  --accent: #026A9D;
+  --onaccent: #FFFFFF;
+  --tile2: #FDC6B2;
+  --gridline: color-mix(in srgb, #241100 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #532E00;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #2B1A08;
+    --ink: #F9F0E8;
+    --muted: color-mix(in srgb, #F9F0E8 65%, #2B1A08);
+    --accent: #55BBFD;
+    --onaccent: #001321;
+    --tile2: #FEAE92;
+    --gridline: color-mix(in srgb, #F9F0E8 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #532E00;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #2B1A08;
+  --ink: #F9F0E8;
+  --muted: color-mix(in srgb, #F9F0E8 65%, #2B1A08);
+  --accent: #55BBFD;
+  --onaccent: #001321;
+  --tile2: #FEAE92;
+  --gridline: color-mix(in srgb, #F9F0E8 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+.bend { margin: 14px 0 18px; }
+#kept { margin-top: 8px; }
+#mix { margin: 6px 0 14px; }
