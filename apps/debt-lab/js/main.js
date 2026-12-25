@@ -16,7 +16,7 @@ import {
   markDefaults,
 } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
-import { stageViews } from "../../kit/stage.js";
+import { paper, stageViews } from "../../kit/stage.js";
 import STRINGS from "./strings.js";
 import { DEFAULTS, PRESETS, factor, fixedPoint, minSurplus, simulate, classify, toCSV } from "./model.js";
 import { drawStage, computeCobwebBounds } from "./plot.js";
@@ -551,20 +551,18 @@ markDefaults();
 initCompositions({ rest: "watch", split: 0.5 });
 
 // ---------- the other view as a picture (kit: stageViews), cut to the plot ----------
-const shot = document.createElement("canvas");
+const shot = paper();
 stageViews({
   playing: () => S.running,
   inks: { time: [1.7, ["--force", "--vel", "--pos", "--ek"]], cobweb: [1.7, ["--force", "--vel", "--pos", "--ek"]] },
   draw(view, to) {
-    const size = { width: to.clientWidth * 2.4 + 64, height: to.clientHeight * 2.4 + 66 },
+    const size = { width: to.clientWidth * 2.4 + 64, height: to.clientHeight * 2.4 + 66, dpr: 1 },
       f = drawStage(shot, { ...S, view, hoverYear: null, cobwebView: null, cobwebAutoZoom: true }, C, size);
     if (!f) return null;
     const { x0, y0, pw, ph } = f.layout,
       k = shot.width / size.width,
-      c = document.createElement("canvas");
-    // as wide as the picture, on the middle of the plot
-    c.width = Math.max(pw, (ph * to.clientWidth) / to.clientHeight) * k;
-    c.height = ph * k;
+      // as wide as the picture, on the middle of the plot
+      c = paper(Math.max(pw, (ph * to.clientWidth) / to.clientHeight) * k, ph * k);
     c.getContext("2d").drawImage(shot, c.width / 2 - (x0 + pw / 2) * k, -y0 * k);
     return c;
   },

@@ -2,7 +2,7 @@
 // Kit bootstrap (header, info, settings, language, theme, phone compositions, PWA) bridging to the classic physics scripts.
 import { initKit, initTabs, icon, toast, showQR, onLang, onTheme, markDefaults, sliders } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
-import { stageViews } from "../../kit/stage.js";
+import { paper, stageViews } from "../../kit/stage.js";
 import STRINGS from "./strings.js";
 
 const VERSION = "2.0.0";
@@ -36,21 +36,18 @@ initCompositions({ rest: "watch", split: 0.5 });
 // the other frames as pictures (kit: stageViews), drawn by scene.js on a canvas that is not in the page
 /* global P, drawSpace */
 const INKS = [1.5, ["--accent", "--ok", "--weak", "--miss", "--gal"]];
-const half = document.createElement("canvas");
+const half = paper();
 stageViews({
   playing: () => P.playing,
   inks: { lab: INKS, ion: INKS, both: INKS },
   draw(view, to) {
-    const n = view === "both" ? 2 : 1,
-      c = document.createElement("canvas");
+    const n = view === "both" ? 2 : 1;
     half._w = to.clientWidth * 3;
     half._h = (to.clientHeight * 3) / n;
+    if (n === 1) return drawSpace(half, view), half;
+    const c = paper(half._w, half._h * n);
     for (let i = 0; i < n; i++) {
-      drawSpace(half, view === "both" ? ["lab", "ion"][i] : view);
-      if (!i) {
-        c.width = half.width;
-        c.height = half.height * n;
-      }
+      drawSpace(half, ["lab", "ion"][i]);
       c.getContext("2d").drawImage(half, 0, i * half.height);
     }
     return c;

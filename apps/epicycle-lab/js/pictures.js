@@ -6,13 +6,15 @@ import { draw } from "./view.js";
 import { wind } from "./fourier.js";
 
 export function initPictures() {
-  const cv = document.getElementById("cv");
+  let small = null;
   stageViews({
     playing: () => S.playing,
     inks: { circles: [1.3, ["--accent", "--ccw", "--cw"]], wind: [1.6, ["--wound", "--accent"]] },
     draw: (view, to) =>
-      drawSmall(cv, to, {
-        begin(w, h) {
+      drawSmall(to, {
+        begin(ctx, w, h, dpr) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          small = { ctx, w, h };
           const old = { o: S.o, size: S.size, view: S.view, up: S.up, wound: S.wound, mode: S.mode, snap: S.snap };
           // fewer circles: a picture has to be read at a glance
           S.o = { ...S.o, view, grid: false, drawing: view !== "wind", terms: Math.min(S.o.terms, 5) };
@@ -31,7 +33,7 @@ export function initPictures() {
           }
           return old;
         },
-        draw: (small) => draw(small), // no edge of the sheet in a picture
+        draw: () => draw(small), // no edge of the sheet in a picture
         end: (old) => Object.assign(S, old),
       }),
   });

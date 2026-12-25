@@ -9,10 +9,11 @@ import { fmt } from '../util.js';
 // ---- ship cam ----
 export const CAB=[{x:.2,y:.78,vx:0,vy:0,c:'#FF6A3D',s:9},{x:.5,y:.84,vx:0,vy:0,c:'#FFC23D',s:7},{x:.78,y:.8,vx:0,vy:0,c:'#6E3FE0',s:8},{x:.62,y:.7,vx:0,vy:0,c:'#0F9A63',s:6}];
 export const STARS=Array.from({length:70},(_,i)=>{const a=Math.sin(i*127.1)*43758.5453,b=Math.sin(i*311.7)*43758.5453;return[a-Math.floor(a),b-Math.floor(b),.5+((i*37)%10)/10];});
-export function drawCam(F,dtReal){
-  const c=cctx,w=camcv.clientWidth,h=camcv.clientHeight;if(!w||!h)return;
+// small: { c, w, h, dpr }, a canvas for a picture (pictures.js)
+export function drawCam(F,dtReal,small){
+  const c=small?small.c:cctx,w=small?small.w:camcv.clientWidth,h=small?small.h:camcv.clientHeight,k=small?small.dpr:dpr;if(!w||!h)return;
   const {q,I,cmd}=F;
-  c.setTransform(dpr,0,0,dpr,0,0);
+  c.setTransform(k,0,0,k,0,0);
   const rho=Math.asin(Math.min(1,1/Math.max(I.r,1))),dip=Math.PI/2-rho,beta=clamp(dip*.6,0,1.1);
   const sky=c.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#030712');sky.addColorStop(1,'#0B1B3A');c.fillStyle=sky;c.fillRect(0,0,w,h);
   c.fillStyle='#fff';for(const s of STARS){c.globalAlpha=s[2]*.8;c.fillRect(s[0]*w,s[1]*h*.9,1.6,1.6);}c.globalAlpha=1;
@@ -43,5 +44,5 @@ export function drawCam(F,dtReal){
     if(o.x<.05||o.x>.95){o.vx*=-1;o.x=clamp(o.x,.05,.95);}
     c.fillStyle=o.c;c.strokeStyle='#fff';c.lineWidth=1.5;c.beginPath();c.arc(o.x*w,o.y*h,o.s*(h>200?1.6:1),0,Math.PI*2);c.fill();c.stroke();
   }
-  c.font='700 10px "Space Mono",monospace';c.fillStyle='#E8F1FF';c.fillText(t('cam.label',{alt:fmt(I.r-1,2)}),6,13);
+  if(!small){c.font='700 10px "Space Mono",monospace';c.fillStyle='#E8F1FF';c.fillText(t('cam.label',{alt:fmt(I.r-1,2)}),6,13);}
 }

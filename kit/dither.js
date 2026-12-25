@@ -5,7 +5,11 @@ const BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 
 const bayer = (x, y) => (BAYER[(y & 7) * 8 + (x & 7)] + 0.5) / 64;
 
 let probe = null;
-const rgb = (name) => {
+let known = new Map(); // the colours of the theme: read once, forgotten when it changes
+export const forgetInks = () => (known = new Map());
+const once = (k, f) => known.get(k) ?? known.set(k, f()).get(k);
+const rgb = (name) => once(name, () => read(name));
+const read = (name) => {
   probe ??= document.createElement("canvas").getContext("2d", { willReadFrequently: true });
   probe.canvas.width = 1;
   probe.fillStyle = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#000";
@@ -14,7 +18,8 @@ const rgb = (name) => {
 };
 const mix = (a, b, k) => a.map((v, i) => Math.round(v * k + b[i] * (1 - k)));
 const light = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b;
-function themeInks() {
+const themeInks = () => once("theme", mixInks);
+function mixInks() {
   const ink = rgb("--ink"),
     surface = rgb("--surface"),
     bg = rgb("--bg"),
@@ -31,33 +36,54 @@ export function ditherPrint(to, src, force = 1, own = []) {
   const w = to.clientWidth,
     h = to.clientHeight;
   if (!w || !h) return;
-  to.width = w;
-  to.height = h;
+  if (to.width !== w) to.width = w;
+  if (to.height !== h) to.height = h;
   const x = to.getContext("2d", { willReadFrequently: true });
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, w, h);
   x.imageSmoothingQuality = "high";
   x.drawImage(src, 0, 0, w, h);
   const im = x.getImageData(0, 0, w, h),
     d = im.data,
     { ink, surface, page, accent, tile, paper } = themeInks(),
     all = [paper, ink, ...(own.length ? own.map(rgb) : [page, accent, tile])],
-    chroma = (c) => Math.max(...c) - Math.min(...c);
-  for (let i = 0, p = 0; p < w * h; p++, i += 4) {
-    const k = (d[i + 3] / 255) * force,
-      push = (bayer(p % w, (p / w) | 0) - 0.5) * 90;
-    const [r, g, b] = [0, 1, 2].map((n) => Math.max(0, Math.min(255, surface[n] + (d[i + n] - surface[n]) * k)) + push);
-    const tint = own.length && chroma([d[i], d[i + 1], d[i + 2]]) * k > 60;
-    let best = Infinity,
-      c;
-    for (const q of all) {
-      if (tint && q === ink) continue;
-      const e = (q[0] - r) ** 2 * 0.3 + (q[1] - g) ** 2 * 0.59 + (q[2] - b) ** 2 * 0.2;
-      if (e < best) (best = e), (c = q);
+    n = all.length,
+    flat = new Float64Array(n * 3),
+    [sr, sg, sb] = surface;
+  all.forEach((c, i) => flat.set(c, i * 3));
+  // plain numbers only in here: it runs for every dot, ten times a second
+  for (let i = 0, y = 0; y < h; y++)
+    for (let xx = 0; xx < w; xx++, i += 4) {
+      const pr = d[i],
+        pg = d[i + 1],
+        pb = d[i + 2],
+        k = (d[i + 3] / 255) * force,
+        push = ((BAYER[(y & 7) * 8 + (xx & 7)] + 0.5) / 64 - 0.5) * 90;
+      let r = sr + (pr - sr) * k,
+        g = sg + (pg - sg) * k,
+        b = sb + (pb - sb) * k;
+      r = (r < 0 ? 0 : r > 255 ? 255 : r) + push;
+      g = (g < 0 ? 0 : g > 255 ? 255 : g) + push;
+      b = (b < 0 ? 0 : b > 255 ? 255 : b) + push;
+      const tint = own.length > 0 && (Math.max(pr, pg, pb) - Math.min(pr, pg, pb)) * k > 60;
+      let best = Infinity,
+        at = 0;
+      for (let q = 0; q < n; q++) {
+        if (tint && q === 1) continue; // 1: the ink
+        const er = flat[q * 3] - r,
+          eg = flat[q * 3 + 1] - g,
+          eb = flat[q * 3 + 2] - b,
+          e = er * er * 0.3 + eg * eg * 0.59 + eb * eb * 0.2;
+        if (e < best) {
+          best = e;
+          at = q;
+        }
+      }
+      d[i] = flat[at * 3];
+      d[i + 1] = flat[at * 3 + 1];
+      d[i + 2] = flat[at * 3 + 2];
+      d[i + 3] = 255;
     }
-    d[i] = c[0];
-    d[i + 1] = c[1];
-    d[i + 2] = c[2];
-    d[i + 3] = 255;
-  }
   x.putImageData(im, 0, 0);
 }
 

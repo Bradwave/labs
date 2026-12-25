@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 · 2026-12-25
+
+- **Pictures of the other views, about three times cheaper** (8 → 1 to 2.5 ms each on a laptop): each is drawn on a small canvas of its own that stays in memory (`paper()`), the main canvas is no longer resized and drawn twice, the dither makes no garbage, and words are left out. `drawSmall(to, { begin(ctx, w, h, dpr), draw, end })` no longer takes the lab's canvas.
+- **Animated previews: On | Off** in the settings menu of the labs whose pictures move, with its own pair of icons (`moving`, `unmoving`); one setting for every lab. Off, a picture changes only when you do something.
+- Orbit draws one view at a time.
+
 ## 1.1.0 · 2026-12-23
 
 - **The view is the card** (`kit/stage.js`, `docs/DESIGN.md` §4): the bars around the main view are gone and the controls lie on it. Bottom, the console: one raised button, then one flat strip with steps, reset, speed (one key), time and fit. Left, the other views and a palette of tools. Right, the legend: the numbers and what is shown. A lab keeps its markup and ids; the kit lays them out.

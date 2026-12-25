@@ -247,8 +247,9 @@ function drawBrush() {
   ctx.fill();
 }
 
-export function draw(small = false) {
-  const p = prepCanvas(cv);
+// small: { ctx, w, h }, a canvas for a picture (pictures.js)
+export function draw(small = null) {
+  const p = small || prepCanvas(cv);
   if (!p) return;
   ctx = p.ctx;
   const { w, h } = p;

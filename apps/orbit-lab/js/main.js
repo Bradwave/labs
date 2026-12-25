@@ -45,6 +45,7 @@ export const VERSION = "2.0.0";
 export let frameN = 0,
   lastT = performance.now();
 
+let shown = null; // what the last frame was drawn from (pictures.js)
 export function loop(now) {
   if (document.hidden) {
     lastT = now;
@@ -68,6 +69,7 @@ export function loop(now) {
   const K = CORE.conic(Io, Io.type === "hyperbola" || Io.type === "parabola" ? 20 : 40);
   const E0 = H.get(0),
     F = { q, I, Io, K, cmd: q.cmd.k && q.cmd.a > 0 ? q.cmd : null, atEnd: atEnd() };
+  shown = F;
   F.E0 = CORE.energy(E0.x, E0.y, E0.vx, E0.vy).E;
   if (V.follow) {
     const dx = q.x - V.cx,
@@ -81,9 +83,10 @@ export function loop(now) {
       V.cy = q.y;
     }
   }
-  drawMain(F);
+  // one view at a time: the other is drawn by its picture
+  if (V.main === "ship") drawCam(F, dtReal);
+  else drawMain(F);
   if (S.show.bars) drawBars(q);
-  if (!$("#camwrap").hidden) drawCam(F, dtReal);
   updateReadout(F);
   if (S.chase.on) {
     if (S.phase === "flying" && !S.chase.res && chaseNow(q).docked) {
@@ -191,7 +194,7 @@ export function init() {
   // a new size of the view: fit again, or keep in sight what was chosen by hand
   setOnSize((k) => (V.userView ? (V.s *= k) : autoFit()));
   onStageRoom(resize);
-  initPictures();
+  initPictures(() => shown);
   requestAnimationFrame(loop);
 }
 

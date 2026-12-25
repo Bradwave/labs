@@ -5,8 +5,10 @@ import { $, clamp, ease, lerp, wrap } from './util.js';
 import { stageRoom } from '../../kit/stage.js';
 
 // ---------- canvas setup ----------
-export const cv=$('#cv'),ctx=cv.getContext('2d'),wrapEl=$('#wrap'),eb=$('#ebars'),ectx=eb.getContext('2d'),gcv=$('#gcv'),gctx=gcv.getContext('2d');
-export let dpr=1,W=300,H=300;
+export const cv=$('#cv'),wrapEl=$('#wrap'),eb=$('#ebars'),ectx=eb.getContext('2d'),gcv=$('#gcv'),gctx=gcv.getContext('2d');
+export let ctx=cv.getContext('2d'),dpr=1,W=300,H=300;
+// draw() on another canvas (pictures.js); returns what puts this one back
+export function drawOn(x,w,h,d){const old=[ctx,W,H,dpr];[ctx,W,H,dpr]=[x,w,h,d];return old;}
 export const C={};
 export function readColors(){const cs=getComputedStyle(document.documentElement);
   for(const k of['surface','ink','muted','accent','onaccent','gridline','wt','ten','drag','vel','acc','app','liquid','liquid2','glass','ball','ball2','spr','bg'])C[k]=cs.getPropertyValue('--'+k).trim();}

@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-884a2eab43",
+  "kitCache": "labs-kit-335385fa77",
   "kitFiles": [
     "./kit/dither.js",
     "./kit/fonts/space-mono-latin-400-normal.woff2",
@@ -203,7 +203,7 @@
     },
     {
       "slug": "detach-lab",
-      "cache": "detach-lab-05aefb2ce0",
+      "cache": "detach-lab-e002d11b5b",
       "files": [
         "./detach-lab/",
         "./detach-lab/apple-touch-icon.png",
@@ -416,7 +416,7 @@
     },
     {
       "slug": "orbit-lab",
-      "cache": "orbit-lab-f07ea28077",
+      "cache": "orbit-lab-93948c778a",
       "files": [
         "./orbit-lab/",
         "./orbit-lab/apple-touch-icon.png",
@@ -480,7 +480,7 @@
     },
     {
       "slug": "pendulum-lab",
-      "cache": "pendulum-lab-9cc0ed03e5",
+      "cache": "pendulum-lab-3d1018685d",
       "files": [
         "./pendulum-lab/",
         "./pendulum-lab/apple-touch-icon.png",
@@ -624,7 +624,7 @@
     },
     {
       "slug": "series-lab",
-      "cache": "series-lab-72cf86b2ba",
+      "cache": "series-lab-5dfa3ac477",
       "files": [
         "./series-lab/",
         "./series-lab/apple-touch-icon.png",
@@ -664,7 +664,7 @@
     },
     {
       "slug": "sequence-lab",
-      "cache": "sequence-lab-ae1a6acc27",
+      "cache": "sequence-lab-b5281054c7",
       "files": [
         "./sequence-lab/",
         "./sequence-lab/apple-touch-icon.png",
@@ -686,7 +686,7 @@
     },
     {
       "slug": "debt-lab",
-      "cache": "debt-lab-e44a31e9d9",
+      "cache": "debt-lab-15331e1ead",
       "files": [
         "./debt-lab/",
         "./debt-lab/apple-touch-icon.png",
@@ -783,7 +783,7 @@
     },
     {
       "slug": "derivative-lab",
-      "cache": "derivative-lab-3008366db6",
+      "cache": "derivative-lab-08c2e4772e",
       "files": [
         "./derivative-lab/",
         "./derivative-lab/apple-touch-icon.png",
@@ -807,7 +807,7 @@
     },
     {
       "slug": "epicycle-lab",
-      "cache": "epicycle-lab-74d9ba0566",
+      "cache": "epicycle-lab-3271bbcd12",
       "files": [
         "./epicycle-lab/",
         "./epicycle-lab/apple-touch-icon.png",

@@ -3,9 +3,9 @@
 // toast, storage, colours for canvas, service worker and install. See DESIGN.md §5–8, §14–15.
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
-import { setupStage, stageToast } from "./stage.js";
+import { hasMovingPictures, setupStage, stageToast } from "./stage.js";
 
-export const KIT_VERSION = "1.1.0";
+export const KIT_VERSION = "1.2.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -20,6 +20,9 @@ const KIT_STRINGS = {
     "kit.haptic": "Vibrazione",
     "kit.haptic.on": "Attiva",
     "kit.haptic.off": "Spenta",
+    "kit.pictures": "Anteprime animate",
+    "kit.pictures.on": "Attive",
+    "kit.pictures.off": "Ferme",
     "kit.theme.auto": "Auto",
     "kit.theme.light": "Chiaro",
     "kit.theme.dark": "Scuro",
@@ -83,6 +86,9 @@ const KIT_STRINGS = {
     "kit.haptic": "Vibration",
     "kit.haptic.on": "On",
     "kit.haptic.off": "Off",
+    "kit.pictures": "Animated previews",
+    "kit.pictures.on": "On",
+    "kit.pictures.off": "Off",
     "kit.theme.auto": "Auto",
     "kit.theme.light": "Light",
     "kit.theme.dark": "Dark",
@@ -180,6 +186,9 @@ const ICONS = {
   mute: '<path class="f" d="M3 9h4l5-4v14l-5-4H3z"/><path d="M16 9l5 6M21 9l-5 6"/>',
   haptic: '<rect x="8" y="3" width="8" height="18"/><rect class="f" x="10.5" y="16" width="3" height="2.5"/><path d="M4.5 8v8M1.5 10v4M19.5 8v8M22.5 10v4"/>',
   still: '<rect x="8" y="3" width="8" height="18"/><rect class="f" x="10.5" y="16" width="3" height="2.5"/>',
+  // the picture of another view: what is in it swings and leaves a dithered trail, or hangs still
+  moving: '<rect x="3" y="3" width="18" height="18"/><path d="M12 4l3.5 8"/><circle class="f" cx="16.2" cy="14" r="2.8"/><path class="f" d="M10 14h3v3h-3zM6 12.5h2v2H6z"/>',
+  unmoving: '<rect x="3" y="3" width="18" height="18"/><path d="M12 4v8"/><circle class="f" cx="12" cy="15" r="2.8"/>',
   rec: '<rect x="3" y="3" width="18" height="18"/><circle class="f" cx="12" cy="12" r="4.5"/>',
   hand: '<path d="M8 12.5V4.5h2.5v7M10.5 11V3h3v8M13.5 11V4h3v8M16.5 12V6.5H19v8.5a6 6 0 0 1-6 6h-1.5c-2 0-3.2-.8-4.3-2.4L3.5 13l2-1.5L8 14.5"/>',
   // stage controls: transport, tools, view
@@ -701,6 +710,12 @@ function renderMenu() {
       ["on", t("kit.haptic.on"), "haptic"],
       ["off", t("kit.haptic.off"), "still"],
     ])}</div>`;
+  // only where the small pictures of the other views move with the lab (stage.js)
+  if (hasMovingPictures())
+    html += `<div class="mrow">${icon(picturesOn() ? "moving" : "unmoving")}<span>${t("kit.pictures")}</span>${seg("pictures", picturesOn() ? "on" : "off", [
+      ["on", t("kit.pictures.on"), "moving"],
+      ["off", t("kit.pictures.off"), "unmoving"],
+    ])}</div>`;
   const items = cfg.menu.filter((it) => !it.hidden || !it.hidden());
   if (items.length) {
     html += '<div class="msep" role="separator"></div>';
@@ -812,6 +827,11 @@ function setupHeader() {
       renderMenu();
       return;
     }
+    if (el.dataset.kitPictures) {
+      setPictures(el.dataset.kitPictures === "on");
+      renderMenu();
+      return;
+    }
     if (el.dataset.kitHaptic) {
       setHaptic(el.dataset.kitHaptic === "on");
       renderMenu();
@@ -906,6 +926,21 @@ export function setSound(on) {
   } catch (e) {}
   if (on) sound("on");
   haptic(on ? "on" : "off");
+}
+
+// ---------- the moving pictures of the other views (stage.js): one setting for every lab, on by default ----------
+const PICTURES_KEY = "kit.pictures";
+export function picturesOn() {
+  try {
+    return localStorage.getItem(PICTURES_KEY) !== "off";
+  } catch (e) {
+    return true;
+  }
+}
+export function setPictures(on) {
+  try {
+    localStorage.setItem(PICTURES_KEY, on ? "on" : "off");
+  } catch (e) {}
 }
 
 // ---------- haptics: a short buzz under the finger for the same moments, phones only, a setting of its own ----------

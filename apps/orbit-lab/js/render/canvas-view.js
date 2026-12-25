@@ -11,7 +11,8 @@ import { drawVectors } from './vectors.js';
 import { S, atEnd, feat, viewState } from '../state.js';
 import { $ } from '../util.js';
 /* ============================== RENDER: main canvas ============================== */
-export const cv=$('#cv'),ctx=cv.getContext('2d'),eb=$('#ebars'),ectx=eb.getContext('2d'),camcv=$('#camcv'),cctx=camcv.getContext('2d');
+export const cv=$('#cv'),eb=$('#ebars'),ectx=eb.getContext('2d'),camcv=$('#camcv'),cctx=camcv.getContext('2d');
+export let ctx=cv.getContext('2d');
 export let dpr=1,W=300,Hh=300;
 let up=0; // px at the bottom of the canvas that the console covers: the middle of the view is the middle of the rest
 let onSize=null;
@@ -25,7 +26,7 @@ export function resize(){
   const nw=Math.max(60,cv.clientWidth),nh=Math.max(60,cv.clientHeight);
   const pw=Math.round(nw*dpr),ph=Math.round(nh*dpr);
   const was=Math.min(W,Hh-up),old=[W,Hh,up].join();
-  W=nw;Hh=nh;up=V.main==='ship'?0:stageRoom();
+  W=nw;Hh=nh;up=stageRoom();
   if(old!==[W,Hh,up].join()&&onSize)onSize(Math.min(W,Hh-up)/was);
   if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
   if(eb.clientWidth&&eb.clientHeight){const ew=Math.round(eb.clientWidth*dpr),eh=Math.round(eb.clientHeight*dpr);if(eb.width!==ew||eb.height!==eh){eb.width=ew;eb.height=eh;}}
@@ -33,6 +34,12 @@ export function resize(){
   for(const id of['gR','gV','gE','gVeff','pcA','pcT']){const c=$('#'+id);if(c&&c.clientWidth&&c.clientHeight){const w=Math.round(c.clientWidth*dpr),h=Math.round(c.clientHeight*dpr);if(c.width!==w||c.height!==h){c.width=w;c.height=h;}}}
 }
 export const V=S.view;
+// drawMain() on another canvas, with everything that is in view now (pictures.js)
+export function drawMainOn(x,w,h,d,F){
+  const old=[ctx,W,Hh,up,dpr,V.s];
+  V.s*=Math.min(w/W,h/(Hh-up));[ctx,W,Hh,up,dpr]=[x,w,h,0,d];
+  try{drawMain(F);}finally{[ctx,W,Hh,up,dpr,V.s]=old;}
+}
 export const w2s=(x,y)=>[W/2+(x-V.cx)*V.s,(Hh-up)/2-(y-V.cy)*V.s];
 export const s2w=(sx,sy)=>[V.cx+(sx-W/2)/V.s,V.cy-(sy-(Hh-up)/2)/V.s];
 export const orbitColor=I=>I.crash?C['c-crash']:I.type==='circle'?C['c-circle']:I.type==='ellipse'?C['c-ellipse']:I.type==='parabola'?C['c-parab']:I.type==='hyperbola'?C['c-hyper']:C['c-crash'];

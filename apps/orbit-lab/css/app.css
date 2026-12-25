@@ -120,21 +120,21 @@
 .kit-nums .full {
   font-weight: 700;
 }
-/* the small one of the two views is drawn only for its picture (kit: stageViews) */
-#camwrap,
+/* one of the two views at a time; the other is a picture (kit: stageViews) */
 #wrap.shipmain #cv {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 144px;
-  height: 90px;
   opacity: 0;
   pointer-events: none;
 }
+#camwrap {
+  display: none;
+}
 #camwrap.big {
+  display: block;
+  position: absolute;
+  pointer-events: none;
   inset: 0;
   width: auto;
   height: auto;
-  opacity: 1;
   background: #000;
   overflow: hidden;
 }

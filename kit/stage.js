@@ -8,8 +8,8 @@
 //   .tools     → the palette under them: what the pointer does, then undo and redo
 //   .readout, .quick, [data-legend] → the legend, top right: how much it is and what is shown
 // The lab keeps its elements and its ids: blocks are moved, never copied.
-import { getLang, onLang, onTheme, store, t } from "./kit.js";
-import { ditherAway, ditherPrint } from "./dither.js";
+import { getLang, onLang, onTheme, picturesOn, store, t } from "./kit.js";
+import { ditherAway, ditherPrint, forgetInks } from "./dither.js";
 
 const one = (s, r = document) => r.querySelector(s);
 const every = (s, r = document) => [...r.querySelectorAll(s)];
@@ -488,44 +488,67 @@ function viewClicks() {
   }, true);
 }
 
-// Draws a view of the lab with the lab's own canvas, at the size of a picture, and puts everything back before the browser
-// paints. begin(w, h) → what to give back to end(); draw() draws. zoom: draw bigger and keep the middle part, cy its height
-export function drawSmall(cv, to, { begin, draw, end, zoom = 1, cy = 0.5 }) {
-  const w = Math.round(to.clientWidth * zoom),
-    h = Math.round(to.clientHeight * zoom),
-    css = cv.style.cssText;
+// A canvas for a picture. It stays in memory, off the graphics chip: its dots are read at once, and reading them back from
+// there would stop the page for some milliseconds. No words on it: too small to read, and slow to draw
+export function paper(w = 1, h = 1) {
+  const c = document.createElement("canvas"),
+    x = c.getContext("2d", { willReadFrequently: true });
+  x.fillText = x.strokeText = () => {};
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  return c;
+}
+let fine = false; // a picture in full colour is drawn at the density of the screen, a print needs one dot per dot
+const density = () => (fine ? Math.min(2, devicePixelRatio || 1) : 1);
+let sheet = null;
+// Draws a view of the lab at the size of a picture, on a canvas of its own: the one on the page is not touched.
+// begin(ctx, w, h, dpr) points the lab's drawing at it and returns what end() needs to put things back; draw() draws.
+// zoom: draw bigger and keep the middle part, cy its height
+export function drawSmall(to, { begin, draw, end, zoom = 1, cy = 0.5 }) {
+  const d = density(),
+    w = Math.round(to.clientWidth * zoom),
+    h = Math.round(to.clientHeight * zoom);
   if (!w || !h) return null;
-  cv.style.cssText = `${css};width:${w}px!important;height:${h}px!important`;
-  const old = begin(w, h),
-    c = document.createElement("canvas");
+  sheet ??= paper();
+  if (sheet.width !== w * d) sheet.width = w * d;
+  if (sheet.height !== h * d) sheet.height = h * d;
+  const x = sheet.getContext("2d");
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  x.clearRect(0, 0, sheet.width, sheet.height);
+  const old = begin(x, w, h, d);
   try {
-    draw(true);
-    c.width = cv.width / zoom;
-    c.height = cv.height / zoom;
-    c.getContext("2d").drawImage(cv, -(cv.width - c.width) / 2, -(cv.height * cy - c.height / 2));
+    draw();
   } finally {
-    cv.style.cssText = css;
     end(old);
-    draw(false);
   }
+  if (zoom === 1) return sheet;
+  const c = paper(sheet.width / zoom, sheet.height / zoom);
+  c.getContext("2d").drawImage(sheet, -(sheet.width - c.width) / 2, -(sheet.height * cy - c.height / 2));
   return c;
 }
 
+// for the settings menu (kit.js): is there anything to stop?
+export const hasMovingPictures = () => !!S?.moving;
 // Pictures instead of names. draw(view, to) → a canvas with that view drawn for the size of the element to (null: nothing
-// yet); playing(): true while it moves; inks: { view: [force, ["--colour", …]] }, the colours each picture is printed in
+// yet); playing(): true while it moves (none: the picture is still until something is done); inks: { view: [force, ["--colour", …]] }, the colours each picture is printed in
 // and how much to strengthen its thin lines. Returns { refresh }
-export function stageViews({ draw, playing = () => false, inks = {} }) {
+export function stageViews({ draw, playing, inks = {} }) {
   if (!S?.views) return null;
   const { views, left, screen, attic } = S,
     pics = box("pics");
   views.closest(".palette").replaceWith(pics);
   attic.append(views);
+  S.moving = !!playing;
+  // they move while the lab runs, unless the settings menu or the system says otherwise
+  const moves = () => !!playing && picturesOn() && !calmly() && !document.hidden && playing();
   const now = () => viewName(every("button", views).find(lit));
-  const paint = (p, colour) => {
+  const paint = (p) => {
     if (p.b.hidden || !p.c.clientWidth || document.hidden) return;
+    fine = p.hot;
     const src = draw(p.view, p.c);
+    fine = false;
     if (!src || !src.width) return;
-    if (!colour) return ditherPrint(p.c, src, ...(inks[p.view] ?? [1.1]));
+    if (!p.hot) return ditherPrint(p.c, src, ...(inks[p.view] ?? [1.1]));
     const dpr = Math.min(2, devicePixelRatio || 1);
     p.c.width = p.c.clientWidth * dpr;
     p.c.height = p.c.clientHeight * dpr;
@@ -535,26 +558,26 @@ export function stageViews({ draw, playing = () => false, inks = {} }) {
   };
   const all = every("button", views).map((from) => {
     const b = key("pic"),
-      p = { b, from, c: document.createElement("canvas"), view: viewName(from), live: 0 };
+      p = { b, from, c: document.createElement("canvas"), view: viewName(from), hot: false };
     b.dataset.view = p.view;
     b.append(p.c, document.createElement("span"));
     pics.append(b);
-    // printed until you point at it: then in full colour and at full speed
+    // printed until you point at it: then in full colour, and smoother while it moves
     const start = () => {
-      if (p.live || calmly()) return;
+      if (p.hot) return;
+      p.hot = true;
+      paint(p);
       let last = 0;
-      const tick = (at) => {
-        if (b.hidden) return void (p.live = 0);
-        p.live = requestAnimationFrame(tick);
-        if (at - last < 40) return;
+      requestAnimationFrame(function tick(at) {
+        if (!p.hot || b.hidden) return void (p.hot = false);
+        requestAnimationFrame(tick);
+        if (at - last < 40 || !moves()) return;
         last = at;
-        paint(p, true);
-      };
-      p.live = requestAnimationFrame(tick);
+        paint(p);
+      });
     };
     const stop = () => {
-      cancelAnimationFrame(p.live);
-      p.live = 0;
+      p.hot = false;
       paint(p);
     };
     b.addEventListener("pointerenter", (e) => e.pointerType === "mouse" && start());
@@ -571,7 +594,7 @@ export function stageViews({ draw, playing = () => false, inks = {} }) {
     });
     return p;
   });
-  const refresh = () => all.forEach((p) => p.live || paint(p));
+  const refresh = () => all.forEach(paint);
   const sync = () => {
     pics.hidden = views.hidden;
     for (const { b, from, view } of all) {
@@ -584,8 +607,12 @@ export function stageViews({ draw, playing = () => false, inks = {} }) {
   };
   watch(views, sync, { subtree: true, childList: true, attributes: true, characterData: true });
   sync();
-  // the prints move with the lab, ten times a second (2 to 3 ms each); they stop with it, or when the page is hidden
-  setInterval(() => !document.hidden && !calmly() && playing() && refresh(), 100);
+  // the prints move with the lab, ten times a second, one after the other; they stop with it
+  let turn = 0;
+  setInterval(() => {
+    turn = 1 - turn;
+    if (moves()) all.filter((p) => !p.b.hidden).forEach((p, i) => i % 2 === turn && !p.hot && paint(p));
+  }, 50);
   // and there is a new one when something has been done
   let soon = 0;
   const later = (ms = 260) => {
@@ -595,7 +622,10 @@ export function stageViews({ draw, playing = () => false, inks = {} }) {
   for (const n of ["pointerup", "change", "keyup"]) addEventListener(n, () => later(), true);
   watch(document.documentElement, () => later(60), { attributes: true, attributeFilter: ["data-theme", "data-comp"] });
   watch(screen, () => later(60), { attributes: true, attributeFilter: ["class"] });
-  onTheme(() => later(60));
+  onTheme(() => {
+    forgetInks();
+    later(60);
+  });
   requestAnimationFrame(() => requestAnimationFrame(refresh));
   setTimeout(refresh, 900);
   left.classList.add("has-pics");

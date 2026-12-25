@@ -118,7 +118,7 @@ Breakpoints are fixed for every app:
   - **One raised button.** `.primary` is the only thing on the view with a hard shadow (`--cast`: white on a view that is always dark). Everything else in the console is one flat strip, in groups; `data-group` (`rec run set speed time look xr`) puts a button in another group, `data-away` hides one that something else stands for. Buttons are icons; `.says` keeps the word of an action no icon can say (Launch, Next zero).
   - **The legend** shows the numbers and the switches that are on; the others are behind "3 more". `data-num="v"` on a switch puts the number called v on its line; `data-for="id"` makes an entry stand for a switch or a choice in the panel (`data-on="value"`); `data-legend` brings in any other block; `data-raw` keeps the lab's own markup, `data-free` leaves the readout where it is. Width: `--legend-w`. A number beside the slider is not repeated.
   - **Folding.** One press on the numbers or on the folded corner folds all that lies on the view, and one opens it. Remembered per lab. A low view on a phone starts folded. The console never folds.
-  - **Pictures of the other views**: `stageViews({ draw, playing, inks })` prints them as a dither in the lab's colours, ten times a second while the lab runs. Views that look alike, or that cannot be drawn small, stay a list of names.
+  - **Pictures of the other views**: `stageViews({ draw, playing, inks })` prints them as a dither in the lab's colours, ten times a second while the lab runs (settings menu: **Animated previews**). Draw them on `paper()` or with `drawSmall()`, never on the canvas of the page: reading it back stops the page. A picture has no words. Aim for 3 ms or less each. Views that look alike, or that cannot be drawn small, stay a list of names.
   - **Room.** `stageRoom()` and `onStageRoom(fn)` give the height the console covers, also in CSS as `--up`. Axes, scale bars and anything to press must stay above it: class `above` on `.canvas-wrap` ends the canvas there, or the lab fits its drawing in what is left. Register `onStageRoom` after the lab can draw.
   - **Messages** (the hint, toasts) have one place, over the console. During a drag only what the pointer comes close to fades.
 - **Wide stage (kit 1.1)**: » at the end of the tab row, or **L**, folds the panel into its strip of tab icons and gives the stage the window; a tab brings the panel back on its page, the open tab folds it. Remembered per lab. The key L is the kit's in every lab. A canvas must follow a resize (`ResizeObserver`) and keep the middle of its view in the middle.
@@ -148,8 +148,9 @@ Built by `kit.js`, always in this order:
 2. **Theme**: segmented `Auto | Light | Dark` (icons + labels)
 3. **Sounds**: `On | Off`, on by default (§6, Sounds and haptics)
 4. **Vibration**: `On | Off`, on by default, only on a phone that can buzz
-5. divider, then the app's own items (each: icon, label, optional value on the right), e.g. share link, scenes, import, export, level, reset
-6. divider, **Install app** (only when the browser offers it), **version** line (`v1.4.0 · kit 0.3.1`)
+5. **Animated previews**: `On | Off`, on by default, only where the pictures of the other views move (§4)
+6. divider, then the app's own items (each: icon, label, optional value on the right), e.g. share link, scenes, import, export, level, reset
+7. divider, **Install app** (only when the browser offers it), **version** line (`v1.4.0 · kit 0.3.1`)
 
 It opens under the gear on desktop and as a bottom sheet on phones; closes on outside click, Escape and after an item runs.
 

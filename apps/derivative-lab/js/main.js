@@ -3,7 +3,7 @@
 // The loop draws only when something changed (a hand moved, a control, a resize), so an idle lab costs nothing.
 import { initKit, initTabs, t, icon, readColors, onTheme, onLang, fmtNum, store, toast, showQR } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
-import { stageViews } from "../../kit/stage.js";
+import { paper, stageViews } from "../../kit/stage.js";
 import { toHTML } from "../../kit/mathtext.js";
 import { HandTracker } from "../../kit/hand/tracker.js";
 import { cameraButton, cameraPreview, handSettings, drawHands } from "../../kit/hand/ui.js";
@@ -246,11 +246,9 @@ stageViews({
       q = 2.4,
       w = to.clientWidth * q,
       h = to.clientHeight * q,
-      c = document.createElement("canvas"),
+      c = paper(w, h),
       x = c.getContext("2d"),
       keep = { mh: S.mh, v: S.v, a: S.a };
-    c.width = w;
-    c.height = h;
     Object.assign(S, { mh: false, v: false, a: false });
     A.layout(w + 62, view === "tan" ? (h + 8) / 0.6 + 52 : h + (view === "mot" ? 94 : 28));
     x.translate(view === "mot" ? -50 : -42, view === "mot" ? -64 : -8);

@@ -2,7 +2,7 @@
 // Entry point: kit setup, state, controls, animation loop, canvas interaction.
 import { initKit, initTabs, markDefaults, t, icon, isDark, readColors, onTheme, onLang, getLang, fmtNum, fmtSci, parseNum, store, toast } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
-import { stageViews } from "../../kit/stage.js";
+import { paper, stageViews } from "../../kit/stage.js";
 import { toHTML, plain } from "../../kit/mathtext.js";
 import STRINGS from "./strings.js";
 import { compile, ExprError } from "./expr.js";
@@ -704,7 +704,7 @@ const comp = initCompositions({ rest: "watch", split: 0.5 });
 if (comp) new ResizeObserver(() => comp.relayout(true)).observe($("legend"));
 
 // ---------- the other views as pictures (kit: stageViews): the whole series, by the lab's own drawing, cut to the plot ----------
-const shot = document.createElement("canvas");
+const shot = paper();
 const small = { field: new Field(), map: new MapField(), shown: null };
 let pics = null;
 function picture(view, to) {
@@ -742,9 +742,7 @@ function picture(view, to) {
   }
   MARGIN.b = keep;
   if (!done) setTimeout(() => pics?.refresh(), 60); // the field is computed a slice at a time
-  const out = document.createElement("canvas");
-  out.width = P.x1 - P.x0 - 4;
-  out.height = P.y1 - P.y0 - 4;
+  const out = paper(P.x1 - P.x0 - 4, P.y1 - P.y0 - 4);
   out.getContext("2d").drawImage(shot, -P.x0 - 2, -P.y0 - 2);
   return out;
 }
