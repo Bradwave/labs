@@ -1,0 +1,406 @@
+// Microtone Lab · main.js
+import { initBox } from "../../kit/box.js";
+import { note, audio } from "../../kit/tone.js";
+import STRINGS from "./strings.js";
+import { cents, GENERATORS, PERIODS, PRESETS, CHORDS, continued, convergents, best, scale, gaps, rows, snap, lattice, fifthName } from "./model.js";
+
+const list = (id, vals, more = {}) => ({ id, type: "select", label: `p.${id}`, options: vals.map((v) => ({ v, label: `${id}.${v}` })), default: vals[0], ...more });
+const TOP = 60; // the most notes in a period
+const schema = [
+  { ...list("view", ["circle", "keys", "hex"]), type: "seg", default: "circle" },
+  list("pre", [...Object.keys(PRESETS), "own"], { group: "make" }),
+  { id: "n", type: "slider", label: "p.n", min: 5, max: TOP, step: 1, decimals: 0, default: 12, group: "make" },
+  { id: "equal", type: "toggle", label: "p.equal", default: true, group: "make" },
+  list("gen", [...Object.keys(GENERATORS), "own"], { group: "make" }),
+  { id: "g", type: "slider", label: "p.g", unit: "cent", min: 60, max: 1840, step: 0.5, decimals: 1, default: 702, group: "make", showWhen: (s) => s.gen === "own" },
+  { ...list("per", Object.keys(PERIODS), { group: "make" }), type: "seg" },
+  list("chord", Object.keys(CHORDS), { group: "play" }),
+  { id: "base", type: "slider", label: "p.base", unit: "Hz", min: 110, max: 440, step: 0.1, decimals: 1, default: 261.6, group: "play" },
+  { id: "hold", type: "toggle", label: "lg.hold", default: false },
+  { id: "names", type: "toggle", label: "lg.names", default: true },
+];
+const IVORY = "#FFFDF8",
+  EBONY = "#1D1A18";
+let made = { key: "" },
+  finger = null, // what the pointer plays
+  song = null,
+  box = null;
+const on = new Map(); // key → { notes, at: [cents…] }
+
+// everything that follows from the controls
+function build(S) {
+  const key = [S.n, S.equal, S.gen, S.g, S.per].join();
+  if (made.key === key) return made;
+  const period = cents(PERIODS[S.per]),
+    g = Math.min(period - 20, S.gen === "own" ? S.g : cents(GENERATORS[S.gen])),
+    s = scale({ n: S.n, g, period, equal: S.equal }),
+    stops = rows(S.n, s.g, period).slice(-5),
+    level = s.rank.map((r) => stops.findIndex((m) => r < m));
+  return (made = { key, period, g, pure: g, ...s, stops, level, gap: gaps(s.notes, period), good: convergents(continued(g / period), TOP), fifths: S.gen === "fifth" && S.per === "octave" });
+}
+const mod = (a, b) => ((a % b) + b) % b;
+function label(m, rank, i) {
+  if (!m.fifths) return String(i);
+  return fifthName(rank % m.loop, box.getLang() === "it") + "↑".repeat(Math.floor(rank / m.loop));
+}
+// colours of the rows of keys: ivory, ebony, then the colours of the lab
+const PAINT = [IVORY, EBONY, "accent", "tile2", "ek"];
+const paint = (l, C) => C[PAINT[l]] || PAINT[l];
+const inkOn = (l, C) => (l === 1 ? IVORY : l === 2 ? C.surface : EBONY);
+
+function press(key, c) {
+  if (on.has(key)) return;
+  const { S } = box,
+    m = build(S),
+    at = CHORDS[S.chord].map((r) => (r === 1 ? c : snap(m.notes, c + cents(r), m.period)));
+  on.set(key, { at, notes: at.map((v) => note(S.base * 2 ** (v / 1200), { gain: 0.16 / at.length ** 0.7 })) });
+  box.redraw();
+}
+function release(key) {
+  on.get(key)?.notes.forEach((n) => n.stop());
+  on.delete(key);
+  box.redraw();
+}
+const silence = () => [...on.keys()].forEach(release);
+const lit = (m, c, exact) => [...on.values()].some((o) => o.at.some((v) => Math.abs(exact ? v - c : mod(v - c + 1, m.period) - 1) < 0.5));
+
+// ---------- places
+const frameOf = ({ w, h, up }) => {
+  const phone = w < 600;
+  return { phone, l: 14, r: w - 14, t: phone ? 142 : 186, b: h - up - 10, H: h - up };
+};
+const disc = (b) => {
+  const f = frameOf(b),
+    low = 92,
+    t = f.phone ? 142 : 12,
+    room = f.H - low - t,
+    R = Math.min(room / 2, f.phone ? b.w / 2 : (b.w - 294) / 2) - (f.phone ? 26 : 34);
+  return { ...f, low, R, cx: f.phone ? b.w / 2 : (b.w - 144) / 2, cy: t + room / 2 };
+};
+const onDisc = (d, c, period, r) => {
+  const a = (c / period) * 2 * Math.PI - Math.PI / 2;
+  return [d.cx + r * Math.cos(a), d.cy + r * Math.sin(a)];
+};
+const errors = (b, d) => b.frame({ l: d.l + 8, t: d.H - d.low + 20, w: d.r - d.l - 16, h: d.low - 42 }, { x0: 4.4, x1: TOP + 0.6, y0: 0, y1: 1.05 });
+
+// The piano: a row of keys ends where the longer ones, below it, spread to fill its place. Bands go from the top down.
+function piano(b) {
+  const f = frameOf(b),
+    m = build(b.S),
+    { n } = b.S,
+    levels = [...m.level, 0],
+    count = m.stops.length,
+    slot = (f.r - f.l) / (n + 1),
+    H = Math.min(f.b - f.t, 420),
+    top = f.t + (f.b - f.t - H) / 2,
+    deep = (l) => H * (1 - 0.72 * (count > 1 ? l / (count - 1) : 0) ** 0.9 * (count > 2 ? 1 : 0.55)),
+    bands = [];
+  for (let q = count - 1; q >= 0; q--) {
+    const here = levels.map((l, i) => i).filter((i) => levels[i] <= q),
+      cut = here.map((i, k) => (k ? (here[k - 1] + i + 1) / 2 : 0));
+    bands.push({ t: top + (q === count - 1 ? 0 : deep(q + 1)), b: top + deep(q), here, l: cut.map((c) => f.l + c * slot), r: [...cut.slice(1), n + 1].map((c) => f.l + c * slot) });
+  }
+  return { m, levels, slot, bands };
+}
+const HEX = (b) => {
+  const f = frameOf(b),
+    s = f.phone ? 25 : 31; // half the width of a key
+  return { ...f, s, dy: s * 1.75, x0: b.w / 2 - s * (f.phone ? 5 : 8), y0: f.b - s * 1.3 };
+};
+const hexAt = (h, col, row) => [h.x0 + (2 * col + row) * h.s, h.y0 - row * h.dy];
+function* hexes(h) {
+  for (let row = 0; h.y0 - row * h.dy > h.t + h.s; row++)
+    for (let k = Math.ceil((h.l + h.s - h.x0) / h.s); h.x0 + k * h.s <= h.r - h.s; k++) if (!((k - row) & 1)) yield [(k - row) / 2, row];
+}
+
+// what is under the finger: [key, cents]
+function under(x, y, b) {
+  const { S } = b,
+    m = build(S);
+  if (S.view === "hex") {
+    const h = HEX(b);
+    let hit = null,
+      d = h.s;
+    for (const [c, r] of hexes(h)) {
+      const [px, py] = hexAt(h, c, r),
+        q = Math.hypot(px - x, py - y);
+      if (q < d) [d, hit] = [q, [`${c},${r}`, lattice(c, r, m.g, m.period)]];
+    }
+    return hit;
+  }
+  const at = (i) => [`k${i}`, i === S.n ? m.period : m.notes[i]];
+  if (S.view === "keys") {
+    for (const q of piano(b).bands) if (y >= q.t && y < q.b) for (let k = 0; k < q.here.length; k++) if (x >= q.l[k] && x < q.r[k]) return at(q.here[k]);
+    return null;
+  }
+  const d = disc(b);
+  let hit = -1,
+    dist = 24;
+  m.notes.forEach((c, i) => {
+    const [px, py] = onDisc(d, c, m.period, d.R),
+      q = Math.hypot(px - x, py - y);
+    if (q < dist) [dist, hit] = [q, i];
+  });
+  return hit < 0 ? null : at(hit);
+}
+
+// the keys of the computer, by place: three rows
+const BOARD = ["KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash", "KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote", "KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP"].map((r) => r.split(" "));
+function typed(code, b) {
+  const row = BOARD.findIndex((r) => r.includes(code));
+  if (row < 0) return null;
+  const k = BOARD[row].indexOf(code),
+    m = build(b.S);
+  if (b.S.view === "hex") return [`${k - row},${row}`, lattice(k - row, row, m.g, m.period)];
+  const i = k + [0, 10, 21][row];
+  return [`k${i}`, m.notes[i % b.S.n] + m.period * Math.floor(i / b.S.n)];
+}
+
+initBox({
+  slug: "microtone-lab",
+  name: "Microtone Lab",
+  strings: STRINGS,
+  schema,
+  plane: null,
+  init(b) {
+    box = b;
+    addEventListener("keyup", (e) => {
+      if (b.S.hold) return;
+      const q = typed(e.code, b);
+      if (q) release(q[0]);
+    });
+    addEventListener("blur", () => !b.S.hold && silence());
+  },
+  key(e, b) {
+    const q = typed(e.code, box);
+    if (!q) return false;
+    if (!e.repeat) box.S.hold && on.has(q[0]) ? release(q[0]) : press(...q);
+    return true;
+  },
+  change(id, b) {
+    box = b;
+    const { S } = b;
+    if (id === "pre" && PRESETS[S.pre]) {
+      [S.n, S.gen, S.per, S.equal] = PRESETS[S.pre];
+      S.chord = S.per === "tritave" ? "bohlen" : S.chord === "bohlen" ? "major" : S.chord;
+    }
+    if (["n", "gen", "g", "per", "equal"].includes(id)) S.pre = Object.keys(PRESETS).find((k) => PRESETS[k].every((v, i) => v === [S.n, S.gen, S.per, S.equal][i])) || "own";
+    if (id !== "names" && !(id === "hold" && S.hold)) {
+      silence();
+      song = null;
+      b.play(false);
+    }
+  },
+  sync({ S }) {
+    for (const el of document.querySelectorAll("[data-only]")) el.hidden = !el.dataset.only.split(" ").includes(S.view);
+  },
+  // the scale, up and with the last note
+  press(b) {
+    audio();
+    silence();
+    if (b.running) {
+      song = null;
+      return b.play(false);
+    }
+    song = { i: -1, left: 0 };
+    b.play(true);
+  },
+  step(dt, b) {
+    if (!song) return b.play(false);
+    song.left -= dt;
+    if (song.left > 0) return;
+    const { n } = b.S,
+      m = build(b.S);
+    release("song");
+    if (++song.i > n) {
+      song = null;
+      return b.play(false);
+    }
+    const c = song.i === n ? m.period : m.notes[song.i],
+      long = Math.min(0.32, Math.max(0.13, 5 / n));
+    song.left += song.i === n ? 0.7 : long;
+    on.set("song", { at: [c], notes: [note(b.S.base * 2 ** (c / 1200), { gain: 0.15 })] });
+  },
+  drag(x, y, b, phase) {
+    if (phase === "end") {
+      if (finger && !b.S.hold) release(finger);
+      finger = null;
+      return;
+    }
+    if (phase === "start" && b.S.view === "circle") {
+      const d = disc(b);
+      if (y > d.H - d.low + 6) {
+        const n = Math.round(errors(b, d).ix(x));
+        if (n >= 5 && n <= TOP) {
+          b.S.n = n;
+          b.changed("n");
+        }
+        return false;
+      }
+    }
+    const q = under(x, y, b);
+    if (phase === "start") {
+      if (!q) return false;
+      if (b.S.hold && on.has(q[0])) {
+        release(q[0]);
+        return false;
+      }
+      press(...q);
+      finger = q[0];
+      return true;
+    }
+    if (q && q[0] !== finger) {
+      if (finger && !b.S.hold) release(finger); // sliding from key to key
+      press(...q);
+      finger = q[0];
+    }
+  },
+  readout({ S, fmtNum, t }) {
+    const m = build(S),
+      sign = (v) => `${v >= 0.05 ? "+" : ""}${fmtNum(v, 1)}`,
+      aim = S.per === "tritave" ? [[5, 3], [7, 3]] : [[3, 2], [5, 4], [7, 4]];
+    return [
+      [t(m.gap.sizes.length > 1 ? "r.steps" : "r.step"), m.gap.sizes.map((v) => fmtNum(v, m.gap.sizes.length > 1 ? 0 : 1)).join(" · ")],
+      ...aim.map(([p, q]) => [`${p}/${q}`, sign(snap(m.notes, cents(p / q), m.period) - cents(p / q))]),
+    ];
+  },
+  draw(g, b) {
+    ({ circle: drawCircle, keys: drawPiano, hex: drawHex })[b.S.view](g, b);
+  },
+});
+
+const GAP = ["vel", "ek", "err"]; // short, middle and long steps
+function drawCircle(g, b) {
+  const { S, C, t, fmtNum } = b,
+    { ctx } = g,
+    m = build(S),
+    d = disc(b),
+    { n } = S,
+    byRank = m.notes.map((c, i) => ({ c, i, r: m.rank[i] })).sort((p, q) => p.r - q.r);
+  // the steps, coloured by size
+  m.gap.all.forEach((len, i) => {
+    const a = (m.notes[i] / m.period) * 2 * Math.PI - Math.PI / 2;
+    ctx.beginPath();
+    ctx.arc(d.cx, d.cy, d.R, a, a + (len / m.period) * 2 * Math.PI);
+    ctx.strokeStyle = C[m.gap.sizes.length === 1 ? "vel" : GAP[m.gap.kind[i] + (m.gap.sizes.length === 2 && m.gap.kind[i] ? 1 : 0)] || "err"];
+    ctx.lineWidth = 9;
+    ctx.stroke();
+  });
+  // the chain of the generator, from note to note
+  byRank.forEach((q, k) => {
+    const next = byRank[k + 1];
+    if (next && Math.floor(q.r / m.loop) === Math.floor(next.r / m.loop)) g.line([onDisc(d, q.c, m.period, d.R), onDisc(d, next.c, m.period, d.R)], { color: "accent", width: n > 30 ? 1 : 2, alpha: n > 30 ? 0.6 : 0.85 });
+  });
+  // the last one jumps past the start: what is missing is the comma
+  const last = byRank[m.loop - 1],
+    end = last.c + m.g;
+  if (S.equal ? m.loop > 1 : true) g.line([onDisc(d, last.c, m.period, d.R), onDisc(d, end, m.period, d.R)], { color: S.equal ? "accent" : "err", width: S.equal ? (n > 30 ? 1 : 2) : 2.5, dash: S.equal ? undefined : [6, 5] });
+  if (!S.equal) {
+    const miss = mod(end - byRank[0].c + m.period / 2, m.period) - m.period / 2;
+    g.dot(...onDisc(d, end, m.period, d.R), { r: 5, fill: "err" });
+    ctx.save();
+    const s = `${t("c.miss")} ${miss > 0 ? "+" : ""}${fmtNum(miss, 1)} cent`;
+    ctx.font = '700 13px "Space Mono", monospace';
+    const wide = ctx.measureText(s).width + 16;
+    ctx.fillStyle = C.surface;
+    ctx.fillRect(d.cx - wide / 2, d.cy - 12, wide, 24);
+    ctx.restore();
+    g.text(s, d.cx, d.cy, { align: "center", dy: 5, size: 13, color: "err" });
+  }
+  const r = Math.max(4, Math.min(d.phone ? 11 : 15, (Math.PI * d.R) / n - 1.5)),
+    show = S.names && (2 * Math.PI * (d.R + 20)) / n > (d.phone ? 21 : 24);
+  m.notes.forEach((c, i) => {
+    const [x, y] = onDisc(d, c, m.period, d.R),
+      a = lit(m, c);
+    g.dot(x, y, { r: a ? r + 2 : r, fill: a ? "accent" : paint(m.level[i], C) });
+    if (show) {
+      const [tx, ty] = onDisc(d, c, m.period, d.R + r + 13);
+      g.text(label(m, m.rank[i], i), tx, ty, { align: "center", dy: 4, size: d.phone ? 11 : 12 });
+    }
+  });
+  // how well each number of notes catches the generator
+  const f = errors(b, d);
+  f.begin();
+  for (let k = 5; k <= TOP; k++) {
+    const e = Math.abs(best(k, m.pure, m.period).off) / (m.period / 2 / k),
+      good = m.good.find((q) => q.q === k);
+    f.line([[k - 0.36, 0], [k - 0.36, Math.max(0.03, 1 - e)], [k + 0.36, Math.max(0.03, 1 - e)], [k + 0.36, 0]], { close: true, fill: k === n ? "ink" : good ? "accent" : "muted", alpha: k === n || good ? 1 : 0.35, width: 0 });
+  }
+  f.end();
+  let free = -9;
+  for (let k = 5; k <= TOP; k++) {
+    if (k !== n && !(m.good.some((q) => q.q === k) && Math.abs(k - n) * (f.X(1) - f.X(0)) > 20)) continue;
+    if (f.X(k) - free < 18) continue;
+    f.text(String(k), k, 0, { dy: 15, align: "center", size: 12, color: k === n ? "ink" : "accent" });
+    free = f.X(k);
+  }
+  g.text(t(d.phone ? "c.fitShort" : "c.fit"), f.l, f.t - 6, { size: 12, color: "muted" });
+}
+function drawPiano(g, b) {
+  const { S, C } = b,
+    { ctx } = g,
+    { m, levels, slot, bands } = piano(b),
+    ends = new Map(); // where each key finishes, for its name
+  ctx.lineWidth = slot < 12 ? 1 : 2;
+  for (const q of bands)
+    q.here.forEach((i, k) => {
+      const a = lit(m, i === S.n ? m.period : m.notes[i], true);
+      ctx.fillStyle = a ? C.pos : paint(levels[i], C);
+      ctx.fillRect(q.l[k], q.t - 0.5, q.r[k] - q.l[k], q.b - q.t + 1);
+      ends.set(i, { x: (q.l[k] + q.r[k]) / 2, y: q.b, w: q.r[k] - q.l[k], a });
+    });
+  // borders: the sides of each piece, the bottom of each key, and the shoulders where a key widens
+  ctx.strokeStyle = C.ink;
+  ctx.beginPath();
+  bands.forEach((q, z) => {
+    q.here.forEach((i, k) => {
+      ctx.moveTo(q.l[k], q.t);
+      ctx.lineTo(q.l[k], q.b);
+      if (z === 0) ctx.moveTo(q.l[k], q.t), ctx.lineTo(q.r[k], q.t);
+      if (!bands[z + 1]?.here.includes(i)) ctx.moveTo(q.l[k], q.b), ctx.lineTo(q.r[k], q.b);
+    });
+    ctx.moveTo(q.r.at(-1), q.t);
+    ctx.lineTo(q.r.at(-1), q.b);
+  });
+  ctx.stroke();
+  if (!S.names) return;
+  for (const [i, e] of ends) {
+    const s = i === S.n ? label(m, m.rank[0], m.fifths ? 0 : S.n) : label(m, m.rank[i], i),
+      size = Math.min(14, (e.w - 4) / (s.length * 0.62));
+    if (size < 8) continue;
+    ctx.font = `700 ${size}px "Space Mono", monospace`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = e.a ? C.surface : inkOn(levels[i], C);
+    ctx.fillText(s, e.x, e.y - 9);
+  }
+}
+
+function drawHex(g, b) {
+  const { S, C, t } = b,
+    { ctx } = g,
+    m = build(S),
+    h = HEX(b),
+    s = h.s - 1.5;
+  for (const [c, r] of hexes(h)) {
+    const [x, y] = hexAt(h, c, r),
+      raw = 2 * c + r + m.down,
+      rank = mod(raw, m.loop),
+      l = m.stops.findIndex((q) => rank < q),
+      a = lit(m, lattice(c, r, m.g, m.period), true);
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) ctx.lineTo(x + (s / 0.866) * Math.sin((k * Math.PI) / 3), y + (s / 0.866) * Math.cos((k * Math.PI) / 3));
+    ctx.closePath();
+    ctx.fillStyle = a ? C.pos : paint(l, C);
+    ctx.fill();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (!S.names) continue;
+    const s1 = m.fifths ? fifthName(rank, b.getLang() === "it") : String(m.rank.indexOf(rank));
+    ctx.font = `700 ${Math.min(h.phone ? 12 : 14, (2 * s - 6) / (s1.length * 0.62))}px "Space Mono", monospace`;
+    ctx.textAlign = "center";
+    ctx.fillStyle = a ? C.surface : inkOn(l, C);
+    ctx.fillText(s1, x, y + 5);
+  }
+  if (m.loop < S.n) g.text(t("c.half"), h.l + 4, h.t - 8, { size: 12, color: "muted" });
+}

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Klein Lab</title>
+<meta name="description" content="Continued fractions seen as a line through the grid of integers: the convergents are the nails a thread touches.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#EF8F51">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#5B2700">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Klein Lab"><span class="a">k</span><span>l</span><span class="b">e</span><span>i</span><span class="k">n</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="grid" data-ic="grid"><span class="t" data-i18n="v.grid">Griglia</span></button><button type="button" data-view="gap" data-ic="split"><span class="t" data-i18n="v.gap">Distanze</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Aggiungi quozienti e guarda i fili stringere la retta</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="nails"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.nails">Chiodi</span></button>
+      <button class="lg" type="button" data-key="mids"><i class="sw" style="--c: var(--surface)"></i><span data-i18n="lg.mids">Intermedie</span></button>
+      <button class="lg" type="button" data-key="names"><i class="sw" style="--c: var(--tile2)"></i><span data-i18n="lg.names">Convergenti</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div id="controls"></div>
+      <h3 class="grp" data-i18n="g.table">I convergenti</h3>
+      <table class="conv"><thead><tr><th data-i18n="th.a">aₙ</th><th data-i18n="th.f">p/q</th><th data-i18n="th.e">errore</th></tr></thead><tbody id="table"></tbody></table>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Pianta un chiodo in ogni punto di coordinate intere e traccia la retta y = αx. Tieni un filo infinitamente lungo lungo la retta e tiralo da un capo: si appoggia ai chiodi e forma una spezzata, una sopra e una sotto. È un'immagine di Felix Klein.</p>
+      <p data-i18n="idea.2">I vertici delle spezzate sono i punti (q, p) dove p/q è un convergente della frazione continua di α: le migliori approssimazioni di α con denominatori piccoli.</p>
+      <p data-i18n="idea.3">Ogni nuovo vertice si ottiene dai due precedenti: vₙ = aₙ vₙ₋₁ + vₙ₋₂. Il quoziente aₙ conta quanti passi vₙ₋₁ entrano prima di attraversare la retta.</p>
+      <p data-i18n="idea.4">Da provare: per π passa da 2 a 4 quozienti. Il 15 e poi l'1 dicono che 22/7 e 355/113 sono così buone. Per φ tutti i quozienti sono 1: nessun numero è più difficile da approssimare.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">k</span><span>l</span><span class="b">e</span><span>i</span><span class="k">n</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Le frazioni continue viste come una retta tesa tra i punti interi: i convergenti sono i chiodi che tocca un filo.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Scegli un numero e quanti quozienti usare.</li>
+    <li data-i18n="info.how2">La vista «Distanze» raddrizza la retta: si vede quanto poco manca a ogni convergente.</li>
+    <li data-i18n="info.how3">Il punto più grande è l'ultimo convergente; sotto la retta le frazioni sono più piccole di α, sopra più grandi.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

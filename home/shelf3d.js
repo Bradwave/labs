@@ -1,0 +1,349 @@
+// Labs · home/shelf3d.js
+// The box shelf: the bookcase on the back wall where the small apps ("tier": "box" in
+// apps.json) stand as game boxes. The front of a box is the app's own favicon.svg on its brand colour, so a new box needs
+// no drawing of its own here. buildBoxShelf() adds the furniture and what is in and on it to the room's static batch;
+// createBox3D() makes one box, with the same interface as createApparatus3D() (home/apparatus3d.js).
+// Which place each box has is decided in benches.js (buildShelfLayout).
+
+import { toonMat, registerShared, disposeObjectTree } from "./cel.js";
+import { DecorBatch, canvas, pixelTex, rng, hashStr, lampGlow } from "./decor-common.js";
+import { createPlant } from "./plants.js";
+import { SHELF } from "./benches.js";
+
+// ─────────────────────────────────────────────────────────── furniture
+
+export function buildBoxShelf(k, shelf) {
+  const { batch, p, mats } = k;
+  const { x, z, width: W, depth: D, topY, tiers, tierH } = shelf;
+  const { oak } = mats;
+  const r = rng(hashStr(`shelf-${k.roomId}`));
+  batch.frame(null);
+  // same build as woodBookcase() (decor-common.js), which it stands in for
+  batch.box(W, SHELF.base, D, oak, x, SHELF.base / 2, z);
+  for (const sx of [-1, 1]) batch.box(0.08, topY + 0.02, D, oak, x + sx * (W / 2 + 0.03), (topY + 0.02) / 2, z);
+  batch.box(W, topY - 0.1, 0.03, p.shelfBack, x, topY / 2 + 0.05, z - D / 2 + 0.02);
+  for (let i = 1; i < tiers; i++) batch.box(W, 0.05, D - 0.06, oak, x, SHELF.base + i * tierH - 0.025, z);
+  batch.box(W + 0.14, 0.08, D, oak, x, topY + 0.02, z);
+  // a paper label on the edge of the shelf under every box
+  for (const s of shelf.slots) batch.box(0.26, 0.045, 0.012, p.cream, s.worldX, s.worldY - 0.027, z + D / 2 + (s.worldY > 0.5 ? -0.025 : 0.006));
+  // the first instruments go on top, the others in the free places, among books and bins
+  const pieces = TOPS[k.roomId] || TOPS[k.theme] || TOPS.generic;
+  const put = (piece, px, py, pz) => (batch.frame(null), (typeof piece === "string" ? PIECES[piece] : piece)(k, px, py, pz));
+  const onTop = Math.min(pieces.length, shelf.cols);
+  for (let i = 0; i < onTop; i++) put(pieces[i], x + (i - (onTop - 1) / 2) * SHELF.step, topY + 0.06, z + 0.04);
+  const inside = pieces.slice(onTop);
+  shelf.free.forEach((s, i) => (i % 2 && inside.length ? put(inside.shift(), s.worldX, s.worldY, s.worldZ) : fillPlace(k, s, i >> 1, r)));
+}
+
+// a place with no box yet: books, a storage bin or a pile of paper
+function fillPlace(k, s, i, r) {
+  const { batch, p } = k;
+  const { worldX: x, worldY: y, worldZ: z } = s;
+  const kind = (i + (k.roomId.length % 3)) % 3;
+  if (kind === 1) {
+    const m = [p.blue, p.coral, p.lilac, p.yellow][Math.floor(r() * 4)];
+    batch.box(0.72, 0.4, 0.5, m, x, y + 0.2, z);
+    batch.box(0.76, 0.05, 0.54, p.cream, x, y + 0.42, z);
+    batch.box(0.24, 0.13, 0.012, p.paper, x, y + 0.22, z + 0.255);
+    return;
+  }
+  if (kind === 2) {
+    let h = y;
+    for (let n = 0; n < 4; n++) {
+      const bh = 0.06 + r() * 0.05;
+      batch.box(0.52 + r() * 0.12, bh, 0.42, p.bookMats[Math.floor(r() * p.bookMats.length)], x, h + bh / 2, z + 0.02, 0, (r() - 0.5) * 0.25, 0);
+      h += bh;
+    }
+    return;
+  }
+  let bx = x - 0.4;
+  while (bx < x + 0.3) {
+    const bw = 0.07 + r() * 0.06,
+      bh = 0.44 + r() * 0.2;
+    batch.box(bw - 0.008, bh, 0.42, p.bookMats[Math.floor(r() * p.bookMats.length)], bx + bw / 2, y + bh / 2, z + 0.04);
+    bx += bw;
+  }
+}
+
+// ─────────────────────────────────────────────────────────── on top of the shelf
+
+const ball = (r, w = 12, h = 9) => new THREE.SphereGeometry(r, w, h);
+const ring = (r, tube, seg = 20) => new THREE.TorusGeometry(r, tube, 5, seg);
+
+// each piece stands on (x, y, z), is at most ~0.75 wide and ~0.65 high, and is static unless it adds an animator
+const PIECES = {
+  plant: (kind, scale) => (k, x, y, z) => {
+    const g = createPlant(kind, scale, hashStr(k.roomId + kind) % 97);
+    g.position.set(x, y, z);
+    g.rotation.y = 0.6;
+    k.root.add(g);
+  },
+  globe(k, x, y, z) {
+    const { batch, p, mats } = k;
+    batch.cyl(0.13, 0.17, 0.05, 12, p.darkWood, x, y + 0.025, z);
+    batch.cyl(0.025, 0.025, 0.12, 6, mats.brass, x, y + 0.1, z);
+    batch.geo(ring(0.245, 0.014), mats.brass, x, y + 0.38, z, 0, 0.3, 0.41);
+    const g = new THREE.Group(),
+      own = new DecorBatch();
+    own.geo(ball(0.21, 16, 12), p.blue, 0, 0, 0);
+    // land: flattened lumps just proud of the sea
+    for (const [la, lo, s, sy] of [[0.5, 0, 0.12, 0.09], [0, 0.35, 0.1, 0.13], [0.75, 1.6, 0.16, 0.08], [-0.4, 2.35, 0.07, 0.06], [0.6, 3.8, 0.11, 0.1], [-0.25, 4.5, 0.08, 0.13], [-1.4, 0, 0.09, 0.09]])
+      own.geo(ball(1, 8, 6), la < -1 ? p.white : p.green, Math.cos(la) * Math.sin(lo) * 0.185, Math.sin(la) * 0.185, Math.cos(la) * Math.cos(lo) * 0.185, 0, lo, 0, s, sy, 0.035);
+    own.build(g);
+    g.position.set(x, y + 0.38, z);
+    g.rotation.z = -0.41;
+    k.root.add(g);
+    k.animators.push((t) => (g.rotation.y = t * 0.22));
+  },
+  gyroscope(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.cyl(0.12, 0.16, 0.05, 12, p.rubber, x, y + 0.025, z);
+    batch.cyl(0.02, 0.03, 0.12, 6, mats.brass, x, y + 0.1, z);
+    batch.geo(ring(0.23, 0.016), mats.steel, x, y + 0.38, z);
+    const g = new THREE.Group(),
+      own = new DecorBatch();
+    own.geo(ring(0.19, 0.014), mats.brass, 0, 0, 0, Math.PI / 2);
+    own.cyl(0.012, 0.012, 0.4, 6, mats.brass, 0, 0, 0);
+    own.cyl(0.13, 0.13, 0.045, 14, p.coral, 0, 0, 0);
+    own.build(g);
+    g.position.set(x, y + 0.38, z);
+    k.root.add(g);
+    k.animators.push((t) => g.rotation.set(0.35 * Math.sin(t * 0.7), t * 1.1, 0.35 * Math.cos(t * 0.7)));
+  },
+  atom(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.cyl(0.11, 0.15, 0.05, 12, p.rubber, x, y + 0.025, z);
+    batch.cyl(0.012, 0.012, 0.18, 6, mats.steel, x, y + 0.13, z);
+    for (const [dx, dy, dz, m] of [[0.04, 0, 0.03, p.red], [-0.04, 0.02, 0, p.yellow], [0, 0.05, -0.03, p.red], [0, -0.04, 0.02, p.yellow]]) batch.geo(ball(0.055, 8, 6), m, x + dx, y + 0.37 + dy, z + dz);
+    const tilts = [0.2, 1.25, 2.3];
+    tilts.forEach((a) => batch.geo(ring(0.25, 0.009, 24), mats.steel, x, y + 0.37, z, Math.PI / 2 - 0.35, a, 0));
+    const es = tilts.map((a) => {
+      const pivot = new THREE.Group();
+      pivot.position.set(x, y + 0.37, z);
+      pivot.rotation.set(Math.PI / 2 - 0.35, a, 0);
+      const e = new THREE.Mesh(ball(0.035, 8, 6), p.blue);
+      pivot.add(e);
+      k.root.add(pivot);
+      return e;
+    });
+    const at = (t) => es.forEach((e, i) => e.position.set(0.25 * Math.cos(t * 1.7 + i * 2.1), 0.25 * Math.sin(t * 1.7 + i * 2.1), 0));
+    at(0);
+    k.animators.push(at);
+  },
+  prism(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.box(0.62, 0.04, 0.4, p.darkWood, x, y + 0.02, z);
+    batch.cyl(0.03, 0.05, 0.1, 6, mats.brass, x - 0.08, y + 0.09, z);
+    batch.cyl(0.17, 0.17, 0.3, 3, p.glassBlue, x - 0.08, y + 0.28, z, Math.PI / 2, 0, 0);
+    batch.box(0.2, 0.014, 0.014, p.white, x - 0.26, y + 0.24, z + 0.08, 0, 0, 0.25);
+    [p.red, p.yellow, p.green, p.blue, p.lilac].forEach((m, i) => batch.box(0.26, 0.02, 0.02, m, x + 0.17, y + 0.27 - i * 0.026, z + 0.08, 0, 0, -0.1 - i * 0.11));
+  },
+  telescope(k, x, y, z) {
+    const { batch, mats, p } = k;
+    for (let i = 0; i < 3; i++) {
+      const a = (i * 2 * Math.PI) / 3;
+      batch.cyl(0.014, 0.014, 0.34, 5, p.darkWood, x + Math.cos(a) * 0.08, y + 0.16, z + Math.sin(a) * 0.08, -Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5);
+    }
+    batch.cyl(0.05, 0.05, 0.42, 10, mats.brass, x, y + 0.4, z, 0, 0.5, -0.95);
+    batch.cyl(0.062, 0.062, 0.06, 10, p.darkWood, x + 0.17, y + 0.52, z - 0.09, 0, 0.5, -0.95);
+    batch.cyl(0.035, 0.035, 0.14, 8, p.rubber, x - 0.2, y + 0.26, z + 0.11, 0, 0.5, -0.95);
+  },
+  trophy(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.box(0.24, 0.12, 0.24, p.darkWood, x, y + 0.06, z);
+    batch.box(0.14, 0.05, 0.01, p.cream, x, y + 0.06, z + 0.125);
+    batch.cyl(0.03, 0.07, 0.12, 8, mats.brass, x, y + 0.18, z);
+    batch.cyl(0.15, 0.07, 0.22, 12, mats.brass, x, y + 0.35, z);
+    for (const s of [-1, 1]) batch.geo(new THREE.TorusGeometry(0.07, 0.014, 5, 10), mats.brass, x + s * 0.15, y + 0.36, z);
+  },
+  books(k, x, y, z) {
+    const { batch, p } = k;
+    let h = y;
+    [[0.54, 0.09, 4, 0.1], [0.48, 0.07, 6, -0.12], [0.44, 0.08, 2, 0.2]].forEach(([w, bh, m, ry]) => {
+      batch.box(w, bh, 0.36, p.bookMats[m], x, h + bh / 2, z, 0, ry, 0);
+      batch.box(w - 0.02, bh - 0.025, 0.365, p.cream, x + 0.012, h + bh / 2, z, 0, ry, 0);
+      h += bh;
+    });
+    batch.cyl(0.065, 0.055, 0.13, 10, p.coral, x - 0.05, h + 0.065, z);
+    batch.geo(new THREE.TorusGeometry(0.04, 0.012, 4, 8), p.coral, x + 0.03, h + 0.065, z);
+  },
+  row(k, x, y, z) {
+    const { batch, p, mats } = k;
+    let bx = x - 0.32;
+    [[0.1, 0.46, 0], [0.08, 0.52, 3], [0.12, 0.42, 6], [0.07, 0.5, 5], [0.1, 0.44, 1]].forEach(([w, h, m]) => {
+      batch.box(w - 0.006, h, 0.34, p.bookMats[m], bx + w / 2, y + h / 2, z);
+      batch.box(w - 0.002, 0.02, 0.006, mats.brass, bx + w / 2, y + h * 0.8, z + 0.172);
+      bx += w;
+    });
+    batch.box(0.09, 0.46, 0.34, p.bookMats[7], bx + 0.12, y + 0.225, z, 0, 0, 0.3);
+    batch.box(0.03, 0.24, 0.3, mats.steel, x - 0.34, y + 0.12, z);
+  },
+  solids(k, x, y, z) {
+    const { batch, p } = k;
+    batch.box(0.74, 0.05, 0.36, p.darkWood, x, y + 0.025, z);
+    batch.geo(new THREE.IcosahedronGeometry(0.15, 0), p.yellow, x - 0.2, y + 0.19, z + 0.02, 0.4, 0.3, 0);
+    batch.geo(new THREE.TetrahedronGeometry(0.13, 0), p.coral, x + 0.06, y + 0.12, z + 0.08, Math.PI * 0.196, 0, Math.PI / 4);
+    batch.geo(new THREE.DodecahedronGeometry(0.13, 0), p.lilac, x + 0.24, y + 0.17, z - 0.04, 0.2, 0.5, 0);
+    batch.geo(new THREE.OctahedronGeometry(0.11, 0), p.green, x + 0.02, y + 0.16, z - 0.1, 0, 0.4, 0);
+  },
+  knot(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.box(0.26, 0.14, 0.26, p.rubber, x, y + 0.07, z);
+    batch.geo(new THREE.TorusKnotGeometry(0.15, 0.042, 60, 7, 2, 3), mats.brass, x, y + 0.38, z, 0, 0.6, 0);
+  },
+  abacus(k, x, y, z) {
+    const { batch, p, mats } = k;
+    for (const s of [-1, 1]) {
+      batch.box(0.04, 0.46, 0.05, p.darkWood, x + s * 0.3, y + 0.25, z);
+      batch.box(0.05, 0.04, 0.22, p.darkWood, x + s * 0.3, y + 0.02, z);
+    }
+    batch.box(0.64, 0.04, 0.05, p.darkWood, x, y + 0.47, z);
+    [p.red, p.yellow, p.blue, p.green].forEach((m, i) => {
+      const h = y + 0.1 + i * 0.1,
+        n = [3, 5, 2, 4][i];
+      batch.cyl(0.006, 0.006, 0.6, 4, mats.steel, x, h, z, 0, 0, Math.PI / 2);
+      for (let b = 0; b < 7; b++) batch.cyl(0.042, 0.042, 0.045, 8, m, x + (b < n ? -0.25 + b * 0.05 : 0.25 - (6 - b) * 0.05), h, z, 0, 0, Math.PI / 2);
+    });
+  },
+  hourglass(k, x, y, z) {
+    const { batch, p } = k;
+    for (const h of [0.025, 0.475]) batch.cyl(0.14, 0.14, 0.05, 12, p.darkWood, x, y + h, z);
+    for (let i = 0; i < 3; i++) batch.cyl(0.012, 0.012, 0.42, 5, p.darkWood, x + 0.12 * Math.cos(i * 2.1 + 0.4), y + 0.25, z + 0.12 * Math.sin(i * 2.1 + 0.4));
+    batch.cyl(0.02, 0.1, 0.2, 10, p.yellow, x, y + 0.15, z);
+    batch.cyl(0.1, 0.02, 0.2, 10, p.glassBlue, x, y + 0.35, z);
+  },
+  lamp(k, x, y, z) {
+    const { batch, mats, p } = k;
+    batch.cyl(0.13, 0.15, 0.04, 12, mats.brass, x, y + 0.02, z);
+    batch.cyl(0.014, 0.014, 0.42, 6, mats.brass, x, y + 0.24, z);
+    batch.cyl(0.1, 0.2, 0.2, 12, p.green, x, y + 0.52, z);
+    lampGlow(k, k.root, x, y + 0.42, z, { radius: 0.045, reach: 1.4 });
+  },
+  robot(k, x, y, z) {
+    const { batch, p, mats } = k;
+    batch.box(0.26, 0.24, 0.18, p.blue, x, y + 0.2, z);
+    batch.box(0.22, 0.17, 0.17, p.cream, x, y + 0.43, z);
+    for (const s of [-1, 1]) {
+      batch.box(0.08, 0.09, 0.12, mats.steel, x + s * 0.07, y + 0.045, z + 0.02);
+      batch.box(0.06, 0.2, 0.08, mats.steel, x + s * 0.17, y + 0.2, z);
+      batch.box(0.045, 0.045, 0.01, p.rubber, x + s * 0.05, y + 0.45, z + 0.088);
+    }
+    batch.cyl(0.008, 0.008, 0.1, 4, mats.steel, x, y + 0.56, z);
+    batch.geo(ball(0.028, 6, 5), p.red, x, y + 0.62, z);
+  },
+};
+
+const TOPS = {
+  mechanics: ["globe", "books", "gyroscope", PIECES.plant("pothos", 1.05), "trophy", "row"],
+  modern: ["telescope", "row", PIECES.plant("fern", 0.75), "prism", "atom", "books"],
+  math: [PIECES.plant("pothos", 1.1), "solids", "row", "abacus", "lamp", "knot", "books", "hourglass", "globe", PIECES.plant("cactus", 1)],
+  physics: ["atom", "books", PIECES.plant("pothos", 1.05), "prism", "globe", "row"],
+  xr: ["robot", PIECES.plant("cactus", 1), "knot", "row", "atom", "solids"],
+  generic: [PIECES.plant("snake", 0.75), "robot", "books", "hourglass", "trophy", "row"],
+};
+
+// ─────────────────────────────────────────────────────────── a box
+
+const PX = 88; // texels per unit on the front of a box
+const vcMat = registerShared(toonMat(0xffffff, { vertexColors: true }));
+const hitMat = registerShared(new THREE.MeshBasicMaterial({ visible: false }));
+const hex = (s, d) => {
+  const n = parseInt(String(s || "").replace("#", ""), 16);
+  return Number.isFinite(n) ? n : d;
+};
+
+export function createBox3D(app, allApps, onReady = () => {}) {
+  const pal = (app.palette || allApps.find((a) => a.slug === app.sharesPaletteWith)?.palette)?.light || {};
+  const brand = pal.bg || "#8CCBEB",
+    ink = pal.ink || "#14202B";
+  const seed = hashStr(app.slug);
+  const w = 0.76,
+    h = 0.57 + (seed % 4) * 0.02,
+    d = 0.5;
+  const group = new THREE.Group();
+  group.userData = { slug: app.slug, app };
+  const box = new THREE.Group();
+  group.add(box);
+
+  const side = toonMat(hex(brand, 0x8ccbeb)),
+    lid = toonMat(new THREE.Color(brand).lerp(new THREE.Color(ink), 0.28).getHex()),
+    band = toonMat(hex(pal.tile2, 0xffd23f));
+  const body = new DecorBatch(null, { vertexColorMatSingle: vcMat });
+  body.box(w, h - 0.08, d, side, 0, (h - 0.08) / 2, 0);
+  body.box(w + 0.03, 0.09, d + 0.03, lid, 0, h - 0.045, 0);
+  body.box(0.09, 0.012, d + 0.034, band, w * 0.33, h + 0.003, 0);
+  body.build(box);
+
+  // the front: the app's favicon on its brand colour, at the size of the room's pixels
+  const W = Math.round(w * PX),
+    H = Math.round((h - 0.09) * PX);
+  const { c, ctx } = canvas(W, H);
+  const tex = pixelTex(c);
+  const paint = (img) => {
+    ctx.fillStyle = brand;
+    ctx.fillRect(0, 0, W, H);
+    const s = H - 2,
+      x0 = Math.round((W - s) / 2);
+    ctx.fillStyle = ink;
+    if (img) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(img, x0, 1, s, s);
+    } else {
+      ctx.fillRect(x0, 1, s, s);
+      ctx.fillStyle = pal.surface || "#fff";
+      ctx.fillRect(x0 + 2, 3, s - 4, s - 4);
+    }
+    ctx.fillStyle = pal.tile2 || "#ffd23f";
+    ctx.fillRect(3, 4, 4, H - 8);
+    ctx.fillRect(W - 7, 4, 4, H - 8);
+    tex.needsUpdate = true;
+  };
+  paint(null);
+  let gone = false;
+  const img = new Image();
+  img.onload = () => {
+    if (gone) return;
+    paint(img);
+    onReady();
+  };
+  img.src = `${app.slug}/favicon.svg`;
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h - 0.09), toonMat(0xffffff, { map: tex }));
+  front.position.set(0, (h - 0.09) / 2, d / 2 + 0.006);
+  front.receiveShadow = true;
+  box.add(front);
+
+  const hitBox = new THREE.Mesh(new THREE.BoxGeometry(SHELF.step - 0.02, SHELF.tightH - 0.04, d + 0.2), hitMat);
+  hitBox.position.set(0, SHELF.tightH / 2 - 0.02, 0.05);
+  hitBox.userData = { slug: app.slug, app };
+  group.add(hitBox);
+
+  let hovered = false,
+    state = "normal",
+    mix = 0,
+    dim = 0;
+  return {
+    slug: app.slug,
+    app,
+    isBox: true,
+    brandHex: brand,
+    inkHex: ink,
+    group,
+    hitBox,
+    dispose() {
+      gone = true;
+      disposeObjectTree(group);
+      for (const m of [side, lid, band]) m.dispose();
+    },
+    setHovered: (v) => (hovered = v),
+    setSearchState: (s) => (state = s),
+    // hovered or found, a box slides out of the shelf and tips up a little; filtered out, it is pushed back in
+    update(t, dt) {
+      const goal = hovered ? 1 : state === "match" ? 0.75 : 0;
+      mix += (goal - mix) * Math.min(1, dt * 11);
+      dim += ((state === "dim" ? 1 : 0) - dim) * Math.min(1, dt * 10);
+      box.position.set(0, mix * 0.03, mix * 0.3 - dim * 0.06);
+      box.rotation.x = -mix * 0.1;
+      box.scale.setScalar(1 - dim * 0.12);
+    },
+  };
+}

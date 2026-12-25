@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0 · 2026-12-25
+
+- **Boxes, a second kind of lab** (`docs/DESIGN.md` §21): small labs with one idea and one view, shown as game boxes on a shelf of the landing room instead of a bench. `"tier": "box"` in `apps.json`, engine `kit/box.js` (`initBox()`), template `template/box/`.
+- New in the kit, for every lab: `kit/tone.js` (notes, chords and samples) and `kit/expr.js` (typed formulas, no `eval`). Nothing changed in the existing modules.
+- **The box shelf** in the landing room (`home/shelf3d.js`): it stands in for the only bookcase of a small room, for one of the two in a large room, with instruments on top; it grows by a row, then by a column, and past that a storeroom opens.
+- **17 boxes**, most of them ported from older apps: Motus 2D Lab, Reaction Lab, Field Lab, Wave Lab, Lattice Lab, Klein Lab, Parabola Lab, Harmonic Lab, Euler Lab, Julia Lab, Chaos Lab, Signal Lab, Dynagraph, Peano Lab, Turing Lab, Tuning Lab, Microtone Lab.
+- `check-palettes` lets boxes share a hue; `new-app` accepts `sharesPaletteWith`.
+
 ## 1.2.0 · 2026-12-25
 
 - **Pictures of the other views, about three times cheaper** (8 → 1 to 2.5 ms each on a laptop): each is drawn on a small canvas of its own that stays in memory (`paper()`), the main canvas is no longer resized and drawn twice, the dither makes no garbage, and words are left out. `drawSmall(to, { begin(ctx, w, h, dpr), draw, end })` no longer takes the lab's canvas.

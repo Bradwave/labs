@@ -1,0 +1,47 @@
+/* Lattice Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #3BCABB;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #F0FBF9;
+  --ink: #001B18;
+  --muted: color-mix(in srgb, #001B18 65%, #F0FBF9);
+  --accent: #B71532;
+  --onaccent: #FFFFFF;
+  --tile2: #FECE34;
+  --gridline: color-mix(in srgb, #001B18 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #04413C;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #012421;
+    --ink: #E7F5F3;
+    --muted: color-mix(in srgb, #E7F5F3 65%, #012421);
+    --accent: #FE898B;
+    --onaccent: #20090A;
+    --tile2: #EABF3A;
+    --gridline: color-mix(in srgb, #E7F5F3 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #04413C;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #012421;
+  --ink: #E7F5F3;
+  --muted: color-mix(in srgb, #E7F5F3 65%, #012421);
+  --accent: #FE898B;
+  --onaccent: #20090A;
+  --tile2: #EABF3A;
+  --gridline: color-mix(in srgb, #E7F5F3 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+.eq { font-size: 22px; font-weight: 700; margin: 4px 0 12px; }
+#verdict { font-size: 13px; color: var(--ink); }
+.euclid { margin: 0; padding: 0; list-style: none; font-variant-numeric: tabular-nums; font-size: 14px; line-height: 1.8; }
+.euclid .zero { color: var(--accent); }

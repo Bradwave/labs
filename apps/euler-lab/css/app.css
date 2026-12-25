@@ -1,0 +1,42 @@
+/* Euler Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #BC88F4;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FAF7FD;
+  --ink: #1B1026;
+  --muted: color-mix(in srgb, #1B1026 65%, #FAF7FD);
+  --accent: #007835;
+  --onaccent: #FFFFFF;
+  --tile2: #FECE34;
+  --gridline: color-mix(in srgb, #1B1026 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #432A5D;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #22192D;
+    --ink: #F4EFFA;
+    --muted: color-mix(in srgb, #F4EFFA 65%, #22192D);
+    --accent: #61CB7C;
+    --onaccent: #041608;
+    --tile2: #EABF3A;
+    --gridline: color-mix(in srgb, #F4EFFA 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #432A5D;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #22192D;
+  --ink: #F4EFFA;
+  --muted: color-mix(in srgb, #F4EFFA 65%, #22192D);
+  --accent: #61CB7C;
+  --onaccent: #041608;
+  --tile2: #EABF3A;
+  --gridline: color-mix(in srgb, #F4EFFA 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */

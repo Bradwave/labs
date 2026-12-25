@@ -1,0 +1,41 @@
+{
+  "name": "Field Lab",
+  "short_name": "Field",
+  "description": "Electric charges in the plane: drag them and watch field lines, vectors, potential and a moving test charge.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F9B64F",
+  "theme_color": "#F9B64F",
+  "color_scheme_dark": {
+    "background_color": "#4E3100",
+    "theme_color": "#4E3100"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

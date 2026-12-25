@@ -1,0 +1,38 @@
+// Klein Lab · strings.js
+// Every interface string, Italian and English, with the same keys (DESIGN.md §7).
+export default {
+  it: {
+    stage: "La retta y = αx tra i punti interi, con i due fili tesi contro i chiodi",
+    hint: "Aggiungi quozienti e guarda i fili stringere la retta",
+    "p.num": "Il numero α", "p.x": "α", "p.k": "Quozienti usati", "p.view": "Vista",
+    "n.phi": "φ, numero aureo", "n.sqrt2": "√2", "n.e": "e", "n.pi": "π", "n.fifth": "log₂(3/2), la quinta", "n.own": "Un numero mio",
+    "v.grid": "Griglia", "v.gap": "Distanze",
+    "lg.nails": "Chiodi", "lg.mids": "Intermedie", "lg.names": "Convergenti",
+    "g.table": "I convergenti", "th.a": "aₙ", "th.f": "p/q", "th.e": "errore",
+    "idea.1": "Pianta un chiodo in ogni punto di coordinate intere e traccia la retta y = αx. Tieni un filo infinitamente lungo lungo la retta e tiralo da un capo: si appoggia ai chiodi e forma una spezzata, una sopra e una sotto. È un'immagine di Felix Klein.",
+    "idea.2": "I vertici delle spezzate sono i punti (q, p) dove p/q è un convergente della frazione continua di α: le migliori approssimazioni di α con denominatori piccoli.",
+    "idea.3": "Ogni nuovo vertice si ottiene dai due precedenti: vₙ = aₙ vₙ₋₁ + vₙ₋₂. Il quoziente aₙ conta quanti passi vₙ₋₁ entrano prima di attraversare la retta.",
+    "idea.4": "Da provare: per π passa da 2 a 4 quozienti. Il 15 e poi l'1 dicono che 22/7 e 355/113 sono così buone. Per φ tutti i quozienti sono 1: nessun numero è più difficile da approssimare.",
+    "info.about": "Le frazioni continue viste come una retta tesa tra i punti interi: i convergenti sono i chiodi che tocca un filo.",
+    "info.how1": "Scegli un numero e quanti quozienti usare.",
+    "info.how2": "La vista «Distanze» raddrizza la retta: si vede quanto poco manca a ogni convergente.",
+    "info.how3": "Il punto più grande è l'ultimo convergente; sotto la retta le frazioni sono più piccole di α, sopra più grandi.",
+  },
+  en: {
+    stage: "The line y = αx among the integer points, with the two threads tight against the nails",
+    hint: "Add quotients and watch the threads close in on the line",
+    "p.num": "The number α", "p.x": "α", "p.k": "Quotients used", "p.view": "View",
+    "n.phi": "φ, golden ratio", "n.sqrt2": "√2", "n.e": "e", "n.pi": "π", "n.fifth": "log₂(3/2), the fifth", "n.own": "A number of mine",
+    "v.grid": "Grid", "v.gap": "Gaps",
+    "lg.nails": "Nails", "lg.mids": "In-between points", "lg.names": "Convergents",
+    "g.table": "The convergents", "th.a": "aₙ", "th.f": "p/q", "th.e": "error",
+    "idea.1": "Drive a nail into every point with integer coordinates and draw the line y = αx. Hold an endless thread along the line and pull it from one end: it leans on the nails and makes a broken line, one above and one below. The picture is Felix Klein's.",
+    "idea.2": "The corners of the broken lines are the points (q, p) where p/q is a convergent of the continued fraction of α: the best approximations of α with small denominators.",
+    "idea.3": "Each new corner comes from the two before it: vₙ = aₙ vₙ₋₁ + vₙ₋₂. The quotient aₙ counts how many steps vₙ₋₁ fit before crossing the line.",
+    "idea.4": "Try this: for π go from 2 to 4 quotients. The 15 and then the 1 say why 22/7 and 355/113 are so good. For φ every quotient is 1: no number is harder to approximate.",
+    "info.about": "Continued fractions seen as a line through the grid of integers: the convergents are the nails a thread touches.",
+    "info.how1": "Choose a number and how many quotients to use.",
+    "info.how2": "The view “Gaps” straightens the line: you see how little each convergent misses by.",
+    "info.how3": "The largest point is the last convergent; below the line fractions are smaller than α, above it larger.",
+  },
+};

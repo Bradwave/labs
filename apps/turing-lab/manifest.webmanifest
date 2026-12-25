@@ -1,0 +1,41 @@
+{
+  "name": "Turing Lab",
+  "short_name": "Turing",
+  "description": "Reaction and diffusion: spots and stripes that appear by themselves, on a ring of cells and on a tissue.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#89CE5F",
+  "theme_color": "#89CE5F",
+  "color_scheme_dark": {
+    "background_color": "#224209",
+    "theme_color": "#224209"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

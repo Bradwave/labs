@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Tuning Lab">
+<title>Tuning Lab</title>
+<style>
+.k { animation: m 3s ease-in-out infinite; }
+.j { animation-delay: -1.5s; }
+@keyframes m { 50% { transform: translateX(5px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#FDCDA0" stroke="#241100" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#FEF7F0" stroke="#241100" stroke-width="3.500"/>
+<path d="M22 32H98" stroke="#026A9D" stroke-width="6"/>
+<path d="M22 46H47V98H22ZM47 46H72V98H47ZM72 46H98V98H72Z" fill="#fff" stroke="#241100" stroke-width="3.500"/>
+<g class="k"><path d="M46 32V46" stroke="#241100" stroke-width="3.500"/><rect x="39" y="44" width="14" height="32" fill="#241100"/><circle cx="46" cy="32" r="6" fill="#FDC6B2" stroke="#241100" stroke-width="3"/></g>
+<g class="k j"><path d="M72 32V46" stroke="#241100" stroke-width="3.500"/><rect x="65" y="44" width="14" height="32" fill="#241100"/><circle cx="72" cy="32" r="6" fill="#FDC6B2" stroke="#241100" stroke-width="3"/></g>
+</svg>

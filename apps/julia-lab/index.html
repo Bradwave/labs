@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Julia Lab</title>
+<meta name="description" content="Julia sets: drag c on the Mandelbrot set and watch the shape change, break up and join again.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#7B82FD">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#2E3165">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Julia Lab"><span class="a">j</span><span>u</span><span class="b">l</span><span>i</span><span class="k">a</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" data-word="walk" aria-keyshortcuts="Space"></button>
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="both" data-ic="grid"><span class="t" data-i18n="v.both">Entrambi</span></button><button type="button" data-view="m" data-ic="target"><span class="t" data-i18n="v.m">Mandelbrot</span></button><button type="button" data-view="j" data-ic="spiral"><span class="t" data-i18n="v.j">Julia</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Tocca a sinistra per scegliere c, a destra per lanciare un'orbita</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="orbit"><i class="sw" style="--c: var(--tile2)"></i><span data-i18n="lg.orbit">Orbita di z₀</span></button>
+      <button class="lg" type="button" data-key="axes"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.axes">Assi</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="cx=-0.1226&amp;cy=0.7449" data-keep data-stay data-i18n="pre.rabbit">Coniglio</button>
+              <button class="btn" type="button" data-preset="cx=-0.75&amp;cy=0" data-keep data-stay data-i18n="pre.sanmarco">San Marco</button>
+              <button class="btn" type="button" data-preset="cx=0&amp;cy=1" data-keep data-stay data-i18n="pre.dendrite">Dendrite</button>
+              <button class="btn" type="button" data-preset="cx=-0.3905&amp;cy=-0.5868" data-keep data-stay data-i18n="pre.siegel">Disco di Siegel</button>
+              <button class="btn" type="button" data-preset="cx=-1.7549&amp;cy=0" data-keep data-stay data-i18n="pre.plane">Aereo</button>
+              <button class="btn" type="button" data-preset="cx=-0.7436&amp;cy=0.1319&amp;steps=600" data-keep data-stay data-i18n="pre.spiral">Spirali</button>
+              <button class="btn" type="button" data-preset="cx=0.36&amp;cy=0.36" data-keep data-stay data-i18n="pre.dust">Polvere</button>
+            </div>
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Prendi un numero complesso z, elevalo al quadrato, aggiungi c. Ripeti. Se il punto non scappa mai, appartiene all'insieme di Julia di c (quello pieno, in colore scuro). Gli altri sono colorati secondo quanto ci mettono a scappare.</p>
+      <p data-i18n="idea.2">Ogni c ha il suo insieme di Julia. L'insieme di Mandelbrot è l'indice di tutti: contiene i c per cui l'orbita di 0 non scappa, e sono proprio quelli per cui l'insieme di Julia è in un pezzo solo. Fuori, si sbriciola in polvere.</p>
+      <p data-i18n="idea.3">Dentro ogni bolla di Mandelbrot l'orbita di 0 finisce in un ciclo di lunghezza fissa: 1 nel cardioide, 2 nel disco a sinistra, 3 nella bolla in alto.</p>
+      <p data-i18n="idea.4">Da provare: porta c lungo il bordo del cardioide e guarda quante braccia si incontrano in un punto dell'insieme di Julia. Che legame c'è con il ciclo?</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">j</span><span>u</span><span class="b">l</span><span>i</span><span class="k">a</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">L'insieme di Mandelbrot e gli insiemi di Julia uno accanto all'altro: scegli c in uno e guarda cambiare l'altro.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Trascina il punto c, o toccane uno nuovo, sul piano di sinistra.</li>
+    <li data-i18n="info.how2">Tocca il piano di destra per vedere dove va a finire quel punto, passo dopo passo.</li>
+    <li data-i18n="info.how3">Rotella o due dita per ingrandire ciascun piano; trascina per spostarlo.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wave Lab</title>
+<meta name="description" content="Shake a charge and watch the wave leave; then the wave in 3D, with its E and B fields and its polarisation.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#47B7F1">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#003D58">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Wave Lab"><span class="a">w</span><span>a</span><span class="b">v</span><span>e</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="charge" data-ic="ball"><span class="t" data-i18n="v.charge">La carica</span></button><button type="button" data-view="wave" data-ic="waves"><span class="t" data-i18n="v.wave">L'onda</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Prendi la carica e scuotila</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button data-only="charge" class="lg" type="button" data-key="field"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.lines">Linee di campo</span></button>
+      <button data-only="charge" class="lg" type="button" data-key="map"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.map">Campo irradiato</span></button>
+      <button data-only="charge" class="lg" type="button" data-key="arrows"><i class="sw" style="--c: var(--force)"></i><span data-i18n="lg.arrows">Vettori E</span></button>
+      <button data-only="wave" class="lg" type="button" data-key="e"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.e">Campo elettrico E</span></button>
+      <button data-only="wave" class="lg" type="button" data-key="b"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.b">Campo magnetico B</span></button>
+      <button data-only="wave" class="lg" type="button" data-key="comp"><i class="sw" style="--c: var(--ek)"></i><span data-i18n="lg.comp">Eₓ ed E_y</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div data-only="charge">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="view=charge&amp;motion=osc&amp;beta=0.5&amp;size=0.25" data-keep data-i18n="pre.osc">Antenna</button>
+              <button class="btn" type="button" data-preset="view=charge&amp;motion=circ&amp;beta=0.85&amp;size=0.5" data-keep data-i18n="pre.sync">Sincrotrone</button>
+              <button class="btn" type="button" data-preset="view=charge&amp;motion=kick&amp;beta=0.8&amp;size=0.6" data-keep data-i18n="pre.kick">Uno scatto</button>
+              <button class="btn" type="button" data-preset="view=charge&amp;motion=hand" data-keep data-i18n="pre.hand">A mano</button>
+            </div>
+      <div data-controls="charge"></div>
+      </div>
+      <div data-only="wave" hidden>
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="view=wave&amp;ax=1&amp;ay=0&amp;delta=0&amp;pol=0" data-keep data-stay data-i18n="pre.linear">Lineare</button>
+              <button class="btn" type="button" data-preset="view=wave&amp;ax=0.7&amp;ay=0.7&amp;delta=0&amp;pol=0" data-keep data-stay data-i18n="pre.45">Lineare a 45°</button>
+              <button class="btn" type="button" data-preset="view=wave&amp;ax=0.8&amp;ay=0.8&amp;delta=90&amp;pol=0" data-keep data-stay data-i18n="pre.circ">Circolare</button>
+              <button class="btn" type="button" data-preset="view=wave&amp;ax=1&amp;ay=0.5&amp;delta=90&amp;pol=0" data-keep data-stay data-i18n="pre.ell">Ellittica</button>
+              <button class="btn" type="button" data-preset="view=wave&amp;ax=1&amp;ay=0&amp;delta=0&amp;pol=1&amp;th=45" data-keep data-stay data-i18n="pre.malus">Con polarizzatore</button>
+            </div>
+      <div data-controls="wave"></div>
+      </div>
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Il campo di una carica non si aggiorna subito dappertutto: la notizia che la carica si è mossa viaggia alla velocità della luce. Lontano, le linee di campo puntano ancora dove la carica sarebbe se non fosse successo nulla.</p>
+      <p data-i18n="idea.2">Tra il campo vecchio e quello nuovo le linee devono piegarsi di lato. Quella piega che corre verso l'esterno è l'onda elettromagnetica. Nasce solo se la carica accelera: a velocità costante non c'è nessuna piega.</p>
+      <p data-i18n="idea.3">Lontano dalla sorgente restano solo E e B, perpendicolari tra loro e alla direzione del viaggio, in fase. La punta di E può oscillare su un segmento, girare in cerchio o percorrere un'ellisse: è la polarizzazione.</p>
+      <p data-i18n="idea.4">Da provare: metti il polarizzatore davanti a un'onda lineare e gira l'asse. Quando passa metà dell'intensità? E se l'onda è circolare, l'angolo conta ancora?</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">w</span><span>a</span><span class="b">v</span><span>e</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Da dove viene un'onda elettromagnetica, e com'è fatta lontano dalla sorgente.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">«La carica»: scegli un movimento, o prendi la carica e muovila tu. I due colori dello sfondo sono i due versi del campo irradiato.</li>
+    <li data-i18n="info.how2">«L'onda»: trascina per girare la vista. Nel riquadro, lo schermo visto di fronte.</li>
+    <li data-i18n="info.how3">Qui la luce attraversa il lato corto della vista in circa 8 secondi: le velocità sono vere rispetto a c, il resto è rallentato. Per una carica che si muove in tre dimensioni si vede il piano del moto.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

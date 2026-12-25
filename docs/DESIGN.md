@@ -34,7 +34,7 @@ Contents: 1 Scope and changes · 2 Identity · 3 Tokens · 4 Layout · 5 Header,
 - **The landing page is the one exception** (`index.html`): its wordmark is the site's own name, `labs`, as four tiles with no badge, at the header button height. Its one motion is a Newton's cradle (`home/wordmark.js`): while it swings the tiles hang on threads from the top of the window (the threads drop in first and reel back up once the row is still), the `l` tile swings in and the `s` tile swings out, bringing the next lab's `.a`/`.b` colours. It plays on load and on click; under `prefers-reduced-motion` the colours change without motion. The rest of §2 holds (lowercase tiles, `.a`/`.b` roles).
 
 ### Palette
-- Each app owns one **brand hue**, recorded in `apps.json` (`palette.light` / `palette.dark`). Two apps must not share a hue; a pair like Orbit Lab and Orbit Lab XR shares on purpose (`"sharesPaletteWith"`).
+- Each app owns one **brand hue**, recorded in `apps.json` (`palette.light` / `palette.dark`). Two apps must not share a hue; a pair like Orbit Lab and Orbit Lab XR shares on purpose (`"sharesPaletteWith"`). Boxes (§21) are the exception: there are more of them than hues.
 - The checker compares background hues: closer than 18° with similar lightness is a clash.
 - **Dark theme**: the page is the brand colour too, as in light, so the dark theme stays as loud as the light one. The page (`--bg`) takes the hue of the lab's dark cards (`--surface`), so page and cards are one colour family: saturated, at lightness 28 % for blues, purples, magentas, reds and greys, 24 % for greens, about 17 % for sand, orange-brown, yellow and olive (they turn muddy when deep). Then it is darkened until ink is at least 7:1 and muted text 4.5:1 on it. The cards stay deep and dark; the lab's own stage keeps its scene colour. Two labs must not share their dark cards either (Dynagraph XR had Composition XR's).
 - Proposed hues for apps that clash today are in `apps.json` under `palette.proposed` and on the swatch board in `demo.html`. They become real only after review.
@@ -345,7 +345,7 @@ All twelve XR labs use all of it (Force XR keeps the zone menu next to the zone 
 | `node tools/sync-kit.mjs [slug…]` | regenerates manifest and service worker (and a frozen kit copy, for labs that pin one) |
 | `node tools/test-all.mjs` | runs the kit tests and every lab's tests (as CI does) |
 | `node tools/screenshot.mjs [slug…]` | `docs/screenshot.png` of each lab with headless Chrome |
-| `node tools/new-app.mjs <slug>` | new lab from `template/` |
+| `node tools/new-app.mjs <slug>` | new lab from `template/` (`template/xr/` for XR labs, `template/box/` for boxes) |
 | `node tools/logos.mjs [slug…]` | `favicon.svg` (the logo's still frame) and the PNG icons from `logo.svg` |
 | `node tools/make-icons.mjs <slug>` | PNG icons from `favicon.svg` (macOS `sips`; called by `logos.mjs`) |
 | `node tools/build-single-file.mjs [app-folder out.html]` | one-file build: the Cowork starter, or a prototype to share |
@@ -390,3 +390,37 @@ A lab may use the webcam to follow the user's hands. The shared code is in `kit/
   - `ui.js`: the shared interface. `cameraButton`, `handSettings` (a pane with switches for the preview and the skeleton, smoothing low / mid / high, optional one or two hands, a status line and the privacy note; stored as `hand.*`), `cameraPreview` (`.kit-cam`, a small mirrored video in the canvas corner) and `drawHands` (an ink skeleton at 35 % plus the pinch ring).
 - **Layout.** Hand settings go in their own panel tab, **Hands** (icon `hand`). The camera preview sits in the bottom-right corner of the stage. The hint teaches both the hand gesture and the pointer gesture, and its text depends on whether the camera is on.
 - **Checks.** Run `node --test tests/kit-hand.test.mjs` (filters, pose and mapping on a synthetic hand) and `node tools/hand-smoke.mjs` (headless Chrome with a fake camera; `--main`, `--two`). Real hands are checked by a person in front of a webcam.
+
+## 21. Boxes
+
+A **box** is a small lab: one idea, one view, one panel. It stands as a game box on the shelf of a room of the landing page instead of taking a bench (`LANDING.md`, "The box shelf"), so there can be many. Everything in this document holds for it: names, wordmark, header, theme, Italian and English, PWA, repository layout, checklist. What changes is how much of it has to be written.
+
+- **When.** A lab that needs its own instruments, several linked views or video is a full lab. An app that can be explained in one sentence and used without reading is a box. A box that grows becomes a full lab: remove `"tier"` from `apps.json`, give it a bench and an apparatus.
+- **In `apps.json`**: `"tier": "box"` and `"room"` (the shelf it stands on). No `bench`.
+- **Palette.** Boxes may share a hue with another lab: `check-palettes` checks only their contrast. Two boxes on the same shelf should still look different.
+- **Start** with `node tools/new-app.mjs <slug>`, which uses `template/box/`.
+- **Files**: `js/model.js` (the maths, no DOM and no import from the kit, so that Node can test it), `js/main.js` (one call to `initBox()`), `js/strings.js`, `tests/model.test.mjs`, `logo.svg`. `css/app.css` is almost empty.
+
+### `kit/box.js`
+`initBox(spec)` starts the page: header, settings, tabs, controls from a schema (`kit/schema.js`), legend, readout, main button, step and reset, keyboard, pan and zoom, saved state, links and QR codes that hold the state, PNG export, reduced motion.
+
+| In `spec` | What it is |
+|---|---|
+| `slug`, `name`, `strings`, `schema` | the lab, and its controls; `showWhen: (S) => …` hides a control that has no use now |
+| `plane`, `home({ S, w, h })` | the coordinates of the view and the region shown at the start; `plane: null` means px, with y down |
+| `draw(g, box)` | draws the view. `g` has `line`, `curve`, `dot`, `circle`, `text`… in the coordinates of the plane and with colours by token name |
+| `step(dt, box)`, `playing`, `press`, `restart`, `stepOnce` | the clock, if there is one |
+| `change(id, box)` | a control changed (`null`: everything did) |
+| `handles`, `move`, `drop`, `tap`, `hover`, `drag`, `wheel`, `key` | what a finger, a mouse or a key can do |
+| `readout(box)` | rows `[label, value]` of the legend |
+| `extra` | state that no control shows (points, formulas) but links must hold |
+
+`box.frame(rect, range)` gives a small chart inside the view with the same drawing words. `box.up` is the height the console covers.
+
+Two more modules, for any lab: `kit/tone.js` (notes, chords and samples with Web Audio, started by a gesture) and `kit/expr.js` (formulas typed by the user, compiled without `eval`).
+
+### Style of a box
+- The first sight is already something: a pattern, a curve, a chord to play; never an empty stage.
+- The view answers the finger directly: what looks movable is a handle.
+- The idea tab has four short paragraphs: the question, the reason, what to look at, something to try.
+- Credits to the app it comes from go in `CLAUDE.md`, with what was changed in the model.

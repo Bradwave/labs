@@ -1,0 +1,41 @@
+{
+  "name": "Euler Lab",
+  "short_name": "Euler",
+  "description": "The complex exponential as a sum of powers: the broken line of the series that winds up to e^z.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#BC88F4",
+  "theme_color": "#BC88F4",
+  "color_scheme_dark": {
+    "background_color": "#432A5D",
+    "theme_color": "#432A5D"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

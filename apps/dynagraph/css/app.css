@@ -1,0 +1,52 @@
+/* Dynagraph · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #68C945;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FFFFFF;
+  --ink: #15161A;
+  --muted: color-mix(in srgb, #15161A 65%, #FFFFFF);
+  --accent: #0F6FC2;
+  --onaccent: #FFFFFF;
+  --tile2: #FFD84D;
+  --gridline: color-mix(in srgb, #15161A 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C401D;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #0F2817;
+    --ink: #EEF0F4;
+    --muted: color-mix(in srgb, #EEF0F4 65%, #0F2817);
+    --accent: #6DB4FF;
+    --onaccent: #13151A;
+    --tile2: #E9B92A;
+    --gridline: color-mix(in srgb, #EEF0F4 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C401D;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #0F2817;
+  --ink: #EEF0F4;
+  --muted: color-mix(in srgb, #EEF0F4 65%, #0F2817);
+  --accent: #6DB4FF;
+  --onaccent: #13151A;
+  --tile2: #E9B92A;
+  --gridline: color-mix(in srgb, #EEF0F4 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+.fx { display: flex; align-items: center; gap: 8px; border: 2px solid var(--ink); border-left: 8px solid var(--c); background: var(--surface); padding: 0 8px; margin-top: 8px; }
+.fx i { font-style: normal; font-weight: 700; white-space: nowrap; }
+.fx input { flex: 1; min-width: 0; font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); background: none; border: 0; padding: 9px 0; }
+.fx:focus-within { outline: 3px solid var(--tile2); outline-offset: 1px; }
+.fx input:focus { outline: none; }
+.fx.off { opacity: 0.55; }
+.bad { margin: 3px 0 0; font-size: 12px; color: var(--err); }
+.bad:empty { display: none; }
+#facts { font-size: 13px; color: var(--ink); margin: 12px 0; min-height: 3.2em; }

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Klein Lab">
+<title>Klein Lab</title>
+<style>
+.th { stroke-dasharray: 110; animation: pull 4s ease-in-out infinite; }
+@keyframes pull { 0% { stroke-dashoffset: 110; } 50%, 100% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#EF8F51" stroke="#260F02" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#FDF7F4" stroke="#260F02" stroke-width="3.5"/>
+<g fill="#6D5141"><path d="M25 25h5v5h-5zM47 25h5v5h-5zM69 25h5v5h-5zM69 47h5v5h-5zM25 47h5v5h-5zM91 69h5v5h-5zM69 91h5v5h-5zM91 91h5v5h-5z"/></g>
+<path d="M24 96L98 24" stroke="#260F02" stroke-width="3.5"/>
+<path class="th" pathLength="110" d="M49 93L71 71L93 27" fill="none" stroke="#5E48C8" stroke-width="5.5" stroke-linejoin="round"/>
+<path d="M27 71L49 49L71 27" fill="none" stroke="#EF8F51" stroke-width="5.500" stroke-linejoin="round"/>
+<g stroke="#260F02" stroke-width="3"><circle cx="49" cy="93" r="6" fill="#5E48C8"/><circle cx="71" cy="71" r="6" fill="#5E48C8"/><circle cx="27" cy="71" r="6" fill="#EF8F51"/><circle cx="49" cy="49" r="6" fill="#EF8F51"/><circle cx="93" cy="27" r="7" fill="#B0E96E"/></g>
+</svg>

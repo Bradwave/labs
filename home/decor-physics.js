@@ -30,14 +30,14 @@ import {
 } from "./decor-common.js";
 
 export default function buildPhysics(k) {
-  const { root, halfW, halfD, shelfXs, backFree, batch, leftFrame, leftGroup, backGroup, backFrame, L, p, mats, T, plane, posterMat, animators, floorBlob } = k;
+  const { root, halfW, halfD, shelfXs, posterX, backFree, batch, leftFrame, leftGroup, backGroup, backFrame, L, p, mats, T, plane, posterMat, animators, floorBlob } = k;
   const { paper, coat, slate, rubber, red, green, cream, white, yellow, blue, glassBlue, scopeCase, darkWood } = p;
   const { oak, steel, trim, brass, drawer } = mats;
   const isDark = k.isDark;
 
   // ── SHELF WALL: bookcases with binders and storage boxes; the spectrum poster above ──
   shelfXs.forEach((bx, si) => woodBookcase(k, bx, si, { binders: true, top: "boxes" }));
-  if (shelfXs.length) poster(k, backGroup, backFrame, 2.1, 0.79, drawThemePoster("physics"), shelfXs[0], 5.0);
+  poster(k, backGroup, backFrame, 2.1, 0.79, drawThemePoster("physics"), posterX, 5.0);
 
   // ── BACK WALL, RIGHT OF THE BOARD: apparatus cabinet (the cat sleeps on it), pegboard ──
   const cx = (backFree.x0 + backFree.x1) / 2;

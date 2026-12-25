@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Euler Lab</title>
+<meta name="description" content="The complex exponential as a sum of powers: the broken line of the series that winds up to e^z.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#BC88F4">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#432A5D">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Euler Lab"><span class="a">e</span><span>u</span><span class="b">l</span><span>e</span><span class="k">r</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <div class="seg small" role="group" data-views data-bind="way" data-i18n-aria="p.way"><button type="button" data-view="ser" data-ic="steps"><span class="t" data-i18n="w.ser">Somma</span></button><button type="button" data-view="lim" data-ic="spiral"><span class="t" data-i18n="w.lim">Prodotto</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Trascina il punto eᶻ intorno all'origine</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="circle"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.circle">Cerchio</span></button>
+      <button class="lg" type="button" data-key="parts"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.parts">Seno e coseno</span></button>
+      <button class="lg" type="button" data-key="tri"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.tri">Triangoli</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="y=3.14" data-keep data-i18n="pre.pi">y = π</button>
+              <button class="btn" type="button" data-preset="y=1.57" data-keep data-i18n="pre.half">y = π/2</button>
+              <button class="btn" type="button" data-preset="y=6.28" data-keep data-i18n="pre.tau">y = 2π</button>
+              <button class="btn" type="button" data-preset="n=3" data-keep data-i18n="pre.rough">n = 3</button>
+              <button class="btn" type="button" data-preset="n=40" data-keep data-i18n="pre.fine">n = 40</button>
+              <button class="btn" type="button" data-preset="x=1&amp;y=0" data-keep data-i18n="pre.real">Solo x</button>
+              <button class="btn" type="button" data-preset="x=-1.2&amp;y=6.28" data-keep data-i18n="pre.spiral">Spirale</button>
+            </div>
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Che cosa vuol dire elevare e a un numero immaginario? Non «moltiplicare e per sé stesso». Ci sono due strade che funzionano con i numeri reali e continuano a funzionare con quelli complessi.</p>
+      <p data-i18n="idea.2">La somma: eᶻ = 1 + z + z²/2! + z³/3! + … Se z = iy ogni termine è girato di 90° rispetto al precedente. Le frecce fanno una spirale quadrata che si chiude su un punto del cerchio.</p>
+      <p data-i18n="idea.3">Il prodotto: eᶻ = (1 + z/n)ⁿ con n grande. Moltiplicare per 1 + iy/n vuol dire fare un passo piccolo di lato, sempre ad angolo retto: tanti passi così fanno un arco lungo y.</p>
+      <p data-i18n="idea.4">Con z = iπ l'arco è mezzo giro e si arriva a −1: è l'identità di Eulero, e^{iπ} + 1 = 0. Da provare: con il prodotto e y = π, quanto deve essere grande n perché l'errore scenda sotto 0,1? E con la somma?</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">e</span><span>u</span><span class="b">l</span><span>e</span><span class="k">r</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">La formula di Eulero costruita pezzo per pezzo: perché e elevato a un numero immaginario è un punto su un cerchio.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Trascina il punto, o premi Avvia per far girare l'angolo.</li>
+    <li data-i18n="info.how2">«Somma» e «Prodotto» sono due modi di arrivare allo stesso punto; n dice quanti passi fare.</li>
+    <li data-i18n="info.how3">Con x diverso da 0 il punto esce dal cerchio: la parte reale allunga o accorcia.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

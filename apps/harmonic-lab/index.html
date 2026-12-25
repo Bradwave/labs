@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Harmonic Lab</title>
+<meta name="description" content="Trigonometric polynomials: add harmonics, see the graph, the orbit in the complex plane and hear the timbre.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#73A3FD">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1D3666">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Harmonic Lab"><span class="a">h</span><span>a</span><span class="b">r</span><span>m</span><span class="k">o</span><span>n</span><span class="a">i</span><span>c</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
+      <button class="btn" type="button" id="drawBtn" data-ic="pencil" data-i18n-title="draw" data-i18n-aria="draw"></button>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Trascina la punta di una freccia, o disegna una curva tua</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="circles"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.circles">Cerchi</span></button>
+      <button class="lg" type="button" data-key="arrows"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.arrows">Frecce</span></button>
+      <button class="lg" type="button" data-key="parts"><i class="sw" style="--c: var(--pos)"></i><span data-i18n="lg.parts">Seno e coseno</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="c=1:1,0;-1:0.4,0" data-i18n="pre.ellipse">Ellisse</button>
+              <button class="btn" type="button" data-preset="c=1:1,0;-2:0.5,0&amp;k=-2" data-i18n="pre.deltoid">Deltoide</button>
+              <button class="btn" type="button" data-preset="c=1:0,1;-2:0,-0.25;4:0,0.0625;-5:0,-0.04" data-i18n="pre.triangle">Triangolo</button>
+              <button class="btn" type="button" data-preset="c=1:1,0;-3:-0.111,0;5:0.04,0" data-i18n="pre.square">Quadrato</button>
+              <button class="btn" type="button" data-preset="c=1:1,0;-4:0.42,0&amp;k=-4" data-i18n="pre.star">Stella</button>
+              <button class="btn" type="button" data-preset="c=1:1,0;6:0.7,0&amp;k=6" data-i18n="pre.flower">Fiore</button>
+              <button class="btn" type="button" data-preset="c=0:0,0.17;1:0,-0.95;-1:0,-0.05;2:0,-0.32;-2:0,0.02;3:0,-0.12;-3:0,0.02" data-i18n="pre.heart">Cuore</button>
+              <button class="btn" type="button" data-preset="c=1:0.5,0;-1:0.5,0;2:0.3,0;-2:-0.3,0&amp;k=2" data-i18n="pre.eight">Otto</button>
+            </div>
+      <h3 class="grp" data-i18n="g.spec">Lunghezze delle frecce</h3>
+      <div class="spectrum" id="spectrum"></div>
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Ogni termine cₖ e^{ikt} è una freccia lunga |cₖ| che gira a velocità costante: k giri mentre la prima ne fa uno. Se k è negativo gira al contrario. Mettile in fila: la punta dell'ultima disegna la curva.</p>
+      <p data-i18n="idea.2">Due sole frecce opposte, k = 1 e k = −1, danno un'ellisse. Se sono lunghe uguali, l'ellisse si schiaccia in un segmento: è così che nasce un coseno.</p>
+      <p data-i18n="idea.3">Al contrario: data una curva chiusa qualsiasi, c'è una sola scelta di frecce che la disegna. È la serie di Fourier. Con tredici frecce si ottiene la forma, ma gli spigoli restano smussati.</p>
+      <p data-i18n="idea.4">Da provare: accendi solo k = 1 e k = −3. Quante punte ha la curva? E con k = −4? Trova la regola prima di controllare con k = 5.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">h</span><span>a</span><span class="b">r</span><span>m</span><span class="k">o</span><span>n</span><span class="a">i</span><span>c</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Polinomi trigonometrici: frecce che girano a velocità diverse, una sull'altra, e le curve che sanno disegnare.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Trascina la punta di una freccia, oppure sceglila nel grafico a barre e usa i cursori.</li>
+    <li data-i18n="info.how2">La matita: disegna una curva chiusa e guarda le frecce che la rifanno.</li>
+    <li data-i18n="info.how3">Il colore dice |k|, cioè quanti giri fa la freccia.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

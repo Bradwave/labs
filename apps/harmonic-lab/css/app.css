@@ -1,0 +1,48 @@
+/* Harmonic Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #73A3FD;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #F5F9FE;
+  --ink: #0A152A;
+  --muted: color-mix(in srgb, #0A152A 65%, #F5F9FE);
+  --accent: #935000;
+  --onaccent: #FFFFFF;
+  --tile2: #7AF299;
+  --gridline: color-mix(in srgb, #0A152A 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1D3666;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #141E31;
+    --ink: #ECF2FC;
+    --muted: color-mix(in srgb, #ECF2FC 65%, #141E31);
+    --accent: #F59740;
+    --onaccent: #1E0D01;
+    --tile2: #75DF8F;
+    --gridline: color-mix(in srgb, #ECF2FC 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #1D3666;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #141E31;
+  --ink: #ECF2FC;
+  --muted: color-mix(in srgb, #ECF2FC 65%, #141E31);
+  --accent: #F59740;
+  --onaccent: #1E0D01;
+  --tile2: #75DF8F;
+  --gridline: color-mix(in srgb, #ECF2FC 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+.spectrum { display: flex; gap: 3px; margin: 4px 0 14px; }
+.spectrum button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 3px 1px 4px; background: none; border: 2px solid transparent; font-size: 11px; color: var(--muted); cursor: pointer; }
+.spectrum button.on { border-color: var(--ink); color: var(--ink); font-weight: 700; }
+.spectrum i { height: 64px; background: linear-gradient(var(--c), var(--c)) bottom / 100% max(2px, var(--h)) no-repeat; border-bottom: 2px solid var(--ink); }
+.spectrum span { text-align: center; white-space: nowrap; }

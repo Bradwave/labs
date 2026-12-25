@@ -8,8 +8,9 @@
 //   and automatic pixel-CRT fallback consoles for future apps.
 
 import { initKit, KIT_VERSION, t, getLang, onLang, isDark, onTheme, sound, haptic, toast, setChromeColor } from "../kit/kit.js";
-import { ROOMS, createLabPlan } from "./benches.js";
+import { ROOMS, SHELF, createLabPlan } from "./benches.js";
 import { createApparatus3D } from "./apparatus3d.js";
+import { createBox3D } from "./shelf3d.js";
 import { buildLabRoom3D, refreshRoomTextTextures } from "./room3d.js";
 import { preloadDecorTheme, preloadAllDecorThemes } from "./decor3d.js";
 import { createPixelPipeline } from "./pixelpass.js";
@@ -394,7 +395,8 @@ function computePixelSize(zoom) {
 function flyToOverview(snapImmediate = false, playAudio = false) {
   if (playAudio && activeBenchId !== "overview") sound("close");
   activeBenchId = "overview";
-  camState.goalTarget.set(0, 0.85, -0.25);
+  // in a small room the bookcase of boxes stands in the far corner: look a little higher to keep it in view
+  camState.goalTarget.set(0, layout?.shelf && layout.shelf.x < 0 ? 1.9 : 0.85, -0.25);
   camState.goalYaw = ISO_YAW;
   camState.goalPitch = ISO_PITCH;
   camState.goalZoom = getOverviewZoom();
@@ -416,10 +418,23 @@ function flyToBench(bench) {
   camState.goalYaw = 0.22;
   camState.goalPitch = 0.56;
   const aspect = viewW / Math.max(1, viewH);
+  if (bench.id === "shelf") {
+    // as close as the whole shelf allows, but never so far that the names of the boxes don't fit
+    camState.goalTarget.set(bench.x, bench.topY / 2 + 0.2, bench.z);
+    camState.goalYaw = 0.16;
+    camState.goalZoom = Math.max(boxNamesZoom(), Math.min(3.4, BASE_FRUSTUM_H / (bench.topY + 2.4), (viewW * BASE_FRUSTUM_H) / (viewH * (bench.width + 1.2))));
+    markDirty();
+    updateZoneButtons();
+    return;
+  }
   camState.goalZoom = Math.max(getOverviewZoom() * 1.65, aspect < 0.85 ? 1.55 : 2.15);
   markDirty();
   updateZoneButtons();
 }
+
+// boxes stand closer to each other than apparatuses: their names show, all together, from this zoom on
+const BOX_NAME_PX = 104;
+const boxNamesZoom = () => (BOX_NAME_PX * BASE_FRUSTUM_H) / (SHELF.step * Math.max(1, viewH));
 
 const openProjVec = new THREE.Vector3();
 function openLab(slug, originX, originY) {
@@ -659,7 +674,9 @@ function getOrBuildRoomEntry(roomId) {
   const pinWrap = document.createElement("div");
   pinWrap.style.cssText = "position:absolute;inset:0;pointer-events:none;";
 
-  for (const bench of roomLayout.benches) {
+  // benches with their apparatuses, then the shelf with its boxes
+  for (const bench of [...roomLayout.benches, roomLayout.shelf].filter(Boolean)) {
+    const onShelf = bench === roomLayout.shelf;
     const bPin = document.createElement("button");
     bPin.type = "button";
     bPin.className = "bench-pin hidden-lod";
@@ -670,12 +687,12 @@ function getOrBuildRoomEntry(roomId) {
     entryBenchPins.push({
       bench,
       el: bPin,
-      anchor: new THREE.Vector3(bench.x, 0.56, bench.z + bench.depth / 2 + 0.04),
+      anchor: new THREE.Vector3(bench.x, onShelf ? 0 : 0.56, bench.z + bench.depth / 2 + (onShelf ? 0.62 : 0.04)),
       ui: { visible: false, sx: NaN, sy: NaN, z: "" },
     });
 
     for (const slot of bench.slots) {
-      const st = createApparatus3D(slot.app, apps);
+      const st = onShelf ? createBox3D(slot.app, apps, markDirty) : createApparatus3D(slot.app, apps);
       st.group.position.set(slot.worldX, slot.worldY, slot.worldZ);
       group.add(st.group);
       entryHitTargets.push(st.hitBox);
@@ -711,7 +728,7 @@ function getOrBuildRoomEntry(roomId) {
       pinWrap.append(pin);
       st.pinEl = pin;
       st.isMatch = false;
-      st.anchor = new THREE.Vector3(slot.worldX, slot.worldY + 0.04, slot.worldZ + 0.72);
+      st.anchor = new THREE.Vector3(slot.worldX, slot.worldY + 0.04, slot.worldZ + (onShelf ? SHELF.depth / 2 + 0.05 : 0.72));
       st.ui = { visible: false, sx: NaN, sy: NaN, z: "" };
       entryStations.push(st);
     }
@@ -1635,6 +1652,7 @@ function bootScene(allApps, initialRoomId) {
     const w = viewW;
     const h = viewH;
     const zoomedIn = camState.zoom >= cachedOverviewZoom * 1.38;
+    const boxNames = camState.zoom >= boxNamesZoom() * 0.97;
     const hasSearch = query.trim().length > 0;
     const isSwapping = roomAnim.phase !== "idle";
 
@@ -1688,7 +1706,7 @@ function bootScene(allApps, initialRoomId) {
     for (const st of stations) {
       const ui = st.ui;
       const isHot = st.slug === hoveredSlug || st.slug === focusedSlug;
-      const shouldShow = zoomedIn || isHot || st.isMatch;
+      const shouldShow = (st.isBox ? boxNames : zoomedIn) || isHot || st.isMatch;
 
       if (!shouldShow) {
         if (ui.visible) {

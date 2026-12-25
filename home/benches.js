@@ -10,6 +10,24 @@ export const BENCH_W = 7.4;
 export const BENCH_D = 2.35;
 export const BENCH_TOP_Y = 1.0;
 
+/**
+ * The box shelf (docs/LANDING.md, "The box shelf"): small apps ("tier": "box" in apps.json) don't take a bench, they are
+ * game boxes in one of the bookcases on the back wall: the only one of a small room, the right-hand one of a large room.
+ * It has the size of the bookcase it replaces, and grows by a tier, then (large rooms) by a column, when boxes need it.
+ */
+export const SHELF = { tiers: 4, maxTiers: 5, cols: 3, step: 0.86, tierH: 0.86, tightH: 0.77, base: 0.12, depth: 0.72 };
+export const isBox = (app) => app.tier === "box";
+const isLarge = (roomWidth) => roomWidth > 17;
+
+/** Where the bookcases stand along the back wall (room3d.js), from the left. The last one makes room for the boxes. */
+export function bookcaseXs(roomWidth) {
+  const halfW = roomWidth / 2;
+  return isLarge(roomWidth) ? [-halfW + 3.2, halfW - 3.6] : [-halfW + 1.8];
+}
+/** Boxes that fit on the shelf of a room of this width. */
+export const shelfCapacity = (roomWidth) => SHELF.maxTiers * (SHELF.cols + (isLarge(roomWidth) ? 1 : 0));
+const NARROW = 13.8;
+
 export const ROOMS = [
   {
     id: "mechanics",
@@ -177,8 +195,10 @@ function annexTitle(wing, n, total) {
 export function createLabPlan(allApps) {
   const loc = new Map();
   const pending = new Map();
+  const boxes = allApps.filter(isBox);
 
   for (const app of allApps) {
+    if (isBox(app)) continue;
     if (app.room && ROOMS.some((r) => r.id === app.room)) {
       const room = ROOMS.find((r) => r.id === app.room);
       const benchId = app.bench && room.benches.some((b) => b.id === app.bench) ? app.bench : NEW_BENCH_TEMPLATE.id;
@@ -212,6 +232,37 @@ export function createLabPlan(allApps) {
         loc.set(app.slug, { roomId: id, benchId: NEW_BENCH_TEMPLATE.id });
       }
     }
+  }
+
+  // Boxes: on the shelf of their own room ("room" in apps.json), else of the first room of their theme with a free
+  // place; past that, a storeroom of the theme with nothing but its shelf
+  const shelfLoad = new Map();
+  const roomWidthOf = (id) => {
+    const benches = new Set([...loc.values()].filter((l) => l.roomId === id).map((l) => l.benchId));
+    return benches.size > 2 ? 21.4 : NARROW;
+  };
+  const hasPlace = (id) => (shelfLoad.get(id) || 0) < shelfCapacity(roomWidthOf(id));
+  const put = (app, id) => {
+    loc.set(app.slug, { roomId: id, benchId: "shelf" });
+    shelfLoad.set(id, (shelfLoad.get(id) || 0) + 1);
+  };
+  const homeless = [];
+  for (const app of boxes) {
+    if (ROOMS.some((r) => r.id === app.room) && hasPlace(app.room)) put(app, app.room);
+    else homeless.push(app);
+  }
+  for (const app of homeless) {
+    const theme = themeOfApp(app);
+    const room = [...ROOMS, ...annexes].find((r) => r.theme === theme && hasPlace(r.id));
+    if (room) {
+      put(app, room.id);
+      continue;
+    }
+    const wing = WINGS.find((w) => w.id === theme);
+    const n = annexes.filter((r) => r.store && r.theme === theme).length;
+    const id = `store-${theme}${n ? `-${n + 1}` : ""}`;
+    annexes.push({ id, theme, annex: true, store: true, title: { it: `${wing.title.it} · Magazzino`, en: `${wing.title.en} · Storeroom` }, benches: [] });
+    put(app, id);
   }
 
   // Unknown themes in ROOMS fall into the generic wing
@@ -252,7 +303,10 @@ export function createLabPlan(allApps) {
     appsInRoom,
     layout: (roomId) => {
       const room = rooms.find((r) => r.id === roomId) || rooms[0];
-      return { ...buildRoomLayout(room, appsInRoom(room.id), locate), door: doorTo(room) };
+      const door = doorTo(room);
+      const inRoom = appsInRoom(room.id);
+      const plan = buildRoomLayout(room, inRoom.filter((a) => !isBox(a)), locate);
+      return { ...plan, shelf: buildShelfLayout(inRoom.filter(isBox), plan), door };
     },
   };
 }
@@ -344,5 +398,39 @@ function buildRoomLayout(room, roomApps, locate) {
       minZ: -roomDepth / 2,
       maxZ: roomDepth / 2,
     },
+  };
+}
+
+const TIER_ORDER = [1, 2, 0, 3, 4]; // counted from the top
+/** The bookcase of boxes: where each box stands. Boxes fill the tiers at eye level first, left to right; the places left
+ * over are for books, storage bins and instruments (shelf3d.js). */
+function buildShelfLayout(boxes, { roomWidth, roomDepth }) {
+  if (!boxes.length) return null;
+  const n = boxes.length;
+  const cols = n > SHELF.maxTiers * SHELF.cols ? SHELF.cols + 1 : SHELF.cols;
+  const tiers = Math.min(SHELF.maxTiers, Math.max(SHELF.tiers, Math.ceil(n / cols)));
+  const tierH = tiers > SHELF.tiers ? SHELF.tightH : SHELF.tierH;
+  const width = cols * SHELF.step + 0.02;
+  const x = bookcaseXs(roomWidth).at(-1);
+  const z = -roomDepth / 2 + 0.5;
+  const places = Array.from({ length: cols * tiers }, (_, i) => ({
+    worldX: x - ((cols - 1) * SHELF.step) / 2 + (i % cols) * SHELF.step,
+    worldY: SHELF.base + (tiers - 1 - TIER_ORDER[Math.floor(i / cols)]) * tierH,
+    worldZ: z + 0.04,
+  }));
+  return {
+    id: "shelf",
+    tableId: "shelf",
+    title: { it: "Lo scaffale", en: "The shelf" },
+    x,
+    z,
+    cols,
+    tiers,
+    tierH,
+    width,
+    depth: SHELF.depth,
+    topY: SHELF.base + tiers * tierH,
+    slots: boxes.map((app, i) => ({ app, ...places[i] })),
+    free: places.slice(n),
   };
 }

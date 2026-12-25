@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Parabola Lab</title>
+<meta name="description" content="The parabola in four ways: coefficients, focus and directrix, envelope of folds, and mirror that gathers rays.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#D7D958">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#3B3B00">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Parabola Lab"><span class="a">p</span><span>a</span><span class="b">r</span><span>a</span><span class="k">b</span><span>o</span><span class="a">l</span><span>a</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn" type="button" id="newBtn" data-ic="step" data-i18n-title="g.new" data-i18n-aria="g.new" hidden></button>
+      <div class="seg small" role="group" data-views data-bind="game" data-i18n-aria="p.game"><button type="button" data-view="off" data-ic="curve"><span class="t" data-i18n="m.off">Esplora</span></button><button type="button" data-view="see" data-ic="copy"><span class="t" data-i18n="m.see">Copia</span></button><button type="button" data-view="read" data-ic="pencil"><span class="t" data-i18n="m.read">Disegna</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Trascina il vertice, il punto accanto e le intersezioni</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="roots"><i class="sw" style="--c: var(--surface)"></i><span data-i18n="lg.roots">Intersezioni</span></button>
+      <button class="lg" type="button" data-key="axis"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.axis">Asse</span></button>
+      <button class="lg" type="button" data-key="focus"><i class="sw" style="--c: var(--ep)"></i><span data-i18n="lg.focus">Fuoco e direttrice</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div id="game" class="game" hidden><p id="ask"></p><p class="eq" id="target"></p></div>
+      <div id="controls"></div>
+      <h3 class="grp" data-i18n="g.forms">La stessa parabola</h3>
+      <p class="eq" id="eq-std"></p>
+      <p class="eq" id="eq-ver"></p>
+      <p class="eq" id="eq-fac"></p>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Le tre scritture dicono la stessa cosa ma mostrano numeri diversi. La forma normale mostra dove la curva taglia l'asse y, quella col vertice mostra il punto più basso (o più alto), quella a fattori mostra dove taglia l'asse x.</p>
+      <p data-i18n="idea.2">Il numero a è lo stesso in tutte e tre. Parti dal vertice e fai un passo a destra: la curva sale di a. Al secondo passo è salita di 4a, al terzo di 9a.</p>
+      <p data-i18n="idea.3">Accendi «Fuoco e direttrice»: ogni punto della parabola ha la stessa distanza dal punto F e dalla retta. È la definizione della curva, senza nessuna equazione.</p>
+      <p data-i18n="idea.4">Da provare: nella forma normale muovi solo b. Il vertice non va né dritto né in cerchio: su che curva si muove?</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">p</span><span>a</span><span class="b">r</span><span>a</span><span class="k">b</span><span>o</span><span class="a">l</span><span>a</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Una parabola e i tre modi di scriverla, da muovere con le mani. E un gioco per imparare a riconoscerla.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Trascina il vertice per spostarla, il punto accanto per aprirla o chiuderla, le intersezioni per cambiare le radici.</li>
+    <li data-i18n="info.how2">«Copia»: rifai la parabola rossa. «Disegna»: hai solo l'equazione.</li>
+    <li data-i18n="info.how3">Nel gioco, «Un'altra» cambia la parabola e azzera la serie.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

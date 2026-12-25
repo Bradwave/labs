@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Dynagraph">
+<title>Dynagraph</title>
+<style>
+.in { animation: a 4.2s ease-in-out infinite alternate; }
+@keyframes a { from { transform: translateX(0); } to { transform: translateX(10px); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#68C945" stroke="#15161A" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#FFFFFF" stroke="#15161A" stroke-width="3.500"/>
+<path d="M36 38L28 82M48 38L48 82M60 38L68 82" stroke="#0F6FC2" stroke-width="3" opacity=".5"/>
+<path d="M22 38H98M22 82H98" stroke="#15161A" stroke-width="4.500" stroke-linecap="round"/>
+<path d="M66 38L84 80" stroke="#0F6FC2" stroke-width="7"/>
+<circle class="in" cx="66" cy="38" r="10" fill="#FFD84D" stroke="#15161A" stroke-width="3.500"/><circle cx="84" cy="82" r="8.500" fill="#0F6FC2" stroke="#15161A" stroke-width="3.500"/>
+</svg>

@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Field Lab</title>
+<meta name="description" content="Electric charges in the plane: drag them and watch field lines, vectors, potential and a moving test charge.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F9B64F">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#4E3100">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Field Lab"><span class="a">f</span><span>i</span><span class="b">e</span><span>l</span><span class="k">d</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" data-word="let" aria-keyshortcuts="Space"></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="tools">
+        <button type="button" id="addPos" data-ic="plus" data-i18n-title="b.addp" data-i18n-aria="b.addp"></button>
+        <button type="button" id="addNeg" data-ic="minus" data-i18n-title="b.addn" data-i18n-aria="b.addn"></button>
+      </div>
+      <div class="hint" data-i18n="hint">Trascina le cariche e la carica di prova, poi lasciala andare</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="lines"><i class="sw" style="--c: var(--ink)"></i><span data-i18n="lg.lines">Linee di campo</span></button>
+      <button class="lg" type="button" data-key="equi"><i class="sw" style="--c: var(--ep)"></i><span data-i18n="lg.equi">Equipotenziali</span></button>
+      <button class="lg" type="button" data-key="map"><i class="sw" style="--c: var(--force)"></i><span data-i18n="lg.map">Mappa di V</span></button>
+      <button class="lg" type="button" data-key="arrows"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.arrows">Vettori E</span></button>
+      <button class="lg" type="button" data-key="path"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="lg.path">Percorso</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="" data-i18n="pre.dipole">Dipolo</button>
+              <button class="btn" type="button" data-preset="ch=-1.5,0,2;1.5,0,2" data-i18n="pre.same">Due uguali</button>
+              <button class="btn" type="button" data-preset="ch=-1,0,3;1,0,-1&amp;at=1,1.6" data-i18n="pre.three">+3 e −1</button>
+              <button class="btn" type="button" data-preset="ch=-1.2,1.2,2;1.2,1.2,-2;1.2,-1.2,2;-1.2,-1.2,-2&amp;at=0.5,0.2" data-i18n="pre.quad">Quadrupolo</button>
+              <button class="btn" type="button" data-preset="ch=-2,1,1;-1.2,1,1;-0.4,1,1;0.4,1,1;1.2,1,1;2,1,1;-2,-1,-1;-1.2,-1,-1;-0.4,-1,-1;0.4,-1,-1;1.2,-1,-1;2,-1,-1&amp;at=0,0.5" data-i18n="pre.plates">Condensatore</button>
+              <button class="btn" type="button" data-preset="ch=1.8,0,1;1.27,1.27,1;0,1.8,1;-1.27,1.27,1;-1.8,0,1;-1.27,-1.27,1;0,-1.8,1;1.27,-1.27,1&amp;at=0.3,0.4" data-i18n="pre.ring">Anello</button>
+            </div>
+      <h3 class="grp" data-i18n="g.charge">Cariche</h3>
+      <p class="note" id="which"></p>
+      <div data-controls="charge"></div>
+      <button class="btn" type="button" id="del" data-i18n="b.del">Togli questa carica</button>
+      <h3 class="grp" data-i18n="g.test">Carica di prova</h3>
+      <div data-controls="test"></div>
+      <h3 class="grp" data-i18n="g.draw">Disegno</h3>
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Il campo elettrico in un punto dice quale forza sentirebbe lì una carica di prova positiva. Le linee di campo escono dalle cariche positive ed entrano in quelle negative, e dove sono fitte il campo è forte.</p>
+      <p data-i18n="idea.2">Il potenziale è come un'altitudine: le equipotenziali sono le curve di livello e il campo punta sempre in discesa, perpendicolare a esse. Se sono vicine, il campo è forte.</p>
+      <p data-i18n="idea.3">Una carica lasciata andare non segue la linea di campo: la linea dà la direzione della forza, non della velocità. Nelle curve la carica tira dritto, come un'auto troppo veloce.</p>
+      <p data-i18n="idea.4">Da provare: con +3 e −1 cerca il punto dove il campo è zero. Che cosa succede lì alle linee, e alla carica di prova? Poi controlla che la somma Σ di potenziale ed energia cinetica non cambi mai.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">f</span><span>i</span><span class="b">e</span><span>l</span><span class="k">d</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Il campo e il potenziale di cariche puntiformi, con una carica di prova da lasciar andare.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Aggiungi le cariche con + e −, trascinale, e cambia il valore di quella scelta. Canc la toglie.</li>
+    <li data-i18n="info.how2">Sposta la carica di prova e premi «Lascia andare». L'energia è divisa per la carica, così si misura in volt come il potenziale.</li>
+    <li data-i18n="info.how3">Le cariche stanno nello spazio e si vede il piano che le contiene: qui il numero di linee dà un'idea della forza del campo, non una misura esatta.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

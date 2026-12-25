@@ -1,0 +1,42 @@
+/* Microtone Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #E08EE5;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FDF6FD;
+  --ink: #200E21;
+  --muted: color-mix(in srgb, #200E21 65%, #FDF6FD);
+  --accent: #017460;
+  --onaccent: #FFFFFF;
+  --tile2: #FECE34;
+  --gridline: color-mix(in srgb, #200E21 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #4E2551;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #281728;
+    --ink: #F7EFF7;
+    --muted: color-mix(in srgb, #F7EFF7 65%, #281728);
+    --accent: #0CCEAC;
+    --onaccent: #001711;
+    --tile2: #EABF3A;
+    --gridline: color-mix(in srgb, #F7EFF7 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #4E2551;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #281728;
+  --ink: #F7EFF7;
+  --muted: color-mix(in srgb, #F7EFF7 65%, #281728);
+  --accent: #0CCEAC;
+  --onaccent: #001711;
+  --tile2: #EABF3A;
+  --gridline: color-mix(in srgb, #F7EFF7 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */

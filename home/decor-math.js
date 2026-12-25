@@ -298,14 +298,14 @@ function drawFourierPoster() {
 // ─────────────────────────────────────────────────────────── builder
 
 export default function buildMath(k) {
-  const { root, halfW, halfD, shelfXs, backFree, batch, leftFrame, leftGroup, backGroup, backFrame, L, p, mats, T, winZs, floorBlob } = k;
+  const { root, halfW, halfD, shelfXs, posterX, backFree, batch, leftFrame, leftGroup, backGroup, backFrame, L, p, mats, T, winZs, floorBlob } = k;
   const { paper, rubber, cream, white, yellow, blue, coral, lilac, green, darkWood } = p;
   const { oak, steel, brass } = mats;
   const leather = LEATHER.map((h) => toonMat(h));
 
   // ── SHELF WALL: leather-bound bookcases, a plaster bust on top; the golden-rectangle print ──
   shelfXs.forEach((bx, si) => woodBookcase(k, bx, si, { gilt: true, noJars: true, bookMats: leather, top: si === 0 ? "bust" : "boxes" }));
-  if (shelfXs.length) framed(k, backGroup, backFrame, 2.0, 0.75, drawThemePoster("math"), shelfXs[0], 5.0, "wood");
+  framed(k, backGroup, backFrame, 2.0, 0.75, drawThemePoster("math"), posterX, 5.0, "wood");
 
   // ── BACK WALL, RIGHT OF THE BOARD: cabinet of models (the cat on top) and a cork board ──
   const cx = (backFree.x0 + backFree.x1) / 2;

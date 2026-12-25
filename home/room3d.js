@@ -30,6 +30,7 @@ import { DecorBatch, ThemePalette, at } from "./decor-common.js";
 import { createPlant } from "./plants.js";
 import { drawMathBlackboard, drawXRWhiteboard } from "./boards.js";
 import { getTheme, tv } from "./themes.js";
+import { bookcaseXs } from "./benches.js";
 
 // Sun / moon direction (key light from (-10, 18, 12) toward the origin). Window light shafts are
 // cast along it so they line up with the window patches the shadow map draws on the floor.
@@ -1058,7 +1059,9 @@ export function buildLabRoom3D(scene, layout, lang) {
   }
   staticBatch.frame(null);
 
-  const shelfXs = roomWidth > 17 ? [-halfW + 3.2, halfW - 3.6] : [-halfW + 1.8];
+  const posterX = bookcaseXs(roomWidth)[0];
+  // the boxes stand in the last bookcase; the kit furnishes the others
+  const shelfXs = bookcaseXs(roomWidth).slice(0, layout.shelf ? -1 : undefined);
 
   // ── TALL GRIDDED LAB WINDOWS ALONG THE LEFT WALL (all static frame/sash/blind/curtain parts batched!) ──
   const fanGlassGeos = [];
@@ -1399,6 +1402,7 @@ export function buildLabRoom3D(scene, layout, lang) {
   }
   floorBlob(-halfW + 1.9, halfD - 1.35, 1.5, 1.5);
   for (const bx of shelfXs) floorBlob(bx, -halfD + 0.6, 3.3, 1.3, 0.26);
+  if (layout.shelf) floorBlob(layout.shelf.x, -halfD + 0.6, layout.shelf.width + 0.7, 1.3, 0.26);
 
   // ── SET DRESSING: shares staticBatch & palette with the room shell! ──
   const decor = buildDecor({
@@ -1416,7 +1420,9 @@ export function buildLabRoom3D(scene, layout, lang) {
     winW,
     boardW,
     shelfXs,
+    posterX,
     backFree,
+    shelf: layout.shelf,
     mats: { oak: oakMat, steel: steelMat, trim: trimMat, brass: brassMat, wainscot: wainscotMat, drawer: drawerMat },
     floorBlob,
   });

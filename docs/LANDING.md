@@ -42,6 +42,15 @@ The station can borrow from the lab's animated logo (see the roadmap), but it is
 - **Bench names** are a section rule, like the kit's More line (`.more`): small uppercase Space Mono on the HUD glass under a 2 px `--ink` rule, at the bench's front edge. A bench is an area, so unlike the apparatus pins its name has no box and no shadow. The rule turns `--accent` on hover and on keyboard focus (a bench you flew to is not marked: its name hides while you are there). No number: only rooms are numbered (the selector, the door pin `→ 02`). Clicking a name flies to the bench.
 - Below the room: a short intro, and an **"all labs" list** (text, filters by subject) for people who want to find a lab quickly or use a screen reader.
 
+## The box shelf
+
+Small labs (`"tier": "box"`, DESIGN.md §21) do not take a bench. In each room one bookcase on the back wall is theirs: the only one of a small room, the right-hand one of a large room (`bookcaseXs()` in `home/benches.js`).
+
+- **Each box is a game box**: its front is the lab's `favicon.svg` on its brand colour, so a new box needs no drawing for the landing page. Hovering pulls it out of the shelf and shows its name; a click opens it like any station.
+- **The shelf has the size of the bookcase it replaces** (4 rows of 3) and adapts: a fifth row when it is needed, a fourth column in large rooms, then the boxes go to another room of the same theme, then to a storeroom (`createLabPlan()`).
+- **Never empty, never bare**: the instruments of the room's theme stand on top, books and bins fill the places that no box has taken (`home/shelf3d.js`).
+- The room of a box is `"room"` in `apps.json`. In the list below the room, boxes are listed like the other labs.
+
 ## Rules
 
 - **Style:** the kit's language (tiles, 2 px ink, hard shadows, graph-paper background, Space Mono). Equipment is drawn with ink outlines and palette fills, no gradients, no realism. Each station uses its lab's palette (from `apps.json`) for its fills, so the room is colourful but every colour means "that lab".

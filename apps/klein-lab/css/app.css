@@ -1,0 +1,47 @@
+/* Klein Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #EF8F51;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FDF7F4;
+  --ink: #260F02;
+  --muted: color-mix(in srgb, #260F02 65%, #FDF7F4);
+  --accent: #5E48C8;
+  --onaccent: #FFFFFF;
+  --tile2: #B0E96E;
+  --gridline: color-mix(in srgb, #260F02 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #5B2700;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #2D180B;
+    --ink: #FBEFE9;
+    --muted: color-mix(in srgb, #FBEFE9 65%, #2D180B);
+    --accent: #A9A5FE;
+    --onaccent: #100F22;
+    --tile2: #A4D76A;
+    --gridline: color-mix(in srgb, #FBEFE9 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #5B2700;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #2D180B;
+  --ink: #FBEFE9;
+  --muted: color-mix(in srgb, #FBEFE9 65%, #2D180B);
+  --accent: #A9A5FE;
+  --onaccent: #100F22;
+  --tile2: #A4D76A;
+  --gridline: color-mix(in srgb, #FBEFE9 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */
+
+.conv { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.conv :is(th, td) { padding: 5px 8px 5px 0; text-align: left; border-bottom: 1px dotted var(--gridline); }
+.conv th { font-size: 12px; font-weight: 400; color: var(--muted); }
+.conv :is(th, td):last-child { text-align: right; padding-right: 0; }

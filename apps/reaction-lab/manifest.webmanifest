@@ -1,0 +1,41 @@
+{
+  "name": "Reaction Lab",
+  "short_name": "Reaction",
+  "description": "Measure your reaction time to a visual or sound signal and see how far a car goes before you brake.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FA695C",
+  "theme_color": "#FA695C",
+  "color_scheme_dark": {
+    "background_color": "#5E211C",
+    "theme_color": "#5E211C"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

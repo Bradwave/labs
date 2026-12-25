@@ -1,0 +1,41 @@
+{
+  "name": "Klein Lab",
+  "short_name": "Klein",
+  "description": "Continued fractions seen as a line through the grid of integers: the convergents are the nails a thread touches.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#EF8F51",
+  "theme_color": "#EF8F51",
+  "color_scheme_dark": {
+    "background_color": "#5B2700",
+    "theme_color": "#5B2700"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

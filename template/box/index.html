@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>__NAME__</title>
+<meta name="description" content="__DESC_EN__">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="__BG__">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="__BG_DARK__">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="__NAME__">__TILES__<b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <!-- console -->
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
+      <!-- /console -->
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint"></div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <!-- legend -->
+      <button class="lg" type="button" data-key="vec"><i class="sw" style="--c: var(--vel)"></i><span data-i18n="lg.vec"></span></button>
+      <!-- /legend -->
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup"></span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea"></span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <!-- setup -->
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+        <button class="btn" type="button" data-preset="v=1" data-i18n="pre.slow"></button>
+        <button class="btn" type="button" data-preset="v=3" data-i18n="pre.fast"></button>
+      </div>
+      <div id="controls"></div>
+      <!-- /setup -->
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <!-- idea -->
+      <p data-i18n="idea.1"></p>
+      <!-- /idea -->
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true">__TILES__<b class="lab">lab</b></h1>
+  <p data-i18n="info.about"></p>
+  <h3 data-i18n="box.how"></h3>
+  <ul>
+    <!-- how -->
+    <li data-i18n="info.how1"></li>
+    <!-- /how -->
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 {
   "$comment": "Registry of the labs: names, slugs, palettes, ports, test commands (run from the lab folder by tools/test-all.mjs; surface-lab-xr needs npm install in tests/ and is left out). Read by tools/*.mjs and, later, by the landing page. Palettes: current brand tokens; 'proposed' only where two apps clash today (DESIGN.md §2). 'kit' becomes true once an app has been migrated to the kit; 'hands': true for labs that use kit/hand (hand tracking: sync-kit precaches its code).",
-  "kitVersion": "1.2.0",
+  "kitVersion": "1.3.0",
   "apps": [
     {
       "slug": "attractor-lab",
@@ -1073,6 +1073,599 @@
           "tile2": "#E9B92A"
         },
         "note": "blueprint blue, the drawing sheet; raspberry accent, the curve drawn by the circles (2026-12-23, to review)"
+      }
+    },
+    {
+      "slug": "motus2d-lab",
+      "name": "Motus 2D Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "mechanics",
+      "subject": "physics",
+      "port": 8132,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Moto nel piano: disegna una traiettoria a mano o scrivi x(t) e y(t), e leggi velocità, accelerazione, cerchio osculatore e grafici.",
+        "en": "Motion in the plane: draw a path by hand or write x(t) and y(t), and read velocity, acceleration, osculating circle and graphs."
+      },
+      "palette": {
+        "light": {
+          "bg": "#75DCAC",
+          "surface": "#F2FBF6",
+          "ink": "#001C10",
+          "muted": "#416050",
+          "accent": "#B0175F",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#01432C",
+          "surface": "#092418",
+          "ink": "#E9F5EF",
+          "muted": "#9BB9A9",
+          "accent": "#FC85AD",
+          "onaccent": "#1F0911",
+          "tile2": "#EABF3A"
+        },
+        "note": "mint; magenta accent, from the Motus 2D artifact"
+      }
+    },
+    {
+      "slug": "reaction-lab",
+      "name": "Reaction Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "mechanics",
+      "subject": "physics",
+      "port": 8133,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Misura il tuo tempo di reazione a un segnale visivo o sonoro e scopri quanta strada fa un'auto prima che tu freni.",
+        "en": "Measure your reaction time to a visual or sound signal and see how far a car goes before you brake."
+      },
+      "palette": {
+        "light": {
+          "bg": "#FA695C",
+          "surface": "#FEF7F5",
+          "ink": "#270D0A",
+          "muted": "#6F4F4A",
+          "accent": "#0061BE",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#5E211C",
+          "surface": "#2E1613",
+          "ink": "#FCEEEC",
+          "muted": "#C9A8A3",
+          "accent": "#7BB4FD",
+          "onaccent": "#051223",
+          "tile2": "#EABF3A"
+        },
+        "note": "signal red; blue accent"
+      }
+    },
+    {
+      "slug": "field-lab",
+      "name": "Field Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "modern",
+      "subject": "physics",
+      "port": 8134,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Cariche elettriche nel piano: trascinale e guarda linee di campo, vettori, potenziale e una carica di prova in moto.",
+        "en": "Electric charges in the plane: drag them and watch field lines, vectors, potential and a moving test charge."
+      },
+      "palette": {
+        "light": {
+          "bg": "#F9B64F",
+          "surface": "#FDF7F0",
+          "ink": "#221200",
+          "muted": "#67553C",
+          "accent": "#1E59CD",
+          "onaccent": "#FFFFFF",
+          "tile2": "#20F1F2"
+        },
+        "dark": {
+          "bg": "#4E3100",
+          "surface": "#291B06",
+          "ink": "#F8F1E7",
+          "muted": "#C0AE95",
+          "accent": "#86B1FF",
+          "onaccent": "#081123",
+          "tile2": "#14DFE0"
+        },
+        "note": "amber; blue accent, the two signs of charge"
+      }
+    },
+    {
+      "slug": "wave-lab",
+      "name": "Wave Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "modern",
+      "subject": "physics",
+      "port": 8135,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Scuoti una carica e guarda partire l'onda; poi l'onda in 3D, con i campi E e B e la polarizzazione.",
+        "en": "Shake a charge and watch the wave leave; then the wave in 3D, with its E and B fields and its polarisation."
+      },
+      "palette": {
+        "light": {
+          "bg": "#47B7F1",
+          "surface": "#F4F9FD",
+          "ink": "#001927",
+          "muted": "#3F5C6E",
+          "accent": "#B71A18",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#003D58",
+          "surface": "#08212E",
+          "ink": "#E9F4FB",
+          "muted": "#99B6C7",
+          "accent": "#FE8B7D",
+          "onaccent": "#200A07",
+          "tile2": "#EABF3A"
+        },
+        "note": "sky blue; red accent for E"
+      }
+    },
+    {
+      "slug": "lattice-lab",
+      "name": "Lattice Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8136,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Equazioni ax + by = c: la retta, le soluzioni intere sulla griglia, il MCD e l'algoritmo di Euclide.",
+        "en": "Equations ax + by = c: the line, the integer solutions on the grid, the gcd and Euclid's algorithm."
+      },
+      "palette": {
+        "light": {
+          "bg": "#3BCABB",
+          "surface": "#F0FBF9",
+          "ink": "#001B18",
+          "muted": "#3A605B",
+          "accent": "#B71532",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#04413C",
+          "surface": "#012421",
+          "ink": "#E7F5F3",
+          "muted": "#95BAB4",
+          "accent": "#FE898B",
+          "onaccent": "#20090A",
+          "tile2": "#EABF3A"
+        },
+        "note": "teal; red accent"
+      }
+    },
+    {
+      "slug": "klein-lab",
+      "name": "Klein Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8137,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Le frazioni continue viste come una retta tesa tra i punti interi: i convergenti sono i chiodi che tocca un filo.",
+        "en": "Continued fractions seen as a line through the grid of integers: the convergents are the nails a thread touches."
+      },
+      "palette": {
+        "light": {
+          "bg": "#EF8F51",
+          "surface": "#FDF7F4",
+          "ink": "#260F02",
+          "muted": "#6D5141",
+          "accent": "#5E48C8",
+          "onaccent": "#FFFFFF",
+          "tile2": "#B0E96E"
+        },
+        "dark": {
+          "bg": "#5B2700",
+          "surface": "#2D180B",
+          "ink": "#FBEFE9",
+          "muted": "#C7AB9A",
+          "accent": "#A9A5FE",
+          "onaccent": "#100F22",
+          "tile2": "#A4D76A"
+        },
+        "note": "terracotta; violet accent"
+      }
+    },
+    {
+      "slug": "parabola-lab",
+      "name": "Parabola Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8138,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "La parabola in quattro modi: coefficienti, fuoco e direttrice, inviluppo di pieghe e specchio che concentra i raggi.",
+        "en": "The parabola in four ways: coefficients, focus and directrix, envelope of folds, and mirror that gathers rays."
+      },
+      "palette": {
+        "light": {
+          "bg": "#D7D958",
+          "surface": "#F9F9F0",
+          "ink": "#171800",
+          "muted": "#595A3D",
+          "accent": "#763EBD",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFC7A2"
+        },
+        "dark": {
+          "bg": "#3B3B00",
+          "surface": "#1F2007",
+          "ink": "#F2F3E8",
+          "muted": "#B2B497",
+          "accent": "#BF9BFD",
+          "onaccent": "#140D20",
+          "tile2": "#FDB07B"
+        },
+        "note": "chartreuse; violet accent"
+      }
+    },
+    {
+      "slug": "harmonic-lab",
+      "name": "Harmonic Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8139,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Polinomi trigonometrici: somma armoniche, vedi il grafico, l'orbita nel piano complesso e ascolta il timbro.",
+        "en": "Trigonometric polynomials: add harmonics, see the graph, the orbit in the complex plane and hear the timbre."
+      },
+      "palette": {
+        "light": {
+          "bg": "#73A3FD",
+          "surface": "#F5F9FE",
+          "ink": "#0A152A",
+          "muted": "#4A5872",
+          "accent": "#935000",
+          "onaccent": "#FFFFFF",
+          "tile2": "#7AF299"
+        },
+        "dark": {
+          "bg": "#1D3666",
+          "surface": "#141E31",
+          "ink": "#ECF2FC",
+          "muted": "#A3B2CB",
+          "accent": "#F59740",
+          "onaccent": "#1E0D01",
+          "tile2": "#75DF8F"
+        },
+        "note": "cornflower; orange accent"
+      }
+    },
+    {
+      "slug": "euler-lab",
+      "name": "Euler Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8140,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "L'esponenziale complesso come somma di potenze: la spezzata della serie che si avvolge fino a e^z.",
+        "en": "The complex exponential as a sum of powers: the broken line of the series that winds up to e^z."
+      },
+      "palette": {
+        "light": {
+          "bg": "#BC88F4",
+          "surface": "#FAF7FD",
+          "ink": "#1B1026",
+          "muted": "#5E526D",
+          "accent": "#007835",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#432A5D",
+          "surface": "#22192D",
+          "ink": "#F4EFFA",
+          "muted": "#B7ABC6",
+          "accent": "#61CB7C",
+          "onaccent": "#041608",
+          "tile2": "#EABF3A"
+        },
+        "note": "violet; green accent"
+      }
+    },
+    {
+      "slug": "julia-lab",
+      "name": "Julia Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8141,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Insiemi di Julia: trascina c sull'insieme di Mandelbrot e guarda la forma cambiare, rompersi e ricucirsi.",
+        "en": "Julia sets: drag c on the Mandelbrot set and watch the shape change, break up and join again."
+      },
+      "palette": {
+        "light": {
+          "bg": "#7B82FD",
+          "surface": "#F7F8FE",
+          "ink": "#12132A",
+          "muted": "#525671",
+          "accent": "#AB1D72",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#2E3165",
+          "surface": "#1A1C31",
+          "ink": "#EFF1FC",
+          "muted": "#ABAFCB",
+          "accent": "#F786BE",
+          "onaccent": "#1E0914",
+          "tile2": "#EABF3A"
+        },
+        "note": "indigo; pink accent"
+      }
+    },
+    {
+      "slug": "chaos-lab",
+      "name": "Chaos Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8142,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Il gioco del caos: salta verso un vertice a caso, ripeti, e dai punti nasce un frattale. Poligoni, regole e rapporti a scelta.",
+        "en": "The chaos game: jump towards a random vertex, repeat, and a fractal grows from the dots. Choose polygon, rules and ratio."
+      },
+      "palette": {
+        "light": {
+          "bg": "#F779BA",
+          "surface": "#FDF6F9",
+          "ink": "#250C19",
+          "muted": "#6C4E5C",
+          "accent": "#006C97",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#59213E",
+          "surface": "#2C1621",
+          "ink": "#FAEEF3",
+          "muted": "#C6A7B5",
+          "accent": "#3DBEFE",
+          "onaccent": "#001421",
+          "tile2": "#EABF3A"
+        },
+        "note": "hot pink; blue accent"
+      }
+    },
+    {
+      "slug": "signal-lab",
+      "name": "Signal Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8143,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Costruisci un segnale e guardalo in quattro modi: spettro con filtro, segnale avvolto, trasformata in 3D, tempo–frequenza.",
+        "en": "Build a signal and look at it in four ways: spectrum with a filter, wound signal, transform in 3D, time–frequency."
+      },
+      "palette": {
+        "light": {
+          "bg": "#47D2E8",
+          "surface": "#F0FBFD",
+          "ink": "#001A1F",
+          "muted": "#395F66",
+          "accent": "#A93800",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#024048",
+          "surface": "#012328",
+          "ink": "#E7F5F7",
+          "muted": "#94B9BF",
+          "accent": "#FE8E67",
+          "onaccent": "#200B04",
+          "tile2": "#EABF3A"
+        },
+        "note": "cyan; orange-red accent"
+      }
+    },
+    {
+      "slug": "dynagraph",
+      "name": "Dynagraph",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8148,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "coinedName": true,
+      "sharesPaletteWith": "dynagraph-xr",
+      "description": {
+        "it": "Funzioni disegnate tra assi paralleli: muovi l'ingresso x e guarda le uscite di f, g e della composizione.",
+        "en": "Functions drawn between parallel axes: move the input x and watch the outputs of f, g and the composition."
+      }
+    },
+    {
+      "slug": "peano-lab",
+      "name": "Peano Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8144,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Curve che riempiono il piano: Peano, Hilbert, Moore, Gosper e altre; da un numero a un punto e ritorno.",
+        "en": "Curves that fill the plane: Peano, Hilbert, Moore, Gosper and more; from a number to a point and back."
+      },
+      "palette": {
+        "light": {
+          "bg": "#FF939C",
+          "surface": "#FEF6F7",
+          "ink": "#270C0F",
+          "muted": "#6F4E50",
+          "accent": "#0D7176",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#5E2029",
+          "surface": "#2E1618",
+          "ink": "#FCEEEE",
+          "muted": "#C9A7A9",
+          "accent": "#1AC9D0",
+          "onaccent": "#001618",
+          "tile2": "#EABF3A"
+        },
+        "note": "coral; teal accent"
+      }
+    },
+    {
+      "slug": "turing-lab",
+      "name": "Turing Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8145,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Reazione e diffusione: macchie e strisce che nascono da sole, su un anello di cellule e su un tessuto.",
+        "en": "Reaction and diffusion: spots and stripes that appear by themselves, on a ring of cells and on a tissue."
+      },
+      "palette": {
+        "light": {
+          "bg": "#89CE5F",
+          "surface": "#F5FAF2",
+          "ink": "#0D1A05",
+          "muted": "#4D5E44",
+          "accent": "#9A2A95",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECA80"
+        },
+        "dark": {
+          "bg": "#224209",
+          "surface": "#16220E",
+          "ink": "#EEF4EA",
+          "muted": "#A6B79E",
+          "accent": "#E68CDE",
+          "onaccent": "#1B0A1A",
+          "tile2": "#FCB442"
+        },
+        "note": "leaf green; magenta accent"
+      }
+    },
+    {
+      "slug": "tuning-lab",
+      "name": "Tuning Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8146,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Una tastiera, tanti temperamenti: pitagorico, naturale, mesotonico, equabile; battimenti e cent da ascoltare e vedere.",
+        "en": "One keyboard, many temperaments: Pythagorean, just, meantone, equal; hear and see beats and cents."
+      },
+      "palette": {
+        "light": {
+          "bg": "#FDCDA0",
+          "surface": "#FEF7F0",
+          "ink": "#241100",
+          "muted": "#6A533D",
+          "accent": "#026A9D",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FDC6B2"
+        },
+        "dark": {
+          "bg": "#532E00",
+          "surface": "#2B1A08",
+          "ink": "#F9F0E8",
+          "muted": "#C3AC97",
+          "accent": "#55BBFD",
+          "onaccent": "#001321",
+          "tile2": "#FEAE92"
+        },
+        "note": "ivory; blue accent"
+      }
+    },
+    {
+      "slug": "microtone-lab",
+      "name": "Microtone Lab",
+      "kind": "2d",
+      "tier": "box",
+      "room": "math",
+      "subject": "mathematics",
+      "port": 8147,
+      "kit": true,
+      "test": "node --test 'tests/**/*.test.*'",
+      "description": {
+        "it": "Quante note in un'ottava? Le frazioni continue scelgono 5, 7, 12, 19, 31, 53… e ognuna diventa una tastiera da suonare.",
+        "en": "How many notes in an octave? Continued fractions pick 5, 7, 12, 19, 31, 53… and each one becomes a keyboard to play."
+      },
+      "palette": {
+        "light": {
+          "bg": "#E08EE5",
+          "surface": "#FDF6FD",
+          "ink": "#200E21",
+          "muted": "#655066",
+          "accent": "#017460",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FECE34"
+        },
+        "dark": {
+          "bg": "#4E2551",
+          "surface": "#281728",
+          "ink": "#F7EFF7",
+          "muted": "#BFA9BF",
+          "accent": "#0CCEAC",
+          "onaccent": "#001711",
+          "tile2": "#EABF3A"
+        },
+        "note": "orchid; teal accent"
       }
     }
   ]

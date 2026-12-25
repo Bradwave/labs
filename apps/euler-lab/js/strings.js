@@ -1,0 +1,38 @@
+// Euler Lab · strings.js
+// Every interface string, Italian and English, with the same keys (DESIGN.md §7).
+export default {
+  it: {
+    stage: "Il punto e alla z nel piano complesso e le somme che ci arrivano",
+    hint: "Trascina il punto eᶻ intorno all'origine",
+    "p.way": "Come ci si arriva", "w.ser": "Somma", "w.lim": "Prodotto",
+    "p.y": "y, l'angolo", "p.x": "x, la crescita", "p.n": "n, quanti passi",
+    "lg.circle": "Cerchio", "lg.parts": "Seno e coseno", "lg.tri": "Triangoli",
+    "pre.pi": "y = π", "pre.half": "y = π/2", "pre.tau": "y = 2π", "pre.rough": "n = 3", "pre.fine": "n = 40", "pre.real": "Solo x", "pre.spiral": "Spirale",
+    "r.ser": "somma", "r.lim": "prodotto", "r.err": "distanza",
+    "idea.1": "Che cosa vuol dire elevare e a un numero immaginario? Non «moltiplicare e per sé stesso». Ci sono due strade che funzionano con i numeri reali e continuano a funzionare con quelli complessi.",
+    "idea.2": "La somma: eᶻ = 1 + z + z²/2! + z³/3! + … Se z = iy ogni termine è girato di 90° rispetto al precedente. Le frecce fanno una spirale quadrata che si chiude su un punto del cerchio.",
+    "idea.3": "Il prodotto: eᶻ = (1 + z/n)ⁿ con n grande. Moltiplicare per 1 + iy/n vuol dire fare un passo piccolo di lato, sempre ad angolo retto: tanti passi così fanno un arco lungo y.",
+    "idea.4": "Con z = iπ l'arco è mezzo giro e si arriva a −1: è l'identità di Eulero, e^{iπ} + 1 = 0. Da provare: con il prodotto e y = π, quanto deve essere grande n perché l'errore scenda sotto 0,1? E con la somma?",
+    "info.about": "La formula di Eulero costruita pezzo per pezzo: perché e elevato a un numero immaginario è un punto su un cerchio.",
+    "info.how1": "Trascina il punto, o premi Avvia per far girare l'angolo.",
+    "info.how2": "«Somma» e «Prodotto» sono due modi di arrivare allo stesso punto; n dice quanti passi fare.",
+    "info.how3": "Con x diverso da 0 il punto esce dal cerchio: la parte reale allunga o accorcia.",
+  },
+  en: {
+    stage: "The point e to the z in the complex plane and the sums that lead to it",
+    hint: "Drag the point eᶻ around the origin",
+    "p.way": "How to get there", "w.ser": "Sum", "w.lim": "Product",
+    "p.y": "y, the angle", "p.x": "x, the growth", "p.n": "n, how many steps",
+    "lg.circle": "Circle", "lg.parts": "Sine and cosine", "lg.tri": "Triangles",
+    "pre.pi": "y = π", "pre.half": "y = π/2", "pre.tau": "y = 2π", "pre.rough": "n = 3", "pre.fine": "n = 40", "pre.real": "Only x", "pre.spiral": "Spiral",
+    "r.ser": "sum", "r.lim": "product", "r.err": "distance",
+    "idea.1": "What does it mean to raise e to an imaginary number? Not “multiply e by itself”. Two roads work with real numbers and keep working with complex ones.",
+    "idea.2": "The sum: eᶻ = 1 + z + z²/2! + z³/3! + … If z = iy each term is turned by 90° from the one before. The arrows make a square spiral that closes in on a point of the circle.",
+    "idea.3": "The product: eᶻ = (1 + z/n)ⁿ with n large. Multiplying by 1 + iy/n means taking a small step sideways, always at a right angle: many such steps make an arc of length y.",
+    "idea.4": "With z = iπ the arc is half a turn and you land on −1: Euler's identity, e^{iπ} + 1 = 0. Try this: with the product and y = π, how large must n be for the error to drop below 0.1? And with the sum?",
+    "info.about": "Euler's formula built piece by piece: why e raised to an imaginary number is a point on a circle.",
+    "info.how1": "Drag the point, or press Play to turn the angle.",
+    "info.how2": "“Sum” and “Product” are two ways to the same point; n is how many steps to take.",
+    "info.how3": "With x other than 0 the point leaves the circle: the real part stretches or shrinks.",
+  },
+};

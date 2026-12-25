@@ -1,0 +1,41 @@
+{
+  "name": "Chaos Lab",
+  "short_name": "Chaos",
+  "description": "The chaos game: jump towards a random vertex, repeat, and a fractal grows from the dots. Choose polygon, rules and ratio.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F779BA",
+  "theme_color": "#F779BA",
+  "color_scheme_dark": {
+    "background_color": "#59213E",
+    "theme_color": "#59213E"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

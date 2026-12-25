@@ -1,0 +1,41 @@
+{
+  "name": "Tuning Lab",
+  "short_name": "Tuning",
+  "description": "One keyboard, many temperaments: Pythagorean, just, meantone, equal; hear and see beats and cents.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FDCDA0",
+  "theme_color": "#FDCDA0",
+  "color_scheme_dark": {
+    "background_color": "#532E00",
+    "theme_color": "#532E00"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

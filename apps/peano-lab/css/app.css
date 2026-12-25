@@ -1,0 +1,42 @@
+/* Peano Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #FF939C;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FEF6F7;
+  --ink: #270C0F;
+  --muted: color-mix(in srgb, #270C0F 65%, #FEF6F7);
+  --accent: #0D7176;
+  --onaccent: #FFFFFF;
+  --tile2: #FECE34;
+  --gridline: color-mix(in srgb, #270C0F 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #5E2029;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #2E1618;
+    --ink: #FCEEEE;
+    --muted: color-mix(in srgb, #FCEEEE 65%, #2E1618);
+    --accent: #1AC9D0;
+    --onaccent: #001618;
+    --tile2: #EABF3A;
+    --gridline: color-mix(in srgb, #FCEEEE 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #5E2029;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #2E1618;
+  --ink: #FCEEEE;
+  --muted: color-mix(in srgb, #FCEEEE 65%, #2E1618);
+  --accent: #1AC9D0;
+  --onaccent: #001618;
+  --tile2: #EABF3A;
+  --gridline: color-mix(in srgb, #FCEEEE 14%, transparent);
+}
+
+.stage.joined > .canvas-wrap { --legend-w: 212px; }
+#cv { cursor: grab; }
+
+/* ---------- app-specific styles below ---------- */

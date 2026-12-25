@@ -1,0 +1,41 @@
+{
+  "name": "Lattice Lab",
+  "short_name": "Lattice",
+  "description": "Equations ax + by = c: the line, the integer solutions on the grid, the gcd and Euclid's algorithm.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#3BCABB",
+  "theme_color": "#3BCABB",
+  "color_scheme_dark": {
+    "background_color": "#04413C",
+    "theme_color": "#04413C"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

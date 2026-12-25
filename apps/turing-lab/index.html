@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Turing Lab</title>
+<meta name="description" content="Reaction and diffusion: spots and stripes that appear by themselves, on a ring of cells and on a tissue.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#89CE5F">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#224209">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Turing Lab"><span class="a">t</span><span>u</span><span class="b">r</span><span>i</span><span class="k">n</span><span>g</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <button class="btn" type="button" id="stepBtn" aria-keyshortcuts="ArrowRight" data-ic="step" data-i18n-title="box.step" data-i18n-aria="box.step"></button>
+      <button class="btn" type="button" id="resetBtn" aria-keyshortcuts="R" data-ic="reset" data-i18n-title="box.reset" data-i18n-aria="box.reset"></button>
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="tissue" data-ic="grid"><span class="t" data-i18n="v.tissue">Tessuto</span></button><button type="button" data-view="ring" data-ic="target"><span class="t" data-i18n="v.ring">Anello</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Tocca il tessuto per disturbarlo</div>
+      <div class="readout"></div>
+    </div>
+    <div class="quick card">
+      <button data-only="tissue" class="lg" type="button" data-key="map"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.map">Mappa f–k</span></button>
+      <button data-only="ring" class="lg" type="button" data-key="second"><i class="sw" style="--c: var(--ep)"></i><span data-i18n="lg.second">Seconda sostanza</span></button>
+      <button data-only="ring" class="lg" type="button" data-key="disc"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.disc">Il passato, verso il centro</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div data-controls="tissue" data-only="tissue"></div>
+      <div data-only="ring" hidden>
+        <div data-controls="ring"></div>
+        <h3 class="grp" data-i18n="g.react">Reazioni e diffusione</h3>
+        <p class="note" data-i18n="react.how">x′ = (a+I)x + b·y − x³, y′ = c·x + (d+I)y − y³, più quello che arriva dalle cellule vicine.</p>
+        <div data-controls="react"></div>
+      </div>
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Come fa un embrione, quasi uguale da tutte le parti, a decidere dove mettere una macchia? Nel 1952 Alan Turing propose una risposta: bastano due sostanze che reagiscono e si diffondono con velocità diverse.</p>
+      <p data-i18n="idea.2">Sembra assurdo, perché la diffusione di solito mescola e cancella. Ma se una sostanza attiva la crescita e l'altra, più veloce, la frena, ogni macchia che nasce blocca le vicine: le macchie si dispongono a distanza regolare.</p>
+      <p data-i18n="idea.3">Il grafico sotto l'anello dice quanto cresce ogni onda: di solito vince la più veloce, segnata col pallino, o una vicina. La previsione viene dalle sole reazioni, senza simulare nulla; poi conta le onde che vedi.</p>
+      <p data-i18n="idea.4">Da provare: nell'anello abbassa la spinta I sotto zero e guarda sparire le macchie. Nel tessuto muovi il punto sulla mappa e cerca il confine tra macchie, strisce e buchi.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">t</span><span>u</span><span class="b">r</span><span>i</span><span class="k">n</span><span>g</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Macchie, strisce e onde che nascono da sole quando due o tre sostanze reagiscono e si diffondono.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">«Tessuto»: tocca o trascina per aggiungere la seconda sostanza; sposta il punto sulla mappa per cambiare rifornimento e rimozione. I bordi opposti sono uniti.</li>
+    <li data-i18n="info.how2">«Anello»: il cerchio di cellule del 1952. La curva esce dove la prima sostanza è di più; il disco all'interno è la sua storia.</li>
+    <li data-i18n="info.how3">Il tessuto usa il modello di Gray e Scott. Nell'anello il termine −x³ è un'aggiunta: senza, le macchie crescerebbero senza fine.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

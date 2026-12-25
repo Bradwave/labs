@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Peano Lab</title>
+<meta name="description" content="Curves that fill the plane: Peano, Hilbert, Moore, Gosper and more; from a number to a point and back.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FF939C">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#5E2029">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Peano Lab"><span class="a">p</span><span>e</span><span class="b">a</span><span>n</span><span class="k">o</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" data-word="grow" data-icon="pencil" aria-keyshortcuts="Space"></button>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Trascina il punto sul segmento, o tocca il quadrato</div>
+      <div class="readout"></div>
+      <div class="viewctl"><button type="button" id="fitBtn" aria-keyshortcuts="0" data-ic="fit" data-i18n-title="box.fit" data-i18n-aria="box.fit"></button></div>
+    </div>
+    <div class="quick card">
+      <button class="lg" type="button" data-key="color"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.color">Colore lungo la curva</span></button>
+      <button class="lg" type="button" data-key="cells"><i class="sw" style="--c: var(--gridline)"></i><span data-i18n="lg.cells">Caselle</span></button>
+      <button class="lg" type="button" data-key="before"><i class="sw" style="--c: var(--muted)"></i><span data-i18n="lg.before">Ordine precedente</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div class="presets slide" role="group" data-i18n-aria="box.try">
+              <button class="btn" type="button" data-preset="kind=hilbert" data-i18n="c.hilbert">Hilbert</button>
+              <button class="btn" type="button" data-preset="kind=peano&amp;n=2" data-i18n="c.peano">Peano</button>
+              <button class="btn" type="button" data-preset="kind=moore&amp;n=4" data-i18n="c.moore">Moore, chiusa</button>
+              <button class="btn" type="button" data-preset="kind=dragon&amp;n=6" data-i18n="c.dragon">Drago</button>
+              <button class="btn" type="button" data-preset="kind=gosper" data-i18n="c.gosper">Gosper</button>
+              <button class="btn" type="button" data-preset="kind=koch&amp;n=4" data-i18n="c.koch">Koch</button>
+            </div>
+      <div id="controls"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Una linea può passare per tutti i punti di un quadrato? Peano nel 1890 trovò che sì: dividi il quadrato in caselle, visitale tutte senza saltare, poi rifai lo stesso dentro ogni casella. La curva è il limite.</p>
+      <p data-i18n="idea.2">A ogni ordine la curva di Hilbert si allunga del doppio e i buchi si dimezzano. Alla fine la lunghezza è infinita e i buchi non ci sono più. A quel punto non è più una linea sottile: la sua dimensione è 2.</p>
+      <p data-i18n="idea.3">Ogni s tra 0 e 1 dà un punto del quadrato, e punti vicini sul segmento restano vicini nel quadrato. Il contrario no: attraversando la metà del quadrato puoi saltare lontanissimo sul segmento.</p>
+      <p data-i18n="idea.4">Da provare: evidenzia un pezzo lungo 0,1 e accendi «Confronta: riga per riga». Quale dei due percorsi lo tiene più raccolto? È il motivo per cui le curve di Hilbert servono a ordinare mappe e immagini.</p>
+      <p data-i18n="idea.5">La curva di Koch non riempie niente, eppure è infinita anche lei: a ogni ordine si allunga di 4/3. La sua dimensione è 1,262.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">p</span><span>e</span><span class="b">a</span><span>n</span><span class="k">o</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Curve che riempiono il quadrato: come un segmento, piegato all'infinito, finisce per passare dappertutto.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Scegli la curva e l'ordine; Traccia la disegna dall'inizio.</li>
+    <li data-i18n="info.how2">Il segmento in basso e la curva hanno gli stessi colori: trascina il punto e guarda dove finisce.</li>
+    <li data-i18n="info.how3">Trascina il secondo punto per evidenziare un pezzo; ampiezza dice quanto è largo nel quadrato.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tuning Lab</title>
+<meta name="description" content="One keyboard, many temperaments: Pythagorean, just, meantone, equal; hear and see beats and cents.">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#FDCDA0">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#532E00">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Tuning Lab"><span class="a">t</span><span>u</span><span class="b">n</span><span>i</span><span class="k">n</span><span>g</span><b class="lab">lab</b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary" type="button" id="playBtn" aria-keyshortcuts="Space"></button>
+      <div class="seg small" role="group" data-views data-bind="view" data-i18n-aria="p.view"><button type="button" data-view="keys" data-ic="sound"><span class="t" data-i18n="view.keys">Tastiera</span></button><button type="button" data-view="circle" data-ic="target"><span class="t" data-i18n="view.circle">Quinte</span></button></div>
+    </div>
+    <div class="canvas-wrap card">
+      <canvas id="cv" data-i18n-aria="stage"></canvas>
+      <div class="hint" data-i18n="hint">Suona i tasti, o trascinali per accordarli</div>
+      <div class="readout"></div>
+    </div>
+    <div class="quick card">
+      <button data-only="keys" class="lg" type="button" data-key="hold"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.hold">Tieni le note</span></button>
+      <button data-only="keys" class="lg" type="button" data-key="pure"><i class="sw" style="--c: var(--accent)"></i><span data-i18n="lg.pure">Rapporti semplici</span></button>
+      <button data-only="keys" class="lg" type="button" data-key="even"><i class="sw" style="--c: var(--ek)"></i><span data-i18n="lg.even">Tacche equabili</span></button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="tabs" role="tablist">
+      <button class="tab on" role="tab" type="button" aria-selected="true" data-tab="setup" data-ic="sliders"><span class="t" data-i18n="box.setup">Comandi</span></button>
+      <button class="tab" role="tab" type="button" aria-selected="false" data-tab="idea" data-ic="info"><span class="t" data-i18n="box.idea">L'idea</span></button>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-setup">
+      <div id="controls"></div>
+      <button class="btn" type="button" id="mix" data-i18n="b.mix">Scordala a caso</button>
+      <h3 class="grp" data-i18n="g.play">Da suonare</h3>
+      <div data-controls="play"></div>
+      <div data-controls="more"></div>
+    </div>
+    <div class="tabpane card" role="tabpanel" id="pane-idea" hidden>
+      <p data-i18n="idea.1">Due note suonano bene insieme quando le loro frequenze stanno in un rapporto semplice: 2/1 è l'ottava, 3/2 la quinta, 5/4 la terza maggiore. Se il rapporto è quasi giusto, il suono pulsa: sono i battimenti.</p>
+      <p data-i18n="idea.2">Accordare per quinte pure sembra facile: si sale di 3/2 per dodici volte e si dovrebbe tornare al Do. Ma nessuna potenza di 3 è una potenza di 2: si sbaglia sempre di 23,5 cent, il comma pitagorico.</p>
+      <p data-i18n="idea.3">Un temperamento è un modo di nascondere il comma. Il pitagorico lo mette tutto in una quinta, che ulula come un lupo. Il mesotonico fa pure le terze e peggiora il lupo. L'equabile lo divide in dodici parti uguali: tutto è un po' stonato, e si può suonare in ogni tonalità.</p>
+      <p data-i18n="idea.4">Da provare: scegli il mesotonico e suona gli accordi in Do, poi in Sol♯. Poi scorda la tastiera e prova a sistemarla a orecchio: tieni il Do e muovi il Sol finché i battimenti si fermano.</p>
+    </div>
+  </section>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">t</span><span>u</span><span class="b">n</span><span>i</span><span class="k">n</span><span>g</span><b class="lab">lab</b></h1>
+  <p data-i18n="info.about">Una tastiera da accordare: temperamenti storici, intervalli in cent, battimenti e il circolo delle quinte.</p>
+  <h3 data-i18n="box.how">Come si usa</h3>
+  <ul>
+    <li data-i18n="info.how1">Tocca un tasto per suonarlo; trascinalo di lato per cambiarne la nota. I due Do restano fermi. Dalla tastiera del computer: A W S E D F T G Y H U J K.</li>
+    <li data-i18n="info.how2">Con «Tieni le note» un tocco accende una nota e un altro la spegne: comodo per ascoltare i battimenti.</li>
+    <li data-i18n="info.how3">«Quinte»: tocca una nota per il suo accordo maggiore, un lato per la quinta. Il numero dice di quanti cent la quinta è diversa da 3/2, la barra esterna quanto è sbagliata la terza.</li>
+  </ul>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

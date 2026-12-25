@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Reaction Lab">
+<title>Reaction Lab</title>
+<style>
+.g { animation: b 3s steps(1) infinite; }
+@keyframes b { 0% { opacity: 0; } 60% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#FA695C" stroke="#270D0A" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#FEF7F5" stroke="#270D0A" stroke-width="3.500"/>
+<path d="M52 22H68V32H52Z" fill="#270D0A"/>
+<circle cx="60" cy="64" r="31" fill="#FECE34" stroke="#270D0A" stroke-width="5"/>
+<path class="g" d="M60 64V33A31 31 0 0 1 88 77Z" fill="#0061BE" stroke="#270D0A" stroke-width="4" stroke-linejoin="round"/>
+<circle cx="60" cy="64" r="5" fill="#270D0A"/>
+</svg>

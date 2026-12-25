@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Peano Lab">
+<title>Peano Lab</title>
+<style>
+.p { stroke-dasharray: 100; animation: grow 5s ease-in-out infinite; }
+@keyframes grow { 0% { stroke-dashoffset: 100; } 60%, 100% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#FF939C" stroke="#270C0F" stroke-width="6"/>
+<rect x="16" y="16" width="88" height="88" fill="#FEF6F7" stroke="#270C0F" stroke-width="3.500"/>
+<path d="M27 93H49V71H27V49V27H49V49H71V27H93V49V71H71V93H93" fill="none" stroke="#270C0F" stroke-width="12" stroke-linejoin="miter" stroke-linecap="square"/>
+<path class="p" pathLength="100" d="M27 93H49V71H27V49V27H49V49H71V27H93V49V71H71V93H93" fill="none" stroke="#0D7176" stroke-width="6" stroke-linecap="square"/>
+</svg>
