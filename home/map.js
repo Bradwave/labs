@@ -12,9 +12,11 @@ import { bendLinks, restLayout } from "./map-layout.js";
 // night; whether dust is lighter or darker than it, and how strong the marks of the eraser are; on a screen, its dots
 const INKS = {
   chalk: { lines: [[238, 246, 242], [150, 205, 240], [243, 160, 168]], hot: [255, 217, 106], day: [35, 57, 54], night: [24, 40, 38], depth: [15, 13], blank: 53 },
-  whiteboard: { lines: [[38, 50, 64], [35, 80, 216], [196, 60, 48]], hot: [15, 154, 99], day: [243, 246, 248], night: [205, 212, 219], depth: [-11, -11], blank: 246 },
+  whiteboard: { lines: [[38, 50, 64], [35, 80, 216], [196, 60, 48]], hot: [15, 154, 99], day: [243, 246, 248], night: [156, 167, 179], depth: [-11, -9], blank: 246 },
   smart: { lines: [[232, 240, 255], [90, 214, 255], [255, 122, 190]], hot: [182, 255, 92], day: [19, 29, 54], night: [13, 20, 40], dots: [[46, 65, 112], [36, 52, 92]] },
 };
+// a white board with the lights off is grey: on it the markers have to be darker
+INKS.whiteboard.dim = { ...INKS.whiteboard, lines: [[22, 30, 40], [18, 48, 146], [134, 26, 20]], hot: [4, 78, 48] };
 const NAMES_FROM = [900, 11000]; // the labs show their names from this width of the board, and with this room (px²) for each
 const FONT = '11px "Departure Mono"';
 const WIPE_MS = 820;
@@ -148,7 +150,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
   let after = null, // the wiped board, and when the eraser gets to each of its pixels
     when = null;
 
-  const inks = () => INKS[surface.kind],
+  const inks = () => (dark() && INKS[surface.kind].dim) || INKS[surface.kind],
     screen = () => surface.kind === "smart";
   const snap = (v) => Math.round(v / CELL) * CELL;
   const said = (o) => o[lang()] || o.en;
@@ -275,7 +277,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       key = [w, h, foot, CELL, night, tone, surface.kind, lang()].join();
     if (key === framed || !w || !h) return;
     framed = key;
-    const { lines } = inks(),
+    const { lines } = INKS[surface.kind],
       data = (screen() ? drawCase : drawFrame)({
         w,
         h,

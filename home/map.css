@@ -61,7 +61,12 @@
   --t2: #c43c30;
 }
 .labmap[data-night][data-board="whiteboard"] {
-  --board: #cdd4db;
+  --board: #9ca7b3;
+  --chalk: #161e28;
+  --hot: #044e30;
+  --t0: #161e28;
+  --t1: #123092;
+  --t2: #861a14;
 }
 .labmap[data-board="smart"] {
   --board: #131d36;

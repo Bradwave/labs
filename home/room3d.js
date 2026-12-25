@@ -840,6 +840,7 @@ export function buildLabRoom3D(scene, layout, lang) {
   const boardH = 2.9;
   const screenMats = []; // what shines by itself on a smart board
   let glowMat = null;
+  let whiteMat = null; // the sheet of a whiteboard
   const slide = (layout.room?.variant || 0) % 2; // two rooms next to each other don't have the same things on their boards
   if (TH.board === "smart") {
     const z = -halfD + 0.17,
@@ -896,7 +897,7 @@ export function buildLabRoom3D(scene, layout, lang) {
     const chalkTex = getWhiteboardTexture(roomTheme, slide);
     const rimMat = TH.bezel ? bezelMat : trimMat;
     staticBatch.box(boardW + 0.24, boardH + 0.24, 0.1, rimMat, 0, 3.65, -halfD + 0.07);
-    const wb = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), toonMat(0xffffff, { map: chalkTex }));
+    const wb = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), (whiteMat = toonMat(0xffffff, { map: chalkTex })));
     wb.position.set(0, 3.65, -halfD + 0.125);
     root.add(wb);
     staticBatch.box(boardW + 0.24, 0.08, 0.2, rimMat, 0, 2.1, -halfD + 0.18);
@@ -1490,6 +1491,8 @@ export function buildLabRoom3D(scene, layout, lang) {
     if (TH.bezel) bezelMat.color.setHex(tv(TH.bezel, dark)).convertSRGBToLinear().multiplyScalar(dark ? 2.6 : 1.3);
     // a screen dims a little in the dark, but its light shows more
     for (const m of screenMats) m.color.setScalar(dark ? 0.84 : 1);
+    // white is not a light: with the room dark it is grey, as on the map
+    if (whiteMat) whiteMat.color.setScalar(dark ? 0.5 : 1);
     if (glowMat) glowMat.opacity = dark ? 0.5 : 0.14;
     sashMat.color.setHex(tv(TH.sash, dark));
     blindMat.color.setHex(tv(TH.blind, dark));
