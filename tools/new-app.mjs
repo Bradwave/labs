@@ -33,4 +33,4 @@ renderTemplate(app, dest);
 execFileSync(process.execPath, [join(KIT_ROOT, "tools", "sync-kit.mjs"), slug], { stdio: "inherit" });
 console.log(`\nCreated ${dest}.
 Still to do: icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png (from favicon.svg),
-and set "kit": true in apps.json.`);
+set "kit": true in apps.json, and add it to the ideas it is about in home/map-links.js (the map of the labs).`);

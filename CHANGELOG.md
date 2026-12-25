@@ -1,5 +1,9 @@
 # Changelog
 
+## Labs · 2026-12-25
+
+- **The map of the labs**: the board of every room of the landing page opens it (or the button beside the room selector, or M). All the labs, and in chalk the ideas they share: point at one to see what is related to it, drag it, open it, or have it shown in its room. `docs/LANDING.md`, "The map of the labs"; the links are in `home/map-links.js`.
+
 ## 1.3.0 · 2026-12-25
 
 - **Boxes, a second kind of lab** (`docs/DESIGN.md` §21): small labs with one idea and one view, shown as game boxes on a shelf of the landing room instead of a bench. `"tier": "box"` in `apps.json`, engine `kit/box.js` (`initBox()`), template `template/box/`.

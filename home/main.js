@@ -27,6 +27,10 @@ const strings = {
     prevRoom: "Sala precedente",
     nextRoom: "Sala successiva",
     overviewBtn: "Vista sala",
+    mapTitle: "La mappa",
+    mapBtn: "La mappa di tutti i lab",
+    mapOpen: "Apri",
+    mapShow: "Mostra nella sala",
     rotateLeft: "Ruota a sinistra",
     rotateRight: "Ruota a destra",
     pixelScale: "Dimensione pixel",
@@ -43,7 +47,7 @@ const strings = {
     about:
       "Ogni laboratorio è una piccola app che si apre nel browser e si può installare.",
     aboutRoom:
-      "Il laboratorio è organizzato in sale tematiche. Usa il selettore in basso per cambiare sala, clicca un banco o scorri per avvicinarti e vedere i titoli degli apparati, usa la ricerca globale per volare in qualsiasi sala, e clicca qualsiasi apparato colorato per aprirlo.",
+      "Il laboratorio è organizzato in sale tematiche. Usa il selettore in basso per cambiare sala, clicca un banco o scorri per avvicinarti e vedere i titoli degli apparati, usa la ricerca globale per volare in qualsiasi sala, e clicca qualsiasi apparato colorato per aprirlo. Sulla lavagna di ogni sala c'è la mappa di tutti i laboratori, con le idee che li uniscono (tasto M).",
     foot: "Codice libero (MIT) su",
   },
   en: {
@@ -54,6 +58,10 @@ const strings = {
     prevRoom: "Previous room",
     nextRoom: "Next room",
     overviewBtn: "Room view",
+    mapTitle: "The map",
+    mapBtn: "The map of all the labs",
+    mapOpen: "Open",
+    mapShow: "Show in the room",
     rotateLeft: "Rotate left",
     rotateRight: "Rotate right",
     pixelScale: "Pixel scale",
@@ -70,7 +78,7 @@ const strings = {
     about:
       "Each lab is a small app that opens in the browser and can be installed.",
     aboutRoom:
-      "The laboratory is organized into themed rooms. Use the bottom selector to switch rooms, click a bench or zoom in to reveal apparatus titles, use global search to jump to any room, and click any coloured apparatus to open it.",
+      "The laboratory is organized into themed rooms. Use the bottom selector to switch rooms, click a bench or zoom in to reveal apparatus titles, use global search to jump to any room, and click any coloured apparatus to open it. The board of every room holds the map of all the labs, with the ideas that link them (key M).",
     foot: "Open source (MIT) at",
   },
 };
@@ -251,6 +259,7 @@ function roomBgHex(roomId) {
 // the status bar (theme-color) wears the room's own background, not the page's --bg under the 3D scene
 function syncChromeToRoom(roomId = activeRoomId) {
   if (!roomId) return;
+  if (mapCovers) return setChromeColor(labMap.frameColor());
   setChromeColor(`#${roomBgHex(roomId).toString(16).padStart(6, "0")}`);
 }
 
@@ -396,6 +405,7 @@ function computePixelSize(zoom) {
 }
 
 function flyToOverview(snapImmediate = false, playAudio = false) {
+  closeMap();
   if (playAudio && activeBenchId !== "overview") sound("close");
   activeBenchId = "overview";
   // in a small room the bookcase of boxes stands in the far corner: look a little higher to keep it in view
@@ -477,6 +487,104 @@ function flyBack() {
   else flyToOverview(false, true);
 }
 
+// ── THE MAP OF THE LABS ── on the board of the room (home/map.js), loaded the first time it is opened. The camera goes to the
+// board while the map gets ready; then the map covers the room, which stops being drawn until it is closed.
+let labMap = null;
+let mapCovers = false;
+let mapCall = 0;
+const MAP_FLIGHT_MS = 520;
+async function openMap() {
+  const board = room3d?.board;
+  if (activeBenchId === "map" || !board || roomAnim.phase !== "idle" || labTransition.isActive()) return;
+  dismissHint();
+  sound("open");
+  activeBenchId = "map";
+  camState.goalTarget.copy(board.center);
+  camState.goalYaw = 0;
+  camState.goalPitch = 0.1;
+  camState.goalZoom = Math.min(4.2, (viewW * BASE_FRUSTUM_H) / (viewH * board.width * 1.12));
+  markDirty();
+  updateZoneButtons();
+
+  const mine = ++mapCall,
+    landing = performance.now() + (isReducedMotion() ? 0 : MAP_FLIGHT_MS);
+  // whatever moves the camera meanwhile (Back, a drag, a search, another room) calls the map off
+  const wanted = () => mine === mapCall && activeBenchId === "map" && room3d?.board === board && roomAnim.phase === "idle" && !labTransition.isActive();
+  let ready = false;
+  try {
+    const { createLabMap } = await import("./map.js");
+    if (!wanted()) return;
+    labMap ||= createLabMap({
+      apps,
+      lang: getLang,
+      words: t,
+      sound,
+      dark: isDark,
+      reduced: isReducedMotion,
+      hud: () => [...document.querySelectorAll(".home-word, .search-wrap, .top-actions")],
+      onOpen: openLab,
+      onShow: showInRoom,
+      onBack: () => flyToOverview(false, true),
+      onAim: prefetchSoon,
+    });
+    ready = await labMap.prepare({ writing: board.image, white: board.white, id: board.id }, landing);
+    await new Promise((r) => setTimeout(r, landing - performance.now()));
+  } catch (err) {
+    console.error(err);
+  }
+  if (!wanted()) {
+    if (mine === mapCall) labMap?.close();
+    return;
+  }
+  if (!ready) return flyToOverview();
+  setHovered(null);
+  renderSearchTray([]);
+  document.body.classList.add("map-open");
+  labMap.open({
+    from: boardRect(board),
+    covered: () => {
+      mapCovers = true;
+      syncChromeToRoom();
+    },
+  });
+  if (query.trim()) applySearch(false);
+}
+function closeMap() {
+  if (!labMap) return;
+  const wasOpen = labMap.isOpen(),
+    hadFocus = labMap.hasFocus();
+  labMap.close(wasOpen && room3d?.board ? boardRect(room3d.board) : null);
+  if (!wasOpen) return;
+  mapCovers = false;
+  document.body.classList.remove("map-open");
+  if (hadFocus) document.getElementById("mapBtn")?.focus({ preventScroll: true });
+  syncChromeToRoom();
+  // what was searched on the map stays there
+  if (query) clearQuery();
+  applySearch(false);
+  markDirty();
+}
+/** Where a board is in the window, with the camera in front of it. */
+function boardRect(board) {
+  const px = (viewH * camState.zoom) / BASE_FRUSTUM_H,
+    w = (board.width * px) / 2,
+    h = (board.height * px * Math.cos(camState.pitch)) / 2;
+  return { left: viewW / 2 - w, right: viewW / 2 + w, top: viewH / 2 - h, bottom: viewH / 2 + h };
+}
+function showInRoom(slug) {
+  const app = apps.find((a) => a.slug === slug);
+  if (!app) return;
+  const { roomId } = plan.locate(app);
+  const go = () => {
+    const st = stations.find((s) => s.slug === slug);
+    if (st) flyToStation(st);
+  };
+  closeMap();
+  activeBenchId = "";
+  if (roomId === activeRoomId) go();
+  else switchRoom(roomId, go);
+}
+
 const openProjVec = new THREE.Vector3();
 function openLab(slug, originX, originY) {
   if (!slug || labTransition.isActive()) return;
@@ -549,15 +657,16 @@ function flyToMatches(matched) {
 }
 
 let prefetchTimer = 0;
+function prefetchSoon(slug) {
+  clearTimeout(prefetchTimer);
+  if (slug) prefetchTimer = setTimeout(() => prefetchLab(slug), 100);
+}
 function setHovered(slug) {
   if (hoveredSlug === slug) return;
   hoveredSlug = slug;
   markDirty();
   if (canvasRef) canvasRef.style.cursor = slug ? "pointer" : "grab";
-  clearTimeout(prefetchTimer);
-  if (slug && !slug.startsWith("room:")) {
-    prefetchTimer = setTimeout(() => prefetchLab(slug), 100);
-  }
+  prefetchSoon(slug?.startsWith("room:") ? null : slug);
   for (const st of stations) {
     const h = st.slug === slug || st.slug === focusedSlug;
     st.setHovered(h);
@@ -815,6 +924,17 @@ function getOrBuildRoomEntry(roomId) {
     }
   }
 
+  // The map of the labs, under the board that opens it
+  entryHitTargets.push(builtRoom.board.hit);
+  const mapPin = document.createElement("button");
+  mapPin.type = "button";
+  mapPin.className = "bench-pin hidden-lod";
+  const mapBench = { id: "map", title: { it: strings.it.mapTitle, en: strings.en.mapTitle } };
+  mapPin.innerHTML = `<span>${esc(mapBench.title[lang] || mapBench.title.en)}</span>`;
+  mapPin.addEventListener("click", openMap);
+  pinWrap.append(mapPin);
+  entryBenchPins.push({ bench: mapBench, el: mapPin, anchor: builtRoom.board.pin, ui: { visible: false, sx: NaN, sy: NaN, z: "" } });
+
   // Name of the next room over the door in the back wall; a click walks there, as the door does
   if (roomLayout.door && builtRoom.doorAnchor) {
     const doorBench = { id: "door", tableId: "door", displayCode: `→ ${roomLayout.door.code}`, title: roomLayout.door.title };
@@ -975,6 +1095,11 @@ function switchRoom(targetRoomId, afterSwap = null) {
 function applySearch(shouldFly = true) {
   const q = query.trim().toLowerCase();
   const globalMatches = q ? apps.filter((a) => matchesQuery(a, q)) : [];
+  if (labMap?.isOpen()) {
+    labMap.search(q ? (a) => matchesQuery(a, q) : null);
+    updateHudCount(globalMatches.length);
+    return;
+  }
   renderSearchTray(globalMatches);
   updateHudCount(globalMatches.length);
 
@@ -1258,6 +1383,7 @@ function bootScene(allApps, initialRoomId) {
     if (roomMenu && !roomMenu.hidden && !roomPicker?.contains(e.target)) closeRoomMenu(false);
   });
   document.getElementById("overviewBtn")?.addEventListener("click", flyBack);
+  document.getElementById("mapBtn")?.addEventListener("click", openMap);
 
   // Clicking the wordmark swings the cradle again and goes back to the room view
   document.getElementById("homeWord")?.addEventListener("click", () => {
@@ -1464,7 +1590,8 @@ function bootScene(allApps, initialRoomId) {
     }
     if (wasTap) {
       const slug = pickAtClient(e.clientX, e.clientY);
-      if (slug?.startsWith("room:")) switchRoom(slug.slice(5));
+      if (slug === "room:map") openMap();
+      else if (slug?.startsWith("room:")) switchRoom(slug.slice(5));
       else if (slug) {
         // a finger can't hover to read a name: while the names of the boxes don't show, a tap comes closer instead
         const st = e.pointerType === "touch" && stations.find((s) => s.slug === slug);
@@ -1494,9 +1621,18 @@ function bootScene(allApps, initialRoomId) {
     { passive: false },
   );
 
+  // Esc closes what is on top: with the settings menu or a dialog open it is theirs (seen here before they close)
+  let escTaken = false;
+  window.addEventListener("keydown", () => (escTaken = !!document.querySelector("dialog[open], .menu:not([hidden])")), true);
   window.addEventListener("keydown", (e) => {
     if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
     const k = e.key.toLowerCase();
+    if (labMap?.isOpen() || k === "m") {
+      if (escTaken || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (k === "m" && !labMap?.isOpen()) openMap();
+      else if (["m", "escape", "r"].includes(k)) flyToOverview(false, true);
+      return;
+    }
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
       keys.add(k);
       markDirty();
@@ -1524,6 +1660,7 @@ function bootScene(allApps, initialRoomId) {
   });
 
   onTheme((dark) => {
+    labMap?.refresh();
     syncChromeToRoom();
     room3d?.applyTheme(dark);
     pixelPass.setTheme(dark);
@@ -1537,6 +1674,7 @@ function bootScene(allApps, initialRoomId) {
     updateHudCount();
     if (query.trim()) renderSearchTray(apps.filter((a) => matchesQuery(a, query.trim().toLowerCase())));
     syncEntryLang(activeRoomEntry, newLang);
+    labMap?.refresh();
     markDirty();
   });
 
@@ -1576,7 +1714,8 @@ function bootScene(allApps, initialRoomId) {
 
   function tick(now) {
     rafId = 0;
-    if (document.hidden || contextLost) {
+    // nothing to draw under the map either: closing it wakes the loop (markDirty)
+    if (document.hidden || contextLost || mapCovers) {
       lastTime = now;
       return;
     }
@@ -1799,8 +1938,8 @@ function bootScene(allApps, initialRoomId) {
         ui.halfW = ui.w * 0.5 + 10;
         ui.sx = NaN;
       }
-      // Keep edge-adjacent pins (like the back-wall door sign) cleanly inside the viewport
-      if (bp.bench.id === "door" && ui.halfW) {
+      // Keep edge-adjacent pins (the back-wall door sign, the map on a phone) cleanly inside the viewport
+      if ((bp.bench.id === "door" || bp.bench.id === "map") && ui.halfW) {
         sx = Math.max(ui.halfW, Math.min(w - ui.halfW, sx));
       }
       if (sx !== ui.sx || sy !== ui.sy) {
@@ -1925,6 +2064,12 @@ function bootScene(allApps, initialRoomId) {
 const searchInput = document.getElementById("searchInput");
 const searchClear = document.getElementById("searchClear");
 
+function clearQuery() {
+  query = "";
+  searchInput.value = "";
+  searchClear.hidden = true;
+}
+
 searchInput.addEventListener("input", () => {
   query = searchInput.value;
   searchClear.hidden = !query;
@@ -1935,22 +2080,18 @@ searchInput.addEventListener("keydown", (e) => {
     const q = query.trim().toLowerCase();
     const matched = apps.filter((a) => matchesQuery(a, q));
     if (matched.length === 1) {
-      openLab(matched[0].slug);
+      openLab(matched[0].slug, ...(labMap?.isOpen() ? labMap.where(matched[0].slug) : []));
     } else if (matched.length > 1) {
       applySearch(true);
     }
   } else if (e.key === "Escape") {
-    query = "";
-    searchInput.value = "";
-    searchClear.hidden = true;
+    clearQuery();
     searchInput.blur();
     applySearch(true);
   }
 });
 searchClear.addEventListener("click", () => {
-  query = "";
-  searchInput.value = "";
-  searchClear.hidden = true;
+  clearQuery();
   searchInput.focus();
   applySearch(true);
 });

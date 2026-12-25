@@ -901,6 +901,22 @@ export function buildLabRoom3D(scene, layout, lang) {
     staticBatch.box(0.22, 0.04, 0.04, chalkMat, -boardW * 0.14, 2.16, -halfD + 0.24);
   }
 
+  // The board opens the map of the labs (home/map.js), which takes its place and wipes what is written on it
+  const boardHit = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), new THREE.MeshBasicMaterial({ visible: false }));
+  boardHit.position.set(0, 3.65, -halfD + 0.3);
+  boardHit.userData = { slug: "room:map" };
+  root.add(boardHit);
+  const board = {
+    id: roomTheme,
+    hit: boardHit,
+    pin: new THREE.Vector3(-0.6, 1.75, -halfD + 0.4),
+    center: boardHit.position,
+    width: boardW,
+    height: boardH,
+    white: TH.board === "whiteboard",
+    image: (TH.board === "whiteboard" ? getWhiteboardTexture(roomTheme) : getChalkboardTexture(TH.board === "screen" ? "xr" : roomTheme)).image,
+  };
+
   const shelves = layout.shelves || [];
   // Free stretch of back wall right of the chalkboard
   const backFree = {
@@ -1613,6 +1629,7 @@ export function buildLabRoom3D(scene, layout, lang) {
 
   return {
     root,
+    board,
     doorHit,
     doorAnchor: door ? new THREE.Vector3(doorX, doorH + 0.95, -halfD + 0.1) : null,
     applyRoomTheme,

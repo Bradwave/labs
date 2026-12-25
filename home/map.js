@@ -1,0 +1,656 @@
+// Labs · home/map.js
+// The map of the labs, drawn on the room's board: the labs, pinned, and in chalk the ideas they share (home/map-links.js).
+// Press a lab to open it, point at it to see what it is related to, drag it to pull the others along.
+// This file is the page: what is on the board, how it moves and answers. The drawing is in home/map-art.js, the places
+// in home/map-layout.js. Loaded by home/main.js the first time the map is opened.
+import { ideasFor } from "./map-links.js";
+import { eraserSweeps, hash, pixelCurve, random, wipedBoard } from "./map-art.js";
+import { bendLinks, restLayout } from "./map-layout.js";
+
+// blackboard and whiteboard (the XR rooms): the three colours of the lines, the highlight, the board by day and by night,
+// whether dust is lighter or darker than it, and how strong the marks of the eraser are
+const INKS = {
+  chalk: { lines: [[238, 246, 242], [150, 205, 240], [243, 160, 168]], hot: [255, 217, 106], day: [35, 57, 54], night: [24, 40, 38], depth: [15, 13], blank: 53 },
+  white: { lines: [[38, 50, 64], [35, 80, 216], [196, 60, 48]], hot: [15, 154, 99], day: [243, 246, 248], night: [205, 212, 219], depth: [-11, -11], blank: 246 },
+};
+const NAMES_FROM = [900, 11000]; // the labs show their names from this width of the board, and with this room (px²) for each
+const FONT = '11px "Departure Mono"';
+const WIPE_MS = 800;
+const DRAW_MS = 1500; // the wiping and all the lines
+
+const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
+const frame = () => new Promise((done) => requestAnimationFrame(done));
+const blank = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+
+/**
+ * Runs a generator a little per frame, so that what is moving goes on moving: `budget()` ms, or more where the frames are
+ * long by themselves (a slow graphics card), else it would never end. Null if it is no longer wanted.
+ */
+async function inSlices(gen, wanted, budget) {
+  for (let gap = 0; ; ) {
+    const t = performance.now(),
+      long = Math.max(budget(), gap * 0.6);
+    let r;
+    do r = gen.next();
+    while (!r.done && performance.now() - t < long);
+    if (r.done) return r.value;
+    const rest = performance.now();
+    await frame();
+    gap = Math.min(80, performance.now() - rest);
+    if (!wanted()) return null;
+  }
+}
+
+/**
+ * apps: the labs; lang(), dark(), reduced(): the state of the page; words(key): its strings; sound(name, value)
+ * hud(): the elements that lie over the board, to keep clear of
+ * onOpen(slug, x, y), onShow(slug), onBack(): what the page does; onAim(slug | null): a lab may be opened soon
+ */
+export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onOpen, onShow, onBack, onAim }) {
+  const root = document.createElement("section");
+  root.className = "labmap";
+  root.hidden = true;
+  root.innerHTML = `<div class="lm-board">
+      <canvas class="lm-slate" aria-hidden="true"></canvas><canvas class="lm-chalk" aria-hidden="true"></canvas>
+      <div class="lm-nodes"></div>
+      <div class="lm-card" hidden><b></b><p></p><div><button class="btn primary lm-open" type="button"></button><button class="btn lm-show" type="button"></button></div></div>
+    </div>
+    <div class="lm-tray">
+      <button class="btn lm-back" type="button"><svg class="ki" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="lbl"></span></button>
+      <svg class="lm-sticks" viewBox="0 0 88 12" aria-hidden="true"><path class="s0" d="M0 8h15v4H0z"/><path class="s1" d="M19 8h11v4H19z"/><path class="s2" d="M34 8h13v4H34z"/><path class="felt" d="M56 7h32v5H56z"/><path class="wood" d="M56 1h32v6H56z"/></svg>
+    </div>`;
+  const $ = (q) => root.querySelector(q);
+  const boardEl = $(".lm-board"),
+    slate = $(".lm-slate"),
+    chalkEl = $(".lm-chalk"),
+    holder = $(".lm-nodes"),
+    card = $(".lm-card"),
+    ctx = chalkEl.getContext("2d"),
+    slateCtx = slate.getContext("2d");
+
+  // ── the labs, the ideas, the links ──
+  const nodes = [],
+    edges = [],
+    byKey = new Map();
+  for (const app of apps) {
+    const n = { app, key: app.slug, links: [], el: document.createElement("a") };
+    n.el.className = `lm-lab${app.tier === "box" ? " box" : ""}`;
+    n.el.href = `${n.key}/`;
+    n.el.draggable = false;
+    n.el.style.setProperty("--tilt", `${(hash(n.key) % 9) - 4}deg`);
+    n.img = document.createElement("img");
+    n.img.alt = "";
+    n.img.draggable = false;
+    n.img.src = `${n.key}/favicon.svg`;
+    n.label = document.createElement("span");
+    n.el.append(n.img, n.label);
+    byKey.set(n.key, n);
+    nodes.push(n);
+  }
+  ideasFor(apps).forEach((idea, i) => {
+    const n = { idea, key: `idea:${idea.id}`, at: idea.at, links: [], tint: i % 3, el: document.createElement("button") };
+    n.el.className = "lm-idea";
+    n.el.type = "button";
+    n.el.dataset.tint = n.tint;
+    byKey.set(n.key, n);
+    nodes.push(n);
+    holder.append(n.el);
+    for (const slug of idea.labs) {
+      const b = byKey.get(slug);
+      edges.push({ a: n, b, late: hash(idea.id + slug) % 350, bend: 0, key: "", pts: null });
+      n.links.push(b);
+      b.links.push(n);
+      // each idea is followed by its labs, also for who moves with Tab
+      if (!b.el.isConnected && !b.el.parentNode) holder.append(b.el);
+    }
+  });
+  for (const n of nodes) {
+    n.x = n.y = n.rx = n.ry = n.vx = n.vy = n.w = n.h = n.ew = n.eh = 0;
+    n.held = false;
+    n.moved = "";
+    listen(n);
+  }
+  document.body.append(root);
+
+  let W = 0,
+    H = 0, // the board, in CSS px, and where it is in the window
+    left = 0,
+    top = 0;
+  // The size of a drawn pixel in CSS px, on a whole number of screen pixels: about 2 on a computer, 1.5 on a phone. The
+  // words are Departure Mono, whose em is 11 of its own pixels: at 11 cells its strokes are as thick as the lines.
+  let CELL = 2;
+  let names = true;
+  let surface = { white: false, writing: null, id: "" }; // the board of the room we come from
+  let ground = [0, 0, 0];
+  let isOpen = false;
+  let raf = 0,
+    last = 0,
+    t0 = 0;
+  let picked = null,
+    searching = null,
+    lit = null; // the nodes to light, or null
+  let wiping = null; // { before, mask } while the eraser is going over the board
+  let job = 0; // the last preparation asked for: the ones before it stop
+  let growing = null; // the animation of the way in or out
+  let laid = "",
+    painted = "";
+  let after = null,
+    sweeps = [];
+
+  const inks = () => (surface.white ? INKS.white : INKS.chalk);
+  const snap = (v) => Math.round(v / CELL) * CELL;
+  const said = (o) => o[lang()] || o.en;
+
+  // ── getting ready ──
+
+  function write() {
+    for (const n of nodes) {
+      if (n.app) {
+        n.label.textContent = n.app.name.replace(/ Lab\b/, "");
+        n.el.setAttribute("aria-label", `${n.app.name}: ${said(n.app.description)}`);
+      } else {
+        // no short word alone at the end of a line
+        n.el.textContent = said(n.idea.title).replace(/ (\S{1,2}) /g, " $1\u00a0");
+      }
+    }
+    root.setAttribute("aria-label", words("mapTitle"));
+    $(".lm-open").textContent = words("mapOpen");
+    $(".lm-show").textContent = words("mapShow");
+    $(".lm-back .lbl").textContent = words("overviewBtn");
+  }
+
+  /**
+   * Works out the places and the board for this window, language and theme, without showing them: only what has changed,
+   * a little at a time. Resolves to false if something newer was asked meanwhile. `hurry`: from when to stop being kind.
+   */
+  async function prepare(from = surface, hurry = 0) {
+    const mine = ++job,
+      wanted = () => mine === job,
+      budget = () => (performance.now() < hurry ? 7 : 40);
+    surface = from;
+    root.dataset.board = surface.white ? "white" : "chalk";
+    root.toggleAttribute("data-night", dark());
+    if (!isOpen) {
+      // it may still be going back into the board
+      growing?.cancel();
+      growing = null;
+      root.classList.remove("leaving");
+      root.classList.add("measuring");
+      root.hidden = false;
+    }
+    // the words are measured, so their font has to be there; if it does not arrive, a fallback will do
+    await Promise.race([document.fonts?.load(FONT).catch(() => {}), new Promise((r) => setTimeout(r, 1200))]);
+    if (!wanted()) return false;
+
+    const box = boardEl.getBoundingClientRect(),
+      dpr = devicePixelRatio || 1,
+      w = boardEl.clientWidth,
+      h = boardEl.clientHeight,
+      layKey = [w, h, dpr, lang()].join();
+    if (layKey !== laid) {
+      left = box.left;
+      top = box.top;
+      W = w;
+      H = h;
+      names = W > NAMES_FROM[0] && W * H > NAMES_FROM[1] * nodes.length;
+      CELL = Math.max(1, Math.round((names ? 2 : H > 420 ? 1.5 : 1.2) * dpr)) / dpr;
+      laid = "";
+      const size = Math.max(names ? 34 : H > 420 ? 28 : 24, Math.min(58, Math.sqrt((W * H) / nodes.length) * (names ? 0.4 : 0.5)));
+      root.style.setProperty("--cell", `${CELL}px`);
+      root.style.setProperty("--lm-size", `${Math.round(size)}px`);
+      root.classList.toggle("nameless", !names);
+      write();
+      const places = await arrange(wanted, budget);
+      if (!places) return false;
+      laid = layKey;
+    }
+
+    const cw = Math.ceil(W / CELL),
+      ch = Math.ceil(H / CELL),
+      night = dark(),
+      paintKey = [cw, ch, night, surface.id].join();
+    if (paintKey !== painted) {
+      const ink = inks(),
+        r = random(41),
+        next = eraserSweeps(cw, ch, r);
+      const data = await inSlices(wipedBoard({ w: cw, h: ch, lum: writingAt(cw, ch), sweeps: next, ground: night ? ink.night : ink.day, depth: ink.depth[+night], r }), wanted, budget);
+      if (!data) return false;
+      sweeps = next;
+      after = blank(cw, ch);
+      after.getContext("2d").putImageData(new ImageData(data, cw, ch), 0, 0);
+      ground = night ? ink.night : ink.day;
+      painted = paintKey;
+    }
+    return true;
+  }
+
+  async function arrange(wanted, budget) {
+    const m = W > 700 ? 28 : 12,
+      tall = H > W,
+      rects = hud()
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width)
+        .map((r) => ({ left: r.left - left - 6, top: r.top - top - 6, right: r.right - left + 10, bottom: r.bottom - top + 10 })),
+      under = tall ? Math.max(0, ...rects.map((r) => r.bottom)) : m;
+    for (const n of nodes) {
+      n.ew = n.el.offsetWidth;
+      n.eh = n.el.offsetHeight;
+    }
+    const boxes = new Map(nodes.map((n) => [n, { key: n.key, at: n.at, links: [], w: n.ew + (names ? 12 : n.idea ? 14 : 7), h: n.eh + (names ? 10 : 7) }])),
+      list = [...boxes.values()],
+      ties = edges.map((e) => ({ a: boxes.get(e.a), b: boxes.get(e.b) }));
+    for (const e of ties) {
+      e.a.links.push(e.b);
+      e.b.links.push(e.a);
+    }
+    const area = { x0: m, y0: under, x1: W - m, y1: H - m };
+    if ((await inSlices(restLayout({ nodes: list, edges: ties, area, keep: tall ? [] : rects, tall }), wanted, budget)) === null) return false;
+    bendLinks(list, ties);
+    for (const [n, b] of boxes) {
+      n.w = b.w;
+      n.h = b.h;
+      n.rx = n.idea ? snap(b.x - n.ew / 2) + n.ew / 2 : b.x;
+      n.ry = n.idea ? snap(b.y - n.eh / 2) + n.eh / 2 : b.y;
+    }
+    ties.forEach((t, i) => (edges[i].bend = t.bend));
+    return true;
+  }
+
+  /** The room's board as it was, as large as this one. */
+  function boardBefore(w, h) {
+    const from = surface.writing,
+      c = blank(w, h),
+      g = c.getContext("2d", { willReadFrequently: true }),
+      k = Math.max(w / from.width, h / from.height) * 1.04;
+    g.drawImage(from, (w - from.width * k) / 2, (h - from.height * k) / 2, from.width * k, from.height * k);
+    return c;
+  }
+  /** How much is written on it, 0–1 per pixel. */
+  function writingAt(w, h) {
+    if (!surface.writing) return null;
+    const d = boardBefore(w, h).getContext("2d").getImageData(0, 0, w, h).data,
+      lum = new Float32Array(w * h),
+      base = inks().blank;
+    for (let i = 0; i < lum.length; i++) {
+      const l = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.6 + d[i * 4 + 2] * 0.1;
+      lum[i] = Math.min(1, Math.max(0, (Math.abs(l - base) - 25) / 110));
+    }
+    return lum;
+  }
+
+  /** Puts what was prepared on the board. Until then the old one stays. */
+  function fitCanvases() {
+    if (chalkEl.width !== after.width || chalkEl.height !== after.height) {
+      for (const c of [chalkEl, slate]) {
+        c.width = after.width;
+        c.height = after.height;
+      }
+    }
+    for (const c of [chalkEl, slate]) {
+      c.style.width = `${after.width * CELL}px`;
+      c.style.height = `${after.height * CELL}px`;
+    }
+    slateCtx.drawImage(after, 0, 0);
+    for (const e of edges) e.key = "";
+  }
+
+  // ── drawing ──
+
+  /** The eraser at work, 0–1: the board is uncovered by the same sweeps that marked it. */
+  function drawWipe(u) {
+    if (u >= 1) {
+      wiping = null;
+      slateCtx.drawImage(after, 0, 0);
+      return;
+    }
+    const { before, mask } = wiping,
+      m = mask.getContext("2d");
+    m.clearRect(0, 0, mask.width, mask.height);
+    sweeps.forEach((s, k) => {
+      const p = Math.min(1, Math.max(0, u * 1.25 - (k / sweeps.length) * 0.8) / 0.3);
+      if (!p) return;
+      m.lineWidth = s.t * 2.5;
+      m.beginPath();
+      if (s.back) m.arc(s.cx, s.cy, s.R, s.a + s.reach * (1 - 2 * p), s.a + s.reach);
+      else m.arc(s.cx, s.cy, s.R, s.a - s.reach, s.a - s.reach * (1 - 2 * p));
+      m.stroke();
+    });
+    m.globalCompositeOperation = "source-in";
+    m.drawImage(after, 0, 0);
+    m.globalCompositeOperation = "source-over";
+    slateCtx.drawImage(before, 0, 0);
+    slateCtx.drawImage(mask, 0, 0);
+  }
+
+  const isHot = (e) => !!lit && lit.has(e.a) && lit.has(e.b) && (picked ? picked === e.a || picked === e.b : true);
+
+  function drawLink(e, now, hot) {
+    const grow = Math.min(1, Math.max(0, (now - t0 - 150 - e.late) / 420));
+    if (!grow) return;
+    const x0 = Math.round(e.a.x / CELL),
+      y0 = Math.round(e.a.y / CELL),
+      x1 = Math.round(e.b.x / CELL),
+      y1 = Math.round(e.b.y / CELL),
+      key = `${x0},${y0},${x1},${y1}`;
+    // worked out again only when one of its ends has moved by a pixel
+    if (e.key !== key) {
+      e.key = key;
+      e.pts = pixelCurve(x0, y0, x1, y1, e.bend * Math.hypot(x1 - x0, y1 - y0));
+    }
+    // one flat colour, not a transparent one: where two lines cross there is no brighter dot
+    ctx.fillStyle = `rgb(${hot ? inks().hot : mix(ground, inks().lines[e.a.tint], lit ? 0.16 : 0.58)})`;
+    const flat = Math.abs(x1 - x0) > Math.abs(y1 - y0),
+      w = hot && !flat ? 2 : 1,
+      h = hot && flat ? 2 : 1;
+    for (let i = 0, n = e.pts.length * grow; i < n; i++) ctx.fillRect(e.pts[i][0], e.pts[i][1], w, h);
+  }
+  /** The lines stop short of the words, and don't show through a dimmed logo. */
+  function clearUnder(n) {
+    const from = n.idea || lit ? 0 : names ? n.eh - 13 : n.eh; // a logo covers them by itself
+    ctx.clearRect(Math.round((n.x - n.ew / 2) / CELL) - 3, Math.round((n.y - n.eh / 2 + from) / CELL) - (n.idea ? 0 : 1), Math.round(n.ew / CELL) + 6, Math.round((n.eh - from) / CELL) + 1);
+  }
+  function draw(now) {
+    if (wiping) drawWipe((now - t0) / WIPE_MS);
+    for (const n of nodes) {
+      const x = n.x - n.ew / 2,
+        y = n.y - n.eh / 2,
+        to = n.idea ? `translate(${snap(x)}px,${snap(y)}px)` : `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      if (to !== n.moved) n.el.style.transform = n.moved = to;
+    }
+    ctx.clearRect(0, 0, chalkEl.width, chalkEl.height);
+    for (const e of edges) if (!isHot(e)) drawLink(e, now, false);
+    nodes.forEach(clearUnder);
+    if (!lit) return;
+    for (const e of edges) if (isHot(e)) drawLink(e, now, true);
+    for (const n of lit) clearUnder(n);
+  }
+
+  // ── moving ── every node is on a spring to its place, and every link is one
+
+  function tick(now) {
+    raf = 0;
+    if (!isOpen) return;
+    const dt = Math.min(0.033, Math.max(0, (now - last) / 1000)) / 2,
+      damp = Math.exp(-6.5 * dt);
+    last = now;
+    let moving = now - t0 < DRAW_MS;
+    for (let k = 0; k < 2; k++) {
+      for (const n of nodes) {
+        n.fx = (n.rx - n.x) * 55;
+        n.fy = (n.ry - n.y) * 55;
+      }
+      for (const { a, b } of edges) {
+        const dx = (b.x - a.x - (b.rx - a.rx)) * 38,
+          dy = (b.y - a.y - (b.ry - a.ry)) * 38;
+        a.fx += dx;
+        a.fy += dy;
+        b.fx -= dx;
+        b.fy -= dy;
+      }
+      for (const n of nodes) {
+        if (n.held) continue;
+        n.vx = (n.vx + n.fx * dt) * damp;
+        n.vy = (n.vy + n.fy * dt) * damp;
+        n.x += n.vx * dt;
+        n.y += n.vy * dt;
+      }
+    }
+    const held = nodes.some((n) => n.held);
+    moving ||= held || nodes.some((n) => Math.abs(n.vx) + Math.abs(n.vy) > 2 || Math.abs(n.rx - n.x) + Math.abs(n.ry - n.y) > 0.4);
+    if (!moving) settle();
+    draw(now);
+    if (moving) wake();
+  }
+  function settle() {
+    for (const n of nodes) {
+      n.x = n.rx;
+      n.y = n.ry;
+      n.vx = n.vy = 0;
+    }
+  }
+  function wake() {
+    if (raf || !isOpen) return;
+    // after a rest the clock starts again
+    if (performance.now() - last > 100) last = performance.now();
+    raf = requestAnimationFrame(tick);
+  }
+
+  // ── what is lit ──
+
+  function light() {
+    lit = null;
+    if (picked) {
+      lit = new Set([picked, ...picked.links]);
+      if (picked.app) for (const idea of picked.links) for (const lab of idea.links) lit.add(lab);
+    } else if (searching) {
+      lit = new Set();
+      for (const n of nodes) {
+        if (!n.app || !searching(n.app)) continue;
+        lit.add(n);
+        for (const idea of n.links) lit.add(idea);
+      }
+    }
+    root.classList.toggle("lit", !!lit);
+    for (const n of nodes) {
+      n.el.classList.toggle("on", !!lit?.has(n));
+      n.el.classList.toggle("picked", n === picked);
+      if (n.idea) n.el.setAttribute("aria-pressed", String(n === picked));
+      else {
+        const src = `${n.key}/${n === picked && !reduced() ? "logo" : "favicon"}.svg`; // the picked one moves
+        if (n.img.getAttribute("src") !== src) n.img.src = src;
+      }
+    }
+    card.hidden = !picked?.app;
+    if (picked?.app) {
+      card.querySelector("b").textContent = picked.app.name;
+      card.querySelector("p").textContent = said(picked.app.description);
+      placeCard();
+    }
+    wake();
+  }
+  /** The card goes where it covers the fewest of the labs that are lit, the picked one last of all. */
+  function placeCard() {
+    const w = card.offsetWidth,
+      h = card.offsetHeight,
+      m = names ? 24 : 8,
+      mid = (W - w) / 2,
+      low = H - h - m,
+      high = names ? m : Math.max(m, ...hud().map((el) => el.getBoundingClientRect().bottom - top + m));
+    const spots = [[mid, low], [mid, high]];
+    if (names) spots.push([m, low], [W - w - m, low], [m, (H - h) / 2], [W - w - m, (H - h) / 2]);
+    let best = Infinity;
+    for (const [x, y] of spots) {
+      let cost = 0;
+      for (const n of lit) if (n.rx + n.w / 2 > x && n.rx - n.w / 2 < x + w && n.ry + n.h / 2 > y && n.ry - n.h / 2 < y + h) cost += n === picked ? 20 : 1;
+      if (cost >= best) continue;
+      best = cost;
+      card.style.left = `${Math.round(x)}px`;
+      card.style.top = `${Math.round(y)}px`;
+    }
+  }
+  function pick(n) {
+    if (picked === n) return;
+    picked = n;
+    light();
+    onAim(n?.app ? n.key : null);
+    if (n) sound("tick", n.y / H);
+  }
+
+  // ── hands ──
+
+  function listen(n) {
+    let fromX = 0,
+      fromY = 0,
+      gone = 0, // how far it has been dragged
+      before = false, // whether it was picked before this press
+      by = "",
+      at = 0;
+    n.el.addEventListener("pointerenter", (e) => {
+      if (e.pointerType === "mouse" && !nodes.some((m) => m.held)) pick(n);
+    });
+    n.el.addEventListener("focus", () => {
+      if (n.el.matches(":focus-visible")) pick(n);
+    });
+    n.el.addEventListener("pointerdown", (e) => {
+      gone = 0;
+      if (e.button) return;
+      n.el.setPointerCapture(e.pointerId);
+      n.held = true;
+      before = picked === n;
+      by = e.pointerType;
+      fromX = e.clientX - n.x;
+      fromY = e.clientY - n.y;
+      at = e.timeStamp;
+      wake();
+    });
+    n.el.addEventListener("pointermove", (e) => {
+      if (!n.held) return;
+      const x = e.clientX - fromX,
+        y = e.clientY - fromY,
+        dt = Math.max(4, e.timeStamp - at) / 1000;
+      gone = Math.max(gone, Math.hypot(x - n.x, y - n.y));
+      if (gone < 6) return;
+      at = e.timeStamp;
+      // let go, it keeps half of its speed
+      n.vx = ((x - n.x) / dt) * 0.5;
+      n.vy = ((y - n.y) / dt) * 0.5;
+      n.x = x;
+      n.y = y;
+      wake();
+    });
+    const release = () => {
+      if (!n.held) return;
+      n.held = false;
+      wake();
+    };
+    n.el.addEventListener("pointerup", release);
+    n.el.addEventListener("pointercancel", release);
+    n.el.addEventListener("lostpointercapture", release);
+    // a long press is the start of a drag, not the menu of a link
+    n.el.addEventListener("contextmenu", (e) => {
+      if (n.held && by !== "mouse") e.preventDefault();
+    });
+    n.el.addEventListener("click", (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      const dragged = gone >= 6;
+      gone = 0;
+      if (dragged) return;
+      // a finger can't point: the first tap picks, the second opens. e.detail is 0 for a click from the keyboard
+      if (n.app && (e.detail === 0 || by === "mouse" || before)) onOpen(n.key, ...where(n));
+      else pick(n);
+    });
+  }
+  const where = (n) => [n.x + left, n.y + top];
+  boardEl.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest(".lm-lab, .lm-idea, .lm-card")) pick(null);
+  });
+  $(".lm-open").addEventListener("click", () => picked && onOpen(picked.key, ...where(picked)));
+  $(".lm-show").addEventListener("click", () => picked && onShow(picked.key));
+  $(".lm-back").addEventListener("click", onBack);
+
+  /** The window, the language or the theme has changed: everything goes to its new place. */
+  async function refresh() {
+    if (!isOpen || !(await prepare()) || !isOpen) return;
+    wiping = null;
+    fitCanvases();
+    light();
+    if (reduced()) settle();
+    wake();
+  }
+  let later = 0;
+  addEventListener("resize", () => {
+    clearTimeout(later);
+    later = setTimeout(refresh, 120);
+  });
+
+  // ── coming and going ── the map grows out of the room's board, and goes back into it
+
+  function grow(rect, back, done) {
+    growing?.cancel();
+    growing = null;
+    if (reduced() || !rect) return done();
+    const small = { clipPath: `inset(${Math.max(0, rect.top)}px ${Math.max(0, innerWidth - rect.right)}px ${Math.max(0, innerHeight - rect.bottom)}px ${Math.max(0, rect.left)}px)` },
+      full = { clipPath: "inset(0px 0px 0px 0px)" };
+    const a = (growing = root.animate(back ? [full, small] : [small, full], { duration: back ? 200 : 380, easing: "cubic-bezier(.3,.9,.3,1)", fill: "both" }));
+    a.onfinish = () => {
+      growing = null;
+      done();
+      a.cancel();
+    };
+  }
+
+  return {
+    isOpen: () => isOpen,
+    prepare,
+    refresh,
+    /** Shows what prepare() has made ready. from: where the room's board is in the window; covered(): the room is hidden. */
+    open({ from = null, covered = () => {} } = {}) {
+      isOpen = true;
+      root.hidden = false;
+      root.classList.remove("measuring", "leaving");
+      picked = null;
+      fitCanvases();
+      t0 = last = performance.now();
+      if (reduced()) {
+        t0 -= DRAW_MS;
+        settle();
+      } else {
+        for (const n of nodes) {
+          n.x = W / 2 + (n.rx - W / 2) * 0.35;
+          n.y = H / 2 + (n.ry - H / 2) * 0.35;
+          n.vx = n.vy = 0;
+          n.el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: hash(n.key) % 260, fill: "backwards" });
+        }
+        if (surface.writing) {
+          const before = boardBefore(after.width, after.height);
+          if (dark()) {
+            // the room's board is painted once, by day
+            const g = before.getContext("2d"),
+              { day, night } = inks();
+            g.globalCompositeOperation = "multiply";
+            g.fillStyle = `rgb(${day.map((v, i) => Math.round((night[i] / v) * 255))})`;
+            g.fillRect(0, 0, before.width, before.height);
+          }
+          wiping = { before, mask: blank(after.width, after.height) };
+        }
+      }
+      light();
+      draw(t0);
+      grow(from, false, () => isOpen && covered());
+      $(".lm-back").focus({ preventScroll: true });
+    },
+    /** to: where the room's board is in the window. */
+    close(to = null) {
+      job++;
+      if (!isOpen) {
+        // asked while it was getting ready
+        if (!growing) root.hidden = true;
+        root.classList.remove("measuring");
+        return;
+      }
+      isOpen = false;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      wiping = null;
+      searching = null;
+      for (const n of nodes) n.held = false;
+      root.classList.add("leaving");
+      grow(to, true, () => {
+        root.hidden = true;
+        root.classList.remove("leaving");
+      });
+    },
+    /** Lights the labs that pass the test (null: all as usual). */
+    search(test) {
+      searching = test;
+      picked = null;
+      if (isOpen) light();
+    },
+    hasFocus: () => root.contains(document.activeElement),
+    /** The colour around the board, for the browser's own bars. */
+    frameColor: () => getComputedStyle(root).getPropertyValue("--wood").trim(),
+    /** Where a lab is, in the window. */
+    where: (slug) => (byKey.has(slug) ? where(byKey.get(slug)) : []),
+  };
+}

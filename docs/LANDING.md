@@ -54,6 +54,18 @@ Small labs (`"tier": "box"`, DESIGN.md §21) do not take a bench. In each room t
 - **Touch**: while the names of the boxes don't show, a tap on a box comes closer (room, shelf, subject) instead of opening a lab nobody could read the name of.
 - The room of a box is `"room"` in `apps.json`. In the list below the room, boxes are listed like the other labs.
 
+## The map of the labs
+
+The board of every room opens the map: all the labs, pinned, and in chalk the **ideas** they share. It is another way to choose, by what a lab is about and what is close to it, beside the rooms (by kind) and the search (by name).
+
+- **Ways in**: a press on the board, its sign ("The map"), the button beside the room selector, the key M. **Ways out**: the yellow button on the tray under the board, M, Esc.
+- **It grows out of the board**: the camera goes there, an eraser wipes the room's own writing off (the marks it leaves are that writing, smeared), the lines are drawn. In a room with a whiteboard the map is on a whiteboard.
+- **What it links** is in `home/map-links.js`: sixteen ideas, each with its labs, its two names and where it sits (physics left, maths right). A new lab is added to the ideas it is about; until then it shows among the "New arrivals". One lab can hang on several ideas, and that is the point of the map: Impulse on forces, collisions and areas.
+- **Pointing at a lab** lights its ideas and the labs that share them, and shows what it does, with *Open* and *Show in the room*. On a touch screen the first tap picks, the second opens. Dragging one pulls the others along. Pointing at an idea lights its labs. The search field lights what it finds.
+- **Drawing**: the lines are pixel art (`pixelCurve()` in `home/map-art.js`: no doubled corners, steps in order), as large as the pixels of the font of the ideas, Departure Mono (3.7 kB, `home/fonts/`), which nothing else uses. The logos stay as they are everywhere else. The marks on the board stay behind: a few tones close to its colour.
+- **The places** are worked out for the window (`home/map-layout.js`): same window, same map. Nothing overlaps, nothing is under the header. On a small board only the logos show, without names.
+- **Cost**: nothing is loaded until the map is opened; it is prepared a few milliseconds per frame while the camera flies; the room is not drawn while the map covers it, and the map draws nothing while it is still.
+
 ## Rules
 
 - **Style:** the kit's language (tiles, 2 px ink, hard shadows, graph-paper background, Space Mono). Equipment is drawn with ink outlines and palette fills, no gradients, no realism. Each station uses its lab's palette (from `apps.json`) for its fills, so the room is colourful but every colour means "that lab".
