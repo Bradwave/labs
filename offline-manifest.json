@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-69ad244df1",
+  "kitCache": "labs-kit-97d760aa31",
   "kitFiles": [
     "./kit/box.js",
     "./kit/controls.js",
@@ -364,7 +364,7 @@
     },
     {
       "slug": "metric-lab",
-      "cache": "metric-lab-eaf66b63c0",
+      "cache": "metric-lab-06ed66613d",
       "files": [
         "./metric-lab/",
         "./metric-lab/apple-touch-icon.png",
@@ -463,7 +463,7 @@
     },
     {
       "slug": "orbit-lab-xr",
-      "cache": "orbit-lab-xr-c78ac0d476",
+      "cache": "orbit-lab-xr-6eefc39153",
       "files": [
         "./orbit-lab-xr/",
         "./orbit-lab-xr/apple-touch-icon.png",
@@ -875,7 +875,7 @@
     },
     {
       "slug": "field-lab",
-      "cache": "field-lab-579b49670d",
+      "cache": "field-lab-74656bc9b3",
       "files": [
         "./field-lab/",
         "./field-lab/apple-touch-icon.png",
@@ -893,7 +893,7 @@
     },
     {
       "slug": "wave-lab",
-      "cache": "wave-lab-d4b4bdb50c",
+      "cache": "wave-lab-20ddf9d4ed",
       "files": [
         "./wave-lab/",
         "./wave-lab/apple-touch-icon.png",

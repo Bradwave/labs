@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import STRINGS from "../js/strings.js";
-import { motionAt, Charge, phi, wave, polarise, passed, ellipse, project, polarise2, passed2 } from "../js/model.js";
+import { motionAt, Charge, Ripples, follow, phi, wave, polarise, passed, ellipse, project, polarise2, passed2 } from "../js/model.js";
 const near = (a, b, e = 1e-3) => assert.ok(Math.abs(a - b) <= e * (1 + Math.abs(b)), `${a} ≠ ${b}`);
 const run = (kind, T, beta = 0.6, A = 0.4, dt = 1 / 400) => {
   const q = new Charge(16, 12);
@@ -22,6 +22,37 @@ test("the ready-made motions reach the speed asked and no more", () => {
     }
     near(top, 0.6, 2e-3);
   }
+});
+test("the probes feel what the exact field says, for a slow charge", () => {
+  const q = new Charge(0, 12),
+    w = new Ripples(1 / 200, 12),
+    T = 14,
+    [beta, A] = [0.03, 0.02];
+  q.start(...motionAt("osc", 0, beta, A));
+  for (let i = 1; i <= T * 200; i++) {
+    q.push(i / 200, ...motionAt("osc", i / 200, beta, A));
+    w.push(q.now.x, q.now.y, q.now.ax, q.now.ay);
+  }
+  for (const [x, y] of [[2, 0.5], [-3, 1], [1, -4], [-0.8, -0.9]]) {
+    const [ex, ey] = q.field(x, y).far,
+      R = Math.hypot(x, y);
+    near(w.at(x, y), (ey * x - ex * y) / R, 2e-3);
+  }
+  assert.equal(new Ripples().at(3, 1), 0);
+});
+test("the probes hear a charge that outruns its own light, and one that stops goes silent", () => {
+  const w = new Ripples(),
+    p = { x: 0, y: 0, vx: 0, vy: 0 };
+  let top = 0;
+  for (let i = 0; i < 400; i++) {
+    const a = follow(p, 3, 0, w.dt);
+    top = Math.max(top, Math.hypot(p.vx, p.vy));
+    w.push(p.x, p.y, ...a);
+    if (i === 60) assert.ok(Math.abs(w.at(1, 1.2)) + Math.abs(w.at(3, 1)) > 0);
+  }
+  assert.ok(top > 1 && top <= Ripples.TOP + 1e-9, `${top}`);
+  near(p.x, 3, 1e-3);
+  assert.ok(Math.abs(w.at(1, 1)) < 1e-3);
 });
 test("a still charge: straight lines and 1/r²", () => {
   const q = new Charge(8);

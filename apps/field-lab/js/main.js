@@ -1,8 +1,8 @@
 // Field Lab · main.js
 import { initBox, arrowPx } from "../../kit/box.js";
-import { toast } from "../../kit/kit.js";
+import { toast, sound, haptic } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
-import { field, potential, fieldLines, contours, move, kinetic, gauss, outward } from "./model.js";
+import { field, potential, fieldLines, contours, move, kinetic, gauss, outward, fling } from "./model.js";
 
 const MAX = 12;
 const schema = [
@@ -20,7 +20,10 @@ const schema = [
 const DIPOLE = "-1.5,0,2;1.5,0,-2";
 let ch = [],
   sel = 0,
-  probe = { x: 0.4, y: 1.6 },
+  probe = { x: -0.4, y: 1.2 },
+  v0 = { x: 0, y: 0 }, // the velocity it leaves with, m/s
+  finger = [], // the last places of the finger that carries it
+  slip = 0, // px between the finger and the ✕ it has pressed: far from it, it has changed its mind
   ball = { x: -1.5, y: 0, r: 0.9 }, // the closed surface of Gauss's law: a sphere, seen where it cuts the plane
   go = null, // the test charge while it moves
   landed = false,
@@ -28,6 +31,29 @@ let ch = [],
   lines = null,
   layer = null; // equipotentials and map, kept until the charges or the view change
 
+const ARROW = 0.4; // m of arrow for each m/s of the test charge
+const KNOB = 34; // px: the knob of the velocity stands this far beyond the arrow
+const leave = () => {
+  go = { ...probe, vx: v0.x, vy: v0.y };
+  trail = [[go.x, go.y]];
+  landed = false;
+};
+// the knob that sets the velocity: beyond the tip of its arrow, or beside a charge that starts at rest
+function aim(g) {
+  const v = Math.hypot(v0.x, v0.y),
+    [ux, uy] = v ? [v0.x / v, v0.y / v] : [-1, 0],
+    d = v * ARROW + KNOB / g.sx;
+  return { x: probe.x + ux * d, y: probe.y + uy * d };
+}
+// the ✕ of the chosen charge, on its upper right corner, or on the side where there is room
+function cross(g, box) {
+  const c = ch[sel];
+  if (!c || box.running) return null;
+  const x = g.X(c.x),
+    y = g.Y(c.y),
+    d = 21 + Math.min(6, Math.abs(c.q) * 1.2);
+  return { px: x + (x + d + 14 > box.w ? -d : d), py: y + (y - d - 14 < 0 ? d : -d) };
+}
 const read = (s) =>
   s
     .split(";")
@@ -42,6 +68,7 @@ function dirty() {
 }
 function halt(box) {
   go = null;
+  landed = false;
   trail = [];
   box.play(false);
 }
@@ -68,6 +95,7 @@ function add(q, box, x = null, y = 0) {
 }
 function remove(box) {
   if (!ch.length) return;
+  sound("off");
   ch.splice(sel, 1);
   sel = Math.max(0, Math.min(sel, ch.length - 1));
   box.S.q = ch[sel]?.q ?? 2;
@@ -86,7 +114,8 @@ initBox({
   extra: {
     ch: { get: () => (write() === DIPOLE ? "" : write() || "none"), set: (s) => ((ch = read(s || DIPOLE)), (sel = 0), dirty()) },
     gs: { get: () => ([ball.x, ball.y, ball.r].join() === "-1.5,0,0.9" ? "" : [ball.x, ball.y, ball.r].map((v) => +v.toFixed(2)).join()), set: (s) => (([x = -1.5, y = 0, r = 0.9]) => (ball = { x, y, r: Math.max(0.2, r) }))(s ? s.split(",").map(Number) : []) },
-    at: { get: () => `${+probe.x.toFixed(2)},${+probe.y.toFixed(2)}`, set: (s) => (([x = 0.4, y = 1.6]) => (probe = { x, y }))(s ? s.split(",").map(Number) : []) },
+    at: { get: () => `${+probe.x.toFixed(2)},${+probe.y.toFixed(2)}`, set: (s) => (([x = -0.4, y = 1.2]) => (probe = { x, y }))(s ? s.split(",").map(Number) : []) },
+    v0: { get: () => (v0.x || v0.y ? `${+v0.x.toFixed(2)},${+v0.y.toFixed(2)}` : ""), set: (s) => (([x = 0, y = 0]) => (v0 = Number.isFinite(x + y) ? { x, y } : { x: 0, y: 0 }))(s ? s.split(",").map(Number) : []) },
   },
   theme: dirty,
   moved: () => (layer = null),
@@ -111,19 +140,12 @@ initBox({
     inventory(box);
   },
   press(box) {
-    if (!box.running && (!go || landed)) {
-      go = { ...probe, vx: 0, vy: 0 };
-      trail = [[go.x, go.y]];
-      landed = false;
-    }
+    if (!box.running && (!go || landed)) leave();
     box.play();
   },
-  restart: () => ((go = null), (trail = [])),
+  restart: halt,
   step(dt, box) {
-    if (!go) {
-      go = { ...probe, vx: 0, vy: 0 };
-      trail = [[go.x, go.y]];
-    }
+    if (!go) leave();
     const on = move(ch, go, dt, box.S.s);
     trail.push([go.x, go.y]);
     if (trail.length > 6000) trail.shift();
@@ -133,7 +155,18 @@ initBox({
     }
   },
   // the rim has two knobs: up on the right to widen the sphere, down on the left to carry it
-  handles: ({ S }) => [...ch.map((c, i) => ({ id: i, x: c.x, y: c.y, r: 15 })), { id: "probe", ...probe, r: 9 }, ...(S.gauss ? [{ id: "wide", ...knob(1), r: 8 }, { id: "carry", ...knob(-1), r: 10 }] : [])],
+  handles: (box) => {
+    const { S, g } = box,
+      p = go || probe,
+      x = cross(g, box);
+    return [
+      ...ch.map((c, i) => ({ id: i, x: c.x, y: c.y, r: 15 })),
+      { id: "probe", x: p.x, y: p.y, r: 12 }, // also in flight: the finger catches it
+      ...(go ? [] : [{ id: "aim", ...aim(g), r: 8 }]),
+      ...(x ? [{ id: "cross", ...x, r: 11 }] : []),
+      ...(S.gauss ? [{ id: "wide", ...knob(1), r: 8 }, { id: "carry", ...knob(-1), r: 10 }] : []),
+    ];
+  },
   charts: {
     // E·n around the circle: above zero the field goes out, below it comes in
     rim: {
@@ -151,16 +184,29 @@ initBox({
       },
     },
   },
-  move(id, x, y, box) {
+  move(id, x, y, box, e) {
+    if (id === "cross") {
+      const c = cross(box.g, box);
+      return void (slip = c ? Math.hypot(box.g.X(x) - c.px, box.g.Y(y) - c.py) : 0);
+    }
     if (id === "wide") return void (ball.r = Math.max(0.2, Math.min(8, Math.hypot(x - ball.x, y - ball.y))));
     if (id === "carry") {
       ball.x = x + ball.r * Math.SQRT1_2;
       ball.y = y + ball.r * Math.SQRT1_2;
       return;
     }
+    if (id === "aim") {
+      // the arrow follows the knob; close to the charge it is zero
+      const d = Math.hypot(x - probe.x, y - probe.y),
+        v = Math.min(8, Math.max(0, d - KNOB / box.g.sx) / ARROW);
+      v0 = v > 0.12 ? { x: ((x - probe.x) / d) * v, y: ((y - probe.y) / d) * v } : { x: 0, y: 0 };
+      return;
+    }
     if (id === "probe") {
+      if (go) halt(box); // caught
       probe = { x, y };
-      halt(box);
+      finger.push({ x, y, t: e.timeStamp });
+      if (finger.length > 40) finger.shift();
       return;
     }
     if (sel !== id) {
@@ -176,7 +222,23 @@ initBox({
     dirty();
     halt(box);
   },
-  drop(id, box) {
+  drop(id, box, e) {
+    if (id === "cross") {
+      if (slip < 28 && e.type === "pointerup") remove(box);
+      slip = 0;
+      return;
+    }
+    if (id === "probe") {
+      // let go while the finger moves: it is thrown
+      const [x, y] = e.type === "pointerup" ? fling(finger, e.timeStamp) : [0, 0];
+      finger = [];
+      if (!x && !y) return;
+      v0 = { x, y };
+      leave();
+      box.play(true);
+      haptic("pick");
+      return;
+    }
     if (typeof id === "string") return;
     sel = id;
     box.S.q = ch[id].q;
@@ -191,6 +253,7 @@ initBox({
     return [
       ["|E|", `${f(Math.hypot(ex, ey))} N/C`],
       ["V", `${f(v)} V`],
+      ...(go || v0.x || v0.y ? [["v", `${fmtNum(go ? Math.hypot(go.vx, go.vy) : Math.hypot(v0.x, v0.y), 1)} m/s`]] : []),
       ...(S.gauss ? [[t("ga.in"), `${fmtNum(gauss(ch, ball).inside, 1)} nC`], ["Φ", `${f(gauss(ch, ball).flux)} N·m²/C`]] : []),
       ...(go ? [["½mv²/q", `${f(k * S.s)} V`], ["Σ", `${f(v + k * S.s)} V`]] : []),
     ];
@@ -269,6 +332,20 @@ initBox({
       m = Math.hypot(ex, ey),
       l = (16 + (80 * m) / (m + 8)) / g.sx;
     if (go) g.dot(probe.x, probe.y, { r: 5, fill: "surface", width: 1.5 });
+    // the velocity, along the path; at rest its knob, to set the one it leaves with
+    const [vx, vy] = go ? [go.vx, go.vy] : [v0.x, v0.y],
+      speed = Math.hypot(vx, vy);
+    if (!go) {
+      const k = aim(g);
+      g.line([[p.x, p.y], [k.x, k.y]], { color: "vel", width: 1.5, dash: [3, 4] });
+      g.dot(k.x, k.y, { r: 7, fill: "vel", width: 2 });
+    }
+    if (speed > 0.05) {
+      const long = Math.min(1, 170 / (speed * ARROW * g.sx)) * ARROW, // near a charge the arrow would leave the view
+        [tx, ty] = [p.x + vx * long, p.y + vy * long];
+      g.arrow(p.x, p.y, tx, ty, { color: "vel", width: 4, head: 13 });
+      g.text("v", tx, ty, { dx: 8, dy: go ? -6 : 18, color: "vel", size: 16 });
+    }
     if (m > 1e-6) {
       const [tx, ty] = [p.x + (ex / m) * l, p.y + (ey / m) * l];
       g.arrow(p.x, p.y, tx, ty, { color: "force", width: 4, head: 13 });
@@ -276,6 +353,22 @@ initBox({
     }
     g.dot(p.x, p.y, { r: 9, fill: "surface", width: 3 });
     g.text(S.s > 0 ? "+" : "−", p.x, p.y, { dy: 5, align: "center", size: 15, halo: false });
+    const x = cross(g, box);
+    if (x) {
+      const { ctx } = g,
+        hot = box.hot === "cross";
+      ctx.save();
+      ctx.fillStyle = hot ? C.ink : C.surface;
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 2;
+      ctx.fillRect(x.px - 9, x.py - 9, 18, 18);
+      ctx.strokeRect(x.px - 9, x.py - 9, 18, 18);
+      ctx.strokeStyle = hot ? C.surface : C.ink;
+      ctx.beginPath();
+      for (const k of [1, -1]) (ctx.moveTo(x.px - 4, x.py - 4 * k), ctx.lineTo(x.px + 4, x.py + 4 * k));
+      ctx.stroke();
+      ctx.restore();
+    }
   },
 });
 

@@ -7,6 +7,7 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 ## Features
 
 - A charge that oscillates, circles, dashes or follows your hand, with the exact field lines of its delayed field
+- The probes: a net of dots that swell with the field they feel, and a charge that follows your finger at once
 - The radiated field as a map, the total field as vectors
 - The plane wave in 3D: E, B, components, linear, circular and elliptical polarisation, seen from any side
 - A polariser, with the fraction of intensity that goes through

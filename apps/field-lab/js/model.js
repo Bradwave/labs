@@ -159,3 +159,20 @@ export function outward(ch, { x, y, r }, a) {
     [ex, ey] = field(ch, x + r * u, y + r * v);
   return ex * u + ey * v;
 }
+
+/**
+ * The velocity of a finger that lets go: from its last places { x, y, t } (t in ms), those of the last 90 ms. Slow drags
+ * count as they are; a flick is squeezed under `top`, or the charge would be gone before the field could bend it.
+ * [0, 0] when the finger had stopped.
+ */
+export function fling(places, now, top = 5, least = 0.4) {
+  const p = places.filter((q) => now - q.t < 90);
+  if (p.length < 2) return [0, 0];
+  const a = p[0],
+    b = p.at(-1),
+    dt = Math.max(8, now - a.t) / 1000,
+    v = Math.hypot(b.x - a.x, b.y - a.y) / dt;
+  if (v < least) return [0, 0];
+  const k = (top * Math.tanh(v / top)) / v / dt;
+  return [(b.x - a.x) * k, (b.y - a.y) * k];
+}

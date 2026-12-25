@@ -8,7 +8,8 @@ Part of the math and physics labs at [matephis.com](https://matephis.com). Inter
 
 - Up to 12 charges to add, drag and change
 - Field lines, field vectors, equipotential lines and map of the potential
-- A test charge to let go: its path is not a field line, and V + ½mv²/q stays constant
+- A test charge to throw with a finger, or to let go with a velocity set by its knob; catch it in flight, throw it again
+- Its velocity and the force on it as arrows: its path is not a field line, and V + ½mv²/q stays constant
 - Gauss's law: a sphere to move and widen, the field that crosses its rim, the charge inside and the flux
 
 ## Run locally

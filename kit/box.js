@@ -308,7 +308,7 @@ function paintChart(cv, c, box) {
  *   change(id, box, from),         // (from: the formula or pad it was moved on) a control, a preset, a link or a legend switch changed id (null: everything)
  *   restart(box),                  // #resetBtn and R
  *   readout(box),                  // rows for .readout: [[label, value, css class?]]
- *   handles(box), move(id, x, y, box, e), drop(id, box),   // things to drag: { id, x, y, r } in units (or px, py)
+ *   handles(box), move(id, x, y, box, e), drop(id, box, e),   // things to drag: { id, x, y, r } in units (or px, py)
  *   tap(x, y, box, e), hover(x, y, box),  // press on the view, pointer over it (null, null when it leaves)
  *   drag(x, y, box, phase, e),     // "start" (return true to take the drag instead of panning), "move", "end"
  *   wheel(f, x, y, box), fit(box), // a box without a plane that has views of its own: zoom by f around (x, y), and home
@@ -606,7 +606,7 @@ export function initBox(spec) {
       const [a, b] = [...down.values()];
       pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
       if (grab?.free) spec.drag(g.ix(px), g.iy(py), box, "end", e);
-      else if (grab?.id != null) spec.drop?.(grab.id, box), sync(), save();
+      else if (grab?.id != null) spec.drop?.(grab.id, box, e), sync(), save();
       grab = { pan: true };
       moved = 99;
       return;
@@ -665,7 +665,7 @@ export function initBox(spec) {
     if (!down.delete(e.pointerId) || down.size) return;
     const [px, py] = at(e);
     if (grab?.id != null) {
-      spec.drop?.(grab.id, box);
+      spec.drop?.(grab.id, box, e);
       sync();
       save();
     } else if (grab?.free) {

@@ -1,15 +1,18 @@
 // Wave Lab · main.js
-// "charge": a charge that moves, and its field that spreads at the speed of light. "wave": far away, the plane wave in 3D.
+// "charge": a charge that moves, and its field that spreads at the speed of light. "dots": the same wave felt by a net of
+// probes, quick enough to be shaken by hand. "wave": far away, the plane wave in 3D.
 import { initBox, arrowPx } from "../../kit/box.js";
 import STRINGS from "./strings.js";
-import { motionAt, Charge, phi, wave, polarise, polarise2, passed, passed2, ellipse, project } from "./model.js";
+import { motionAt, Charge, Ripples, follow, phi, wave, polarise, polarise2, passed, passed2, ellipse, project } from "./model.js";
 
 const schema = [
-  { id: "view", type: "seg", label: "p.view", options: ["charge", "wave"].map((v) => ({ v, label: `v.${v}` })), default: "charge" },
+  { id: "view", type: "seg", label: "p.view", options: ["charge", "dots", "wave"].map((v) => ({ v, label: `v.${v}` })), default: "charge" },
   { id: "motion", type: "seg", label: "p.motion", options: ["osc", "circ", "kick", "hand"].map((v) => ({ v, label: `m.${v}` })), default: "osc", group: "charge" },
   { id: "beta", type: "slider", label: "p.beta", unit: "c", min: 0.05, max: 0.95, step: 0.01, decimals: 2, default: 0.5, group: "charge" },
   { id: "size", type: "slider", label: "p.size", min: 0.1, max: 1.5, step: 0.05, decimals: 2, default: 0.25, group: "charge" },
-  { id: "n", type: "stepper", label: "p.n", min: 8, max: 48, step: 4, decimals: 0, default: 24, group: "charge" },
+  { id: "n", type: "stepper", label: "p.n", min: 8, max: 48, step: 4, decimals: 0, default: 24, group: "charge", showWhen: (s) => s.view === "charge" },
+  { id: "gap", type: "slider", label: "p.gap", unit: "px", min: 16, max: 44, step: 2, decimals: 0, default: 24, group: "charge", showWhen: (s) => s.view === "dots" },
+  { id: "gain", type: "slider", label: "p.gain", unit: "×", min: 0.25, max: 4, step: 0.25, decimals: 2, default: 1, group: "charge", showWhen: (s) => s.view === "dots" },
   { id: "field", type: "toggle", label: "lg.lines", default: true, group: "charge" },
   { id: "map", type: "toggle", label: "lg.map", default: true, group: "charge" },
   { id: "arrows", type: "toggle", label: "lg.arrows", default: false, group: "charge" },
@@ -49,6 +52,38 @@ let q = new Charge(),
   ear = { x: 2.2, y: 0 }, // the listening point
   heard = []; // [t, field at the point × distance, −(acceleration of the charge, seen from there)]
 const SPAN = 9; // units of time in the chart
+// the view of the probes has a charge and a clock of its own: there light crosses the view in less than two seconds
+const RUSH = 5; // units of time each second
+const waves = new Ripples();
+let bead = { x: 0, y: 0, vx: 0, vy: 0 },
+  hold = null, // where the finger wants it
+  beads = 0, // its time
+  owed = 0,
+  acc = [0, 0],
+  felt = []; // [distance, field] of every probe, for the chart
+function calmDown({ motion, beta, size }) {
+  beads = owed = 0;
+  acc = [0, 0];
+  const [x, y] = motion === "hand" ? [0, 0] : motionAt(motion, 0, beta, size);
+  bead = { x, y, vx: 0, vy: 0 };
+  hold = [x, y];
+  waves.start(x, y);
+  // the waves are already there when the view opens
+  if (motion !== "hand") for (let i = 0; i < 12 / waves.dt; i++) ripple({ motion, beta, size });
+}
+function ripple({ motion, beta, size }) {
+  const { dt } = waves;
+  beads += dt;
+  if (motion === "hand") acc = follow(bead, ...hold, dt);
+  else {
+    const [x, y] = motionAt(motion, beads, beta, size),
+      [vx, vy] = [(x - bead.x) / dt, (y - bead.y) / dt],
+      first = beads < 1.5 * dt; // it was already moving
+    acc = first ? [0, 0] : [(vx - bead.vx) / dt, (vy - bead.vy) / dt];
+    bead = { x, y, vx, vy };
+  }
+  waves.push(bead.x, bead.y, ...acc);
+}
 const Z2 = 2.5; // the first polariser is at 0, the second here
 const two = (S) => S.pol && S.pol2;
 // the listening point keeps a diary; the field is multiplied by the distance, which it falls with
@@ -102,9 +137,10 @@ initBox({
   playing: true,
   change(id, { S }) {
     if (["motion", "beta", "size", "n", "ear", null].includes(id)) begin(S);
+    if (["motion", "beta", "size", "view", null].includes(id)) calmDown(S);
   },
   sync(box) {
-    for (const el of document.querySelectorAll("[data-only]")) el.hidden = el.dataset.only !== box.S.view;
+    for (const el of document.querySelectorAll("[data-only]")) el.hidden = !el.dataset.only.split(" ").includes(box.S.view);
     const { S, t, fmtNum } = box;
     document.getElementById("noear").hidden = S.ear;
     document.getElementById("nopol").hidden = S.pol;
@@ -114,6 +150,7 @@ initBox({
   },
   restart({ S }) {
     begin(S);
+    calmDown(S);
     tw = 0;
   },
   fit() {
@@ -121,12 +158,13 @@ initBox({
     zoom = 1;
   },
   wheel(f, x, y, box) {
-    if (box.S.view === "charge") zoom = Math.min(4, Math.max(0.5, zoom * f));
+    if (box.S.view !== "wave") zoom = Math.min(4, Math.max(0.5, zoom * f));
     else cam.k = Math.min(4, Math.max(0.5, cam.k * f));
     box.redraw();
   },
   step(dt, { S }) {
     if (S.view === "wave") tw += dt * 0.35 * S.speed;
+    else if (S.view === "dots") for (owed += dt * RUSH * S.speed; owed >= waves.dt; owed -= waves.dt) ripple(S);
     else for (let i = 0, n = Math.max(1, Math.round((dt * S.speed * 0.6) / DT)); i < n; i++) advance(S);
   },
   handles: (box) => {
@@ -151,6 +189,19 @@ initBox({
   },
   drop: () => (target = null),
   drag(x, y, box, phase) {
+    if (box.S.view === "dots") {
+      // wherever the finger is, the charge goes there
+      const f = plane(box),
+        far = (v, a, b) => Math.min(b, Math.max(a, v));
+      if (phase === "start" && box.S.motion !== "hand") {
+        box.S.motion = "hand"; // the waves under way go on
+        box.changed("grab");
+      }
+      // let go, it runs on a little and stops
+      hold = phase === "end" ? [far(bead.x + bead.vx * 0.25, f.x0, f.x1), far(bead.y + bead.vy * 0.25, f.y0, f.y1)] : [f.ix(x), f.iy(y)];
+      if (phase !== "end" && !box.running) box.play(true);
+      return true;
+    }
     if (box.S.view !== "wave") return false;
     if (phase === "start") {
       from = [x, y, cam.yaw, cam.pitch];
@@ -176,6 +227,22 @@ initBox({
         f.line(heard.map((h) => [h[0], h[1]]), { color: "accent", width: 3 });
       },
     },
+    // every probe: how far it is, how much it feels; and the curve 1/r under which they all stay
+    fall: {
+      range({ S, t }) {
+        if (S.view !== "dots" || felt.length < 9) return null;
+        const far = Math.max(...felt.map((d) => d[0])),
+          m = Math.max(0.2, ...felt.map((d) => d[1])) * 1.1;
+        return { x0: 0, x1: far, y0: 0, y1: m, labelX: t("fa.x"), labelY: t("fa.y") };
+      },
+      draw(f) {
+        const { ctx } = f,
+          top = Math.max(...felt.map(([r, e]) => (r > 0.5 ? r * e : 0)));
+        ctx.fillStyle = f.color("accent");
+        for (const [r, e] of felt) ctx.fillRect(f.X(r) - 1.5, f.Y(e) - 1.5, 3, 3);
+        f.curve((r) => (r > 0.05 ? top / r : NaN), { color: "ink", width: 2, dash: [6, 4] });
+      },
+    },
     // Malus: the intensity after the last polariser for every angle of it; a press turns it
     malus: {
       range: ({ S, t }) => (S.view === "wave" && S.pol ? { x0: 0, x1: 180, y0: 0, y1: 1.05, dx: 45, dy: 0.5, labelX: t(two(S) ? "ml.x2" : "ml.x"), labelY: "I/I₀" } : null),
@@ -199,6 +266,7 @@ initBox({
       const { bx, by } = q.now;
       return [[t("r.v"), `${fmtNum(Math.hypot(bx, by), 2)} c`], ...(S.ear ? [[t("ea.late"), fmtNum(clock - q.retarded(ear.x, ear.y).t, 2)]] : [])];
     }
+    if (S.view === "dots") return [[t("r.a"), fmtNum(Math.hypot(...acc), 1)]];
     const e = ellipse(S);
     return [
       [t("r.pol"), t(`e.${e.kind}`)],
@@ -207,7 +275,7 @@ initBox({
     ];
   },
   draw(g, box) {
-    box.S.view === "charge" ? drawCharge(g, box) : draw3D(g, box);
+    ({ charge: drawCharge, dots: drawDots, wave: draw3D })[box.S.view](g, box);
   },
 });
 
@@ -272,6 +340,52 @@ function rgb(css) {
   c.fillStyle = css;
   c.fillRect(0, 0, 1, 1);
   return [...c.getImageData(0, 0, 1, 1).data];
+}
+
+// ---------- the probes: a dot at each knot of a net, as large as the field it feels, in the colour of its side
+function drawDots(g, box) {
+  const { S, C, w, h } = box,
+    f = plane(box),
+    { ctx } = g,
+    d = S.gap,
+    nx = Math.ceil(w / d),
+    ny = Math.ceil(h / d),
+    most = d * 0.62, // the strongest ones touch
+    sides = [[], []],
+    strong = [];
+  felt = [];
+  const dot = (list, color) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (const [x, y, r] of list) {
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, 7);
+    }
+    ctx.fill();
+  };
+  for (let j = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++) {
+      const px = (w - (nx - 1) * d) / 2 + i * d,
+        py = (h - (ny - 1) * d) / 2 + j * d,
+        x = f.ix(px),
+        y = f.iy(py),
+        e = waves.at(x, y),
+        m = Math.abs(e) * S.gain;
+      felt.push([Math.hypot(x - bead.x, y - bead.y), Math.abs(e)]);
+      const r = Math.max(1.3, (most * m) / (m + 0.35));
+      sides[e > 0 ? 0 : 1].push([px, py, r]);
+      if (m > 1) strong.push([px, py, r * Math.min(0.62, 0.35 * Math.log2(m + 1))]);
+    }
+  dot(sides[0], C.accent);
+  dot(sides[1], C.ep);
+  dot(strong, C.tile2); // the core of the strongest
+  const cut = (x, y, k) => ((l) => (l > 1.8 ? 1.8 / l : 1) * k)(Math.hypot(x, y) * k),
+    v = cut(bead.vx, bead.vy, 0.5),
+    a = cut(...acc, 0.35);
+  f.arrow(bead.x, bead.y, bead.x + bead.vx * v, bead.y + bead.vy * v, { color: "vel", width: 4, head: 12 });
+  f.arrow(bead.x, bead.y, bead.x + acc[0] * a, bead.y + acc[1] * a, { color: "acc", width: 4, head: 12 });
+  f.dot(bead.x, bead.y, { r: 14, fill: "surface", width: 3 });
+  f.text("+", bead.x, bead.y, { dy: 7, align: "center", size: 20, halo: false });
 }
 
 // ---------- far: the plane wave in 3D. Everything is a list of pieces with a depth, painted from the back

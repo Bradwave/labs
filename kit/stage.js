@@ -43,6 +43,16 @@ export function onStageRoom(fn) {
   if (S) fn(S.up);
 }
 
+// kit/phone.js, at the start of a move that makes the view lower: what lies on it folds then, not when the view gets there.
+// h: the height it will have; null: it has it
+let coming = null;
+export function expectStage(h) {
+  if (!S || coming === h) return;
+  coming = h;
+  S.measure.now();
+  S.resized?.();
+}
+
 // ---------- layout ----------
 const GROUPS = ["rec", "run", "set", "speed", "time", "look", "xr"];
 const groupOf = (k) => k.dataset.group || (k.matches(".sel, select") ? "set" : k.matches("#arBtn, #vrBtn, #headsetBtn") ? "xr" : "run");
@@ -162,7 +172,7 @@ function roomLoop() {
     const s = screen.getBoundingClientRect(),
       d = desk.getBoundingClientRect(),
       up = d.height ? Math.round(s.bottom - d.top) + 10 : 0;
-    screen.classList.toggle("low", screen.clientHeight < 430);
+    screen.classList.toggle("low", (coming ?? screen.clientHeight) < 430);
     if (left) {
       // pictures and tools one above the other; side by side where the console is in the way
       screen.classList.remove("side");
@@ -174,6 +184,7 @@ function roomLoop() {
     roomFns.forEach((fn) => fn(up));
   };
   S.measure = () => requestAnimationFrame(measure);
+  S.measure.now = measure;
   measure();
   for (const el of [screen, desk]) new ResizeObserver(S.measure).observe(el);
 }
@@ -284,16 +295,15 @@ function legendLoop() {
   if (read) watch(read, pour, { childList: true, subtree: true, characterData: true, attributes: true });
   watch(list, face, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "aria-pressed", "disabled", "hidden"] });
   onLang(still);
-  new ResizeObserver(([e]) => {
-    const now = e.contentRect.width < 480 || e.contentRect.height < 420;
-    requestAnimationFrame(() => {
-      if (now !== small) {
-        small = now;
-        open = false;
-      }
-      face();
-    });
-  }).observe(screen);
+  S.resized = () => {
+    const now = screen.clientWidth < 480 || (coming ?? screen.clientHeight) < 420;
+    if (now !== small) {
+      small = now;
+      open = false;
+    }
+    face();
+  };
+  new ResizeObserver(() => requestAnimationFrame(S.resized)).observe(screen);
   chosen = saved();
   still();
   low();
