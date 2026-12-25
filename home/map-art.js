@@ -1,5 +1,5 @@
 // Labs · home/map-art.js
-// How the map of the labs is drawn (home/map.js): the pixel lines and the wiped board. Only numbers in and out, no page.
+// How the map of the labs is drawn (home/map.js): the pixel lines, the wiped board, the smart one. Only numbers in and out, no page.
 
 export const hash = (s) => {
   let h = 2166136261;
@@ -249,6 +249,37 @@ export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r, when = null }
       data[i * 4 + 3] = 255;
     }
     if (y % 100 === 99) yield;
+  }
+  return data;
+}
+
+/** When a w × h screen turns to its next page at (x, y), 0–1: from the middle outwards. */
+export const turnsAt = (x, y, w, h) => 0.04 + 0.72 * (Math.hypot(x / w - 0.5, y / h - 0.5) / Math.SQRT1_2);
+
+/**
+ * An empty page of a smart board, as RGBA pixels: a grid of dots on a ground a little lighter in the middle. `when` as in
+ * wipedBoard(): the screen turns over in tiles of 4 × 4 pixels. A generator, like the other.
+ */
+export function* screenPage({ w, h, ground, dots, r, when = null }) {
+  const data = new Uint8ClampedArray(w * h * 4),
+    GRID = 16,
+    ox = Math.floor((w % GRID) / 2) + GRID / 2,
+    oy = Math.floor((h % GRID) / 2) + GRID / 2;
+  const tiles = Float32Array.from({ length: Math.ceil(w / 4) }, r);
+  for (let y = 0, i = 0; y < h; y++) {
+    if (y % 4 === 0) for (let k = 0; k < tiles.length; k++) tiles[k] = r();
+    for (let x = 0; x < w; x++, i++) {
+      const grain = BAYER8[(y & 7) * 8 + (x & 7)],
+        far = Math.hypot(x / w - 0.5, y / h - 0.5) / Math.SQRT1_2,
+        tone = Math.floor((1 - far) * 4 + grain) * 2, // four tones, dithered
+        gx = (x + GRID * 4 - ox) % GRID,
+        gy = (y + GRID * 4 - oy) % GRID,
+        dot = gx === 0 && gy === 0;
+      for (let k = 0; k < 3; k++) data[i * 4 + k] = dot ? dots[k] : ground[k] + tone * (k === 2 ? 1.5 : 1);
+      data[i * 4 + 3] = 255;
+      if (when) when[i] = Math.min(0.96, turnsAt((x & ~3) + 2, (y & ~3) + 2, w, h) + tiles[x >> 2] * 0.17) * 254;
+    }
+    if (y % 60 === 59) yield;
   }
   return data;
 }

@@ -4,8 +4,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { IDEAS, ARRIVALS, ideasFor } from "../home/map-links.js";
-import { eraserSweeps, pixelCurve, random, wipedBoard } from "../home/map-art.js";
-import { drawFrame } from "../home/map-frame.js";
+import { eraserSweeps, pixelCurve, random, screenPage, wipedBoard } from "../home/map-art.js";
+import { drawCase, drawFrame } from "../home/map-frame.js";
 import { bendLinks, restLayout } from "../home/map-layout.js";
 
 const { apps } = JSON.parse(readFileSync(new URL("../apps.json", import.meta.url), "utf8"));
@@ -114,10 +114,21 @@ test("the wiped board is quiet: every pixel is close to the colour of the board"
   assert.ok(mean(0, 40) < mean(70, 110) && mean(70, 110) < mean(140, 180));
 });
 
-for (const [name, w, h, rim, white] of [["computer", 720, 450, 9, false], ["computer, whiteboard", 720, 450, 9, true], ["phone", 234, 506, 6, false], ["tiny", 120, 90, 5, false]])
+test("the page of a smart board is quiet, and turns from the middle outwards", () => {
+  const w = 300,
+    h = 180,
+    when = new Uint8Array(w * h),
+    data = run(screenPage({ w, h, ground: [19, 29, 54], dots: [46, 65, 112], r: random(41), when }));
+  assert.equal(data.length, w * h * 4);
+  for (let i = 0; i < data.length; i += 4) assert.ok(data[i] >= 19 && data[i] <= 46 && data[i + 3] === 255, String(data[i]));
+  assert.ok(Math.max(...when) < 255);
+  assert.ok(when[90 * w + 150] < when[90 * w + 40] && when[90 * w + 40] < when[0]);
+});
+
+for (const [name, w, h, rim, white] of [["computer", 720, 450, 9, false], ["computer, whiteboard", 720, 450, 9, true], ["phone", 234, 506, 6, false], ["computer, smart board", 720, 450, 9, "smart"], ["phone, smart board", 260, 563, 6, "smart"], ["tiny, smart board", 120, 90, 5, "smart"], ["tiny", 120, 90, 5, false]])
   test(`the frame (${name}) leaves the board clear and covers all around it`, () => {
     const tray = h - 27,
-      px = drawFrame({ w, h, rim, tray, base: [217, 184, 142], white, night: false, inks: [[238, 246, 242], [150, 205, 240], [243, 160, 168]], x0: 8, x1: w - Math.min(70, w >> 1) }),
+      px = (white === "smart" ? drawCase : drawFrame)({ w, h, rim, tray, base: [217, 184, 142], white, night: false, inks: [[238, 246, 242], [150, 205, 240], [243, 160, 168]], x0: 8, x1: w - Math.min(70, w >> 1) }),
       alpha = (x, y) => px[(y * w + x) * 4 + 3];
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {

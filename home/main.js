@@ -605,7 +605,7 @@ async function openMap(atOnce = false) {
       onBack: () => flyToOverview(false, true),
       onAim: prefetchSoon,
     });
-    ready = await labMap.prepare({ writing: board.image, white: board.white, id: board.id, frame: board.frame, rect }, hurry);
+    ready = await labMap.prepare({ writing: board.image, kind: board.kind, id: board.id, frame: board.frame, rect }, hurry);
     if (wanted()) await landed;
   } catch (err) {
     console.error(err);

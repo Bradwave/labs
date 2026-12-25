@@ -4,21 +4,23 @@
 // This file is the page: what is on the board, how it moves and answers. The drawing is in home/map-art.js and, for the
 // frame, home/map-frame.js; the places in home/map-layout.js. Loaded by home/main.js the first time the map is opened.
 import { ideasFor } from "./map-links.js";
-import { eraserSweeps, hash, pixelCurve, random, wipedBoard } from "./map-art.js";
-import { drawFrame } from "./map-frame.js";
+import { eraserSweeps, hash, pixelCurve, random, screenPage, turnsAt, wipedBoard } from "./map-art.js";
+import { drawCase, drawFrame } from "./map-frame.js";
 import { bendLinks, restLayout } from "./map-layout.js";
 
-// blackboard and whiteboard (the XR rooms): the three colours of the lines, the highlight, the board by day and by night,
-// whether dust is lighter or darker than it, and how strong the marks of the eraser are
+// by kind of board (`board` in home/themes.js): the three colours of the lines, the highlight, the board by day and by
+// night; whether dust is lighter or darker than it, and how strong the marks of the eraser are; on a screen, its dots
 const INKS = {
   chalk: { lines: [[238, 246, 242], [150, 205, 240], [243, 160, 168]], hot: [255, 217, 106], day: [35, 57, 54], night: [24, 40, 38], depth: [15, 13], blank: 53 },
-  white: { lines: [[38, 50, 64], [35, 80, 216], [196, 60, 48]], hot: [15, 154, 99], day: [243, 246, 248], night: [205, 212, 219], depth: [-11, -11], blank: 246 },
+  whiteboard: { lines: [[38, 50, 64], [35, 80, 216], [196, 60, 48]], hot: [15, 154, 99], day: [243, 246, 248], night: [205, 212, 219], depth: [-11, -11], blank: 246 },
+  smart: { lines: [[232, 240, 255], [90, 214, 255], [255, 122, 190]], hot: [182, 255, 92], day: [19, 29, 54], night: [13, 20, 40], dots: [[46, 65, 112], [36, 52, 92]] },
 };
 const NAMES_FROM = [900, 11000]; // the labs show their names from this width of the board, and with this room (px²) for each
 const FONT = '11px "Departure Mono"';
 const WIPE_MS = 820;
 const FRAME_MS = 700; // the frame comes in around the board
 const DRAW_MS = 1700; // the wiping and all the lines
+const SPARK = 0xffffd65a; // #5ad6ff, as the pixels of a canvas are in memory
 
 const mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k));
 const frame = () => new Promise((done) => requestAnimationFrame(done));
@@ -128,7 +130,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
   let names = true;
   // the board of the room we come from: what is written on it, where that is in the window when the map comes over it, and
   // the colours of its frame by day and by night
-  let surface = { white: false, writing: null, id: "", rect: null, frame: [0xc79a63, 0x7d6040] };
+  let surface = { kind: "chalk", writing: null, id: "", rect: null, frame: [0xc79a63, 0x7d6040] };
   let ground = [0, 0, 0];
   let isOpen = false;
   let raf = 0,
@@ -146,7 +148,8 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
   let after = null, // the wiped board, and when the eraser gets to each of its pixels
     when = null;
 
-  const inks = () => (surface.white ? INKS.white : INKS.chalk);
+  const inks = () => INKS[surface.kind],
+    screen = () => surface.kind === "smart";
   const snap = (v) => Math.round(v / CELL) * CELL;
   const said = (o) => o[lang()] || o.en;
 
@@ -177,7 +180,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       wanted = () => mine === job,
       budget = () => (performance.now() < hurry ? 7 : 40);
     surface = from;
-    root.dataset.board = surface.white ? "white" : "chalk";
+    root.dataset.board = surface.kind;
     root.toggleAttribute("data-night", dark());
     if (!isOpen) {
       root.classList.add("measuring");
@@ -219,9 +222,9 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     if (paintKey !== painted) {
       const ink = inks(),
         r = random(41),
-        sweeps = eraserSweeps(cw, ch, r),
-        times = new Uint8Array(cw * ch);
-      const data = await inSlices(wipedBoard({ w: cw, h: ch, lum: writingAt(cw, ch), sweeps, ground: night ? ink.night : ink.day, depth: ink.depth[+night], r, when: times }), wanted, budget);
+        times = new Uint8Array(cw * ch),
+        what = { w: cw, h: ch, ground: night ? ink.night : ink.day, r, when: times };
+      const data = await inSlices(screen() ? screenPage({ ...what, dots: ink.dots[+night] }) : wipedBoard({ ...what, sweeps: eraserSweeps(cw, ch, r), lum: writingAt(cw, ch), depth: ink.depth[+night] }), wanted, budget);
       if (!data) return false;
       after = new ImageData(data, cw, ch);
       when = times;
@@ -269,17 +272,17 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       h = Math.ceil(root.clientHeight / CELL),
       foot = Math.round((top + H) / CELL),
       tone = surface.frame[+night],
-      key = [w, h, foot, CELL, night, tone, surface.white, lang()].join();
+      key = [w, h, foot, CELL, night, tone, surface.kind, lang()].join();
     if (key === framed || !w || !h) return;
     framed = key;
     const { lines } = inks(),
-      data = drawFrame({
+      data = (screen() ? drawCase : drawFrame)({
         w,
         h,
         rim: Math.ceil(boardEl.offsetLeft / CELL),
         tray: foot,
         base: [tone >> 16, (tone >> 8) & 255, tone & 255],
-        white: surface.white,
+        white: surface.kind === "whiteboard",
         night,
         inks: lines,
         x0: Math.ceil(parseFloat(getComputedStyle(tray).paddingLeft) / CELL),
@@ -327,7 +330,8 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
 
   // ── drawing ──
 
-  /** The eraser at work, 0–1: the wiped board shows where it has been, the room's own one where it has not. */
+  /** The eraser at work, 0–1: the wiped board shows where it has been, the room's own one where it has not. A screen turns
+   * to the new page instead, each of its pixels lit for a moment. */
   function drawWipe(u) {
     if (u >= 1) {
       wiping = null;
@@ -336,8 +340,12 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     }
     const to = new Uint32Array(wiping.data.buffer),
       from = new Uint32Array(after.data.buffer),
-      now = u * 255;
-    for (let i = 0; i < to.length; i++) if (when[i] < now) to[i] = from[i];
+      now = u * 255,
+      soon = screen() ? now + 9 : 0;
+    for (let i = 0; i < to.length; i++) {
+      if (when[i] < now) to[i] = from[i];
+      else if (when[i] < soon) to[i] = SPARK;
+    }
     slateCtx.putImageData(wiping, 0, 0);
   }
 
@@ -362,7 +370,16 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       w = hot && !flat ? 2 : 1,
       h = hot && flat ? 2 : 1;
     for (let i = 0, n = e.pts.length * grow; i < n; i++) ctx.fillRect(e.pts[i][0], e.pts[i][1], w, h);
+    if (!hot || !flowing()) return;
+    // on a screen, signals run along what is lit, from the idea to the labs
+    ctx.fillStyle = "#fff";
+    const from = e.a.idea ? 0 : e.pts.length;
+    for (let at = (now / 22 + e.late) % 34; at < e.pts.length; at += 34) {
+      const p = e.pts[Math.min(e.pts.length - 1, Math.floor(Math.abs(from - at)))];
+      ctx.fillRect(p[0] - 1, p[1] - 1, 3, 3);
+    }
   }
+  const flowing = () => !!lit && screen() && !reduced();
   /** The lines stop short of the words, and don't show through a dimmed logo. */
   function clearUnder(n) {
     const from = n.idea || lit ? 0 : names ? n.eh - 13 : n.eh; // a logo covers them by itself
@@ -419,7 +436,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     if (!moving) settle();
     draw(now);
     if (arrived && !wiping && now - t0 > FRAME_MS) arrive();
-    if (moving) wake();
+    if (moving || flowing()) wake();
   }
   function arrive() {
     root.classList.remove("bare");
@@ -612,9 +629,9 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       t0 = last = performance.now();
       if (still) t0 -= DRAW_MS;
       for (const n of nodes) {
-        n.born = WIPE_MS * (0.16 + 0.6 * (n.ry / H)) + (hash(n.key) % 90);
+        n.born = WIPE_MS * (screen() ? 0.1 + turnsAt(n.rx, n.ry, W, H) : 0.16 + 0.6 * (n.ry / H)) + (hash(n.key) % 90);
         if (still) continue;
-        // behind the eraser
+        // behind the eraser, or as the page turns
         const how = { duration: 240, delay: n.born, easing: "cubic-bezier(.2,.8,.3,1)", fill: "backwards" };
         n.el.animate([{ opacity: 0 }, { opacity: 1 }], how);
         n.img?.animate([{ scale: 0.6 }, { scale: 1 }], how);

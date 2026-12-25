@@ -51,7 +51,7 @@
 .labmap[data-night] {
   --board: #182826;
 }
-.labmap[data-board="white"] {
+.labmap[data-board="whiteboard"] {
   --board: #f3f6f8;
   --chalk: #263240;
   --hot: #0f9a63;
@@ -60,8 +60,19 @@
   --t1: #2350d8;
   --t2: #c43c30;
 }
-.labmap[data-night][data-board="white"] {
+.labmap[data-night][data-board="whiteboard"] {
   --board: #cdd4db;
+}
+.labmap[data-board="smart"] {
+  --board: #131d36;
+  --chalk: #e8f0ff;
+  --hot: #b6ff5c;
+  --t0: #e8f0ff;
+  --t1: #5ad6ff;
+  --t2: #ff7abe;
+}
+.labmap[data-night][data-board="smart"] {
+  --board: #0d1428;
 }
 
 .lm-board {

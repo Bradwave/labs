@@ -1,6 +1,7 @@
 // Labs · home/map-frame.js
 // The frame around the map of the labs (home/map.js), its tray and what lies on it, in pixel art: mitred wood with its
-// grain, or aluminium for the whiteboard. Only numbers in and out, no page. The light comes from the top left.
+// grain, metal for the whiteboard, or the case of a smart board. Only numbers in and out, no page. The light comes from
+// the top left.
 import { random } from "./map-art.js";
 
 const INK = [20, 32, 43];
@@ -14,17 +15,9 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 const toward = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
-/**
- * RGBA pixels, w × h: the frame, `rim` thick, the tray from row `tray` to the bottom, the shadow they throw on the board;
- * clear where the board is. base: the colour of the frame in the room, [r, g, b], of wood or, for a whiteboard, of metal.
- * inks: the colours of the chalks (or markers). x0, x1: the stretch of the tray that is free.
- */
-export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 }) {
-  const px = new Uint8ClampedArray(w * h * 4),
-    r = random(white ? 9 : 5),
-    // night takes from every colour below, so what it takes is given back to those of the frame
-    m = Object.fromEntries(Object.entries(white ? METAL : WOOD).map(([k, by]) => [k, base.map((v, i) => Math.min(255, v * by) / (night ? NIGHT[i] : 1))]));
-  m.screw = white ? m.low : toward(m.hi, [255, 206, 84], 0.55);
+/** RGBA pixels, w × h, and how to put colours on them, one over the other; night takes some light from them. */
+function sheet(w, h, night) {
+  const px = new Uint8ClampedArray(w * h * 4);
   const dot = (x, y, c, a = 1) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
     const i = (y * w + x) * 4,
@@ -39,7 +32,22 @@ export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 })
   const block = (x, y, bw, bh, c, a) => {
     for (let k = 0; k < bh; k++) row(x, y + k, bw, c, a);
   };
-  const dither = (x, y, k) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 < k;
+  return { px, dot, row, block };
+}
+const dither = (x, y, k) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 < k;
+// the tones of a frame; night takes from every colour, so what it takes is given back to these
+const tones = (of, base, night) => Object.fromEntries(Object.entries(of).map(([k, by]) => [k, base.map((v, i) => Math.min(255, v * by) / (night ? NIGHT[i] : 1))]));
+
+/**
+ * RGBA pixels, w × h: the frame, `rim` thick, the tray from row `tray` to the bottom, the shadow they throw on the board;
+ * clear where the board is. base: the colour of the frame in the room, [r, g, b], of wood or, for a whiteboard, of metal.
+ * inks: the colours of the chalks (or markers). x0, x1: the stretch of the tray that is free.
+ */
+export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 }) {
+  const { px, dot, row, block } = sheet(w, h, night),
+    r = random(white ? 9 : 5),
+    m = tones(white ? METAL : WOOD, base, night);
+  m.screw = white ? m.low : toward(m.hi, [255, 206, 84], 0.55);
 
   // The grain: long streaks along a plank, a tone above or below it. Brushed metal has shorter and paler ones.
   const grain = (len, rows) => {
@@ -254,6 +262,147 @@ export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 })
       dot(at + dx, floor + dy, inks[0]);
       dot(at + dx + 1, floor + dy, toward(inks[0], INK, 0.2));
       dot(at + dx, floor + dy + 1, m.dark, 0.6);
+    }
+  }
+  return px;
+}
+
+const CASE = { hi: 2.1, light: 1.35, mid: 1, low: 0.78, dark: 0.42, shelf: 1.18 };
+
+/**
+ * The case of a smart board, the same way: a thin dark edge with a camera at the top; below, a chin with the pens in
+ * their slot, the holes of the speaker, the sockets and the light that says it is on. inks: the colours of the pens.
+ */
+export function drawCase({ w, h, rim, tray, base, night, inks, x0, x1 }) {
+  const { px, dot, row, block } = sheet(w, h, night),
+    m = tones(CASE, base, night),
+    // what shines is not dimmed by the night
+    [CYAN, LIME] = [[90, 214, 255], [182, 255, 92]].map((c) => tones({ c: 1 }, c, night).c);
+
+  // two reflections across the glass, and the dark line where it meets the case
+  const lean = Math.min(w, tray) * 0.9;
+  for (let y = rim; y < tray; y++) {
+    for (let x = rim; x < w - rim; x++) {
+      const d = x + y - rim * 2,
+        glare = (d > lean * 0.34 && d < lean * 0.62) || (d > lean * 0.68 && d < lean * 0.74);
+      if (glare && dither(x, y, 0.5 * (1 - d / lean))) dot(x, y, [220, 235, 255], 0.055);
+      if (y === rim || x === rim || x === w - rim - 1 || y === tray - 1) dot(x, y, INK, 0.45);
+    }
+  }
+
+  const round = rim > 6 ? 4 : 3, // the corners at the top
+    cut = (x, y) => {
+      const a = round - Math.min(x, w - 1 - x),
+        b = round - y;
+      return a > 0 && b > 0 && a * a + b * b > round * round;
+    };
+  for (let y = 0; y < tray; y++) {
+    for (let x = 0; x < w; x++) {
+      const right = w - 1 - x,
+        d = Math.min(x, right, y);
+      if (d >= rim) {
+        x = w - rim - 1; // over the screen
+        continue;
+      }
+      const lit = d === y || x < right;
+      dot(x, y, d === 0 || cut(x, y) || d === rim - 1 ? INK : d === 1 ? (lit ? m.hi : m.low) : d === rim - 2 ? m.dark : dither(x, y, 0.3) && d < rim / 2 ? m.light : m.mid);
+    }
+  }
+  // the camera
+  const cx = w >> 1,
+    cy = rim >> 1;
+  if (rim > 4) {
+    block(cx - 5, cy - 1, 11, 3, m.dark);
+    block(cx - 1, cy - 1, 3, 3, INK);
+    dot(cx, cy, CYAN);
+    dot(cx - 1, cy - 1, m.hi);
+    dot(cx + 4, cy, LIME);
+  }
+
+  // ── the chin ──
+  const foot = h - tray;
+  for (let y = tray; y < h; y++) {
+    const q = y - tray,
+      up = h - 1 - y,
+      k = q / foot;
+    for (let x = 0; x < w; x++) {
+      let c = dither(x, y, 0.75 - k * 1.2) ? m.shelf : dither(x, y, (k - 0.55) * 1.6) ? m.low : m.mid;
+      if (q === 0 || up === 0 || x === 0 || x === w - 1) c = INK;
+      else if (q === 1) c = m.hi;
+      else if (up === 1 || x === w - 2) c = m.dark;
+      else if (x === 1) c = m.light;
+      dot(x, y, c);
+    }
+  }
+
+  // the pens, in a slot
+  const room = x1 - x0,
+    big = room > 260,
+    len = big ? 44 : 30,
+    gap = big ? 8 : 5,
+    fit = Math.min(3, Math.floor((room - gap) / (len + gap))),
+    high = 13,
+    top = tray + Math.max(4, Math.min(8, (foot - high) >> 1)),
+    slot = fit * (len + gap) + gap;
+  if (fit > 0) {
+    block(x0, top, slot, high, INK);
+    block(x0 + 1, top + 1, slot - 2, high - 2, m.dark);
+    row(x0 + 1, top + 1, slot - 2, INK);
+    row(x0 + 1, top + 2, slot - 2, INK, 0.5);
+    row(x0, top + high, slot, m.hi, 0.7); // its lower lip
+  }
+  for (let p = 0; p < fit; p++) {
+    const x = x0 + gap + p * (len + gap),
+      y = top + 3,
+      c = inks[p],
+      tones5 = [[150, 162, 184], [96, 107, 128], [66, 75, 94], [46, 53, 69]];
+    // the tip, a cone; the ring of its colour; the body, with a button; the end
+    for (let q = 0; q < 6; q++) {
+      const near = Math.abs(q - 2.5) - 0.5, // 0, 1, 2 rows from the middle
+        from = near * 2;
+      row(x + from, y + q, 6 - from, near === 2 ? INK : toward(c, INK, q > 2 ? 0.35 : 0.05));
+      if (near === 0) dot(x, y + q, INK);
+    }
+    row(x + 6, y - 1, len - 8, INK);
+    row(x + 6, y + 6, len - 8, INK);
+    for (let q = 0; q < 6; q++) {
+      row(x + 6, y + q, len - 7, tones5[[0, 1, 1, 2, 2, 3][q]]);
+      row(x + 8, y + q, 3, q < 3 ? tones({ c: 1 }, c, night).c : toward(c, INK, 0.25));
+      dot(x + len - 1, y + q, INK);
+      row(x + len - 5, y + q, 1, INK, 0.5);
+    }
+    row(x + 15, y + 2, big ? 9 : 5, INK);
+    row(x + 15, y + 3, big ? 9 : 5, tones5[0], 0.6);
+  }
+
+  // the light and the sockets, near the button
+  let end = x1 - 4;
+  const mid = top + (high >> 1),
+    from = x0 + slot + 12;
+  if (end - 5 > from) {
+    block(end - 5, mid - 2, 5, 5, INK);
+    block(end - 4, mid - 1, 3, 3, LIME);
+    dot(end - 4, mid - 1, [255, 255, 255]);
+    end -= 14;
+  }
+  for (const wide of big ? [15, 9, 9] : []) {
+    block(end - wide, mid - 3, wide, 7, INK);
+    row(end - wide, mid + 4, wide, m.light);
+    row(end - wide + 2, mid + 1, wide - 4, m.hi);
+    end -= wide + 5;
+  }
+  // the speaker, as long as there is room for, up to a third of the board
+  end -= 8;
+  const holes = Math.min(Math.floor((end - from) / 3), Math.floor(w / 9)),
+    start = Math.round(big ? Math.max(from, Math.min(cx - holes * 1.5, end - holes * 3)) : end - holes * 3);
+  if (holes > 6) {
+    for (let q = 0; q < 4; q++) {
+      for (let k = q & 1 ? 1 : 0; k < holes; k++) {
+        const x = start + k * 3 - (q & 1 ? 1 : 0),
+          y = mid - 4 + q * 3;
+        dot(x, y, INK);
+        dot(x, y + 1, m.hi, 0.55);
+      }
     }
   }
   return px;
