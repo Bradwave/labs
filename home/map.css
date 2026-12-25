@@ -12,21 +12,23 @@
   --chalk: #eef6f2;
   --hot: #ffd96a;
   --on-hot: #14202b;
-  --wood: #c79a63;
   --t0: #eef6f2;
   --t1: #96cdf0;
   --t2: #f3a0a8;
-  --rim: 10px;
+  --rim: 18px;
   position: fixed;
   inset: 0;
   z-index: 30;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--wood);
+  background: var(--board);
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+.labmap:focus {
+  outline: none;
 }
 .labmap[hidden] {
   display: none;
@@ -38,23 +40,39 @@
 .labmap.leaving {
   pointer-events: none;
 }
+/* on its way in: where the eraser has not been yet, the room's own board shows */
+.labmap.bare,
+.labmap.bare .lm-board {
+  background: none;
+}
+.labmap.leaving {
+  will-change: transform;
+}
 .labmap[data-night] {
   --board: #182826;
-  --wood: #7d6040;
 }
-.labmap[data-board="white"] {
+.labmap[data-board="whiteboard"] {
   --board: #f3f6f8;
   --chalk: #263240;
   --hot: #0f9a63;
   --on-hot: #fff;
-  --wood: #aab4be;
   --t0: #263240;
   --t1: #2350d8;
   --t2: #c43c30;
 }
-.labmap[data-night][data-board="white"] {
+.labmap[data-night][data-board="whiteboard"] {
   --board: #cdd4db;
-  --wood: #6f7a85;
+}
+.labmap[data-board="smart"] {
+  --board: #131d36;
+  --chalk: #e8f0ff;
+  --hot: #b6ff5c;
+  --t0: #e8f0ff;
+  --t1: #5ad6ff;
+  --t2: #ff7abe;
+}
+.labmap[data-night][data-board="smart"] {
+  --board: #0d1428;
 }
 
 .lm-board {
@@ -64,12 +82,11 @@
   margin: var(--rim) var(--rim) 0;
   overflow: hidden;
   background: var(--board);
-  outline: 2px solid #14202b;
-  outline-offset: -1px;
   touch-action: none;
 }
 .lm-slate,
-.lm-chalk {
+.lm-chalk,
+.lm-frame {
   position: absolute;
   left: 0;
   top: 0;
@@ -81,43 +98,25 @@
   inset: 0;
 }
 
-/* ---------- the tray under the board: the way back, the chalks (the three colours of the ideas) and the eraser ---------- */
+/* ---------- the frame and the tray are drawn (home/map-frame.js); on the tray, the way back ---------- */
+.lm-frame {
+  z-index: 1;
+}
 .lm-tray {
+  position: relative;
+  z-index: 2;
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 7px max(16px, env(safe-area-inset-right, 0px)) max(9px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  /* on the right, under the thumb, in line with the one of the room */
+  justify-content: flex-end;
+  pointer-events: none;
+  padding: 7px var(--hud-r) max(9px, env(safe-area-inset-bottom, 0px)) var(--hud-x);
 }
 .lm-back {
+  pointer-events: auto;
   background: var(--tile2);
   color: #14202b;
-}
-.lm-sticks {
-  align-self: flex-start;
-  width: 176px;
-  height: 24px;
-  margin-top: 2px;
-  shape-rendering: crispEdges;
-}
-.lm-sticks .s0 {
-  fill: #fff;
-}
-.lm-sticks .s1 {
-  fill: var(--t1);
-}
-.lm-sticks .s2 {
-  fill: var(--t2);
-}
-.labmap[data-board="white"] .lm-sticks .s0 {
-  fill: var(--t0);
-}
-.lm-sticks .felt {
-  fill: #5a6672;
-}
-.lm-sticks .wood {
-  fill: #14202b;
 }
 
 /* ---------- labs and ideas ---------- */
@@ -248,19 +247,52 @@
   margin-right: auto;
   pointer-events: auto;
 }
-body.map-open :is(.bottom-hud, .pin-layer) {
+.bottom-hud {
+  transition: opacity 0.3s ease-out 0.15s;
+}
+/* from the press that opens the map until the camera is back from the board */
+body.at-map :is(.bottom-hud, .pin-layer),
+body.from-map .pin-layer {
+  opacity: 0;
   visibility: hidden;
+  transition:
+    opacity 0.2s ease-out,
+    visibility 0s 0.2s;
+}
+/* the header makes room for the frame */
+:is(.home-word, .search-wrap, .top-actions) {
+  transition: translate 0.45s cubic-bezier(0.3, 0, 0.2, 1);
+}
+body.at-map {
+  --in: 8px;
+}
+body.at-map :is(.home-word, .search-wrap) {
+  translate: var(--in) var(--down, var(--in));
+}
+body.at-map .top-actions {
+  translate: calc(-1 * var(--in)) var(--down, var(--in));
+}
+/* leaving, the room comes out over the map (setReveal() in home/pixelpass.js) */
+body.off-map .scene-wrap {
+  z-index: 31;
+  background: none;
 }
 
 @media (max-width: 700px) {
   .labmap {
-    --rim: 6px;
+    --rim: 8px;
+  }
+  body.at-map {
+    --in: 0px;
+    --down: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .lm-lab,
   .lm-idea,
-  .lm-lab img {
+  .lm-lab img,
+  .bottom-hud,
+  :is(.home-word, .search-wrap, .top-actions) {
     transition: none;
   }
 }

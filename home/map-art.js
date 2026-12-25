@@ -1,5 +1,5 @@
 // Labs · home/map-art.js
-// How the map of the labs is drawn (home/map.js): the pixel lines and the wiped board. Only numbers in and out, no page.
+// How the map of the labs is drawn (home/map.js): the pixel lines, the wiped board, the smart one. Only numbers in and out, no page.
 
 export const hash = (s) => {
   let h = 2166136261;
@@ -13,6 +13,17 @@ export const random = (seed) => () => {
   t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
+
+// 8 × 8 ordered dither, 0–1
+const BAYER8 = Float32Array.from({ length: 64 }, (_, i) => {
+  let v = 0;
+  for (let b = 0; b < 3; b++) {
+    const x = (i >> b) & 1,
+      y = (i >> (b + 3)) & 1;
+    v += (((x ^ y) << 1) | y) << (2 * (2 - b));
+  }
+  return (v + 0.5) / 64;
+});
 
 const SLACK = 0.5; // how far, in pixels, putting the steps in order may move the line
 const WINDOW = 14; // how many steps are put in order at a time
@@ -132,9 +143,10 @@ export function eraserSweeps(w, h, r) {
 /**
  * A board that has just been wiped, as RGBA pixels. Each sweep takes away most of what is under it and leaves the streaks
  * of the felt, with a line of dust along its edges; the dust is what was written there (`lum`, 0–1 per pixel), dragged
- * along until nothing can be read. A generator: it stops now and then, so the page can go on (home/map.js runs it).
+ * along until nothing can be read. `when`, if given (a byte per pixel), is filled with the moment the eraser gets
+ * to each pixel, 0–254, its edge dithered. A generator: it stops now and then, so the page can go on (home/map.js runs it).
  */
-export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r }) {
+export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r, when = null }) {
   const grid = Float32Array.from({ length: 4096 }, r);
   const at = (p, q) => grid[(p & 63) + (q & 63) * 64];
   // smooth noise, for what is uneven: the pressure of the hand, the dust in the air
@@ -149,11 +161,14 @@ export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r }) {
   };
   const v = new Float32Array(w * h);
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) v[i] = 0.25 + 0.5 * noise(x / 46, y / 34);
+  // no scrap is left behind: what the sweeps miss goes a little after its row
+  if (when) for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) when[i] = (0.22 + (y / h) * 0.52 + BAYER8[(y & 7) * 8 + (x & 7)] * 0.15) * 254;
   yield;
 
   const DRAG = 26, // how far the dust is pulled along, in five samples
     PULL = 5;
-  for (const s of sweeps) {
+  for (const [turn, s] of sweeps.entries()) {
+    const start = (turn / sweeps.length) * 0.66; // each sweep takes a quarter of the time, and they overlap
     const lo = Math.max(0, s.R - s.t),
       hi = s.R + s.t,
       lo2 = lo * lo,
@@ -197,6 +212,10 @@ export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r }) {
           side = Math.abs(k),
           along = a * s.R,
           i = y * w + x;
+        if (when) {
+          const t = (start + (1 - (dir * a) / s.reach) * 0.125 + side * side * 0.03 + BAYER8[(y & 7) * 8 + (x & 7)] * 0.06) * 254;
+          if (t < when[i]) when[i] = t;
+        }
         let dust = 0;
         if (lum) {
           const ox = ((-py / d) * dir * DRAG) / PULL,
@@ -230,6 +249,37 @@ export function* wipedBoard({ w, h, lum, sweeps, ground, depth, r }) {
       data[i * 4 + 3] = 255;
     }
     if (y % 100 === 99) yield;
+  }
+  return data;
+}
+
+/** When a w × h screen turns to its next page at (x, y), 0–1: from the middle outwards. */
+export const turnsAt = (x, y, w, h) => 0.04 + 0.72 * (Math.hypot(x / w - 0.5, y / h - 0.5) / Math.SQRT1_2);
+
+/**
+ * An empty page of a smart board, as RGBA pixels: a grid of dots on a ground a little lighter in the middle. `when` as in
+ * wipedBoard(): the screen turns over in tiles of 4 × 4 pixels. A generator, like the other.
+ */
+export function* screenPage({ w, h, ground, dots, r, when = null }) {
+  const data = new Uint8ClampedArray(w * h * 4),
+    GRID = 16,
+    ox = Math.floor((w % GRID) / 2) + GRID / 2,
+    oy = Math.floor((h % GRID) / 2) + GRID / 2;
+  const tiles = Float32Array.from({ length: Math.ceil(w / 4) }, r);
+  for (let y = 0, i = 0; y < h; y++) {
+    if (y % 4 === 0) for (let k = 0; k < tiles.length; k++) tiles[k] = r();
+    for (let x = 0; x < w; x++, i++) {
+      const grain = BAYER8[(y & 7) * 8 + (x & 7)],
+        far = Math.hypot(x / w - 0.5, y / h - 0.5) / Math.SQRT1_2,
+        tone = Math.floor((1 - far) * 4 + grain) * 2, // four tones, dithered
+        gx = (x + GRID * 4 - ox) % GRID,
+        gy = (y + GRID * 4 - oy) % GRID,
+        dot = gx === 0 && gy === 0;
+      for (let k = 0; k < 3; k++) data[i * 4 + k] = dot ? dots[k] : ground[k] + tone * (k === 2 ? 1.5 : 1);
+      data[i * 4 + 3] = 255;
+      if (when) when[i] = Math.min(0.96, turnsAt((x & ~3) + 2, (y & ~3) + 2, w, h) + tiles[x >> 2] * 0.17) * 254;
+    }
+    if (y % 60 === 59) yield;
   }
   return data;
 }

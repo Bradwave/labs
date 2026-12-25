@@ -28,7 +28,8 @@ import {
 import { buildDecor } from "./decor3d.js";
 import { DecorBatch, ThemePalette, at } from "./decor-common.js";
 import { createPlant } from "./plants.js";
-import { drawMathBlackboard, drawXRWhiteboard } from "./boards.js";
+import { drawMathBlackboard } from "./boards.js";
+import { LIVE, drawLive, drawSmartBoard } from "./smartboard.js";
 import { getTheme, tv } from "./themes.js";
 import { bookcaseXs } from "./benches.js";
 
@@ -302,11 +303,7 @@ function boardTexture(c) {
   return tex;
 }
 
-function paintWhiteboard(ctx, theme) {
-  if (theme === "xr") {
-    drawXRWhiteboard(ctx, 512, 210);
-    return;
-  }
+function paintWhiteboard(ctx) {
   ctx.fillStyle = "#f6f8f8";
   ctx.fillRect(0, 0, 512, 210);
   ctx.fillStyle = "rgba(160,175,185,0.18)";
@@ -351,28 +348,69 @@ function paintWhiteboard(ctx, theme) {
   }
 }
 
-function getWhiteboardTexture(theme) {
-  const key = `wb:${theme}`;
+function getWhiteboardTexture() {
+  const key = "whiteboard";
   let tex = boardTexCache.get(key);
   if (tex) return tex;
   const c = document.createElement("canvas");
   c.width = 512;
   c.height = 210;
   const ctx = c.getContext("2d");
-  paintWhiteboard(ctx, theme);
+  paintWhiteboard(ctx);
   tex = boardTexture(c);
   boardTexCache.set(key, tex);
-  if (theme === "xr") {
-    textRedrawers.push(() => {
-      paintWhiteboard(ctx, theme);
-      tex.needsUpdate = true;
-    });
-  }
   return tex;
 }
 
+function getSmartBoardTexture(slide) {
+  const key = `smart:${slide}`;
+  let tex = boardTexCache.get(key);
+  if (tex) return tex;
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 420;
+  const ctx = c.getContext("2d");
+  drawSmartBoard(ctx, 1024, 420, slide);
+  tex = boardTexture(c);
+  boardTexCache.set(key, tex);
+  textRedrawers.push(() => {
+    drawSmartBoard(ctx, 1024, 420, slide);
+    tex.needsUpdate = true;
+  });
+  return tex;
+}
+
+let sharedGlowTex = null;
+/** The light a screen throws on the wall around it: a soft frame, additive. */
+function getGlowTexture() {
+  if (sharedGlowTex) return sharedGlowTex;
+  const W = 96,
+    H = 56,
+    EDGE = 16,
+    c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext("2d"),
+    img = ctx.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const dx = Math.max(EDGE - x, x - (W - 1 - EDGE), 0),
+        dy = Math.max(EDGE - y, y - (H - 1 - EDGE), 0),
+        k = Math.max(0, 1 - Math.hypot(dx, dy) / EDGE),
+        i = (y * W + x) * 4;
+      img.data[i] = 90 * k * k;
+      img.data[i + 1] = 160 * k * k;
+      img.data[i + 2] = 255 * k * k;
+      img.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  sharedGlowTex = registerShared(new THREE.CanvasTexture(c));
+  return sharedGlowTex;
+}
+
 function paintChalkboard(ctx, theme) {
-  ctx.fillStyle = theme === "xr" ? "#18283b" : "#233936";
+  ctx.fillStyle = "#233936";
   ctx.fillRect(0, 0, 1024, 420);
   ctx.fillStyle = "rgba(235,245,240,0.04)";
   ctx.fillRect(26, 22, 972, 376);
@@ -384,26 +422,6 @@ function paintChalkboard(ctx, theme) {
 
   if (theme === "math") {
     drawMathBlackboard(ctx, 1024, 420);
-  } else if (theme === "xr") {
-    ctx.fillText("g ∘ f : X → Z", 60, 112);
-    ctx.fillText("F(ω) = ∫ f(t)e^(-iωt)dt", 60, 202);
-    ctx.fillText("x²/a² + y²/b² = z", 60, 294);
-    ctx.fillText("WebXR · 3D", 60, 362);
-    ctx.strokeStyle = "rgba(140,203,235,0.85)";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.ellipse(790, 140, 95, 28, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(790, 290, 95, 28, 0, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.strokeStyle = "#ffd23f";
-    ctx.beginPath();
-    ctx.moveTo(695, 140);
-    ctx.lineTo(885, 290);
-    ctx.moveTo(885, 140);
-    ctx.lineTo(695, 290);
-    ctx.stroke();
   } else {
     ctx.fillText("F = m · a", 64, 110);
     ctx.fillText("Δp = ∫ F(t) dt", 64, 195);
@@ -773,8 +791,9 @@ export function buildLabRoom3D(scene, layout, lang) {
   const chalkMat = mat(0xf4f8f6);
   const clockFaceMat = mat(0xf7f9fb);
   const redHandMat = mat(0xe8553d);
+  const bezelMat = mat(0x2b313b);
   const wbEraserMat = mat(0x2f3840);
-  const wbMarkerMats = [mat(0x2a5ea8), mat(0xd24a3a), mat(0x1f8a4c)];
+  const wbMarkerMats = (TH.board === "smart" ? [0x5ad6ff, 0xff7abe] : [0x2a5ea8, 0xd24a3a, 0x1f8a4c]).map((c) => mat(c));
 
   const aoLinearBatch = createAOBatch(getAOTexture("linear"));
   const aoBlobBatch = createAOBatch(getAOTexture("blob"));
@@ -871,16 +890,62 @@ export function buildLabRoom3D(scene, layout, lang) {
   // ── BOARD ON THE BACK WALL ──
   const boardW = Math.min(7.2, Math.max(5.2, roomWidth * 0.44)) - (door && roomWidth <= 17 ? 0.5 : 0);
   const boardH = 2.9;
-  if (TH.board === "screen") {
-    const chalkTex = getChalkboardTexture("xr");
-    staticBatch.box(boardW + 0.22, boardH + 0.22, 0.12, darkFrameMat, 0, 3.65, -halfD + 0.08);
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), new THREE.MeshBasicMaterial({ map: chalkTex }));
-    screen.position.set(0, 3.65, -halfD + 0.145);
-    markNoPixelEdge(screen);
-    root.add(screen);
-    staticBatch.box(boardW * 0.5, 0.16, 0.16, darkFrameMat, 0, 2.0, -halfD + 0.12);
+  const screenMats = []; // what shines by itself on a smart board
+  let glowMat = null;
+  const slide = (layout.room?.variant || 0) % 2;
+  if (TH.board === "smart") {
+    const z = -halfD + 0.17,
+      tex = getSmartBoardTexture(slide);
+    staticBatch.box(boardW * 0.6, boardH * 0.6, 0.08, steelMat, 0, 3.65, -halfD + 0.04); // what holds it to the wall
+    staticBatch.box(boardW + 0.22, boardH + 0.2, 0.1, bezelMat, 0, 3.65, -halfD + 0.11);
+    staticBatch.box(boardW + 0.22, 0.24, 0.24, bezelMat, 0, 3.65 - boardH / 2 - 0.21, -halfD + 0.18); // the chin, with the speakers
+    staticBatch.box(boardW * 0.34, 0.07, 0.02, darkTrimMat, 0, 3.65 - boardH / 2 - 0.21, -halfD + 0.305);
+    staticBatch.box(0.26, 0.1, 0.12, bezelMat, 0, 3.65 + boardH / 2 + 0.14, -halfD + 0.13); // the camera
+    const lit = (w, h, x, y, dz, opts) => {
+      const m = new THREE.MeshBasicMaterial(opts),
+        mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+      mesh.position.set(x, y, z + dz);
+      markNoPixelEdge(mesh);
+      root.add(mesh);
+      screenMats.push(m);
+      return m;
+    };
+    lit(boardW, boardH, 0, 3.65, 0, { map: tex });
+    lit(0.07, 0.05, 0, 3.65 + boardH / 2 + 0.14, 0.03, { color: 0x5ad6ff });
+    lit(0.08, 0.06, boardW / 2 - 0.14, 3.65 - boardH / 2 - 0.21, 0.14, { color: 0xb6ff5c });
+    screenMats.length = 1; // the lights keep their colour
+    // the pens, on the chin
+    for (const [i, m] of [chalkMat, wbMarkerMats[0], wbMarkerMats[1]].entries()) staticBatch.box(0.3, 0.05, 0.05, m, -boardW / 2 + 0.36 + i * 0.42, 3.65 - boardH / 2 - 0.065, -halfD + 0.24);
+
+    // the live part, on a small canvas of its own: ten times a second
+    const live = document.createElement("canvas");
+    live.width = LIVE.w / LIVE.scale;
+    live.height = LIVE.h / LIVE.scale;
+    const g = live.getContext("2d"),
+      u = boardW / 1024,
+      v = boardH / 420,
+      liveTex = new THREE.CanvasTexture(live);
+    liveTex.minFilter = liveTex.magFilter = THREE.NearestFilter;
+    liveTex.generateMipmaps = false;
+    liveTex.encoding = THREE.sRGBEncoding;
+    drawLive(g, live.width, live.height, slide, 0);
+    lit((LIVE.w - 4) * u, (LIVE.h - 4) * v, (LIVE.x + LIVE.w / 2 - 512) * u, 3.65 - (LIVE.y + LIVE.h / 2 - 210) * v, 0.004, { map: liveTex });
+    let shownAt = 0;
+    animUpdaters.push((t) => {
+      const at = Math.floor(t * 10);
+      if (at === shownAt) return;
+      shownAt = at;
+      drawLive(g, live.width, live.height, slide, at / 10);
+      liveTex.needsUpdate = true;
+    });
+
+    glowMat = new THREE.MeshBasicMaterial({ map: getGlowTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    const glow = new THREE.Mesh(new THREE.PlaneGeometry((boardW + 0.22) * 1.42, (boardH + 0.3) * 1.65), glowMat);
+    glow.position.set(0, 3.6, -halfD + 0.03);
+    markNoPixelEdge(glow);
+    root.add(glow);
   } else if (TH.board === "whiteboard") {
-    const chalkTex = getWhiteboardTexture(roomTheme);
+    const chalkTex = getWhiteboardTexture();
     staticBatch.box(boardW + 0.16, boardH + 0.16, 0.1, trimMat, 0, 3.65, -halfD + 0.07);
     const wb = new THREE.Mesh(new THREE.PlaneGeometry(boardW, boardH), toonMat(0xffffff, { map: chalkTex }));
     wb.position.set(0, 3.65, -halfD + 0.125);
@@ -906,16 +971,18 @@ export function buildLabRoom3D(scene, layout, lang) {
   boardHit.position.set(0, 3.65, -halfD + 0.3);
   boardHit.userData = { slug: "room:map" };
   root.add(boardHit);
-  const board = {
-    id: roomTheme,
-    hit: boardHit,
-    pin: new THREE.Vector3(-0.6, 1.75, -halfD + 0.4),
-    center: boardHit.position,
-    width: boardW,
-    height: boardH,
-    white: TH.board === "whiteboard",
-    image: (TH.board === "whiteboard" ? getWhiteboardTexture(roomTheme) : getChalkboardTexture(TH.board === "screen" ? "xr" : roomTheme)).image,
-  };
+  const kind = TH.board, // "chalk", "whiteboard" or "smart"
+    board = {
+      id: kind === "smart" ? `smart${slide}` : roomTheme,
+      kind,
+      hit: boardHit,
+      pin: new THREE.Vector3(-0.6, 1.75, -halfD + 0.4),
+      center: boardHit.position,
+      width: boardW,
+      height: boardH,
+      frame: { smart: TH.bezel, whiteboard: TH.trim }[kind] || TH.oak,
+      image: (kind === "smart" ? getSmartBoardTexture(slide) : kind === "whiteboard" ? getWhiteboardTexture() : getChalkboardTexture(roomTheme)).image,
+    };
 
   const shelves = layout.shelves || [];
   // Free stretch of back wall right of the chalkboard
@@ -1470,6 +1537,11 @@ export function buildLabRoom3D(scene, layout, lang) {
     slabMat.color.setHex(tv(TH.slab, dark));
     oakMat.color.setHex(tv(TH.oak, dark));
     drawerMat.color.setHex(tv(TH.drawer, dark));
+    // as dark as it is on the map, once the light of the room is on it
+    if (TH.bezel) bezelMat.color.setHex(tv(TH.bezel, dark)).convertSRGBToLinear().multiplyScalar(dark ? 2.6 : 1.3);
+    // a screen dims a little in the dark, but its light shows more
+    for (const m of screenMats) m.color.setScalar(dark ? 0.84 : 1);
+    if (glowMat) glowMat.opacity = dark ? 0.5 : 0.14;
     sashMat.color.setHex(tv(TH.sash, dark));
     blindMat.color.setHex(tv(TH.blind, dark));
     if (TH.curtain) curtainMat.color.setHex(tv(TH.curtain, dark));
@@ -1564,7 +1636,7 @@ export function buildLabRoom3D(scene, layout, lang) {
       floorMat, wallMat, wainscotMat, trimMat, slabMat, oakMat, steelMat, drawerMat,
       brassMat, sashMat, blindMat, curtainMat, shadeMat, doorMat, doorGlassMat,
       darkTrimMat, darkFrameMat, eraserMat, chalkMat, clockFaceMat, redHandMat,
-      wbEraserMat, ...wbMarkerMats, glimpseWallMat, glimpseFloorMat, glimpseCeilMat,
+      wbEraserMat, bezelMat, ...wbMarkerMats, glimpseWallMat, glimpseFloorMat, glimpseCeilMat,
       doorFillMat,
     ]) {
       m.dispose();
