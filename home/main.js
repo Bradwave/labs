@@ -442,7 +442,7 @@ const boxNamesZoom = () => (BOX_NAME_PX * BASE_FRUSTUM_H) / (SHELF.step * Math.m
 // From this zoom the whole shelf is in view. With subjects (bench.topics) there are two cases: where there is room for the
 // names of the boxes and, beside the shelf, for those of the subjects, both show; elsewhere (a phone) only the subjects
 // do, and one of them leads to its boxes (flyToTopic).
-const TOPIC_W = 172; // px, the longest name of a subject and some air
+const TOPIC_W = 182; // px, the longest name of a subject and some air
 function shelfZoom(bench) {
   const fit = (w) => (Math.max(1, w) * BASE_FRUSTUM_H) / (viewH * (bench.width + 0.3)),
     tall = BASE_FRUSTUM_H / (bench.topY + 2.4),
@@ -461,6 +461,7 @@ function flyToTopic(shelf, id) {
   dismissHint();
   sound("open");
   activeBenchId = `topic:${shelf.tableId}:${id}`;
+  hoveredTopic = null; // its name may leave from under a still pointer
   const { x0, x1, y0, y1 } = topic.box;
   camState.goalTarget.set((x0 + x1) / 2, (y0 + y1) / 2, shelf.z);
   camState.goalYaw = 0.16;
@@ -517,7 +518,7 @@ function flyToStation(st) {
   camState.goalTarget.set(p.x, p.y + 0.55, p.z);
   camState.goalYaw = ISO_YAW * 0.72;
   camState.goalPitch = 0.52;
-  camState.goalZoom = Math.max(getOverviewZoom() * 2.1, 3.1);
+  camState.goalZoom = Math.max(getOverviewZoom() * 2.1, 3.1, st.isBox ? boxNamesZoom() : 0);
   markDirty();
   updateZoneButtons();
 }
@@ -1318,7 +1319,7 @@ function bootScene(allApps, initialRoomId) {
     camState.goalTarget.x = Math.max(b.minX + 1.5, Math.min(b.maxX - 1.5, camState.goalTarget.x));
     camState.goalTarget.z = Math.max(b.minZ + 1.5, Math.min(b.maxZ - 1.5, camState.goalTarget.z));
     camState.goalPitch = Math.max(0.32, Math.min(1.15, camState.goalPitch));
-    camState.goalZoom = Math.max(0.55, Math.min(4.2, camState.goalZoom));
+    camState.goalZoom = Math.max(0.55, Math.min(Math.max(4.2, boxNamesZoom()), camState.goalZoom));
   }
 
   function panByPixels(dx, dy) {
@@ -1470,8 +1471,9 @@ function bootScene(allApps, initialRoomId) {
         const near = st?.isBox && camState.zoom < boxNamesZoom() * 0.97;
         const shelf = near && layout.shelves.find((s) => s.slots.some((q) => q.app.slug === slug));
         if (!shelf) openLab(slug, e.clientX, e.clientY);
-        else if (st.topic && shelf.topics.length && activeBenchId === shelf.tableId) flyToTopic(shelf, st.topic);
-        else flyToBench(shelf);
+        else if (!shelf.inFocus) flyToBench(shelf);
+        else if (st.topic) flyToTopic(shelf, st.topic);
+        else flyToStation(st);
       }
     }
   }
@@ -1483,6 +1485,7 @@ function bootScene(allApps, initialRoomId) {
     (e) => {
       e.preventDefault();
       dismissHint();
+      if (activeTopic()) activeBenchId = ""; // the names of all the boxes again
       camState.goalZoom *= 1 - Math.sign(e.deltaY) * Math.min(0.15, Math.abs(e.deltaY) * 0.0014);
       clampCamera();
       markDirty();

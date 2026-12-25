@@ -247,8 +247,11 @@ export function createLabPlan(allApps) {
   // place; past that, a storeroom of the theme with nothing but its shelf
   const shelfLoad = new Map();
   const roomWidthOf = (id) => {
-    const benches = new Set([...loc.values()].filter((l) => l.roomId === id && l.benchId !== "shelf").map((l) => l.benchId));
-    return benches.size > 2 ? 21.4 : NARROW;
+    const load = new Map();
+    for (const l of loc.values()) if (l.roomId === id && l.benchId !== "shelf") load.set(l.benchId, (load.get(l.benchId) || 0) + 1);
+    // a full bench is split in two (buildRoomLayout)
+    const tables = [...load.values()].reduce((s, n) => s + Math.ceil(n / MAX_STATIONS_PER_BENCH), 0);
+    return tables > 2 ? 21.4 : NARROW;
   };
   const hasPlace = (id) => (shelfLoad.get(id) || 0) < shelfCapacity(roomWidthOf(id));
   const put = (app, id) => {

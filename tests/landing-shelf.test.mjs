@@ -85,3 +85,12 @@ test("a new box joins its subject by \"topic\"; one without a subject goes last"
     [shelf] = plan.layout("math").shelves;
   assert.deepEqual(shelf.slots.map((s) => s.app.slug), ["harmonic-lab", "new-lab", "tuning-lab", "odd-lab"]);
 });
+
+test("a full bench is split in two, and the room with it counts as large for the boxes too", () => {
+  const bench = createLabPlan([]).rooms.find((r) => r.id === "mechanics").benches.slice(0, 2).map((b) => b.id);
+  const apps = [...labs("mechanics", [...Array(5).fill(bench[0]), bench[1]]), ...boxes("mechanics", 14)];
+  const plan = createLabPlan(apps),
+    layout = plan.layout("mechanics");
+  assert.ok(layout.roomWidth > 17);
+  assert.equal(layout.shelves[0].slots.length, 14);
+});

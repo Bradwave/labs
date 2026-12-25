@@ -614,6 +614,7 @@ export function initBox(spec) {
       const [a, b] = [...down.values()];
       pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
       if (grab?.free) spec.drag(g.ix(px), g.iy(py), box, "end", e);
+      else if (grab?.id != null) spec.drop?.(grab.id, box), sync(), save();
       grab = { pan: true };
       moved = 99;
       return;
@@ -716,7 +717,7 @@ export function initBox(spec) {
     el.addEventListener("pointerdown", (e) => (el.setPointerCapture(e.pointerId), touch(e, "start")));
     el.addEventListener("pointermove", (e) => e.buttons && touch(e, "move"));
   }
-  document.getElementById("csvBtn")?.addEventListener("click", saveCSV);
+  if (spec.csv) document.getElementById("csvBtn")?.addEventListener("click", saveCSV);
 
   Object.assign(box, { redraw, play, sync, save, set, fit, zoom, view, changed, link, frame: (rect, range) => new Frame(ctx, box.C, rect, range) });
   new ResizeObserver(redraw).observe(cv);
@@ -729,6 +730,13 @@ export function initBox(spec) {
   onLang(() => {
     sync();
     redraw();
+  });
+  // a link pasted in the address bar of the open page
+  addEventListener("hashchange", () => {
+    if (location.hash.length < 2) return;
+    set(location.hash);
+    history.replaceState(null, "", location.pathname + location.search);
+    fit();
   });
   initCompositions({ rest: "watch", split: 0.5 });
   spec.init?.(box);
