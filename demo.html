@@ -9,6 +9,7 @@
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0C3483">
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="kit/kit.css">
 <link rel="stylesheet" href="kit/phone.css">
 <style>
@@ -26,8 +27,8 @@
 .pal-ed{margin-bottom:12px;padding:10px;border:2px solid var(--ink);background:var(--surface);display:grid;gap:8px}
 .pal-ed[hidden]{display:none}
 .pal-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px}
-.pal-ed label.tok{display:flex;align-items:center;gap:6px;font-size:11px;border:1.5px solid var(--ink);padding:4px 6px;background:var(--surface)}
-.pal-ed label.tok input[type="color"]{width:22px;height:22px;padding:0;border:1.5px solid var(--ink);background:none;cursor:pointer;flex:none}
+.pal-ed label.pal-tok{display:flex;align-items:center;gap:6px;font-size:11px;border:1.5px solid var(--ink);padding:4px 6px;background:var(--surface)}
+.pal-ed label.pal-tok input[type="color"]{width:22px;height:22px;padding:0;border:1.5px solid var(--ink);background:none;cursor:pointer;flex:none}
 .pal-checks{font-size:11px;line-height:1.45}
 .pal-checks .bad{color:var(--force);font-weight:700}
 .pal-checks .good{color:var(--vel);font-weight:700}
@@ -191,7 +192,7 @@ const strings = {
     "pal.tip": "Click any card to edit its palette live, copy the apps.json snippet, and apply it across labs with npm run palettes:apply.", "pal.copy": "Copy JSON", "pal.reset": "Reset", "pal.copied": "Palette JSON copied (paste into apps.json and run npm run palettes:apply)" },
 };
 let level = 1;
-initKit({ slug: "kit-lab", name: "Kit Lab", version: KIT_VERSION, strings, sw: false, menu: [
+initKit({ slug: "kit-lab", name: "Kit Lab", version: KIT_VERSION, landing: "./", strings, sw: false, menu: [
   { icon: "link", label: "m.share", onClick: () => toast(t("copied")) },
   { icon: "qr", label: "kit.qr", onClick: () => showQR() },
   { icon: "level", label: "m.level", value: () => "L" + level, onClick: () => (level = (level % 3) + 1), keepOpen: true },
@@ -283,11 +284,11 @@ function draw() {
     yLabel: "v (m/s), s (m)",
     xDecimals: 1,
     yDecimals: 0,
-    cursorX: cursorT,
+    cursor: cursorT,
     series: [
-      { points: vPts, color: C.vel, fillToZero: true, fillAlpha: 0.16 },
+      { points: vPts, color: C.vel, fillAlpha: 0.16 },
       { points: aPts, color: C.acc, dash: [6, 4] },
-      { points: sPts, color: C.pos, dots: true, lineWidth: 0 },
+      { points: sPts, color: C.pos, stroke: false, markers: true },
     ],
   });
   document.getElementById("tRead").textContent = "t = " + fmtNum(cursorT, 2, "s");
@@ -295,7 +296,7 @@ function draw() {
   document.getElementById("rv").textContent = fmtNum(gv * cursorT, 2, "m/s");
   rows();
 }
-bindPlotScrub(cv, () => lastPlot, (x) => { cursorT = Math.max(0, Math.min(2, x)); draw(); });
+bindPlotScrub(cv, () => lastPlot, ({ x }) => { cursorT = Math.max(0, Math.min(2, x)); draw(); });
 new ResizeObserver(draw).observe(cv); onTheme(draw); onLang(draw);
 
 // palette board + live palette editor from apps.json (light and dark)
@@ -348,7 +349,7 @@ fetch("apps.json").then((r) => r.json()).then(({ apps }) => {
     document.querySelector(`.sw-card[data-slug="${slug}"][data-mode="${mode}"]`)?.classList.add("editing");
     grid.innerHTML = TOKS.map((k) => {
       const v = draft[curMode][k] || (k === "onaccent" ? "#FFFFFF" : k === "muted" ? "#666666" : "#000000");
-      return `<label class="tok"><input type="color" data-k="${k}" value="${v}"><span>--${k}<br><small>${v.toUpperCase()}</small></span></label>`;
+      return `<label class="pal-tok"><input type="color" data-k="${k}" value="${v}"><span>--${k}<br><small>${v.toUpperCase()}</small></span></label>`;
     }).join("");
     renderChecks();
     applyPreview();

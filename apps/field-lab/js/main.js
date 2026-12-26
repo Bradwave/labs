@@ -113,8 +113,8 @@ initBox({
   home: ({ w }) => ({ x0: -4.2, x1: w > 600 ? 5.2 : 4.2, y0: -3, y1: 3 }),
   extra: {
     ch: { get: () => (write() === DIPOLE ? "" : write() || "none"), set: (s) => ((ch = read(s || DIPOLE)), (sel = 0), dirty()) },
-    gs: { get: () => ([ball.x, ball.y, ball.r].join() === "-1.5,0,0.9" ? "" : [ball.x, ball.y, ball.r].map((v) => +v.toFixed(2)).join()), set: (s) => (([x = -1.5, y = 0, r = 0.9]) => (ball = { x, y, r: Math.max(0.2, r) }))(s ? s.split(",").map(Number) : []) },
-    at: { get: () => `${+probe.x.toFixed(2)},${+probe.y.toFixed(2)}`, set: (s) => (([x = -0.4, y = 1.2]) => (probe = { x, y }))(s ? s.split(",").map(Number) : []) },
+    gs: { get: () => ([ball.x, ball.y, ball.r].join() === "-1.5,0,0.9" ? "" : [ball.x, ball.y, ball.r].map((v) => +v.toFixed(2)).join()), set: (s) => (([x = -1.5, y = 0, r = 0.9]) => (ball = Number.isFinite(x + y + r) ? { x, y, r: Math.max(0.2, r) } : { x: -1.5, y: 0, r: 0.9 }))(s ? s.split(",").map(Number) : []) },
+    at: { get: () => `${+probe.x.toFixed(2)},${+probe.y.toFixed(2)}`, set: (s) => (([x = -0.4, y = 1.2]) => (probe = Number.isFinite(x + y) ? { x, y } : { x: -0.4, y: 1.2 }))(s ? s.split(",").map(Number) : []) },
     v0: { get: () => (v0.x || v0.y ? `${+v0.x.toFixed(2)},${+v0.y.toFixed(2)}` : ""), set: (s) => (([x = 0, y = 0]) => (v0 = Number.isFinite(x + y) ? { x, y } : { x: 0, y: 0 }))(s ? s.split(",").map(Number) : []) },
   },
   theme: dirty,
@@ -239,7 +239,7 @@ initBox({
       haptic("pick");
       return;
     }
-    if (typeof id === "string") return;
+    if (typeof id === "string" || !ch[id]) return;
     sel = id;
     box.S.q = ch[id].q;
     box.sync();

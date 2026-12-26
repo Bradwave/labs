@@ -202,7 +202,7 @@ export function initCompositions(options = {}) {
         if (!h || el === mon) continue;
         // a view that fills the stage, what hangs from its top (several views one under the other, too), what stands on its
         // bottom edge (it goes with the edge)
-        const pile = el.querySelectorAll("canvas, svg.plot, svg.graph, .gwrap").length > 1;
+        const pile = el.matches(".kit-legend, .left") || el.querySelectorAll("canvas, svg.plot, svg.graph, .gwrap").length > 1;
         const k = h > stage.clientHeight * 0.6 ? (pile ? 1 : 0.5) : top + h / 2 < stage.clientHeight / 2 ? 1 : 0;
         if (k && getComputedStyle(el).translate === "none") run(el, -a * k, -b * k);
       }

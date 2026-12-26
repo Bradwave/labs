@@ -74,7 +74,7 @@ export function prepCanvas(cv, maxDpr = 3) {
  * Returns mapping helpers { X, Y, invX, invY, box, xRange, yRange } or null if canvas hidden.
  */
 export function drawPlot(cv, opts = {}) {
-  const prep = prepCanvas(cv, opts.maxDpr || 2);
+  const prep = prepCanvas(cv, opts.maxDpr || 3);
   if (!prep) return null;
   const { ctx, w, h } = prep;
   const C = opts.colors || readColors();

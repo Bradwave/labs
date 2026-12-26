@@ -87,6 +87,7 @@ function compute() {
 }
 const mark = (...keys) => {
   for (const k of keys) dirty[k] = true;
+  wake?.();
 };
 
 // ---------- controls ----------
@@ -691,6 +692,7 @@ function restore() {
 function play(on = !S.playing) {
   S.playing = on;
   sync();
+  mark("view");
 }
 // one step of dt; the playing stops
 function step(dir) {
@@ -758,14 +760,32 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------- the loop ----------
-let last = 0;
+let last = 0,
+  raf = 0;
+function wake() {
+  if (raf || document.hidden) return;
+  last = performance.now();
+  raf = requestAnimationFrame(frame);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  } else if (S.playing || dirty.curve || dirty.terms || dirty.wind || dirty.view || (dirty.data && paneOpen("data"))) {
+    wake();
+  }
+});
 function frame(now) {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - last) / 1000);
+  raf = 0;
+  if (document.hidden) return;
+  const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
   last = now;
   compute();
   const circles = S.o.view === "circles";
-  if (S.playing && !S.stroke && S.coeffs.length) {
+  const running = S.playing && !S.stroke && S.coeffs.length > 0;
+  if (running) {
     S.t = (S.t + (TAU / TURN) * S.o.speed * dt) % TAU;
     dirty.view = true;
   }
@@ -786,6 +806,9 @@ function frame(now) {
   if (dirty.data && paneOpen("data")) {
     renderData();
     dirty.data = false;
+  }
+  if (running || dirty.curve || dirty.terms || dirty.wind || dirty.view || (dirty.data && paneOpen("data"))) {
+    raf = requestAnimationFrame(frame);
   }
 }
 // the graph changes with the stroke, N, n, its size and the theme, not with time
@@ -872,4 +895,4 @@ restoreImages().then(() => {
   images();
   mark("view");
 });
-requestAnimationFrame(frame);
+wake();

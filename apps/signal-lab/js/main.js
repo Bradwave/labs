@@ -206,7 +206,7 @@ initBox({
       word = t(lab.heard ? "b.hush" : "b.listen");
     if (b.dataset.now !== word) {
       b.dataset.now = word;
-      b.innerHTML = icon(lab.heard ? "still" : "sound");
+      b.innerHTML = icon(lab.heard ? "mute" : "sound");
       b.title = word;
       b.setAttribute("aria-label", word);
     }

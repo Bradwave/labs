@@ -42,15 +42,16 @@ export function createRenderer() {
     prog = gl.createProgram();
     gl.attachShader(prog, make(gl.VERTEX_SHADER, "attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); }"));
     gl.attachShader(prog, make(gl.FRAGMENT_SHADER, FRAG));
+    gl.bindAttribLocation(prog, 0, "a");
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) prog = null;
     else {
       gl.useProgram(prog);
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-      gl.enableVertexAttribArray(0);
-      gl.bindAttribLocation(prog, 0, "a");
-      gl.vertexAttribPointer(gl.getAttribLocation(prog, "a"), 2, gl.FLOAT, false, 0, 0);
+      const loc = gl.getAttribLocation(prog, "a");
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
       for (const u of ["view", "c", "julia", "deg", "steps", "look", "turn", "inside", "c1", "c2", "c3"]) at[u] = gl.getUniformLocation(prog, u);
     }
   }

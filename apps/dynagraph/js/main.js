@@ -119,7 +119,13 @@ initBox({
       refresh();
     });
   },
-  change: (id) => (["x", "x2", "trace", "all"].includes(id) ? 0 : (trail = [])),
+  change(id) {
+    if (id === null && secret) {
+      secret = null;
+      use("f", src.f);
+    }
+    if (!["x", "x2", "trace", "all"].includes(id)) trail = [];
+  },
   sync(box) {
     const { S, t, fmtNum } = box;
     game(box);

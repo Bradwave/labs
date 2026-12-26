@@ -39,11 +39,9 @@ const dither = (x, y, k) => (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16 < k;
 const tones = (of, base, night) => Object.fromEntries(Object.entries(of).map(([k, by]) => [k, base.map((v, i) => Math.min(255, v * by) / (night ? NIGHT[i] : 1))]));
 
 /**
- * RGBA pixels, w × h: the frame, `rim` thick, the tray from row `tray` to the bottom, the shadow they throw on the board;
- * clear where the board is. base: the colour of the frame in the room, [r, g, b], of wood or, for a whiteboard, of metal.
- * inks: the colours of the chalks (or markers). x0, x1: the stretch of the tray that is free.
+ * Generator version of drawFrame() that yields periodically so animations stay smooth.
  */
-export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 }) {
+export function* drawFrameSlices({ w, h, rim, tray, base, white, night, inks, x0, x1 }) {
   const { px, dot, row, block } = sheet(w, h, night),
     r = random(white ? 9 : 5),
     m = tones(white ? METAL : WOOD, base, night);
@@ -76,6 +74,7 @@ export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 })
         far = u * u * u * u + v * v * v * v;
       if (dither(x, y, (far - 0.55) * 0.75)) dot(x, y, INK, white ? 0.05 : 0.11);
     }
+    if ((y & 31) === 31) yield;
   }
   // the dust that gathers at the foot of a blackboard
   if (!white) {
@@ -108,6 +107,7 @@ export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 })
       if (d && d < rim - 1 && y === Math.min(x, right)) c = m.dark;
       dot(x, y, c);
     }
+    if ((y & 63) === 63) yield;
   }
   // two screws at every corner of the top
   if (rim > 6) {
@@ -149,6 +149,7 @@ export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 })
       else if (x === w - 2 && y >= rail) c = m.dark;
       dot(x, y, c);
     }
+    if ((y & 31) === 31) yield;
   }
 
   // ── what lies on it ──
@@ -267,13 +268,17 @@ export function drawFrame({ w, h, rim, tray, base, white, night, inks, x0, x1 })
   return px;
 }
 
+export function drawFrame(opts) {
+  const g = drawFrameSlices(opts);
+  for (let r = g.next(); ; r = g.next()) if (r.done) return r.value;
+}
+
 const CASE = { hi: 2.1, light: 1.35, mid: 1, low: 0.78, dark: 0.42, shelf: 1.18 };
 
 /**
- * The case of a smart board, the same way: a thin dark edge with a camera at the top; below, a chin with the pens in
- * their slot, the holes of the speaker, the sockets and the light that says it is on. inks: the colours of the pens.
+ * Generator version of drawCase() that yields periodically so animations stay smooth.
  */
-export function drawCase({ w, h, rim, tray, base, night, inks, x0, x1 }) {
+export function* drawCaseSlices({ w, h, rim, tray, base, night, inks, x0, x1 }) {
   const { px, dot, row, block } = sheet(w, h, night),
     m = tones(CASE, base, night),
     // what shines is not dimmed by the night
@@ -288,6 +293,7 @@ export function drawCase({ w, h, rim, tray, base, night, inks, x0, x1 }) {
       if (glare && dither(x, y, 0.5 * (1 - d / lean))) dot(x, y, [220, 235, 255], 0.055);
       if (y === rim || x === rim || x === w - rim - 1 || y === tray - 1) dot(x, y, INK, 0.45);
     }
+    if ((y & 31) === 31) yield;
   }
 
   const round = rim > 6 ? 4 : 3, // the corners at the top
@@ -307,6 +313,7 @@ export function drawCase({ w, h, rim, tray, base, night, inks, x0, x1 }) {
       const lit = d === y || x < right;
       dot(x, y, d === 0 || cut(x, y) || d === rim - 1 ? INK : d === 1 ? (lit ? m.hi : m.low) : d === rim - 2 ? m.dark : dither(x, y, 0.3) && d < rim / 2 ? m.light : m.mid);
     }
+    if ((y & 63) === 63) yield;
   }
   // the camera
   const cx = w >> 1,
@@ -333,6 +340,7 @@ export function drawCase({ w, h, rim, tray, base, night, inks, x0, x1 }) {
       else if (x === 1) c = m.light;
       dot(x, y, c);
     }
+    if ((y & 31) === 31) yield;
   }
 
   // the pens, in a slot
@@ -406,4 +414,9 @@ export function drawCase({ w, h, rim, tray, base, night, inks, x0, x1 }) {
     }
   }
   return px;
+}
+
+export function drawCase(opts) {
+  const g = drawCaseSlices(opts);
+  for (let r = g.next(); ; r = g.next()) if (r.done) return r.value;
 }

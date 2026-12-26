@@ -69,7 +69,7 @@ export function boxes(xy, n, most = 9) {
  * n points are too few to fill their boxes. null when fewer than three are left.
  */
 export function measured(counts, n) {
-  const ok = counts.filter((c) => c.k > 2 && c.full * 12 < n);
+  const ok = counts.filter((c) => c.k > 2 && c.full > 0 && c.full * 12 < n);
   if (ok.length < 3) return null;
   const mx = ok.reduce((s, c) => s + c.k, 0) / ok.length,
     ys = ok.map((c) => Math.log2(c.full)),

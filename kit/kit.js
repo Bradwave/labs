@@ -5,7 +5,7 @@
 
 import { hasMovingPictures, setupStage, stageToast } from "./stage.js";
 
-export const KIT_VERSION = "1.4.2";
+export const KIT_VERSION = "1.4.3";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -273,18 +273,6 @@ export const store = {
     } catch (e) {
       /* ignore */
     }
-  },
-  getJSON(name, fallback = null) {
-    const s = this.get(name);
-    if (s == null) return fallback;
-    try {
-      return JSON.parse(s);
-    } catch (e) {
-      return fallback;
-    }
-  },
-  setJSON(name, value) {
-    this.set(name, JSON.stringify(value));
   },
 };
 
@@ -650,6 +638,7 @@ export function toast(msg, ms = 2400, kind = "info") {
 function placeToast(at) {
   const st = toastEl.style;
   st.left = st.top = st.maxWidth = "";
+  delete toastEl.dataset.stageToast;
   toastEl.classList.remove("low");
   // over the console of the stage, where the hint is: never on the numbers
   if (at !== "page" && !(at instanceof Element && !at.closest(".stage")) && stageToast(toastEl)) return;
@@ -893,8 +882,10 @@ function setupHeader() {
     }
     if (el.dataset.kitInstall !== undefined) {
       closeMenu();
-      installEvent.prompt();
-      installEvent.userChoice.then(() => (installEvent = null));
+      if (!installEvent) return;
+      const ev = installEvent;
+      installEvent = null;
+      ev.prompt();
       return;
     }
     if (el.dataset.kitItem !== undefined) {
@@ -1652,6 +1643,7 @@ function reenterFromCache() {
   window.addEventListener("pageshow", (e) => {
     if (!e.persisted || !hasKitLayout()) return;
     if (reducedMotion()) {
+      document.documentElement.classList.remove("kit-leave", "kit-dither");
       for (const b of ditherBlocks()) setDither(b, null);
       return;
     }
@@ -1729,8 +1721,14 @@ function setupWide(tabs) {
 // an icon-only button is named by the word it hides, or by its title
 function nameCells(root) {
   for (const b of root.querySelectorAll("button")) {
-    const word = b.querySelector(".lbl, .t")?.textContent.trim() || (!b.getAttribute("aria-label") && b.title);
-    if (word && b.getAttribute("aria-label") !== word) b.setAttribute("aria-label", word);
+    const fromText = b.querySelector(".lbl, .t")?.textContent.trim();
+    if (fromText) {
+      if (b.getAttribute("aria-label") !== fromText) b.setAttribute("aria-label", fromText);
+      delete b.dataset.kitAutoLabel;
+    } else if (b.title && (!b.getAttribute("aria-label") || b.dataset.kitAutoLabel === "1")) {
+      b.dataset.kitAutoLabel = "1";
+      if (b.getAttribute("aria-label") !== b.title) b.setAttribute("aria-label", b.title);
+    }
   }
 }
 const KEYS = { Space: "␣", ArrowRight: "→", ArrowLeft: "←", ArrowUp: "↑", ArrowDown: "↓" };

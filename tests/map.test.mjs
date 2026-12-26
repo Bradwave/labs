@@ -139,3 +139,31 @@ for (const [name, w, h, rim, white] of [["computer", 720, 450, 9, false], ["comp
     }
     assert.equal(alpha(w >> 1, (rim + tray) >> 1), 0);
   });
+
+test("whiteboard inks meet WCAG AA contrast (≥ 4.5:1) in both light and dark modes", () => {
+  const lum = (hex) => {
+    const n = parseInt(hex.replace("#", ""), 16);
+    const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      v /= 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const cr = (a, b) => {
+    const la = lum(a), lb = lum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  };
+  const css = readFileSync(new URL("../home/map.css", import.meta.url), "utf8");
+  const parseBlock = (sel) => {
+    const m = css.match(new RegExp(`${sel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`));
+    assert.ok(m, `missing CSS block ${sel}`);
+    return Object.fromEntries([...m[1].matchAll(/--([\w-]+)\s*:\s*(#[0-9a-fA-F]{3,6})/g)].map(([, k, v]) => [k, v.length === 4 ? `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}` : v]));
+  };
+  for (const sel of ['.labmap[data-board="whiteboard"]', '.labmap[data-night][data-board="whiteboard"]']) {
+    const tok = parseBlock(sel);
+    for (const k of ["chalk", "hot", "t0", "t1", "t2"]) {
+      assert.ok(cr(tok[k], tok.board) >= 4.5, `${sel} --${k} (${tok[k]}) on --board (${tok.board}) = ${cr(tok[k], tok.board).toFixed(2)}`);
+    }
+    assert.ok(cr("#ffffff", tok.hot) >= 4.5, `${sel} white on --hot (${tok.hot}) = ${cr("#ffffff", tok.hot).toFixed(2)}`);
+  }
+});

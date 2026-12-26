@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-97d760aa31",
+  "kitCache": "labs-kit-f17bc42925",
   "kitFiles": [
     "./kit/box.js",
     "./kit/controls.js",
@@ -43,7 +43,7 @@
   "labs": [
     {
       "slug": "attractor-lab",
-      "cache": "attractor-lab-566b905f02",
+      "cache": "attractor-lab-72362c6587",
       "files": [
         "./attractor-lab/",
         "./attractor-lab/apple-touch-icon.png",
@@ -61,12 +61,13 @@
         "./attractor-lab/js/strings.js",
         "./attractor-lab/js/ui.js",
         "./attractor-lab/js/view.js",
+        "./attractor-lab/logo.svg",
         "./attractor-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "attractor-lab-xr",
-      "cache": "attractor-lab-xr-2f21b5e85e",
+      "cache": "attractor-lab-xr-aaa2d6774f",
       "files": [
         "./attractor-lab-xr/",
         "./attractor-lab-xr/apple-touch-icon.png",
@@ -80,12 +81,13 @@
         "./attractor-lab-xr/js/ifs3d.js",
         "./attractor-lab-xr/js/main.js",
         "./attractor-lab-xr/js/strings.js",
+        "./attractor-lab-xr/logo.svg",
         "./attractor-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "carts-lab",
-      "cache": "carts-lab-446846b90c",
+      "cache": "carts-lab-939b7b70c0",
       "files": [
         "./carts-lab/",
         "./carts-lab/apple-touch-icon.png",
@@ -104,12 +106,13 @@
         "./carts-lab/js/scene.js",
         "./carts-lab/js/sensors.js",
         "./carts-lab/js/strings.js",
+        "./carts-lab/logo.svg",
         "./carts-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "collision-lab",
-      "cache": "collision-lab-ff40594db1",
+      "cache": "collision-lab-a615b8028d",
       "files": [
         "./collision-lab/",
         "./collision-lab/apple-touch-icon.png",
@@ -128,12 +131,13 @@
         "./collision-lab/js/scenes.js",
         "./collision-lab/js/state.js",
         "./collision-lab/js/strings.js",
+        "./collision-lab/logo.svg",
         "./collision-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "crackler",
-      "cache": "crackler-3e6238e5d8",
+      "cache": "crackler-b08d77f300",
       "files": [
         "./crackler/",
         "./crackler/apple-touch-icon.png",
@@ -202,12 +206,13 @@
         "./crackler/js/ui/transport.js",
         "./crackler/js/units.js",
         "./crackler/js/util.js",
+        "./crackler/logo.svg",
         "./crackler/manifest.webmanifest"
       ]
     },
     {
       "slug": "detach-lab",
-      "cache": "detach-lab-ec3a57e1f9",
+      "cache": "detach-lab-f3c885eea1",
       "files": [
         "./detach-lab/",
         "./detach-lab/apple-touch-icon.png",
@@ -232,12 +237,13 @@
         "./detach-lab/js/tex.js",
         "./detach-lab/js/ui.js",
         "./detach-lab/js/velocity.js",
+        "./detach-lab/logo.svg",
         "./detach-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "force-lab-xr",
-      "cache": "force-lab-xr-353ff7b594",
+      "cache": "force-lab-xr-2f737ab154",
       "files": [
         "./force-lab-xr/",
         "./force-lab-xr/apple-touch-icon.png",
@@ -255,12 +261,13 @@
         "./force-lab-xr/js/strings.js",
         "./force-lab-xr/js/tracks.js",
         "./force-lab-xr/js/xrpanel.js",
+        "./force-lab-xr/logo.svg",
         "./force-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "fourier-lab-xr",
-      "cache": "fourier-lab-xr-3cf274c0be",
+      "cache": "fourier-lab-xr-7fa2ee71f4",
       "files": [
         "./fourier-lab-xr/",
         "./fourier-lab-xr/apple-touch-icon.png",
@@ -275,12 +282,13 @@
         "./fourier-lab-xr/js/fourier.js",
         "./fourier-lab-xr/js/main.js",
         "./fourier-lab-xr/js/strings.js",
+        "./fourier-lab-xr/logo.svg",
         "./fourier-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "parameter-lab-xr",
-      "cache": "parameter-lab-xr-61b9a84a71",
+      "cache": "parameter-lab-xr-13d312001c",
       "files": [
         "./parameter-lab-xr/",
         "./parameter-lab-xr/apple-touch-icon.png",
@@ -296,12 +304,13 @@
         "./parameter-lab-xr/js/main.js",
         "./parameter-lab-xr/js/presets.js",
         "./parameter-lab-xr/js/strings.js",
+        "./parameter-lab-xr/logo.svg",
         "./parameter-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "composition-lab-xr",
-      "cache": "composition-lab-xr-4f2d1fe578",
+      "cache": "composition-lab-xr-7038994c7f",
       "files": [
         "./composition-lab-xr/",
         "./composition-lab-xr/apple-touch-icon.png",
@@ -316,12 +325,13 @@
         "./composition-lab-xr/js/expr.js",
         "./composition-lab-xr/js/main.js",
         "./composition-lab-xr/js/strings.js",
+        "./composition-lab-xr/logo.svg",
         "./composition-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "dynagraph-xr",
-      "cache": "dynagraph-xr-75e8a2bc25",
+      "cache": "dynagraph-xr-9a2520a3e8",
       "files": [
         "./dynagraph-xr/",
         "./dynagraph-xr/apple-touch-icon.png",
@@ -336,12 +346,13 @@
         "./dynagraph-xr/js/expr.js",
         "./dynagraph-xr/js/main.js",
         "./dynagraph-xr/js/strings.js",
+        "./dynagraph-xr/logo.svg",
         "./dynagraph-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "impulse-lab",
-      "cache": "impulse-lab-906065f650",
+      "cache": "impulse-lab-1f4c500a90",
       "files": [
         "./impulse-lab/",
         "./impulse-lab/apple-touch-icon.png",
@@ -359,12 +370,13 @@
         "./impulse-lab/js/06-app.js",
         "./impulse-lab/js/boot.js",
         "./impulse-lab/js/strings.js",
+        "./impulse-lab/logo.svg",
         "./impulse-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "metric-lab",
-      "cache": "metric-lab-06ed66613d",
+      "cache": "metric-lab-ab746bf7d0",
       "files": [
         "./metric-lab/",
         "./metric-lab/apple-touch-icon.png",
@@ -382,12 +394,13 @@
         "./metric-lab/js/modes.js",
         "./metric-lab/js/paths.js",
         "./metric-lab/js/strings.js",
+        "./metric-lab/logo.svg",
         "./metric-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "motus1d-lab",
-      "cache": "motus1d-lab-765bf90c0b",
+      "cache": "motus1d-lab-e2e77564a0",
       "files": [
         "./motus1d-lab/",
         "./motus1d-lab/apple-touch-icon.png",
@@ -415,12 +428,13 @@
         "./motus1d-lab/js/strings.js",
         "./motus1d-lab/js/vendor/qrcode.js",
         "./motus1d-lab/js/views.js",
+        "./motus1d-lab/logo.svg",
         "./motus1d-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "orbit-lab",
-      "cache": "orbit-lab-e57a82734f",
+      "cache": "orbit-lab-0c9f045e9a",
       "files": [
         "./orbit-lab/",
         "./orbit-lab/apple-touch-icon.png",
@@ -458,12 +472,13 @@
         "./orbit-lab/js/ui/persist.js",
         "./orbit-lab/js/ui/teacher.js",
         "./orbit-lab/js/util.js",
+        "./orbit-lab/logo.svg",
         "./orbit-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "orbit-lab-xr",
-      "cache": "orbit-lab-xr-6eefc39153",
+      "cache": "orbit-lab-xr-3805ccc819",
       "files": [
         "./orbit-lab-xr/",
         "./orbit-lab-xr/apple-touch-icon.png",
@@ -479,12 +494,13 @@
         "./orbit-lab-xr/js/main.js",
         "./orbit-lab-xr/js/sim.js",
         "./orbit-lab-xr/js/strings.js",
+        "./orbit-lab-xr/logo.svg",
         "./orbit-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "pendulum-lab",
-      "cache": "pendulum-lab-db76f5fbfc",
+      "cache": "pendulum-lab-912bb5fe58",
       "files": [
         "./pendulum-lab/",
         "./pendulum-lab/apple-touch-icon.png",
@@ -507,12 +523,13 @@
         "./pendulum-lab/js/ui.js",
         "./pendulum-lab/js/util.js",
         "./pendulum-lab/js/view.js",
+        "./pendulum-lab/logo.svg",
         "./pendulum-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "quadrature",
-      "cache": "quadrature-8f301ee78b",
+      "cache": "quadrature-f30d31f237",
       "files": [
         "./quadrature/",
         "./quadrature/apple-touch-icon.png",
@@ -538,12 +555,13 @@
         "./quadrature/js/shapes.js",
         "./quadrature/js/state.js",
         "./quadrature/js/strings.js",
+        "./quadrature/logo.svg",
         "./quadrature/manifest.webmanifest"
       ]
     },
     {
       "slug": "relative-motion-lab",
-      "cache": "relative-motion-lab-8c95ffcaaf",
+      "cache": "relative-motion-lab-5659fe2211",
       "files": [
         "./relative-motion-lab/",
         "./relative-motion-lab/apple-touch-icon.png",
@@ -569,12 +587,13 @@
         "./relative-motion-lab/js/strings.js",
         "./relative-motion-lab/js/vec.js",
         "./relative-motion-lab/js/vectors.js",
+        "./relative-motion-lab/logo.svg",
         "./relative-motion-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "surface-lab-xr",
-      "cache": "surface-lab-xr-f56df5c2e1",
+      "cache": "surface-lab-xr-da5827c4c7",
       "files": [
         "./surface-lab-xr/",
         "./surface-lab-xr/apple-touch-icon.png",
@@ -591,12 +610,13 @@
         "./surface-lab-xr/js/scene.js",
         "./surface-lab-xr/js/strings.js",
         "./surface-lab-xr/js/thumbs.js",
+        "./surface-lab-xr/logo.svg",
         "./surface-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "units-lab",
-      "cache": "units-lab-265935f99d",
+      "cache": "units-lab-25e8f14645",
       "files": [
         "./units-lab/",
         "./units-lab/apple-touch-icon.png",
@@ -623,12 +643,13 @@
         "./units-lab/js/strings.js",
         "./units-lab/js/units.js",
         "./units-lab/js/visuals.js",
+        "./units-lab/logo.svg",
         "./units-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "series-lab",
-      "cache": "series-lab-0cfa06225a",
+      "cache": "series-lab-054e621909",
       "files": [
         "./series-lab/",
         "./series-lab/apple-touch-icon.png",
@@ -645,12 +666,13 @@
         "./series-lab/js/render.js",
         "./series-lab/js/series.js",
         "./series-lab/js/strings.js",
+        "./series-lab/logo.svg",
         "./series-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "zeta-lab",
-      "cache": "zeta-lab-1b252db94e",
+      "cache": "zeta-lab-888c9530ae",
       "files": [
         "./zeta-lab/",
         "./zeta-lab/apple-touch-icon.png",
@@ -663,12 +685,13 @@
         "./zeta-lab/js/main.js",
         "./zeta-lab/js/strings.js",
         "./zeta-lab/js/zeta.js",
+        "./zeta-lab/logo.svg",
         "./zeta-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "sequence-lab",
-      "cache": "sequence-lab-0e0218f642",
+      "cache": "sequence-lab-0af6cbf869",
       "files": [
         "./sequence-lab/",
         "./sequence-lab/apple-touch-icon.png",
@@ -685,12 +708,13 @@
         "./sequence-lab/js/render.js",
         "./sequence-lab/js/sequence.js",
         "./sequence-lab/js/strings.js",
+        "./sequence-lab/logo.svg",
         "./sequence-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "debt-lab",
-      "cache": "debt-lab-26079e386b",
+      "cache": "debt-lab-2837f523c5",
       "files": [
         "./debt-lab/",
         "./debt-lab/apple-touch-icon.png",
@@ -704,12 +728,13 @@
         "./debt-lab/js/model.js",
         "./debt-lab/js/plot.js",
         "./debt-lab/js/strings.js",
+        "./debt-lab/logo.svg",
         "./debt-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "condition-lab-xr",
-      "cache": "condition-lab-xr-c60e5a2253",
+      "cache": "condition-lab-xr-07fa69d059",
       "files": [
         "./condition-lab-xr/",
         "./condition-lab-xr/apple-touch-icon.png",
@@ -724,12 +749,13 @@
         "./condition-lab-xr/js/prob.js",
         "./condition-lab-xr/js/strings.js",
         "./condition-lab-xr/js/viz2d.js",
+        "./condition-lab-xr/logo.svg",
         "./condition-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "corridor-lab-xr",
-      "cache": "corridor-lab-xr-585620fa2b",
+      "cache": "corridor-lab-xr-be72e28008",
       "files": [
         "./corridor-lab-xr/",
         "./corridor-lab-xr/apple-touch-icon.png",
@@ -743,12 +769,13 @@
         "./corridor-lab-xr/js/limit.js",
         "./corridor-lab-xr/js/main.js",
         "./corridor-lab-xr/js/strings.js",
+        "./corridor-lab-xr/logo.svg",
         "./corridor-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "frame-lab-xr",
-      "cache": "frame-lab-xr-541eeb497d",
+      "cache": "frame-lab-xr-d14b7767ad",
       "files": [
         "./frame-lab-xr/",
         "./frame-lab-xr/apple-touch-icon.png",
@@ -762,12 +789,13 @@
         "./frame-lab-xr/js/frame.js",
         "./frame-lab-xr/js/main.js",
         "./frame-lab-xr/js/strings.js",
+        "./frame-lab-xr/logo.svg",
         "./frame-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "transform-lab-xr",
-      "cache": "transform-lab-xr-d7b8907049",
+      "cache": "transform-lab-xr-4c4d9a481a",
       "files": [
         "./transform-lab-xr/",
         "./transform-lab-xr/apple-touch-icon.png",
@@ -782,12 +810,13 @@
         "./transform-lab-xr/js/main.js",
         "./transform-lab-xr/js/strings.js",
         "./transform-lab-xr/js/transform.js",
+        "./transform-lab-xr/logo.svg",
         "./transform-lab-xr/manifest.webmanifest"
       ]
     },
     {
       "slug": "derivative-lab",
-      "cache": "derivative-lab-487e6f70e0",
+      "cache": "derivative-lab-522522b8ef",
       "files": [
         "./derivative-lab/",
         "./derivative-lab/apple-touch-icon.png",
@@ -806,12 +835,13 @@
         "./derivative-lab/js/state.js",
         "./derivative-lab/js/strings.js",
         "./derivative-lab/js/tangent.js",
+        "./derivative-lab/logo.svg",
         "./derivative-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "epicycle-lab",
-      "cache": "epicycle-lab-0110d0a9f4",
+      "cache": "epicycle-lab-1128499b81",
       "files": [
         "./epicycle-lab/",
         "./epicycle-lab/apple-touch-icon.png",
@@ -834,12 +864,13 @@
         "./epicycle-lab/js/strings.js",
         "./epicycle-lab/js/svg.js",
         "./epicycle-lab/js/view.js",
+        "./epicycle-lab/logo.svg",
         "./epicycle-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "motus2d-lab",
-      "cache": "motus2d-lab-f697d7d5a3",
+      "cache": "motus2d-lab-938b495414",
       "files": [
         "./motus2d-lab/",
         "./motus2d-lab/apple-touch-icon.png",
@@ -852,12 +883,13 @@
         "./motus2d-lab/js/main.js",
         "./motus2d-lab/js/model.js",
         "./motus2d-lab/js/strings.js",
+        "./motus2d-lab/logo.svg",
         "./motus2d-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "reaction-lab",
-      "cache": "reaction-lab-8f91a22443",
+      "cache": "reaction-lab-0fa1b11f28",
       "files": [
         "./reaction-lab/",
         "./reaction-lab/apple-touch-icon.png",
@@ -870,12 +902,13 @@
         "./reaction-lab/js/main.js",
         "./reaction-lab/js/model.js",
         "./reaction-lab/js/strings.js",
+        "./reaction-lab/logo.svg",
         "./reaction-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "field-lab",
-      "cache": "field-lab-74656bc9b3",
+      "cache": "field-lab-0d5e8a3d30",
       "files": [
         "./field-lab/",
         "./field-lab/apple-touch-icon.png",
@@ -888,12 +921,13 @@
         "./field-lab/js/main.js",
         "./field-lab/js/model.js",
         "./field-lab/js/strings.js",
+        "./field-lab/logo.svg",
         "./field-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "wave-lab",
-      "cache": "wave-lab-20ddf9d4ed",
+      "cache": "wave-lab-858ce1dff4",
       "files": [
         "./wave-lab/",
         "./wave-lab/apple-touch-icon.png",
@@ -906,12 +940,13 @@
         "./wave-lab/js/main.js",
         "./wave-lab/js/model.js",
         "./wave-lab/js/strings.js",
+        "./wave-lab/logo.svg",
         "./wave-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "lattice-lab",
-      "cache": "lattice-lab-5588219462",
+      "cache": "lattice-lab-674904b84b",
       "files": [
         "./lattice-lab/",
         "./lattice-lab/apple-touch-icon.png",
@@ -924,12 +959,13 @@
         "./lattice-lab/js/main.js",
         "./lattice-lab/js/model.js",
         "./lattice-lab/js/strings.js",
+        "./lattice-lab/logo.svg",
         "./lattice-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "klein-lab",
-      "cache": "klein-lab-73e56fab15",
+      "cache": "klein-lab-e211d3e6df",
       "files": [
         "./klein-lab/",
         "./klein-lab/apple-touch-icon.png",
@@ -942,12 +978,13 @@
         "./klein-lab/js/main.js",
         "./klein-lab/js/model.js",
         "./klein-lab/js/strings.js",
+        "./klein-lab/logo.svg",
         "./klein-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "parabola-lab",
-      "cache": "parabola-lab-99f9c40836",
+      "cache": "parabola-lab-94e80054f0",
       "files": [
         "./parabola-lab/",
         "./parabola-lab/apple-touch-icon.png",
@@ -960,12 +997,13 @@
         "./parabola-lab/js/main.js",
         "./parabola-lab/js/model.js",
         "./parabola-lab/js/strings.js",
+        "./parabola-lab/logo.svg",
         "./parabola-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "harmonic-lab",
-      "cache": "harmonic-lab-7f95a772cc",
+      "cache": "harmonic-lab-92979280c1",
       "files": [
         "./harmonic-lab/",
         "./harmonic-lab/apple-touch-icon.png",
@@ -978,12 +1016,13 @@
         "./harmonic-lab/js/main.js",
         "./harmonic-lab/js/model.js",
         "./harmonic-lab/js/strings.js",
+        "./harmonic-lab/logo.svg",
         "./harmonic-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "euler-lab",
-      "cache": "euler-lab-73a1238722",
+      "cache": "euler-lab-4776af1027",
       "files": [
         "./euler-lab/",
         "./euler-lab/apple-touch-icon.png",
@@ -996,12 +1035,13 @@
         "./euler-lab/js/main.js",
         "./euler-lab/js/model.js",
         "./euler-lab/js/strings.js",
+        "./euler-lab/logo.svg",
         "./euler-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "julia-lab",
-      "cache": "julia-lab-a57b9c082b",
+      "cache": "julia-lab-1de75ec5b9",
       "files": [
         "./julia-lab/",
         "./julia-lab/apple-touch-icon.png",
@@ -1015,12 +1055,13 @@
         "./julia-lab/js/model.js",
         "./julia-lab/js/render.js",
         "./julia-lab/js/strings.js",
+        "./julia-lab/logo.svg",
         "./julia-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "chaos-lab",
-      "cache": "chaos-lab-d72ac8ae9a",
+      "cache": "chaos-lab-964cd33b90",
       "files": [
         "./chaos-lab/",
         "./chaos-lab/apple-touch-icon.png",
@@ -1033,12 +1074,13 @@
         "./chaos-lab/js/main.js",
         "./chaos-lab/js/model.js",
         "./chaos-lab/js/strings.js",
+        "./chaos-lab/logo.svg",
         "./chaos-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "signal-lab",
-      "cache": "signal-lab-2be7a10038",
+      "cache": "signal-lab-25e8b457e4",
       "files": [
         "./signal-lab/",
         "./signal-lab/apple-touch-icon.png",
@@ -1053,12 +1095,13 @@
         "./signal-lab/js/model.js",
         "./signal-lab/js/parts.js",
         "./signal-lab/js/strings.js",
+        "./signal-lab/logo.svg",
         "./signal-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "dynagraph",
-      "cache": "dynagraph-d0d12e6e1b",
+      "cache": "dynagraph-6dd0ab6a34",
       "files": [
         "./dynagraph/",
         "./dynagraph/apple-touch-icon.png",
@@ -1071,12 +1114,13 @@
         "./dynagraph/js/main.js",
         "./dynagraph/js/model.js",
         "./dynagraph/js/strings.js",
+        "./dynagraph/logo.svg",
         "./dynagraph/manifest.webmanifest"
       ]
     },
     {
       "slug": "peano-lab",
-      "cache": "peano-lab-be82b398bd",
+      "cache": "peano-lab-d9dfe55991",
       "files": [
         "./peano-lab/",
         "./peano-lab/apple-touch-icon.png",
@@ -1089,12 +1133,13 @@
         "./peano-lab/js/main.js",
         "./peano-lab/js/model.js",
         "./peano-lab/js/strings.js",
+        "./peano-lab/logo.svg",
         "./peano-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "turing-lab",
-      "cache": "turing-lab-1a9fbb18de",
+      "cache": "turing-lab-7fde6affe5",
       "files": [
         "./turing-lab/",
         "./turing-lab/apple-touch-icon.png",
@@ -1107,12 +1152,13 @@
         "./turing-lab/js/main.js",
         "./turing-lab/js/model.js",
         "./turing-lab/js/strings.js",
+        "./turing-lab/logo.svg",
         "./turing-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "tuning-lab",
-      "cache": "tuning-lab-8a4a848d39",
+      "cache": "tuning-lab-75040bdccc",
       "files": [
         "./tuning-lab/",
         "./tuning-lab/apple-touch-icon.png",
@@ -1125,12 +1171,13 @@
         "./tuning-lab/js/main.js",
         "./tuning-lab/js/model.js",
         "./tuning-lab/js/strings.js",
+        "./tuning-lab/logo.svg",
         "./tuning-lab/manifest.webmanifest"
       ]
     },
     {
       "slug": "microtone-lab",
-      "cache": "microtone-lab-f28c72d82e",
+      "cache": "microtone-lab-a7e7ba0c24",
       "files": [
         "./microtone-lab/",
         "./microtone-lab/apple-touch-icon.png",
@@ -1143,6 +1190,7 @@
         "./microtone-lab/js/main.js",
         "./microtone-lab/js/model.js",
         "./microtone-lab/js/strings.js",
+        "./microtone-lab/logo.svg",
         "./microtone-lab/manifest.webmanifest"
       ]
     }

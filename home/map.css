@@ -54,19 +54,19 @@
 .labmap[data-board="whiteboard"] {
   --board: #f3f6f8;
   --chalk: #263240;
-  --hot: #0f9a63;
+  --hot: #086e46;
   --on-hot: #fff;
   --t0: #263240;
   --t1: #2350d8;
-  --t2: #c43c30;
+  --t2: #b83026;
 }
 .labmap[data-night][data-board="whiteboard"] {
   --board: #9ca7b3;
-  --chalk: #161e28;
-  --hot: #044e30;
-  --t0: #161e28;
-  --t1: #123092;
-  --t2: #861a14;
+  --chalk: #10161e;
+  --hot: #033a24;
+  --t0: #10161e;
+  --t1: #0c2274;
+  --t2: #620e0c;
 }
 .labmap[data-board="smart"] {
   --board: #131d36;
@@ -232,7 +232,7 @@
 .lm-lab:focus-visible,
 .lm-idea:focus-visible {
   opacity: 1;
-  outline: 2px dashed var(--hot);
+  outline: 3px solid var(--focus);
   outline-offset: 4px;
 }
 

@@ -20,8 +20,9 @@ export function audio() {
 const waves = new Map();
 /** A periodic wave from amplitudes of the harmonics: cos[k], sin[k] with k = 1, 2, … (index 0 is the fundamental). */
 export function wave(sin, cos = []) {
-  const a = audio(),
-    key = JSON.stringify([sin, cos]);
+  const a = audio();
+  if (!a) return null;
+  const key = JSON.stringify([sin, cos]);
   if (!waves.has(key)) {
     const n = Math.max(sin.length, cos.length) + 1,
       re = new Float32Array(n),
@@ -41,7 +42,7 @@ export const ORGAN = [1, 0.5, 0.33, 0.2, 0.12, 0.08];
 /** Starts a note; returns { stop(), set(freq) }. timbre: ORGAN-like amplitudes, or "sine". seconds: stops by itself. */
 export function note(freq, { gain = 0.16, timbre = ORGAN, seconds = 0, attack = 0.012, release = 0.12 } = {}) {
   const a = audio();
-  if (!a) return { stop() {}, set() {} };
+  if (!a) return { stop() {}, set() {}, shape() {}, gain() {} };
   const o = a.createOscillator(),
     v = a.createGain(),
     now = a.currentTime;
@@ -52,16 +53,23 @@ export function note(freq, { gain = 0.16, timbre = ORGAN, seconds = 0, attack = 
   v.gain.linearRampToValueAtTime(gain, now + attack);
   o.connect(v).connect(bus);
   o.start(now);
-  let live = true;
+  let stopAt = Infinity;
   const stop = (at = a.currentTime) => {
-    if (!live) return;
-    live = false;
+    if (at >= stopAt) return;
+    stopAt = at;
+    if (typeof v.gain.cancelAndHoldAtTime === "function") v.gain.cancelAndHoldAtTime(at);
+    else {
+      v.gain.cancelScheduledValues(at);
+      if (at <= a.currentTime + 1e-4) v.gain.setValueAtTime(v.gain.value, at);
+    }
     v.gain.setTargetAtTime(0, at, release / 3);
-    o.stop(at + release * 2);
+    try {
+      o.stop(at + release * 2);
+    } catch {
+      /* already stopped */
+    }
   };
-  if (seconds) {
-    stop(now + seconds);
-  }
+  if (seconds > 0) stop(now + seconds);
   return {
     stop: () => stop(),
     set: (f) => o.frequency.setTargetAtTime(f, a.currentTime, 0.015),
@@ -73,7 +81,10 @@ export function note(freq, { gain = 0.16, timbre = ORGAN, seconds = 0, attack = 
 /** Plays samples (−1 … 1) at `rate` per second. Returns { stop(), time() }: seconds since it started, or null when it is over. */
 export function play(samples, rate, { gain = 0.5, onEnd } = {}) {
   const a = audio();
-  if (!a) return { stop() {}, time: () => null };
+  if (!a || !samples?.length) {
+    onEnd?.();
+    return { stop() {}, time: () => null };
+  }
   const buf = a.createBuffer(1, samples.length, rate),
     src = a.createBufferSource(),
     v = a.createGain(),
@@ -92,8 +103,15 @@ export function play(samples, rate, { gain = 0.5, onEnd } = {}) {
     stop() {
       if (!live) return;
       live = false;
-      v.gain.setTargetAtTime(0, a.currentTime, 0.02);
-      src.stop(a.currentTime + 0.1);
+      const at = a.currentTime;
+      v.gain.cancelScheduledValues(at);
+      v.gain.setValueAtTime(v.gain.value, at);
+      v.gain.setTargetAtTime(0, at, 0.02);
+      try {
+        src.stop(at + 0.1);
+      } catch {
+        /* already stopped */
+      }
     },
     time: () => (live ? a.currentTime - t0 : null),
   };

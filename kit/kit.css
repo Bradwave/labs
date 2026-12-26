@@ -134,7 +134,7 @@ html {
 /* one press for everything raised (.btn, .icon-btn, a dropdown, the phone's full-screen button): it sinks by the depth
    of its own shadow (--lift, set where the shadow is), so the face lands exactly where the shadow was. A flat one
    (--lift: 0) does not move; a dropdown's chevron sinks with it */
-:is(.btn, .icon-btn, .kit-max, .sel select):active {
+:is(.btn, .icon-btn, .kit-max, .sel select):not(:disabled):active {
   transform: translate(var(--lift), var(--lift));
   box-shadow: none;
 }
@@ -1557,10 +1557,10 @@ html.kit-comp[data-comp="edit"] .stage .console .main:has(.ki, .ms, svg) .lbl {
   padding: 6px;
   min-width: 36px;
 }
-.btn[disabled],
 a.icon-btn {
   text-decoration: none;
 }
+.btn[disabled],
 .icon-btn[disabled] {
   opacity: 0.35;
   pointer-events: none;

@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#c9d3dd">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111a22">
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock">
 <title>Logo Gallery</title>
@@ -39,7 +41,7 @@ p.note{max-width:80ch}
 <dialog id="info"><button class="icon-btn dlg-close" type="button" data-close>✕</button><h2>Logo gallery</h2><p>Review page for the animated lab logos (DESIGN.md §2).</p><p class="meta kit-meta"></p></dialog>
 <script type="module">
 import { initKit } from "./kit/kit.js";
-initKit({ slug: "logos", name: "Logo Gallery", version: "0.1.0", sw: false, strings: { it: {}, en: {} } });
+initKit({ slug: "logos", name: "Logo Gallery", version: "0.1.0", landing: "./", sw: false, strings: { it: {}, en: {} } });
 const { apps } = await (await fetch("apps.json")).json();
 const grid = document.getElementById("grid");
 for (const a of apps) {

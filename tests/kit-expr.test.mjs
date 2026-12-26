@@ -33,6 +33,8 @@ test("functions without brackets take the product that follows", () => {
   near(at("e^x"), Math.exp(2));
   near(at("max(x; 3)"), 3);
   near(at("atan2(1; x)"), Math.atan2(1, 2));
+  near(at("sin +x"), Math.sin(2));
+  near(at("sin^-1(x)"), 1 / Math.sin(2));
 });
 test("odd roots of negative numbers", () => near(at("x^(1/3)", -8), -2));
 test("parameters, in the order they appear", () => {
@@ -41,7 +43,7 @@ test("parameters, in the order they appear", () => {
   near(e.f({ t: 0, A: 3, w: 1, v: 9 }), 3);
 });
 test("errors have a code and a position, and a message in both languages", () => {
-  for (const [s, code] of [["", "empty"], ["2 $ 3", "char"], ["1 +", "end"], ["(x", "close"], ["max(1)", "arg"], ["x)", "extra"], ["2..3", "extra"], ["* 3", "extra"]]) {
+  for (const [s, code] of [["", "empty"], ["2 $ 3", "char"], ["1 +", "end"], ["(x", "close"], ["max(1)", "arg"], ["x)", "extra"], ["2..3", "extra"], ["* 3", "extra"], ["(".repeat(200) + "x" + ")".repeat(200), "extra"]]) {
     let e = null;
     try { compile(s); } catch (q) { e = q; }
     assert.ok(e, s);

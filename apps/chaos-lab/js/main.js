@@ -111,13 +111,16 @@ initBox({
     clear();
   },
   restart: clear,
-  step(dt, { S }) {
+  step(dt, box) {
+    const { S } = box;
+    if (count >= MAX) return box.play(false);
     if (S.speed === 1) {
       wait += dt;
       if (wait < 0.45) return;
       wait = 0;
       play1(S);
-    } else if (count < MAX) for (let i = 0; i < S.speed; i++) play1(S);
+    } else for (let i = 0; i < S.speed && count < MAX; i++) play1(S);
+    if (count >= MAX) box.play(false);
   },
   stepOnce: ({ S }) => play1(S),
   handles: () => verts.map(([x, y], id) => ({ id, x, y, r: 8 })),

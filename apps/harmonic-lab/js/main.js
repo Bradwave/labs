@@ -31,7 +31,8 @@ const COLORS = ["muted", "accent", "force", "pos", "ek", "vel", "acc"];
 const color = (k) => COLORS[Math.abs(k)];
 const colName = (k) => `var(--${color(k)})`;
 let pen = false,
-  scale = 0; // the length at the top of the bars
+  scale = 0, // the length at the top of the bars
+  barHeld = false;
 
 const box = initBox({
   slug: "harmonic-lab",
@@ -50,6 +51,7 @@ const box = initBox({
     if (id === "m" || id === "p") c[S.k] = [S.m * Math.cos((S.p * Math.PI) / 180), S.m * Math.sin((S.p * Math.PI) / 180)];
     else pull(S);
     if (id === null) drawn = null;
+    if (!barHeld) scale = 0;
     used = cut(c, S.top);
   },
   step(dt, { S }) {
@@ -74,12 +76,14 @@ const box = initBox({
       if (!b) return;
       bars.setPointerCapture(e.pointerId);
       held = { y: e.clientY };
+      barHeld = true;
       box.S.k = Number(b.dataset.k);
       box.changed("k");
     });
     bars.addEventListener("pointermove", (e) => held && pull(e));
     const up = () => {
       held = null;
+      barHeld = false;
       scale = 0;
       box.sync();
     };
@@ -127,6 +131,7 @@ const box = initBox({
     if (link) c[k] = coefficient(k, time, x - link.from[0], y - link.from[1]);
     used = cut(c, box.S.top);
     drawn = null;
+    scale = 0;
     box.S.k = k;
     pull(box.S);
     box.sync();

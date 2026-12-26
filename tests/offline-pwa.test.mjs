@@ -107,6 +107,8 @@ test("root suite PWA and all singular lab PWAs share matching kit and per-lab ca
     }
     assert.ok(sw.includes('res.type === "opaqueredirect"'), `${app.slug}: sw.js must pass through opaqueredirect`);
     assert.ok(sw.includes("unredirect("), `${app.slug}: sw.js must unredirect precached responses`);
+    assert.ok(sw.includes("[0-9a-f]{10}$"), `${app.slug}: sw.js must match only its own 10-hex cache hash (never sibling -xr caches)`);
+    assert.ok(entry.files.some((f) => f.endsWith("/logo.svg")), `${app.slug}: offline-manifest must precache logo.svg`);
   }
   assert.ok(rootSw.includes('res.type === "opaqueredirect"'), "root sw.js must pass through opaqueredirect");
   assert.ok(rootSw.includes("unredirect("), "root sw.js must unredirect precached responses");
@@ -122,7 +124,7 @@ test("every service worker registration uses updateViaCache: none", () => {
   }
 });
 
-test("tools/stamp-site.mjs stamps HTML, static/side-effect/dynamic JS imports, apps.json, and three.min.js without touching sw.js", () => {
+test("tools/stamp-site.mjs stamps HTML, static/side-effect/dynamic JS imports, worker URLs, apps.json, and three.min.js without touching sw.js", () => {
   const html = [
     '<link rel="manifest" href="manifest.webmanifest">',
     '<link rel="icon" href="favicon.svg">',
@@ -149,6 +151,7 @@ test("tools/stamp-site.mjs stamps HTML, static/side-effect/dynamic JS imports, a
     'import "./constants.js";',
     'export { foo } from "./bar.mjs";',
     'const mod = await import("./adb.js");',
+    'const w = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });',
     'fetch("apps.json");',
     'navigator.serviceWorker.register("sw.js");',
   ].join("\n");
@@ -157,6 +160,7 @@ test("tools/stamp-site.mjs stamps HTML, static/side-effect/dynamic JS imports, a
   assert.ok(outJs.includes('import "./constants.js?v=abc1234"'));
   assert.ok(outJs.includes('from "./bar.mjs?v=abc1234"'));
   assert.ok(outJs.includes('import("./adb.js?v=abc1234")'));
+  assert.ok(outJs.includes('new URL("./worker.js?v=abc1234", import.meta.url)'));
   assert.ok(outJs.includes('fetch("apps.json?v=abc1234")'));
   assert.ok(outJs.includes('register("sw.js")'));
 
@@ -185,6 +189,7 @@ test("tools/stamp-site.mjs stamps HTML, static/side-effect/dynamic JS imports, a
     assert.match(readFileSync(join(tmp, "pendulum-lab/js/main.js"), "utf8"), /from ['"]\.\.\/\.\.\/kit\/kit\.js\?v=deadbee['"]/);
     assert.ok(readFileSync(join(tmp, "orbit-lab-xr/index.html"), "utf8").includes(`src="../kit/three.min.js?v=${res.threeHash}"`));
     assert.ok(readFileSync(join(tmp, "kit/kit.js"), "utf8").includes('import("./qr.js?v=deadbee")'));
+    assert.ok(readFileSync(join(tmp, "kit/hand/tracker.js"), "utf8").includes('new URL("./worker.js?v=deadbee", import.meta.url)'));
     assert.ok(readFileSync(join(tmp, "kit/xr/spectator.js"), "utf8").includes('import("./adb.js?v=deadbee")'));
     assert.ok(readFileSync(join(tmp, "quadrature/js/main.js"), "utf8").includes('import "./constants.js?v=deadbee"'));
     assert.ok(readFileSync(join(tmp, "units-lab/js/generator.js"), "utf8").includes('from "../data/contexts.js?v=deadbee"'));

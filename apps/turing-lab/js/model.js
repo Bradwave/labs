@@ -244,5 +244,5 @@ export function measure(y, n, cut = 0.2, most = 40) {
   let at = 0;
   for (let k = Math.max(1, top - 2); k <= Math.min(most, top + 2); k++) at += (k * power[k]) / (sum || 1);
   const flat = all / n ** 4 < 1e-6;
-  return { share: over / y.length, power: Array.from(power, (p) => (all ? p / all : 0)), wave: flat ? null : n / at };
+  return { share: over / y.length, power: Array.from(power, (p) => (all ? p / all : 0)), wave: flat || !at ? null : n / at };
 }

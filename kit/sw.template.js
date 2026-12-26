@@ -59,7 +59,9 @@ self.addEventListener("activate", (e) => {
     caches
       .keys()
       .then((ks) => {
-        const staleApp = ks.filter((k) => k !== APP_CACHE && k.startsWith(SLUG_PREFIX));
+        // Match only <slug>-<10-hex-hash> so e.g. orbit-lab never wipes orbit-lab-xr-*
+        const slugRe = new RegExp(`^${SLUG_PREFIX.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[0-9a-f]{10}$`);
+        const staleApp = ks.filter((k) => k !== APP_CACHE && slugRe.test(k));
         // Keep at most one older labs-kit-* cache in case another open lab tab still references it
         const oldKits = ks.filter((k) => k !== KIT_CACHE && k.startsWith("labs-kit-"));
         const staleKit = oldKits.length > 1 ? oldKits.slice(0, oldKits.length - 1) : [];

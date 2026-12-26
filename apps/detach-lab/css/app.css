@@ -1,14 +1,14 @@
 /* Detach Lab · app.css
    Brand tokens (preserved from apps/detach-lab) and app-specific styles. Shared components are in ../kit/kit.css. */
 :root {
-  --bg: #B9A8F6;
+  --bg: #9EE6A0;
   --bgline: rgba(27, 16, 56, 0.13);
-  --surface: #F8F5FF;
-  --ink: #1B1038;
-  --muted: #5E5389;
-  --accent: #F0457F;
-  --onaccent: #1B1038;
-  --tile2: #FFB547;
+  --surface: #F4FBF4;
+  --ink: #0E2A12;
+  --muted: #4A6B4D;
+  --accent: #C2255C;
+  --onaccent: #FFFFFF;
+  --tile2: #FFC24B;
   --gridline: rgba(27, 16, 56, 0.15);
   --gal: #2457D6;
   --rel: #DC5410;
@@ -18,13 +18,13 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #150C2E;
+    --bg: #0A1F0D;
     --bgline: rgba(185, 168, 246, 0.07);
-    --surface: #231648;
-    --ink: #EEE8FF;
-    --muted: #A99CD4;
+    --surface: #13301A;
+    --ink: #E6F8E7;
+    --muted: #9DC3A0;
     --accent: #FF6B9D;
-    --onaccent: #150C2E;
+    --onaccent: #0A1F0D;
     --tile2: #FFC15E;
     --gridline: rgba(238, 232, 255, 0.13);
     --gal: #82A6FF;
@@ -35,13 +35,13 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #150C2E;
+  --bg: #0A1F0D;
   --bgline: rgba(185, 168, 246, 0.07);
-  --surface: #231648;
-  --ink: #EEE8FF;
-  --muted: #A99CD4;
+  --surface: #13301A;
+  --ink: #E6F8E7;
+  --muted: #9DC3A0;
   --accent: #FF6B9D;
-  --onaccent: #150C2E;
+  --onaccent: #0A1F0D;
   --tile2: #FFC15E;
   --gridline: rgba(238, 232, 255, 0.13);
   --gal: #82A6FF;

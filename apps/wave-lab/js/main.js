@@ -123,7 +123,7 @@ function shift(S) {
   q.push(clock, x + speed[0] * DT, y + speed[1] * DT);
 }
 const plane = (box) => {
-  const H = box.h - box.up,
+  const H = Math.max(80, box.h - box.up),
     s = (Math.min(box.w, H) / 8) * zoom;
   return box.frame({ l: 0, t: 0, w: box.w, h: box.h }, { x0: -box.w / 2 / s, x1: box.w / 2 / s, y1: H / 2 / s, y0: -(box.h - H / 2) / s });
 };

@@ -77,9 +77,18 @@ export function compile(src, vars = ["x"]) {
       else return a;
     }
   }
+  let depth = 0;
+  function guard(fn) {
+    if (++depth > 128) fail("extra", ts[i]?.at ?? end());
+    try {
+      return fn();
+    } finally {
+      depth--;
+    }
+  }
   function unary() {
-    if (eat("-")) return { op: "neg", a: unary() };
-    if (eat("+")) return unary();
+    if (eat("-")) return guard(() => ({ op: "neg", a: unary() }));
+    if (eat("+")) return guard(unary);
     return power();
   }
   function power() {
@@ -89,7 +98,7 @@ export function compile(src, vars = ["x"]) {
   }
   // sin 2x is sin(2x): without brackets the argument is the product that follows, up to the next sign or function
   function bare() {
-    let a = peek() === "-" ? unary() : power();
+    let a = peek() === "-" || peek() === "+" ? unary() : power();
     while (["num", "name"].includes(peek()) || (peek() === "(" && ts[i - 1]?.k === "num")) a = bin("*", a, power());
     return a;
   }
@@ -102,36 +111,42 @@ export function compile(src, vars = ["x"]) {
       return { op: "var", v: t.v };
     }
     if (eat("(")) {
-      const was = bars;
-      bars = 0;
-      const a = sum();
-      bars = was;
-      need(")", "close");
-      return a;
+      return guard(() => {
+        const was = bars;
+        bars = 0;
+        const a = sum();
+        bars = was;
+        need(")", "close");
+        return a;
+      });
     }
     if (eat("|")) {
-      bars++;
-      const a = sum();
-      bars--;
-      need("|", "close");
-      return { op: "fn", v: "abs", a };
+      return guard(() => {
+        bars++;
+        const a = sum();
+        bars--;
+        need("|", "close");
+        return { op: "fn", v: "abs", a };
+      });
     }
     if (eat("fn")) {
-      const two = t.v in F2;
-      let up = null;
-      if (!two && eat("^")) up = atom(); // sin²x
-      let a, b;
-      if (eat("(")) {
-        a = sum();
-        if (two) {
-          need(";", "arg");
-          b = sum();
-        }
-        need(")", "close");
-      } else if (two) fail("arg", t.at);
-      else a = bare();
-      const f = two ? { op: "fn2", v: t.v, a, b } : { op: "fn", v: t.v, a };
-      return up ? bin("^", f, up) : f;
+      return guard(() => {
+        const two = t.v in F2;
+        let up = null;
+        if (!two && eat("^")) up = eat("-") ? { op: "neg", a: atom() } : (eat("+"), atom()); // sin²x, sin^-1(x)
+        let a, b;
+        if (eat("(")) {
+          a = sum();
+          if (two) {
+            need(";", "arg");
+            b = sum();
+          }
+          need(")", "close");
+        } else if (two) fail("arg", t.at);
+        else a = bare();
+        const f = two ? { op: "fn2", v: t.v, a, b } : { op: "fn", v: t.v, a };
+        return up ? bin("^", f, up) : f;
+      });
     }
     return fail("extra", t.at);
   }

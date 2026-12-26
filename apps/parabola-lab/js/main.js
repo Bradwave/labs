@@ -50,7 +50,10 @@ function put(S, p) {
   const { h, k, roots } = facts(S);
   Object.assign(S, { h, k, r1: roots[0] ?? h, r2: roots.at(-1) ?? h });
 }
+let nextDeal = 0;
 function deal(box) {
+  clearTimeout(nextDeal);
+  nextDeal = 0;
   const old = goal;
   do goal = target(box.S.level);
   while ((old && same(old, goal)) || same(goal, box.S));
@@ -68,7 +71,8 @@ function check(box) {
   }
   sound("done");
   haptic("on");
-  setTimeout(() => goal && deal(box), 1300);
+  clearTimeout(nextDeal);
+  nextDeal = setTimeout(() => goal && deal(box), 1300);
 }
 
 initBox({
@@ -96,6 +100,8 @@ initBox({
       Object.assign(S, { r1, r2 });
     } else if (id === null || ["a", "b", "c", "form"].includes(id)) put(S, { a: S.a, b: S.b, c: S.c });
     if (id === "game" || id === "level" || id === null) {
+      clearTimeout(nextDeal);
+      nextDeal = 0;
       streak = 0;
       goal = null;
       if (S.game !== "off") deal(box);

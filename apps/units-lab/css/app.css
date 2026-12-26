@@ -3,14 +3,14 @@
    Shared look (base, fonts, header, cards, buttons, dialogs, toasts) comes from ../kit/kit.css. */
 
 :root {
-  --bg: #A98BFF;
+  --bg: #E3F06A;
   --bgline: rgba(24, 10, 70, 0.14);
-  --surface: #F6F2FF;
-  --ink: #1A0F45;
-  --muted: #5E4F97;
-  --accent: #FF4F8B;
-  --onaccent: #FFF4F8;
-  --tile2: #FFD23F;
+  --surface: #FCFDF0;
+  --ink: #232A05;
+  --muted: #5E6A2A;
+  --accent: #6A35D9;
+  --onaccent: #FFFFFF;
+  --tile2: #FF4F8B;
   --gridline: rgba(26, 15, 69, 0.14);
   --ok: #0E9A63;
   --okbg: #DDF6EA;
@@ -27,14 +27,14 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #150C36;
+    --bg: #1C2004;
     --bgline: rgba(170, 150, 255, 0.10);
-    --surface: #261756;
-    --ink: #EFE9FF;
-    --muted: #B7A8EC;
-    --accent: #FF7AA5;
-    --onaccent: #2B0415;
-    --tile2: #F2C230;
+    --surface: #2B310C;
+    --ink: #F6FADB;
+    --muted: #BCC58A;
+    --accent: #B59CFF;
+    --onaccent: #1C2004;
+    --tile2: #FF7AA5;
     --gridline: rgba(239, 233, 255, 0.14);
     --ok: #3DDC97;
     --okbg: #10382B;
@@ -51,14 +51,14 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #150C36;
+  --bg: #1C2004;
   --bgline: rgba(170, 150, 255, 0.10);
-  --surface: #261756;
-  --ink: #EFE9FF;
-  --muted: #B7A8EC;
-  --accent: #FF7AA5;
-  --onaccent: #2B0415;
-  --tile2: #F2C230;
+  --surface: #2B310C;
+  --ink: #F6FADB;
+  --muted: #BCC58A;
+  --accent: #B59CFF;
+  --onaccent: #1C2004;
+  --tile2: #FF7AA5;
   --gridline: rgba(239, 233, 255, 0.14);
   --ok: #3DDC97;
   --okbg: #10382B;

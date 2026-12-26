@@ -359,7 +359,7 @@ export function initBox(spec) {
     version: spec.version || "1.0.0",
     strings,
     menu: [
-      { icon: "link", label: "box.link", onClick: () => navigator.clipboard?.writeText(link()).then(() => toast(t("box.copied"))) },
+      { icon: "link", label: "box.link", onClick: () => navigator.clipboard?.writeText(link()).then(() => toast(t("box.copied")), () => {}) },
       { icon: "qr", label: "kit.qr", onClick: () => showQR(link()) },
       { icon: "image", label: "box.png", onClick: savePNG },
       ...(spec.csv ? [{ icon: "table", label: "box.csv", onClick: saveCSV }] : []),
@@ -382,7 +382,7 @@ export function initBox(spec) {
     spec.change?.(id, box, from);
     sync();
     save();
-    redraw();
+    redraw(true);
   };
   // what the legend or the console already switches is not repeated in the panel
   const inPanel = schema.filter((c) => !document.querySelector(`.lg[data-key="${c.id}"], [data-bind="${c.id}"]`));
@@ -481,9 +481,12 @@ export function initBox(spec) {
   const ctx = cv.getContext("2d");
   let asked = 0,
     homed = false,
-    drawn = 0;
+    drawn = -Infinity;
   const charts = Object.entries(spec.charts || {}).map(([id, c]) => [document.getElementById(id), { ...c }]).filter(([el]) => el);
-  const redraw = () => (asked ||= requestAnimationFrame(paint));
+  const redraw = (now) => {
+    if (now === true) drawn = -Infinity;
+    return (asked ||= requestAnimationFrame(paint));
+  };
   const out = document.querySelector(".readout");
   function paint(ms) {
     asked = 0;
@@ -509,10 +512,9 @@ export function initBox(spec) {
       if (out._html !== html) out.innerHTML = out._html = html;
     }
     if (box.running) redraw();
-    else drawn = 0;
     // the charts follow at a slower pace while things move
     if (ms - drawn > 90) {
-      drawn = box.running ? ms : 0;
+      drawn = ms;
       for (const [cv, c] of charts) if (cv.parentElement.offsetParent) c.f = paintChart(cv, c, box);
     }
   }
@@ -529,7 +531,7 @@ export function initBox(spec) {
     x.fillStyle = box.C.surface;
     x.fillRect(0, 0, c.width, c.height);
     x.drawImage(cv, 0, 0);
-    c.toBlob((b) => saveFile(`${spec.slug}.png`, b));
+    c.toBlob((b) => b && saveFile(`${spec.slug}.png`, b));
   }
 
   // ---- the loop
@@ -556,13 +558,13 @@ export function initBox(spec) {
   const step = () => {
     play(false);
     (spec.stepOnce || ((b) => spec.step(1 / 30, b)))(box);
-    redraw();
+    redraw(true);
   };
   const restart = () => {
     box.time = 0;
     spec.restart?.(box);
     sync();
-    redraw();
+    redraw(true);
   };
   document.getElementById("stepBtn")?.addEventListener("click", step);
   document.getElementById("resetBtn")?.addEventListener("click", restart);
@@ -602,13 +604,16 @@ export function initBox(spec) {
     cv.setPointerCapture(e.pointerId);
     const [px, py] = at(e);
     down.set(e.pointerId, [px, py]);
-    if (down.size === 2) {
-      const [a, b] = [...down.values()];
-      pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
-      if (grab?.free) spec.drag(g.ix(px), g.iy(py), box, "end", e);
-      else if (grab?.id != null) spec.drop?.(grab.id, box, e), sync(), save();
-      grab = { pan: true };
-      moved = 99;
+    if (down.size >= 2) {
+      if (down.size === 2) {
+        const [a, b] = [...down.values()];
+        pinch = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (grab?.free) spec.drag(g.ix(px), g.iy(py), box, "end", e);
+        else if (grab?.id != null) spec.drop?.(grab.id, box, e), sync(), save();
+        box.hot = null;
+        grab = { pan: true };
+        moved = 99;
+      }
       return;
     }
     moved = 0;
@@ -639,15 +644,15 @@ export function initBox(spec) {
     }
     down.set(e.pointerId, [px, py]);
     moved += Math.hypot(px - was[0], py - was[1]);
-    if (down.size === 2) {
+    if (down.size >= 2) {
       const [a, b] = [...down.values()],
         d = Math.hypot(a[0] - b[0], a[1] - b[1]);
       if (plane) {
-        view.x -= (px - was[0]) / 2 / g.sx;
-        view.y += (py - was[1]) / 2 / g.sy;
+        view.x -= (px - was[0]) / down.size / g.sx;
+        view.y += (py - was[1]) / down.size / g.sy;
         g = frame();
       }
-      if (pinch) zoom(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      if (pinch && d) zoom(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       pinch = d;
       return;
     }
@@ -698,7 +703,7 @@ export function initBox(spec) {
     );
 
   for (const [el, c] of charts) {
-    new ResizeObserver(redraw).observe(el);
+    new ResizeObserver(() => redraw(true)).observe(el);
     if (!c.pick) continue;
     el.style.touchAction = "pan-y";
     const touch = (e, phase) => {
@@ -717,11 +722,11 @@ export function initBox(spec) {
   onTheme(() => {
     box.C = readColors(spec.colors);
     spec.theme?.(box);
-    redraw();
+    redraw(true);
   });
   onLang(() => {
     sync();
-    redraw();
+    redraw(true);
   });
   // a link pasted in the address bar of the open page
   addEventListener("hashchange", () => {

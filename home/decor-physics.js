@@ -394,8 +394,9 @@ export default function buildPhysics(k) {
   }
 
   // ── SPARE BENCH SLOTS: open notebook, goggles and a calculator ──
-  const pageMat = toonMat(0xffffff, { map: T(drawNotebookPage("wave")) });
+  let pageMat = null;
   eachSpareSlot(k, () => {
+    pageMat ||= k.posterMat(drawNotebookPage("wave"));
     notebook(k, pageMat);
     batch.box(0.15, 0.08, 0.1, glassBlue, -0.2, 0.05, 0.55);
     batch.box(0.15, 0.08, 0.1, glassBlue, -0.03, 0.05, 0.55);
