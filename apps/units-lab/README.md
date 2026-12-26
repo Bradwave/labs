@@ -1,7 +1,5 @@
 # Units Lab
 
-![Units Lab](docs/screenshot.png)
-
 Practice with scientific notation, unit equivalences and conversions (base and composite units), climbing a mountain one correct answer at a time.
 
 Built with vanilla JavaScript (ES modules), no build step and no dependencies. Fonts (Space Mono, Material Symbols subset) travel with the app, so it works offline.

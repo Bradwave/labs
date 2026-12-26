@@ -8,7 +8,7 @@ One repository (`Bradwave/labs`, served at labs.matephis.com) with every math an
 - `apps.json` is the single list of labs (names, descriptions it/en, palettes, test commands); palettes under `proposed` are used only once approved. Edit palettes live in `demo.html` (Palettes tab), paste into `apps.json`, and run `npm run palettes:apply` (`node tools/apply-palettes.mjs --sync`).
 - Small labs are **boxes** (`"tier": "box"` in `apps.json`, `docs/DESIGN.md` §21): one `initBox()` from `kit/box.js`, template `template/box/`, shown on the box shelf of the landing room. New ones: `node tools/new-app.mjs <slug>`.
 - Migrating a lab to the kit: follow `docs/MIGRATION.md` (Pendulum Lab is the reference migration).
-- Before committing changes to a lab: `node tools/sync-kit.mjs <slug>` (manifest and service worker) and `node tools/test-all.mjs`. After visible changes: `node tools/screenshot.mjs <slug>`; after changing `apps.json`: `node tools/readme.mjs`.
+- Before committing changes to a lab: `node tools/sync-kit.mjs <slug>` (manifest and service worker) and `node tools/test-all.mjs`. No screenshots in the repository (`docs/DESIGN.md` §16). After changing `apps.json`: `node tools/readme.mjs`.
 - Preview: the `labs` entry in `.claude/launch.json` (or `npm run dev` / `node tools/dev-server.mjs`) serves the repository on port 8100 with labs mapped to `/<slug>/`.
 - **Ask before pushing**: a push to `main` deploys every lab to labs.matephis.com after CI.
 - The root `CNAME` (labs.matephis.com) was created by GitHub when the custom domain was set; keep it. No CNAME files inside the lab folders. The old per-lab repos (pendulum-lab, crackler, quadrature, attracthm, carts-lab) are kept only to redirect their old addresses.

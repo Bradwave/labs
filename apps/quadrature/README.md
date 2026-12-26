@@ -1,7 +1,5 @@
 # Quadrature
 
-![Quadrature](docs/screenshot.png)
-
 Measure the area of an irregular shape by counting the squares of a grid laid over it, and see how the uncertainty depends on the grid, on the counting rule and on where the shape happens to fall.
 
 Built with vanilla JavaScript (ES modules), no build step and no dependencies. Fonts: Space Mono and Material Symbols from Google Fonts.

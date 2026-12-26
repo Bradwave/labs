@@ -1,5 +1,9 @@
 # Changelog
 
+## Labs · 2026-12-26
+
+- **No more screenshots in the repository**: the picture of each lab, the six of Motus 1D Lab's README and `tools/screenshot.mjs` are gone. They went stale at every visible change, every new take stayed in the git history, and those in the labs' `docs/` were published with the site. The root README is a plain list with links to the live labs.
+
 ## 1.4.2 · 2026-12-25
 
 - **The panel of a phone opens and closes smoothly** (`kit/phone.js`): the height of the stage was animated, so every lab gave its canvas a new size and drew it again at each frame of the move. Now the page is laid out once and the stage, the tabs and the panel glide there by `translate`; a canvas is resized once for each move. What lies on the view folds at the start of the move (`expectStage()` in `kit/stage.js`), and a canvas that has not been redrawn yet is cropped, not stretched.

@@ -280,7 +280,7 @@ All tracks are open from the start (a teacher must be able to jump to any); the 
 5. **Gallery + options + language**, 3D minis, persistence.
 6. **Hands**: pinch near/far rule, fist alias, palm menu, swipe.
 7. **Release**: `logo.svg` + `node tools/logos.mjs force-lab-xr`, `node tools/sync-kit.mjs force-lab-xr`, test command in `apps.json`,
-   `node tools/test-all.mjs`, `node tools/screenshot.mjs force-lab-xr`, `node tools/readme.mjs`. **Ask before pushing.**
+   `node tools/test-all.mjs`, `node tools/readme.mjs`. **Ask before pushing.**
 
 Expected size: about 2 500 lines of JS. Later (not v0.1): central zones, tilt tracks, path-deviation score, v(t) plot after a run,
 replay ghost, track editor and sharing tracks by link/QR, sounds, obstacles.

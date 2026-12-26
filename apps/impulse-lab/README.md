@@ -1,7 +1,5 @@
 # Impulse Lab
 
-![Impulse Lab](docs/screenshot.png)
-
 An interactive web app for exploring **impulse, momentum and collisions**. It runs entirely in the browser (vanilla JavaScript, no framework, no server) and is available in Italian and English.
 
 The central idea is that a force acting for a short time changes momentum: $J=\int F\,dt=\Delta p$. The area under the $F(t)$ curve is shown by default as a **sum of rectangles**; you can switch to the exact integral or to a simulated datalogger with a chosen sampling rate.

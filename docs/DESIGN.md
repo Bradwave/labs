@@ -315,7 +315,7 @@ apps/<slug>/
   css/app.css           app styles only (tokens + app components)
   js/main.js            entry point; js/strings.js; one concern per file
   tests/                node --test
-  docs/                 MODEL.md, screenshots; docs/dev/ for plans and notes
+  docs/                 MODEL.md; docs/dev/ for plans and notes
   README.md  LICENSE  CLAUDE.md
 ```
 Repository-wide files live only at the root: `.gitignore`, `.github/workflows/`, `.claude/launch.json` (one preview server for all the labs, port 8100, mapping `/<slug>/` to `apps/<slug>/`), `package.json`. Live deploys flatten `apps/<slug>/` to `/<slug>/` so every lab loads the shared kit at `../kit/`.
@@ -324,7 +324,8 @@ Repository-wide files live only at the root: `.gitignore`, `.github/workflows/`,
 - Formatting: Prettier defaults with `printWidth: 110`, double quotes. Physics and maths in pure modules (no DOM) with tests.
 - `CLAUDE.md` in every lab starts by pointing to this file: "Follow `../../docs/DESIGN.md`."
 - LICENSE: MIT, "Copyright (c) <year> Matteo Bramardi".
-- README sections: a screenshot (`docs/screenshot.png`) · what it is · features · run locally (`node tools/dev-server.mjs` in the repository root, then `/<slug>/`) · structure · licence. Footer line "Vibecoded with Claude, with <3."
+- No screenshots in the repository: they go stale at every visible change and each new take stays in the git history. The live lab is the picture: the root README links to every one.
+- README sections: what it is · features · run locally (`node tools/dev-server.mjs` in the repository root, then `/<slug>/`) · structure · licence. Footer line "Vibecoded with Claude, with <3."
 
 ## 17. XR apps
 
@@ -365,7 +366,6 @@ All twelve XR labs use all of it (Force XR keeps the zone menu next to the zone 
 | `node tools/apply-palettes.mjs [--sync]` (`npm run palettes:apply`) | propagates palette tokens from `apps.json` into lab CSS, HTML and PWAs |
 | `node tools/sync-kit.mjs [slug…]` | regenerates manifest and service worker (and a frozen kit copy, for labs that pin one) |
 | `node tools/test-all.mjs` | runs the kit tests and every lab's tests (as CI does) |
-| `node tools/screenshot.mjs [slug…]` | `docs/screenshot.png` of each lab with headless Chrome |
 | `node tools/new-app.mjs <slug>` | new lab from `template/` (`template/xr/` for XR labs, `template/box/` for boxes) |
 | `node tools/logos.mjs [slug…]` | `favicon.svg` (the logo's still frame) and the PNG icons from `logo.svg` |
 | `node tools/make-icons.mjs <slug>` | PNG icons from `favicon.svg` (macOS `sips`; called by `logos.mjs`) |
