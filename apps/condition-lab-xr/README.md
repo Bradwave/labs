@@ -1,7 +1,5 @@
 # Condition Lab XR
 
-![Condition Lab XR](docs/screenshot.png)
-
 Probabilità condizionata, teorema di Bayes, indipendenza e paradosso di Simpson in realtà aumentata: un cubo unitario rigido 1 × 1 × 1 con blocchi probabilistici elastici, maniglie esterne sui binari e 1000 particelle a frequenze naturali di Gigerenzer.
 
 Conditional probability, Bayes' theorem, independence and Simpson's paradox in augmented reality: a rigid 1 × 1 × 1 unit cube containing elastic probability blocks, external rail pull-tabs and 1,000 Gigerenzer natural-frequency particles.

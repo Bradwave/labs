@@ -1,7 +1,5 @@
 # Parameter Lab XR (prototype)
 
-![Parameter Lab XR](docs/screenshot.png)
-
 Parametric equations and inequalities **in augmented reality**. The (x, y) plane is extruded along the parameter k: every curve F(x, y; k) = 0 becomes a surface, every inequality a solid. A horizontal slice shows the plot for one value of k; with two relations, their intersections draw a curve in space and the **discussion** colours the k axis by the number of solutions, marking the critical values.
 
 Runs in the Quest Browser (WebXR passthrough or VR, hands or controllers) and on a computer or phone. Interface in Italian and English, works offline. No build step: plain HTML, CSS and JavaScript, Three.js r128 bundled.

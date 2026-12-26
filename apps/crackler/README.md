@@ -1,7 +1,5 @@
 # Crackler
 
-![Crackler](docs/screenshot.png)
-
 Video analysis for physics teaching, in the browser. Open a video of a moving object, calibrate the scale, mark the object frame by frame, and get a table of positions you can paste into a spreadsheet. Inspired by the desktop program Tracker (Open Source Physics), covering the core classroom workflow.
 
 Built with vanilla JavaScript (ES modules), no build step and no dependencies. Fonts: Space Mono and Material Symbols from Google Fonts. Interface in Italian and English. Videos never leave the device.

@@ -1,7 +1,5 @@
 # Debt Lab
 
-![Debt Lab](docs/screenshot.png)
-
 Public debt sustainability as an iterated function: explore how interest rates ($r$), nominal GDP growth ($g$) and the primary balance ($s$) shape the debt-to-GDP ratio over decades — with percentages throughout, fixed points and an interactive cobweb diagram.
 
 ## Features

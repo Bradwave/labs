@@ -1,7 +1,5 @@
 # Collision Lab
 
-![Collision Lab](docs/screenshot.png)
-
 Collisions in two dimensions on an air table: momentum, centre of mass and the energy that is lost.
 
 Where [Carts Lab](../carts-lab/) reproduces one experiment on a rail with sensors and data analysis, and [Impulse Lab](../impulse-lab/) looks inside a single collision (the force over time), Collision Lab is about **what is conserved**: discs move freely on a table seen from above, and every collision is checked against the balance of momentum and kinetic energy, in the lab frame and in the centre-of-mass frame.

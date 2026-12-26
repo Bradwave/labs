@@ -1,7 +1,5 @@
 # Detach Lab
 
-![Detach Lab](docs/screenshot.png)
-
 An interactive web app to explore the **dissociative photodetachment** of an I₂⁻ beam and what it teaches about relative motion. A beam of I₂⁻ anions moves along $x$ with speed $v$. A laser removes an electron; the neutral I₂ breaks apart and an iodine atom leaves with speed $u'$ (in the ion's frame) in an arbitrary direction. A flat detector at distance $L$ records where and when the atoms arrive. Where do they land, and why? Change the reference frame and compare Galileo with Einstein.
 
 Plain HTML, CSS and vanilla JavaScript: no build step, no framework.

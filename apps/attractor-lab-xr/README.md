@@ -1,7 +1,5 @@
 # Attractor Lab XR
 
-![Attractor Lab XR](docs/screenshot.png)
-
 An augmented and virtual reality (WebXR) version of **Attractor Lab** for building and exploring 3D fractals with Iterated Function Systems (IFS). Place, move, rotate and scale contractive 3D boxes in space and watch the fractal attractor take shape.
 
 ## Features

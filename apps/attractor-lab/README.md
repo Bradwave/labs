@@ -1,7 +1,5 @@
 # Attractor Lab
 
-![Attractor Lab](docs/screenshot.png)
-
 An interactive lab for building fractals with Iterated Function Systems (IFS). Place a few rectangles, each one a map that shrinks the whole picture into itself, and watch the attractor appear. Same visual family as Pendulum Lab and Quadrature.
 
 ## What you can do
