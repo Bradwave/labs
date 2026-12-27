@@ -21,25 +21,107 @@ export const escapeRadius = (c) => Math.max(2, Math.hypot(...c));
 
 /** Steps before |z| > R, or −1 if it stays inside for n steps. */
 export function escape(z, c, d = 2, n = 200) {
-  const R = escapeRadius(c);
+  const cx = c[0],
+    cy = c[1],
+    r0 = Math.sqrt(cx * cx + cy * cy),
+    R = r0 > 2 ? r0 : 2,
+    R2 = R * R;
+  let zx = z[0],
+    zy = z[1];
+  if (d === 2) {
+    for (let i = 0; i <= n; i++) {
+      const x2 = zx * zx,
+        y2 = zy * zy;
+      if (x2 + y2 > R2) return i;
+      zy = 2 * zx * zy + cy;
+      zx = x2 - y2 + cx;
+    }
+    return -1;
+  }
   for (let i = 0; i <= n; i++) {
-    if (Math.hypot(...z) > R) return i;
-    z = next(z, c, d);
+    if (zx * zx + zy * zy > R2) return i;
+    let u = zx,
+      v = zy;
+    for (let j = 1; j < d; j++) {
+      const nu = u * zx - v * zy;
+      v = u * zy + v * zx;
+      u = nu;
+    }
+    zx = u + cx;
+    zy = v + cy;
   }
   return -1;
 }
 
 /** Length of the cycle the critical orbit (z = 0) settles on: 1, 2, 3, …; 0 if it escapes, null if none shows up. */
 export function period(c, d = 2, max = 64) {
-  let z = [0, 0];
-  for (let i = 0; i < 3000; i++) {
-    z = next(z, c, d);
-    if (Math.hypot(...z) > 4) return 0;
+  const cx = c[0],
+    cy = c[1];
+  if (d === 2) {
+    // analytic main cardioid and period-2 bulb early-outs
+    const xm = cx - 0.25,
+      y2 = cy * cy,
+      q = xm * xm + y2;
+    if (q * (q + xm) < 0.25 * y2 - 1e-12) return 1;
+    const x1 = cx + 1;
+    if (x1 * x1 + y2 < 0.0625 - 1e-12) return 2;
   }
-  const w = z;
-  for (let p = 1; p <= max; p++) {
-    z = next(z, c, d);
-    if (Math.hypot(z[0] - w[0], z[1] - w[1]) < 1e-6) return p;
+  let zx = 0,
+    zy = 0,
+    done = 0;
+  const stages = [128, 512, 3000];
+  for (let si = 0; si < stages.length; si++) {
+    const target = stages[si];
+    if (d === 2) {
+      while (done < target) {
+        const x2 = zx * zx,
+          y2 = zy * zy;
+        zy = 2 * zx * zy + cy;
+        zx = x2 - y2 + cx;
+        if (zx * zx + zy * zy > 16) return 0;
+        done++;
+      }
+    } else {
+      while (done < target) {
+        let u = zx,
+          v = zy;
+        for (let j = 1; j < d; j++) {
+          const nu = u * zx - v * zy;
+          v = u * zy + v * zx;
+          u = nu;
+        }
+        zx = u + cx;
+        zy = v + cy;
+        if (zx * zx + zy * zy > 16) return 0;
+        done++;
+      }
+    }
+    const wx = zx,
+      wy = zy,
+      tol2 = si < 2 ? 1e-14 : 1e-12;
+    for (let p = 1; p <= max; p++) {
+      if (d === 2) {
+        const x2 = zx * zx,
+          y2 = zy * zy;
+        zy = 2 * zx * zy + cy;
+        zx = x2 - y2 + cx;
+      } else {
+        let u = zx,
+          v = zy;
+        for (let j = 1; j < d; j++) {
+          const nu = u * zx - v * zy;
+          v = u * zy + v * zx;
+          u = nu;
+        }
+        zx = u + cx;
+        zy = v + cy;
+      }
+      done++;
+      if (zx * zx + zy * zy > 16) return 0;
+      const dx = zx - wx,
+        dy = zy - wy;
+      if (dx * dx + dy * dy < tol2) return p;
+    }
   }
   return null;
 }

@@ -45,6 +45,7 @@ export function equationMotion({ k, a, b, T }, P, compile) {
     B = read("b", b, ["t"]),
     D = read("T", T, ["t"]);
   const names = [...new Set([...A.names, ...B.names, ...D.names])];
+  const env = {};
   return {
     kind: "eq",
     names,
@@ -55,9 +56,15 @@ export function equationMotion({ k, a, b, T }, P, compile) {
       return v > 0 && Number.isFinite(v) ? Math.min(600, Math.max(0.2, v)) : 10;
     },
     pos(t) {
-      if (!polar) return { x: A.f({ ...P, t }), y: B.f({ ...P, t }) };
-      const th = B.f({ ...P, t }),
-        r = A.f({ ...P, t, θ: th });
+      for (let i = 0; i < names.length; i++) {
+        const n = names[i];
+        env[n] = P[n];
+      }
+      env.t = t;
+      if (!polar) return { x: A.f(env), y: B.f(env) };
+      const th = B.f(env);
+      env.θ = th;
+      const r = A.f(env);
       return { x: r * Math.cos(th), y: r * Math.sin(th), r, th };
     },
   };

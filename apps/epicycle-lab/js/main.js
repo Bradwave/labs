@@ -9,10 +9,10 @@ import { initPictures } from "./pictures.js";
 import STRINGS from "./strings.js";
 import DRAWINGS from "./drawings.js";
 import { S, DEFAULTS, TAU, cur, terms, maxFreq, samples, zoomAt, fit, isFit } from "./state.js";
-import { close, sample, fromBezier } from "./curve.js";
-import { dft, byAmplitude, residual, trace, wind, evaluate, termsAt, termsPos, freqAt, freqPos } from "./fourier.js";
+import { close, sample, fromBezier, move, stretch } from "./curve.js";
+import { dft, byAmplitude, residual, trace, traceAdd, wind, termsAt, termsPos, freqAt, freqPos } from "./fourier.js";
 import { toOutput, fromOutput, array, constant, pairs, parsePoints, toFile, fromFile, packPoints, unpackPoints, packCoeffs, unpackCoeffs, p5Sketch } from "./formats.js";
-import { draw, drawAmps, refreshColors, ampsMap, picture } from "./view.js";
+import { draw, drawAmps, refreshColors, ampsMap, picture, getChain } from "./view.js";
 import { fromSVG } from "./svg.js";
 import { createHistory } from "./history.js";
 import { initEdit } from "./edit.js";
@@ -58,7 +58,19 @@ for (const b of $$(".more")) {
 }
 
 // ---------- what follows from the selected stroke ----------
-const dirty = { curve: true, terms: true, wind: true, view: true, data: true };
+const dirty = { curve: true, terms: true, wind: true, view: true, coords: true, coeffs: true };
+const pathMeta = { version: -1, dt: -1, N: 0, xs: null, ys: null };
+function syncPathPoints(xs, ys) {
+  const len = xs.length;
+  if (S.path.length === len) {
+    for (let s = 0; s < len; s++) {
+      S.path[s].x = xs[s];
+      S.path[s].y = ys[s];
+    }
+  } else {
+    S.path = Array.from(xs, (x, s) => ({ x, y: ys[s] }));
+  }
+}
 function compute() {
   if (dirty.curve) {
     const c = cur();
@@ -68,14 +80,43 @@ function compute() {
     S.version++;
     S.o.freq = Math.max(-maxFreq(), Math.min(maxFreq(), S.o.freq));
     dirty.curve = false;
-    dirty.terms = dirty.wind = true;
+    dirty.terms = dirty.wind = dirty.coords = dirty.coeffs = true;
   }
   if (dirty.terms) {
-    const M = S.pts.length;
+    const M = S.pts.length,
+      N = terms();
     S.dt = M ? Math.min(TAU / 3, Math.max(TAU / 20000, (TAU / M) * Math.pow(10, S.o.dt))) : 0.01;
-    S.path = M ? trace(S.coeffs, terms(), S.dt) : [];
+    if (!M) {
+      S.path = [];
+      pathMeta.version = -1;
+    } else {
+      const len = Math.max(1, Math.ceil(TAU / S.dt - 1e-6));
+      const canDelta =
+        pathMeta.version === S.version &&
+        pathMeta.dt === S.dt &&
+        pathMeta.xs &&
+        pathMeta.xs.length === len &&
+        Math.abs(N - pathMeta.N) < N;
+      if (canDelta) {
+        if (N > pathMeta.N) traceAdd(pathMeta.xs, pathMeta.ys, S.coeffs, pathMeta.N, N, S.dt, 1);
+        else if (N < pathMeta.N) traceAdd(pathMeta.xs, pathMeta.ys, S.coeffs, N, pathMeta.N, S.dt, -1);
+      } else {
+        if (!pathMeta.xs || pathMeta.xs.length !== len) {
+          pathMeta.xs = new Float64Array(len);
+          pathMeta.ys = new Float64Array(len);
+        } else {
+          pathMeta.xs.fill(0);
+          pathMeta.ys.fill(0);
+        }
+        traceAdd(pathMeta.xs, pathMeta.ys, S.coeffs, 0, N, S.dt, 1);
+      }
+      pathMeta.version = S.version;
+      pathMeta.dt = S.dt;
+      pathMeta.N = N;
+      syncPathPoints(pathMeta.xs, pathMeta.ys);
+    }
     dirty.terms = false;
-    dirty.view = dirty.data = true;
+    dirty.view = dirty.coeffs = true;
     syncSeries();
   }
   if (dirty.wind) {
@@ -85,8 +126,85 @@ function compute() {
     syncFreq();
   }
 }
+function beginTransform() {
+  compute();
+  const byN = new Map();
+  for (let i = 0; i < S.coeffs.length; i++) byN.set(S.coeffs[i].n, S.coeffs[i]);
+  return {
+    pts: S.pts,
+    coeffs: S.coeffs,
+    byN,
+    pathXs: pathMeta.xs ? pathMeta.xs.slice() : null,
+    pathYs: pathMeta.ys ? pathMeta.ys.slice() : null,
+  };
+}
+function applyTransform(base, type, arg) {
+  if (!base.coeffs.length) return;
+  if (type === "move") {
+    const { dx, dy } = arg;
+    S.pts = move(base.pts, dx, dy);
+    const next = base.coeffs.slice();
+    const c0 = base.coeffs[0];
+    if (c0 && c0.n === 0) {
+      const re = c0.re + dx,
+        im = c0.im + dy;
+      next[0] = { n: 0, re, im, r: Math.hypot(re, im), phi: Math.atan2(im, re) };
+    }
+    S.coeffs = next;
+    if (base.pathXs && pathMeta.xs && pathMeta.xs.length === base.pathXs.length) {
+      for (let i = 0; i < base.pathXs.length; i++) {
+        pathMeta.xs[i] = base.pathXs[i] + dx;
+        pathMeta.ys[i] = base.pathYs[i] + dy;
+      }
+      syncPathPoints(pathMeta.xs, pathMeta.ys);
+    }
+  } else {
+    const { ox, oy, sx, sy } = arg;
+    const tx = ox * (1 - sx),
+      ty = oy * (1 - sy);
+    S.pts = stretch(base.pts, ox, oy, sx, sy);
+    const M = base.pts.length,
+      uniform = Math.abs(sx - sy) <= 1e-12;
+    if (uniform) {
+      S.coeffs = base.coeffs.map((c) => {
+        if (c.n === 0) {
+          const re = c.re * sx + tx,
+            im = c.im * sx + ty;
+          return { n: 0, re, im, r: Math.hypot(re, im), phi: Math.atan2(im, re) };
+        }
+        return { n: c.n, re: c.re * sx, im: c.im * sx, r: c.r * sx, phi: c.phi };
+      });
+    } else {
+      const p = (sx + sy) / 2,
+        q = (sx - sy) / 2,
+        half = M % 2 === 0 ? -M / 2 : NaN;
+      S.coeffs = base.coeffs.map((c) => {
+        const m = base.byN.get(-c.n) || (c.n === half ? c : null);
+        const re = p * c.re + (m ? q * m.re : 0) + (c.n === 0 ? tx : 0);
+        const im = p * c.im - (m ? q * m.im : 0) + (c.n === 0 ? ty : 0);
+        return { n: c.n, re, im, r: Math.hypot(re, im), phi: Math.atan2(im, re) };
+      });
+    }
+    if (base.pathXs && pathMeta.xs && pathMeta.xs.length === base.pathXs.length) {
+      for (let i = 0; i < base.pathXs.length; i++) {
+        pathMeta.xs[i] = ox + (base.pathXs[i] - ox) * sx;
+        pathMeta.ys[i] = oy + (base.pathYs[i] - oy) * sy;
+      }
+      syncPathPoints(pathMeta.xs, pathMeta.ys);
+    }
+  }
+  S.version++;
+  pathMeta.version = S.version;
+  dirty.curve = dirty.terms = false;
+  dirty.coords = dirty.coeffs = dirty.view = true;
+  if (S.o.view === "wind") dirty.wind = true;
+  syncSeries();
+}
 const mark = (...keys) => {
-  for (const k of keys) dirty[k] = true;
+  for (const k of keys) {
+    if (k === "data") dirty.coords = dirty.coeffs = true;
+    else dirty[k] = true;
+  }
   wake?.();
 };
 
@@ -190,36 +308,67 @@ function syncSelection() {
 }
 const past = createHistory();
 const used = {}; // gestures already tried: their hints fall off
+let roMode = "",
+  roVals = [];
+const roSet = (i, s) => {
+  if (roVals[i].textContent !== s) roVals[i].textContent = s;
+};
 function readout() {
   const el = $("readout");
-  let html = "";
+  let mode = "",
+    c = null;
   if (S.coeffs.length && !S.stroke) {
     if (S.o.view === "wind") {
-      const c = S.coeffs.find((q) => q.n === S.o.freq);
-      if (c) html = `<span>${toHTML("n")}</span><b>${fmtNum(c.n, 0)}</b><span>${toHTML("|c_n|")}</span><b>${fmtNum(c.r, 2)}</b><span>${toHTML("\\phi_n")}</span><b>${fmtNum(c.phi, 2, "rad")}</b><span>${toHTML("t")}</span><b>${fmtNum(S.t, 2, "rad")}</b>`;
-    } else html = `<span>${toHTML("N")}</span><b>${terms()}</b><span>${toHTML("t")}</span><b>${fmtNum(S.t, 2, "rad")}</b>`;
+      c = S.coeffs.find((q) => q.n === S.o.freq);
+      if (c) mode = "wind";
+    } else mode = "circles";
   }
-  if (el._html !== html) el.innerHTML = el._html = html;
+  if (mode !== roMode) {
+    roMode = mode;
+    if (mode === "wind") {
+      el.innerHTML = `<span>${toHTML("n")}</span><b></b><span>${toHTML("|c_n|")}</span><b></b><span>${toHTML("\\phi_n")}</span><b></b><span>${toHTML("t")}</span><b></b>`;
+      roVals = [...el.querySelectorAll("b")];
+    } else if (mode === "circles") {
+      el.innerHTML = `<span>${toHTML("N")}</span><b></b><span>${toHTML("t")}</span><b></b>`;
+      roVals = [...el.querySelectorAll("b")];
+    } else {
+      el.innerHTML = "";
+      roVals = [];
+    }
+  }
+  if (mode === "wind") {
+    roSet(0, fmtNum(c.n, 0));
+    roSet(1, fmtNum(c.r, 2));
+    roSet(2, fmtNum(c.phi, 2, "rad"));
+    roSet(3, fmtNum(S.t, 2, "rad"));
+  } else if (mode === "circles") {
+    roSet(0, String(terms()));
+    roSet(1, fmtNum(S.t, 2, "rad"));
+  }
 }
 
 // ---------- the Data tab ----------
 const paneOpen = (id) => !$("pane-" + id).hidden && $("pane-" + id).offsetParent !== null;
-function renderData() {
-  const d = S.o.decimals,
-    out = toOutput(S.pts, S.o.origin, S.sheet),
-    has = S.pts.length > 0;
-  const c = S.coeffs.slice(0, has ? terms() : 0);
+function renderData(doCoords = true, doCoeffs = true) {
+  const has = S.pts.length > 0;
   const fill = (id, s) => {
     // not under the fingers of someone typing in it
     if (document.activeElement !== $(id) || $(id).readOnly) $(id).value = has ? s : "";
   };
-  const e = S.o.cdecimals;
-  fill("xOut", array(out.map((p) => p.x), d));
-  fill("yOut", array(out.map((p) => p.y), d));
-  fill("pairsOut", pairs(sample(out, samples()), d));
-  fill("vOut", array(c.map((q) => q.n), 0));
-  fill("rOut", array(c.map((q) => q.r), e));
-  fill("phiOut", array(c.map((q) => q.phi), e));
+  if (doCoords) {
+    const d = S.o.decimals,
+      out = has ? toOutput(S.pts, S.o.origin, S.sheet) : [];
+    fill("xOut", array(out.map((p) => p.x), d));
+    fill("yOut", array(out.map((p) => p.y), d));
+    fill("pairsOut", pairs(sample(out, samples()), d));
+  }
+  if (doCoeffs) {
+    const c = S.coeffs.slice(0, has ? terms() : 0),
+      e = S.o.cdecimals;
+    fill("vOut", array(c.map((q) => q.n), 0));
+    fill("rOut", array(c.map((q) => q.r), e));
+    fill("phiOut", array(c.map((q) => q.phi), e));
+  }
 }
 const NAMES = { xOut: "x", yOut: "y", vOut: "v", rOut: "R", phiOut: "phi" };
 const value = (id) => $(id).value;
@@ -235,7 +384,10 @@ for (const b of $$("[data-as]"))
     const at = b.closest(".tabpane"),
       id = b.dataset.copy;
     if (!cur()) return toast(t("toast.empty"), { kind: "warn", at });
-    if (!id || !$(id).matches('[aria-invalid="true"]')) renderData();
+    if (!id || !$(id).matches('[aria-invalid="true"]')) {
+      renderData(true, true);
+      dirty.coords = dirty.coeffs = false;
+    }
     try {
       await navigator.clipboard.writeText(COPY[b.dataset.as](id));
       toast(t("toast.copied"), { kind: "ok", at });
@@ -262,7 +414,7 @@ for (const id of ["xOut", "yOut"]) {
   });
   $(id).addEventListener("blur", () => {
     // left half-written, the boxes stay red until both are right; left right, they are tidied up
-    if ($(id).getAttribute("aria-invalid") !== "true") mark("data");
+    if ($(id).getAttribute("aria-invalid") !== "true") mark("coords");
   });
 }
 const imported = () => parsePoints($("xIn").value, $("yIn").value);
@@ -345,14 +497,23 @@ function setView(v) {
 }
 function setTerms(n) {
   S.o.terms = Math.max(1, Math.round(n));
-  if (S.o.link) S.o.points = S.o.terms;
+  if (S.o.link) {
+    S.o.points = S.o.terms;
+    mark("coords");
+  }
   mark("terms");
   save();
 }
 function setPoints(n) {
   S.o.points = n >= S.pts.length ? 0 : n;
-  if (S.o.link) S.o.terms = Math.max(1, n);
-  mark("terms");
+  mark("coords");
+  if (S.o.link) {
+    S.o.terms = Math.max(1, n);
+    mark("terms");
+  } else {
+    syncSeries();
+    mark("view");
+  }
   save();
 }
 function setFreq(n) {
@@ -405,7 +566,10 @@ for (const b of $$("[data-opt]"))
   b.addEventListener("click", () => {
     const k = b.dataset.opt;
     S.o[k] = !S.o[k];
-    if (k === "link" && S.o.link) S.o.points = terms();
+    if (k === "link" && S.o.link) {
+      S.o.points = terms();
+      mark("coords");
+    }
     mark(k === "close" || k === "largest" ? "curve" : k === "link" ? "terms" : "view");
     sync();
     save();
@@ -421,7 +585,7 @@ seg("#speedSeg", (v) => {
 seg("#originSeg", (v) => {
   S.o.origin = v;
   coordsState(true);
-  mark("view", "data");
+  mark("view", "coords");
   sync();
   save();
 });
@@ -455,17 +619,17 @@ const number = (id, lo, hi, set) =>
   });
 number("termsNum", () => 1, () => S.coeffs.length || 1, setTerms);
 number("freqNum", () => -maxFreq(), () => maxFreq(), setFreq);
-for (const id of ["decimals", "cdecimals"])
+for (const [id, flag] of [["decimals", "coords"], ["cdecimals", "coeffs"]])
   number(id, () => 0, () => 10, (v) => {
     S.o[id] = v;
-    mark("data");
+    mark(flag);
     save();
   });
 for (const [id, k] of [["sheetW", "w"], ["sheetH", "h"]])
   number(id, () => 50, () => 5000, (v) => {
     S.sheet[k] = v;
     fit();
-    mark("view", "data");
+    mark("view", "coords");
     save();
   });
 $("delBtn").addEventListener("click", remove);
@@ -773,7 +937,7 @@ document.addEventListener("visibilitychange", () => {
       cancelAnimationFrame(raf);
       raf = 0;
     }
-  } else if (S.playing || dirty.curve || dirty.terms || dirty.wind || dirty.view || (dirty.data && paneOpen("data"))) {
+  } else if (S.playing || dirty.curve || dirty.terms || dirty.wind || dirty.view || ((dirty.coords || dirty.coeffs) && paneOpen("data"))) {
     wake();
   }
 });
@@ -791,9 +955,9 @@ function frame(now) {
   }
   if (dirty.view) {
     if (S.o.track && circles && S.coeffs.length && !S.stroke) {
-      const p = evaluate(S.coeffs, terms(), S.t);
-      S.view.x = p.x;
-      S.view.y = p.y;
+      const ch = getChain(S.coeffs, terms(), S.t);
+      S.view.x = ch.jx[ch.count];
+      S.view.y = ch.jy[ch.count];
     }
     draw();
     readout();
@@ -803,11 +967,11 @@ function frame(now) {
     }
     dirty.view = false;
   }
-  if (dirty.data && paneOpen("data")) {
-    renderData();
-    dirty.data = false;
+  if ((dirty.coords || dirty.coeffs) && paneOpen("data")) {
+    renderData(dirty.coords, dirty.coeffs);
+    dirty.coords = dirty.coeffs = false;
   }
-  if (running || dirty.curve || dirty.terms || dirty.wind || dirty.view || (dirty.data && paneOpen("data"))) {
+  if (running || dirty.curve || dirty.terms || dirty.wind || dirty.view || ((dirty.coords || dirty.coeffs) && paneOpen("data"))) {
     raf = requestAnimationFrame(frame);
   }
 }
@@ -819,6 +983,8 @@ const ampsKey = () => [S.version, terms(), S.o.freq, $("amps").clientWidth, them
 refreshColors();
 initEdit(cv, {
   changed: () => mark("curve"),
+  beginTransform,
+  transform: applyTransform,
   selected,
   view: (moved) => {
     mark("view");
@@ -869,7 +1035,7 @@ initTabs(document, (id) => {
   // the two tabs about the series bring their own view
   if (id === "circles") setView("circles");
   if (id === "spectrum") setView("wind");
-  mark("view", "data");
+  mark("view");
 });
 onTheme(() => {
   refreshColors();

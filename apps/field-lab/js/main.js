@@ -28,8 +28,14 @@ let ch = [],
   go = null, // the test charge while it moves
   landed = false,
   trail = [],
-  lines = null,
-  layer = null; // equipotentials and map, kept until the charges or the view change
+  chVer = 0,
+  themeVer = 0,
+  linesCache = { key: "", lines: null },
+  potGrid = { key: "", d: 7, nx: 0, ny: 0, xs: null, ys: null, v: null },
+  equiCache = { key: "", lines: null },
+  sheetKey = "",
+  sceneKey = "",
+  invKey = "";
 
 const ARROW = 0.4; // m of arrow for each m/s of the test charge
 const KNOB = 34; // px: the knob of the velocity stands this far beyond the arrow
@@ -63,8 +69,8 @@ const read = (s) =>
     .map(([x, y, q]) => ({ x, y, q }));
 const write = () => ch.map((c) => [c.x, c.y, c.q].map((v) => +v.toFixed(2)).join(",")).join(";");
 
-function dirty() {
-  lines = layer = null;
+function dirtyCharges() {
+  chVer++;
 }
 function halt(box) {
   go = null;
@@ -89,7 +95,7 @@ function add(q, box, x = null, y = 0) {
   ch.push({ x: +x.toFixed(2), y: +y.toFixed(2), q });
   sel = ch.length - 1;
   box.S.q = q;
-  dirty();
+  dirtyCharges();
   halt(box);
   box.changed("ch");
 }
@@ -99,10 +105,12 @@ function remove(box) {
   ch.splice(sel, 1);
   sel = Math.max(0, Math.min(sel, ch.length - 1));
   box.S.q = ch[sel]?.q ?? 2;
-  dirty();
+  dirtyCharges();
   halt(box);
   box.changed("ch");
 }
+
+const paneDataEl = document.getElementById("pane-data");
 
 initBox({
   slug: "field-lab",
@@ -112,13 +120,14 @@ initBox({
   plane: { x0: -4.2, x1: 4.2, y0: -3, y1: 3, max: 30 },
   home: ({ w }) => ({ x0: -4.2, x1: w > 600 ? 5.2 : 4.2, y0: -3, y1: 3 }),
   extra: {
-    ch: { get: () => (write() === DIPOLE ? "" : write() || "none"), set: (s) => ((ch = read(s || DIPOLE)), (sel = 0), dirty()) },
+    ch: { get: () => (write() === DIPOLE ? "" : write() || "none"), set: (s) => ((ch = read(s || DIPOLE)), (sel = 0), dirtyCharges()) },
     gs: { get: () => ([ball.x, ball.y, ball.r].join() === "-1.5,0,0.9" ? "" : [ball.x, ball.y, ball.r].map((v) => +v.toFixed(2)).join()), set: (s) => (([x = -1.5, y = 0, r = 0.9]) => (ball = Number.isFinite(x + y + r) ? { x, y, r: Math.max(0.2, r) } : { x: -1.5, y: 0, r: 0.9 }))(s ? s.split(",").map(Number) : []) },
     at: { get: () => `${+probe.x.toFixed(2)},${+probe.y.toFixed(2)}`, set: (s) => (([x = -0.4, y = 1.2]) => (probe = Number.isFinite(x + y) ? { x, y } : { x: -0.4, y: 1.2 }))(s ? s.split(",").map(Number) : []) },
     v0: { get: () => (v0.x || v0.y ? `${+v0.x.toFixed(2)},${+v0.y.toFixed(2)}` : ""), set: (s) => (([x = 0, y = 0]) => (v0 = Number.isFinite(x + y) ? { x, y } : { x: 0, y: 0 }))(s ? s.split(",").map(Number) : []) },
   },
-  theme: dirty,
-  moved: () => (layer = null),
+  theme: () => {
+    themeVer++;
+  },
   init(box) {
     document.getElementById("addPos").addEventListener("click", () => add(2, box));
     document.getElementById("addNeg").addEventListener("click", () => add(-2, box));
@@ -129,9 +138,12 @@ initBox({
     if (id === null) {
       halt(box);
       box.S.q = ch[sel]?.q ?? 2;
+      dirtyCharges();
     }
-    if (id === "q" && ch[sel]) ch[sel].q = box.S.q;
-    if (["q", "per", "dv", null].includes(id)) dirty();
+    if (id === "q" && ch[sel]) {
+      ch[sel].q = box.S.q;
+      dirtyCharges();
+    }
     if (id === "q" || id === "s") halt(box);
   },
   sync(box) {
@@ -148,7 +160,7 @@ initBox({
     if (!go) leave();
     const on = move(ch, go, dt, box.S.s);
     trail.push([go.x, go.y]);
-    if (trail.length > 6000) trail.shift();
+    if (trail.length > 6000) trail = trail.slice(-5000);
     if (!on) {
       landed = true;
       box.play(false);
@@ -170,9 +182,15 @@ initBox({
   charts: {
     // E·n around the circle: above zero the field goes out, below it comes in
     rim: {
+      key: ({ S }) => `${chVer}|${S.gauss}|${ball.x}|${ball.y}|${ball.r}`,
       range({ S, t }) {
         if (!S.gauss || !ch.length) return null;
-        const m = Math.max(1, ...Array.from({ length: 72 }, (_, i) => Math.abs(outward(ch, ball, (i / 36) * Math.PI)))) * 1.15;
+        let maxAbs = 1;
+        for (let i = 0; i < 72; i++) {
+          const v = Math.abs(outward(ch, ball, (i / 36) * Math.PI));
+          if (v > maxAbs) maxAbs = v;
+        }
+        const m = maxAbs * 1.15;
         return { x0: 0, x1: 360, y0: -m, y1: m, dx: 90, labelX: t("ga.angle"), labelY: t("ga.out") };
       },
       draw(f) {
@@ -219,7 +237,7 @@ initBox({
     // the smallest distance between charges keeps the lines readable
     if (ch.some((d, i) => i !== id && Math.hypot(d.x - x, d.y - y) < 0.25)) return;
     Object.assign(c, { x, y });
-    dirty();
+    dirtyCharges();
     halt(box);
   },
   drop(id, box, e) {
@@ -249,55 +267,19 @@ initBox({
       [ex, ey] = field(ch, p.x, p.y),
       v = potential(ch, p.x, p.y),
       k = go ? kinetic(go) : 0,
-      f = (x, d = 1) => fmtNum(x, Math.abs(x) >= 1000 ? 0 : d);
+      f = (x, d = 1) => fmtNum(x, Math.abs(x) >= 1000 ? 0 : d),
+      gInfo = S.gauss ? gauss(ch, ball) : null;
     return [
       ["|E|", `${f(Math.hypot(ex, ey))} N/C`],
       ["V", `${f(v)} V`],
       ...(go || v0.x || v0.y ? [["v", `${fmtNum(go ? Math.hypot(go.vx, go.vy) : Math.hypot(v0.x, v0.y), 1)} m/s`]] : []),
-      ...(S.gauss ? [[t("ga.in"), `${fmtNum(gauss(ch, ball).inside, 1)} nC`], ["Φ", `${f(gauss(ch, ball).flux)} N·m²/C`]] : []),
+      ...(gInfo ? [[t("ga.in"), `${fmtNum(gInfo.inside, 1)} nC`], ["Φ", `${f(gInfo.flux)} N·m²/C`]] : []),
       ...(go ? [["½mv²/q", `${f(k * S.s)} V`], ["Σ", `${f(v + k * S.s)} V`]] : []),
     ];
   },
   draw(g, box) {
     const { S, C } = box;
-    if (S.map || S.equi) paintPotential(g, box);
-    g.grid({ axes: false });
-    if (S.equi && layer) {
-      const { ctx } = g;
-      ctx.save();
-      ctx.lineWidth = 1.6;
-      ctx.setLineDash([]);
-      for (const zero of [false, true]) {
-        ctx.strokeStyle = zero ? C.ink : C.ep;
-        ctx.setLineDash(zero ? [6, 5] : []);
-        ctx.beginPath();
-        for (const [a, b, n] of layer.lines) {
-          if ((n === 0) !== zero) continue;
-          ctx.moveTo(g.X(a[0]), g.Y(a[1]));
-          ctx.lineTo(g.X(b[0]), g.Y(b[1]));
-        }
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-    if (S.lines) {
-      lines ||= fieldLines(ch, S.per);
-      for (const l of lines) {
-        g.line(l.pts, { color: "ink", width: 1.8 });
-        heads(g, l, C.ink);
-      }
-    }
-    if (S.arrows) {
-      const d = 40;
-      for (let py = d / 2; py < box.h; py += d)
-        for (let px = d / 2; px < box.w; px += d) {
-          const [ex, ey] = field(ch, g.ix(px), g.iy(py)),
-            m = Math.hypot(ex, ey);
-          if (!(m > 1e-6)) continue;
-          const l = (30 * m) / (m + 6);
-          arrowPx(g.ctx, px - (ex / m) * l / 2, py + (ey / m) * l / 2, px + (ex / m) * l / 2, py - (ey / m) * l / 2, C.accent, 2, 7);
-        }
-    }
+    paintStaticScene(g, box);
     if (S.gauss) {
       g.circle(ball.x, ball.y, ball.r, { color: "ek", width: 3, fill: "ek", alpha: 0.16 });
       g.circle(ball.x, ball.y, ball.r, { color: "ek", width: 3 });
@@ -306,34 +288,25 @@ initBox({
         const a = ((i + 0.5) / 14) * Math.PI,
           e = outward(ch, ball, a),
           l = (Math.sign(e) * (34 * Math.abs(e))) / (Math.abs(e) + 9) / g.sx,
-          [x, y] = [ball.x + ball.r * Math.cos(a), ball.y + ball.r * Math.sin(a)];
-        g.arrow(x, y, x + l * Math.cos(a), y + l * Math.sin(a), { color: e > 0 ? "force" : "pos", width: 2.5, head: 7 });
+          ca = Math.cos(a),
+          sa = Math.sin(a),
+          x = ball.x + ball.r * ca,
+          y = ball.y + ball.r * sa;
+        g.arrow(x, y, x + l * ca, y + l * sa, { color: e > 0 ? "force" : "pos", width: 2.5, head: 7 });
       }
       for (const k of [1, -1]) g.dot(knob(k).x, knob(k).y, { r: k > 0 ? 7 : 9, fill: k > 0 ? "surface" : "ek" });
     }
     if (S.path && trail.length > 1) g.line(trail, { color: "vel", width: 3.5 });
-    ch.forEach((c, i) => {
-      const r = 11 + Math.min(6, Math.abs(c.q) * 1.2);
-      if (i === sel) g.dot(c.x, c.y, { r: r + 5, fill: "tile2", width: 1.5 });
-      g.dot(c.x, c.y, { r, fill: c.q > 0 ? "force" : c.q < 0 ? "pos" : "muted", width: 2.5 });
-      const { ctx } = g,
-        [x, y] = [g.X(c.x), g.Y(c.y)];
-      ctx.save();
-      ctx.strokeStyle = C.surface;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      if (c.q) (ctx.moveTo(x - 5, y), ctx.lineTo(x + 5, y));
-      if (c.q > 0) (ctx.moveTo(x, y - 5), ctx.lineTo(x, y + 5));
-      ctx.stroke();
-      ctx.restore();
-    });
     const p = go || probe,
-      [ex, ey] = field(ch, p.x, p.y).map((e) => e * S.s),
+      [rawEx, rawEy] = field(ch, p.x, p.y),
+      ex = rawEx * S.s,
+      ey = rawEy * S.s,
       m = Math.hypot(ex, ey),
       l = (16 + (80 * m) / (m + 8)) / g.sx;
     if (go) g.dot(probe.x, probe.y, { r: 5, fill: "surface", width: 1.5 });
     // the velocity, along the path; at rest its knob, to set the one it leaves with
-    const [vx, vy] = go ? [go.vx, go.vy] : [v0.x, v0.y],
+    const vx = go ? go.vx : v0.x,
+      vy = go ? go.vy : v0.y,
       speed = Math.hypot(vx, vy);
     if (!go) {
       const k = aim(g);
@@ -342,12 +315,14 @@ initBox({
     }
     if (speed > 0.05) {
       const long = Math.min(1, 170 / (speed * ARROW * g.sx)) * ARROW, // near a charge the arrow would leave the view
-        [tx, ty] = [p.x + vx * long, p.y + vy * long];
+        tx = p.x + vx * long,
+        ty = p.y + vy * long;
       g.arrow(p.x, p.y, tx, ty, { color: "vel", width: 4, head: 13 });
       g.text("v", tx, ty, { dx: 8, dy: go ? -6 : 18, color: "vel", size: 16 });
     }
     if (m > 1e-6) {
-      const [tx, ty] = [p.x + (ex / m) * l, p.y + (ey / m) * l];
+      const tx = p.x + (ex / m) * l,
+        ty = p.y + (ey / m) * l;
       g.arrow(p.x, p.y, tx, ty, { color: "force", width: 4, head: 13 });
       g.text("F", tx, ty, { dx: 8, dy: -6, color: "force", size: 16 });
     }
@@ -372,65 +347,231 @@ initBox({
   },
 });
 
-// arrowheads along a line: one at a comfortable distance from its charge, then every 170 px
-function heads(g, { pts, dir }, color) {
+// arrowheads along a line: one at a comfortable distance from its charge, then every 170 px (batched into current path)
+function appendHeads(g, { pts, dir }) {
   let run = 0,
     next = 55;
+  const { ctx } = g,
+    sx = g.sx;
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1],
       b = pts[i],
-      d = Math.hypot(b[0] - a[0], b[1] - a[1]) * g.sx;
+      dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      d = Math.sqrt(dx * dx + dy * dy) * sx;
     run += d;
     if (run < next || d < 0.2) continue;
     next = run + 170;
-    const u = [(dir * (b[0] - a[0]) * g.sx) / d, (-dir * (b[1] - a[1]) * g.sx) / d],
-      x = g.X(b[0]) + u[0] * 5,
-      y = g.Y(b[1]) + u[1] * 5,
-      { ctx } = g;
-    ctx.fillStyle = color;
-    ctx.beginPath();
+    const ux = (dir * dx * sx) / d,
+      uy = (-dir * dy * sx) / d,
+      x = g.X(b[0]) + ux * 5,
+      y = g.Y(b[1]) + uy * 5;
     ctx.moveTo(x, y);
-    ctx.lineTo(x - 11 * u[0] - 5 * u[1], y - 11 * u[1] + 5 * u[0]);
-    ctx.lineTo(x - 11 * u[0] + 5 * u[1], y - 11 * u[1] - 5 * u[0]);
-    ctx.fill();
+    ctx.lineTo(x - 11 * ux - 5 * uy, y - 11 * uy + 5 * ux);
+    ctx.lineTo(x - 11 * ux + 5 * uy, y - 11 * uy - 5 * ux);
   }
 }
 
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const sheet = document.createElement("canvas");
-function paintPotential(g, box) {
-  const key = [g.x0, g.x1, g.y0, box.w, box.h].join();
-  if (layer?.key !== key) {
-    const d = 7,
-      nx = Math.ceil(box.w / d) + 1,
-      ny = Math.ceil(box.h / d) + 1;
-    const xs = Array.from({ length: nx }, (_, i) => g.ix(i * d)),
-      ys = Array.from({ length: ny }, (_, j) => g.iy(j * d));
-    const v = ys.map((y) => xs.map((x) => potential(ch, x, y)));
-    layer = { key, d, lines: contours(v, xs, ys, box.S.dv) };
-    Object.assign(sheet, { width: nx, height: ny });
-    const c = sheet.getContext("2d"),
-      im = c.createImageData(nx, ny),
-      plus = rgb(c, box.C.force),
-      minus = rgb(c, box.C.pos);
-    v.flat().forEach((q, i) => {
-      im.data.set(q > 0 ? plus : minus, i * 4);
-      im.data[i * 4 + 3] = (150 * Math.abs(q)) / (Math.abs(q) + 30);
-    });
-    c.putImageData(im, 0, 0);
+const sheetCtx = sheet.getContext("2d");
+const sceneCanvas = document.createElement("canvas");
+const sceneCtx = sceneCanvas.getContext("2d");
+let sheetIm = null,
+  sheetU32 = null,
+  tints = null,
+  rgbCtx = null;
+const pack24 = (c) => (LITTLE_ENDIAN ? c[0] | (c[1] << 8) | (c[2] << 16) : (c[0] << 24) | (c[1] << 16) | (c[2] << 8));
+
+function rgb(css) {
+  const s = String(css).trim();
+  if (s[0] === "#") {
+    if (s.length === 7) return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
+    if (s.length === 4) return [parseInt(s[1] + s[1], 16), parseInt(s[2] + s[2], 16), parseInt(s[3] + s[3], 16), 255];
   }
-  if (box.S.map) g.ctx.drawImage(sheet, -layer.d / 2, -layer.d / 2, sheet.width * layer.d, sheet.height * layer.d);
+  const m = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/);
+  if (m) return [+m[1] | 0, +m[2] | 0, +m[3] | 0, 255];
+  rgbCtx ||= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  rgbCtx.fillStyle = s;
+  rgbCtx.fillRect(0, 0, 1, 1);
+  return [...rgbCtx.getImageData(0, 0, 1, 1).data];
 }
-function rgb(c, css) {
-  c.fillStyle = css;
-  c.fillRect(0, 0, 1, 1);
-  return [...c.getImageData(0, 0, 1, 1).data];
+
+function ensurePotentialGrid(g, box) {
+  const key = `${chVer}|${g.x0}|${g.x1}|${g.y0}|${box.w}|${box.h}`;
+  if (potGrid.key === key) return;
+  const d = 7,
+    nx = Math.ceil(box.w / d) + 1,
+    ny = Math.ceil(box.h / d) + 1,
+    total = nx * ny;
+  const xs = potGrid.nx === nx && potGrid.xs ? potGrid.xs : new Float64Array(nx),
+    ys = potGrid.ny === ny && potGrid.ys ? potGrid.ys : new Float64Array(ny),
+    v = potGrid.v && potGrid.v.length === total ? potGrid.v : new Float32Array(total);
+  for (let i = 0; i < nx; i++) xs[i] = g.ix(i * d);
+  for (let j = 0; j < ny; j++) ys[j] = g.iy(j * d);
+  for (let j = 0, p = 0; j < ny; j++) {
+    const y = ys[j];
+    for (let i = 0; i < nx; i++, p++) v[p] = potential(ch, xs[i], y);
+  }
+  potGrid = { key, d, nx, ny, xs, ys, v };
+}
+
+function paintPotential(g, box) {
+  ensurePotentialGrid(g, box);
+  const { nx, ny, d, v } = potGrid;
+  if (box.S.equi) {
+    const ek = `${potGrid.key}|${box.S.dv}`;
+    if (equiCache.key !== ek) equiCache = { key: ek, lines: contours(v, potGrid.xs, potGrid.ys, box.S.dv) };
+  }
+  if (box.S.map) {
+    const sk = `${potGrid.key}|${themeVer}`;
+    if (sheetKey !== sk) {
+      if (tints?.of !== box.C) {
+        tints = { of: box.C, plus24: pack24(rgb(box.C.force)), minus24: pack24(rgb(box.C.pos)) };
+      }
+      if (!sheetIm || sheet.width !== nx || sheet.height !== ny) {
+        sheet.width = nx;
+        sheet.height = ny;
+        sheetIm = sheetCtx.createImageData(nx, ny);
+        sheetU32 = new Uint32Array(sheetIm.data.buffer);
+      }
+      const u32 = sheetU32,
+        plus24 = tints.plus24,
+        minus24 = tints.minus24;
+      if (LITTLE_ENDIAN) {
+        for (let i = 0, len = v.length; i < len; i++) {
+          const q = v[i],
+            aq = q < 0 ? -q : q,
+            a = ((150 * aq) / (aq + 30)) | 0;
+          u32[i] = (q > 0 ? plus24 : minus24) | (a << 24);
+        }
+      } else {
+        for (let i = 0, len = v.length; i < len; i++) {
+          const q = v[i],
+            aq = q < 0 ? -q : q,
+            a = ((150 * aq) / (aq + 30)) | 0;
+          u32[i] = (q > 0 ? plus24 : minus24) | a;
+        }
+      }
+      sheetCtx.putImageData(sheetIm, 0, 0);
+      sheetKey = sk;
+    }
+    g.ctx.drawImage(sheet, -d / 2, -d / 2, nx * d, ny * d);
+  }
+}
+
+function paintStaticScene(g, box) {
+  const { S, C, w, h, dpr } = box,
+    key = `${chVer}|${sel}|${g.x0}|${g.x1}|${g.y0}|${g.y1}|${S.map ? 1 : 0}|${S.equi ? 1 : 0}|${S.lines ? 1 : 0}|${S.arrows ? 1 : 0}|${S.per}|${S.dv}|${w}|${h}|${dpr}|${themeVer}`;
+  if (sceneKey !== key) {
+    const pw = Math.max(1, Math.round(w * dpr)),
+      ph = Math.max(1, Math.round(h * dpr));
+    if (sceneCanvas.width !== pw || sceneCanvas.height !== ph) {
+      sceneCanvas.width = pw;
+      sceneCanvas.height = ph;
+    }
+    sceneCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    sceneCtx.clearRect(0, 0, w, h);
+    const sg = new g.constructor(sceneCtx, C, { l: g.l, t: g.t, w: g.w, h: g.h }, { x0: g.x0, x1: g.x1, y0: g.y0, y1: g.y1 });
+    if (S.map || S.equi) paintPotential(sg, box);
+    sg.grid({ axes: false });
+    if (S.equi && equiCache.lines) {
+      const ctx = sceneCtx;
+      ctx.save();
+      ctx.lineWidth = 1.6;
+      for (const zero of [false, true]) {
+        ctx.strokeStyle = zero ? C.ink : C.ep;
+        ctx.setLineDash(zero ? [6, 5] : []);
+        ctx.beginPath();
+        for (let k = 0; k < equiCache.lines.length; k++) {
+          const seg = equiCache.lines[k];
+          if ((seg[2] === 0) !== zero) continue;
+          ctx.moveTo(sg.X(seg[0][0]), sg.Y(seg[0][1]));
+          ctx.lineTo(sg.X(seg[1][0]), sg.Y(seg[1][1]));
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (S.lines) {
+      const lk = `${chVer}|${S.per}`;
+      if (linesCache.key !== lk) linesCache = { key: lk, lines: fieldLines(ch, S.per) };
+      const ctx = sceneCtx;
+      ctx.save();
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 1.8;
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      for (let li = 0; li < linesCache.lines.length; li++) {
+        const pts = linesCache.lines[li].pts;
+        let hasPen = false,
+          prevX = 0,
+          prevY = 0;
+        for (let pi = 0; pi < pts.length; pi++) {
+          const pt = pts[pi];
+          let x = sg.l + (pt[0] - sg.x0) * sg.sx,
+            y = sg.t + (sg.y1 - pt[1]) * sg.sy;
+          const far = Math.max(Math.abs(x), Math.abs(y)) * 1e-5;
+          if (far > 1) {
+            const u = hasPen ? prevX : 0,
+              v = hasPen ? prevY : 0;
+            x = u + (x - u) / far;
+            y = v + (y - v) / far;
+          }
+          if (hasPen) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+          prevX = x;
+          prevY = y;
+          hasPen = true;
+        }
+      }
+      ctx.stroke();
+      ctx.fillStyle = C.ink;
+      ctx.beginPath();
+      for (let li = 0; li < linesCache.lines.length; li++) appendHeads(sg, linesCache.lines[li]);
+      ctx.fill();
+      ctx.restore();
+    }
+    if (S.arrows) {
+      const d = 40;
+      for (let py = d / 2; py < h; py += d)
+        for (let px = d / 2; px < w; px += d) {
+          const [ex, ey] = field(ch, sg.ix(px), sg.iy(py)),
+            m = Math.sqrt(ex * ex + ey * ey);
+          if (!(m > 1e-6)) continue;
+          const l = (30 * m) / (m + 6);
+          arrowPx(sceneCtx, px - (ex / m) * (l * 0.5), py + (ey / m) * (l * 0.5), px + (ex / m) * (l * 0.5), py - (ey / m) * (l * 0.5), C.accent, 2, 7);
+        }
+    }
+    ch.forEach((c, i) => {
+      const r = 11 + Math.min(6, Math.abs(c.q) * 1.2);
+      if (i === sel) sg.dot(c.x, c.y, { r: r + 5, fill: "tile2", width: 1.5 });
+      sg.dot(c.x, c.y, { r, fill: c.q > 0 ? "force" : c.q < 0 ? "pos" : "muted", width: 2.5 });
+      const x = sg.X(c.x),
+        y = sg.Y(c.y);
+      sceneCtx.save();
+      sceneCtx.strokeStyle = C.surface;
+      sceneCtx.lineWidth = 3;
+      sceneCtx.beginPath();
+      if (c.q) (sceneCtx.moveTo(x - 5, y), sceneCtx.lineTo(x + 5, y));
+      if (c.q > 0) (sceneCtx.moveTo(x, y - 5), sceneCtx.lineTo(x, y + 5));
+      sceneCtx.stroke();
+      sceneCtx.restore();
+    });
+    sceneKey = key;
+  }
+  g.ctx.drawImage(sceneCanvas, 0, 0, w, h);
 }
 
 function knob(k) {
   return { x: ball.x + k * ball.r * Math.SQRT1_2, y: ball.y + k * ball.r * Math.SQRT1_2 };
 }
 // the charges one by one: where they are, and whether the sphere holds them
-function inventory({ S, t, fmtNum }) {
+function inventory({ S, t, fmtNum, getLang }) {
+  if (paneDataEl?.hidden) return;
+  const k = `${chVer}|${sel}|${S.gauss ? 1 : 0}|${ball.x}|${ball.y}|${ball.r}|${getLang()}`;
+  if (invKey === k) return;
+  invKey = k;
   const n = (v, d) => fmtNum(v, d),
     { inside, flux } = gauss(ch, ball);
   document.getElementById("list").innerHTML =

@@ -29,10 +29,22 @@ export function allowed(rule, i, h, n, d) {
   return !(h.length > 1 && h[0] === h[1] && isGap);
 }
 
+let pickBuf = new Uint8Array(32);
+
 export function pick(rule, h, n, d, random = Math.random) {
-  const ok = [];
-  for (let i = 0; i < n; i++) if (allowed(rule, i, h, n, d)) ok.push(i);
-  return ok.length ? ok[Math.floor(random() * ok.length)] : Math.floor(random() * n);
+  if (rule === "free" || !h.length) return Math.floor(random() * n);
+  if (rule === "norepeat") {
+    const forbid = h[0];
+    if (forbid >= 0 && forbid < n && n > 1) {
+      const k = Math.floor(random() * (n - 1));
+      return k >= forbid ? k + 1 : k;
+    }
+    return Math.floor(random() * n);
+  }
+  if (n > pickBuf.length) pickBuf = new Uint8Array(n);
+  let m = 0;
+  for (let i = 0; i < n; i++) if (allowed(rule, i, h, n, d)) pickBuf[m++] = i;
+  return m ? pickBuf[Math.floor(random() * m)] : Math.floor(random() * n);
 }
 
 export const jump = (p, v, r) => [p[0] + (v[0] - p[0]) * r, p[1] + (v[1] - p[1]) * r];
@@ -40,27 +52,45 @@ export const jump = (p, v, r) => [p[0] + (v[0] - p[0]) * r, p[1] + (v[1] - p[1])
 /** Similarity dimension of the free game: n copies, each scaled by 1 − r (when they don't overlap; never more than 2). */
 export const dimension = (n, r) => Math.min(2, Math.log(n) / -Math.log(1 - r));
 
+let boxGridA = new Uint8Array(0),
+  boxGridB = new Uint8Array(0);
+
 /**
  * Box counting: the square [−1.25, 1.25]² is cut into 2^k × 2^k boxes, k = 1…most, and those holding a point are counted.
  * xy: x₀, y₀, x₁, y₁…; n points. Returns [{ k, full }]; NaN points are skipped.
  */
 export function boxes(xy, n, most = 9) {
-  const top = 1 << most;
-  let grid = new Uint8Array(top * top);
+  const top = 1 << most,
+    size = top * top;
+  if (boxGridA.length < size) boxGridA = new Uint8Array(size);
+  if (boxGridB.length < size >> 2) boxGridB = new Uint8Array(size >> 2);
+  let grid = boxGridA,
+    next = boxGridB;
+  grid.fill(0, 0, size);
   for (let i = 0; i < n; i++) {
     const a = Math.floor(((xy[2 * i] + 1.25) / 2.5) * top),
       b = Math.floor(((xy[2 * i + 1] + 1.25) / 2.5) * top);
     if (a >= 0 && b >= 0 && a < top && b < top) grid[b * top + a] = 1;
   }
-  const out = [];
+  const out = new Array(most);
   for (let k = most, s = top; k >= 1; k--, s >>= 1) {
     let full = 0;
-    for (let i = 0; i < s * s; i++) full += grid[i];
-    out.unshift({ k, full });
-    // four boxes into one: the coarser grid
-    const next = new Uint8Array((s * s) / 4);
-    for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if (grid[y * s + x]) next[(y >> 1) * (s >> 1) + (x >> 1)] = 1;
-    grid = next;
+    const len = s * s;
+    for (let i = 0; i < len; i++) full += grid[i];
+    out[k - 1] = { k, full };
+    if (k > 1) {
+      // four boxes into one: the coarser grid
+      const half = s >> 1;
+      next.fill(0, 0, half * half);
+      for (let y = 0; y < s; y++) {
+        const row = y * s,
+          nrow = (y >> 1) * half;
+        for (let x = 0; x < s; x++) if (grid[row + x]) next[nrow + (x >> 1)] = 1;
+      }
+      const tmp = grid;
+      grid = next;
+      next = tmp;
+    }
   }
   return out;
 }

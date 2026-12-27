@@ -8,8 +8,10 @@ for (let k = 1; k <= N; k++) KS.push(k, -k);
 export function at(c, t, upto = KS.length) {
   let x = 0,
     y = 0;
-  for (const k of KS.slice(0, upto)) {
-    const q = c[k];
+  const n = Math.min(upto, KS.length);
+  for (let i = 0; i < n; i++) {
+    const k = KS[i],
+      q = c[k];
     if (!q) continue;
     const a = Math.cos(k * t),
       b = Math.sin(k * t);

@@ -80,7 +80,7 @@ initBox({
   name: "Parabola Lab",
   strings: STRINGS,
   schema,
-  plane: { x0: -7, x1: 7, y0: -6, y1: 7 },
+  plane: { x0: -7, x1: 7, y0: -6, y1: 7, min: 0.15, max: 20 },
   init(box) {
     const old = store.getJSON("record", []);
     record = record.map((_, i) => +old[i] || 0);
@@ -158,8 +158,8 @@ initBox({
   },
   draw(g, { S, hot, fmtNum }) {
     const { h, k, roots, focus, directrix } = facts(S);
-    g.grid({ dx: 1, dy: 1 });
-    if (goal && S.game === "see") g.curve((x) => value(goal, x), { color: "force", width: 7, alpha: 0.45 });
+    g.grid({ dx: g.sx < 14 ? undefined : 1, dy: g.sy < 14 ? undefined : 1 });
+    if (goal && S.game === "see") drawParabola(g, goal, { color: "force", width: 7, alpha: 0.45 });
     if (S.axis) g.line([[h, g.y0], [h, g.y1]], { color: "muted", dash: [6, 5], width: 1.5 });
     if (S.focus) {
       const y = value(S, px);
@@ -175,18 +175,30 @@ initBox({
       r = (x) => m * x + q;
     if (free && S.ineq !== "off") {
       // the strip between the two curves where the answer is yes, and the answer itself on the x axis
+      const { ctx } = g;
       for (const [from, to] of where(S, m, q, S.ineq === "gt" ? 1 : -1)) {
         const u = Math.max(from, g.x0),
           v = Math.min(to, g.x1);
         if (v <= u) continue;
-        const xs = Array.from({ length: 81 }, (_, i) => u + ((v - u) * i) / 80);
-        g.line([...xs.map((x) => [x, value(S, x)]), ...xs.map((x) => [x, r(x)]).reverse()], { close: true, fill: "vel", width: 0, alpha: 0.22 });
+        const cx = (u + v) / 2,
+          cy = S.a * u * v + S.b * cx + S.c;
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = g.color("vel");
+        ctx.beginPath();
+        ctx.moveTo(g.X(u), g.Y(value(S, u)));
+        ctx.quadraticCurveTo(g.X(cx), g.Y(cy), g.X(v), g.Y(value(S, v)));
+        ctx.lineTo(g.X(v), g.Y(r(v)));
+        ctx.lineTo(g.X(u), g.Y(r(u)));
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
         g.line([[u, 0], [v, 0]], { color: "vel", width: 7 });
         for (const e of [from, to]) if (Number.isFinite(e)) g.dot(e, 0, { r: 6, fill: "surface", stroke: "vel", width: 2.5 });
       }
     }
     if (free && S.line) g.line([[g.x0, r(g.x0)], [g.x1, r(g.x1)]], { color: "pos", width: 3 });
-    g.curve((x) => value(S, x), { color: won ? "vel" : "accent", width: 4 });
+    drawParabola(g, S, { color: won ? "vel" : "accent", width: 4 });
     if (S.roots) for (const r of roots) g.dot(r, 0, { r: 7, fill: "surface" });
     if (free && S.line) {
       for (const x of against(S, S.m, S.q).roots) {
@@ -203,6 +215,52 @@ initBox({
     if (S.game === "off") g.text(`a = ${fmtNum(S.a, 2)}`, h + 1, k + S.a / 2, { dx: 8, dy: 4, size: 12 });
   },
 });
+
+// Exact parabola y = ax² + bx + c as one quadratic Bézier per visible branch, clamped analytically to visible y bounds
+function drawParabola(g, p, { color = "accent", width = 4, alpha = 1 } = {}) {
+  const { a, b, c } = p,
+    h = -b / (2 * a),
+    k = c - (b * b) / (4 * a),
+    pad = Math.max(0.5, (g.y1 - g.y0) * 0.15),
+    yLo = g.y0 - pad,
+    yHi = g.y1 + pad;
+  let spans;
+  if (a > 0) {
+    if (k > yHi) return;
+    const dOut = Math.sqrt(Math.max(0, (yHi - k) / a));
+    if (k >= yLo) spans = [[Math.max(g.x0, h - dOut), Math.min(g.x1, h + dOut)]];
+    else {
+      const dIn = Math.sqrt((yLo - k) / a);
+      spans = [[Math.max(g.x0, h - dOut), Math.min(g.x1, h - dIn)], [Math.max(g.x0, h + dIn), Math.min(g.x1, h + dOut)]];
+    }
+  } else {
+    if (k < yLo) return;
+    const dOut = Math.sqrt(Math.max(0, (k - yLo) / -a));
+    if (k <= yHi) spans = [[Math.max(g.x0, h - dOut), Math.min(g.x1, h + dOut)]];
+    else {
+      const dIn = Math.sqrt((k - yHi) / -a);
+      spans = [[Math.max(g.x0, h - dOut), Math.min(g.x1, h - dIn)], [Math.max(g.x0, h + dIn), Math.min(g.x1, h + dOut)]];
+    }
+  }
+  const { ctx } = g;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = g.color(color);
+  ctx.lineWidth = width;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  let any = false;
+  for (const [u, v] of spans) {
+    if (!(v > u)) continue;
+    const cx = (u + v) / 2,
+      cy = a * u * v + b * cx + c;
+    ctx.moveTo(g.X(u), g.Y(value(p, u)));
+    ctx.quadraticCurveTo(g.X(cx), g.Y(cy), g.X(v), g.Y(value(p, v)));
+    any = true;
+  }
+  if (any) ctx.stroke();
+  ctx.restore();
+}
 
 // what the line and the parabola have in common, in words and numbers
 function answer(S, n, t) {

@@ -2,18 +2,23 @@
 // Points of the game are kept in units and painted on an offscreen image, so panning and zooming never lose them.
 import { initBox } from "../../kit/box.js";
 import STRINGS from "./strings.js";
-import { RULES, vertices, pick, jump, dimension, boxes, measured } from "./model.js";
+import { RULES, vertices, pick, dimension, boxes, measured } from "./model.js";
 
 const MAX = 400000;
 const xy = new Float32Array(MAX * 2),
-  who = new Uint8Array(MAX);
+  who = new Uint8Array(MAX),
+  hist = [];
 let count = 0,
-  now = [0.1, 0.2],
-  history = [],
+  nowX = 0.1,
+  nowY = 0.2,
+  h0 = -1,
+  h1 = -1,
   verts = [],
   last = null, // the last jump { from, to, v }
   wait = 0,
-  tally = null; // the box counting, done again when the points have grown by a fifth
+  tally = null, // the box counting, done again when the points have grown by a fifth
+  dirtyImg = true,
+  gen = 0;
 const counted = () => {
   const n = Math.min(count, MAX);
   if (!tally || n < tally.n || n > tally.n * 1.2) {
@@ -40,23 +45,46 @@ let moved = ""; // vertices moved by hand, "x,y;x,y;…"
 function clear() {
   count = 0;
   tally = null;
-  history = [];
+  h0 = -1;
+  h1 = -1;
+  hist.length = 0;
   last = null;
-  now = [0.1, 0.2];
+  nowX = 0.1;
+  nowY = 0.2;
+  dirtyImg = true;
+  gen++;
 }
-function play1(S) {
-  const v = pick(S.rule, history, verts.length, S.d);
-  history = [v, ...history.slice(0, 1)];
-  const from = now;
-  now = jump(now, verts[v], S.r);
-  last = { from, to: now, v };
-  const i = count < MAX ? count : Math.floor(Math.random() * MAX);
-  // the first dozen jumps may still be outside the figure
-  if (++count > 12) {
-    xy[i * 2] = now[0];
-    xy[i * 2 + 1] = now[1];
-    who[i] = v;
-  } else xy[i * 2] = NaN;
+function runJumps(S, steps, capMax) {
+  const nVerts = verts.length,
+    r = S.r,
+    rule = S.rule,
+    d = S.d;
+  let prevX = nowX,
+    prevY = nowY,
+    lastV = -1;
+  for (let k = 0; k < steps && (!capMax || count < MAX); k++) {
+    const v = pick(rule, hist, nVerts, d);
+    h1 = h0;
+    h0 = v;
+    hist[0] = h0;
+    if (h1 >= 0) hist[1] = h1;
+    prevX = nowX;
+    prevY = nowY;
+    const vert = verts[v];
+    nowX += (vert[0] - nowX) * r;
+    nowY += (vert[1] - nowY) * r;
+    lastV = v;
+    const overwrite = count >= MAX;
+    const i = overwrite ? Math.floor(Math.random() * MAX) : count;
+    if (overwrite) dirtyImg = true;
+    // the first dozen jumps may still be outside the figure
+    if (++count > 12) {
+      xy[i * 2] = nowX;
+      xy[i * 2 + 1] = nowY;
+      who[i] = v;
+    } else xy[i * 2] = NaN;
+  }
+  if (lastV >= 0) last = { from: [prevX, prevY], to: [nowX, nowY], v: lastV };
 }
 
 const img = document.createElement("canvas"),
@@ -68,30 +96,103 @@ const rgb = (css) => {
   return probe.getImageData(0, 0, 1, 1).data;
 };
 const hue = (i, n, dark) => `hsl(${(i * 360) / n + 205} 85% ${dark ? 66 : 42}%)`;
+const lightness = (css) => rgb(css).slice(0, 3).reduce((a, b) => a + b, 0) / 765;
+
+let imgW = 0,
+  imgH = 0,
+  imgData = null,
+  imgPx = null,
+  drawnCount = 0,
+  cX0 = NaN,
+  cY1 = NaN,
+  cKx = NaN,
+  cKy = NaN,
+  cSize = -1,
+  cPaletteKey = "",
+  surfaceKey = "",
+  cachedDark = false,
+  paletteKey = "",
+  cachedInk = new Uint32Array(0),
+  cachedHues = [];
+
+function ensurePalette(box) {
+  const { S, C } = box;
+  if (surfaceKey !== C.surface) {
+    surfaceKey = C.surface;
+    cachedDark = lightness(C.surface) < 0.5;
+  }
+  const key = `${verts.length}|${S.color ? 1 : 0}|${cachedDark ? 1 : 0}|${C.accent}`;
+  if (key !== paletteKey) {
+    paletteKey = key;
+    const n = verts.length;
+    cachedInk = new Uint32Array(n);
+    cachedHues = new Array(n);
+    const accentData = S.color ? null : rgb(C.accent);
+    const accentPacked = accentData ? (255 << 24) | (accentData[2] << 16) | (accentData[1] << 8) | accentData[0] : 0;
+    for (let i = 0; i < n; i++) {
+      const h = hue(i, n, cachedDark);
+      cachedHues[i] = h;
+      if (S.color) {
+        const d = rgb(h);
+        cachedInk[i] = (255 << 24) | (d[2] << 16) | (d[1] << 8) | d[0];
+      } else {
+        cachedInk[i] = accentPacked;
+      }
+    }
+  }
+}
 
 function paint(g, box) {
+  ensurePalette(box);
   const { S, dpr } = box,
     W = Math.round(box.w * dpr),
     H = Math.round(box.h * dpr);
-  if (img.width !== W || img.height !== H) Object.assign(img, { width: W, height: H });
-  const data = ictx.createImageData(W, H),
-    px = new Uint32Array(data.data.buffer),
-    dark = lightness(box.C.surface) < 0.5,
-    ink = verts.map((_, i) => rgb(S.color ? hue(i, verts.length, dark) : box.C.accent)).map(([r, gg, b]) => (255 << 24) | (b << 16) | (gg << 8) | r);
+  if (W <= 0 || H <= 0) return;
+  if (imgW !== W || imgH !== H) {
+    imgW = W;
+    imgH = H;
+    img.width = W;
+    img.height = H;
+    imgData = ictx.createImageData(W, H);
+    imgPx = new Uint32Array(imgData.data.buffer);
+    dirtyImg = true;
+  }
   const n = Math.min(count, MAX),
     s = Math.max(1, Math.round((S.size * dpr) / 1.6)),
     kx = g.sx * dpr,
     ky = g.sy * dpr;
-  for (let i = 0; i < n; i++) {
-    const x = Math.floor((xy[2 * i] - g.x0) * kx),
-      y = Math.floor((g.y1 - xy[2 * i + 1]) * ky);
-    if (!(x >= 0 && y >= 0 && x < W - s && y < H - s)) continue;
-    for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) px[(y + a) * W + x + b] = ink[who[i]];
+  const sameView = !dirtyImg && cX0 === g.x0 && cY1 === g.y1 && cKx === kx && cKy === ky && cSize === s && cPaletteKey === paletteKey && n >= drawnCount;
+  if (!sameView) {
+    imgPx.fill(0);
+    drawnCount = 0;
+    cX0 = g.x0;
+    cY1 = g.y1;
+    cKx = kx;
+    cKy = ky;
+    cSize = s;
+    cPaletteKey = paletteKey;
+    dirtyImg = false;
   }
-  ictx.putImageData(data, 0, 0);
+  if (!sameView || n > drawnCount) {
+    const ink = cachedInk,
+      px = imgPx,
+      maxX = W - s,
+      maxY = H - s;
+    for (let i = drawnCount; i < n; i++) {
+      const x = Math.floor((xy[2 * i] - g.x0) * kx),
+        y = Math.floor((g.y1 - xy[2 * i + 1]) * ky);
+      if (!(x >= 0 && y >= 0 && x < maxX && y < maxY)) continue;
+      const col = ink[who[i]];
+      for (let a = 0; a < s; a++) {
+        const row = (y + a) * W + x;
+        for (let b = 0; b < s; b++) px[row + b] = col;
+      }
+    }
+    drawnCount = n;
+    ictx.putImageData(imgData, 0, 0);
+  }
   g.ctx.drawImage(img, 0, 0, box.w, box.h);
 }
-const lightness = (css) => rgb(css).slice(0, 3).reduce((a, b) => a + b, 0) / 765;
 
 initBox({
   slug: "chaos-lab",
@@ -118,11 +219,11 @@ initBox({
       wait += dt;
       if (wait < 0.45) return;
       wait = 0;
-      play1(S);
-    } else for (let i = 0; i < S.speed && count < MAX; i++) play1(S);
+      runJumps(S, 1, true);
+    } else runJumps(S, S.speed, true);
     if (count >= MAX) box.play(false);
   },
-  stepOnce: ({ S }) => play1(S),
+  stepOnce: ({ S }) => runJumps(S, 1, false),
   handles: () => verts.map(([x, y], id) => ({ id, x, y, r: 8 })),
   move(id, x, y) {
     verts[id] = [x, y];
@@ -130,12 +231,16 @@ initBox({
     clear();
   },
   tap(x, y) {
-    now = [x, y];
-    history = [];
+    nowX = x;
+    nowY = y;
+    h0 = -1;
+    h1 = -1;
+    hist.length = 0;
     last = null;
   },
   charts: {
     count: {
+      key: () => `${gen}|${counted().n}`,
       range(box) {
         const { t, fmtNum, S } = box;
         const { fit, n } = counted(),
@@ -163,14 +268,13 @@ initBox({
   },
   draw(g, box) {
     paint(g, box);
-    const { S } = box,
-      dark = lightness(box.C.surface) < 0.5;
+    const { S } = box;
     if (S.jumps && last && (S.speed === 1 || !box.running)) {
       const v = verts[last.v];
       g.line([last.from, v], { color: "muted", width: 1.5, dash: [4, 4] });
       g.arrow(...last.from, ...last.to, { color: "ink", width: 2.5 });
       g.dot(...last.to, { r: 5, fill: "tile2" });
     }
-    verts.forEach(([x, y], i) => g.dot(x, y, { r: box.hot === i ? 10 : 7, fill: S.color ? hue(i, verts.length, dark) : "accent" }));
+    verts.forEach(([x, y], i) => g.dot(x, y, { r: box.hot === i ? 10 : 7, fill: S.color ? cachedHues[i] : "accent" }));
   },
 });

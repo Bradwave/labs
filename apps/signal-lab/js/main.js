@@ -59,12 +59,17 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lab = {
   parts: [],
   sel: 0,
+  ver: 0,
   x: null, // the samples
+  maxX: 1,
   sp: [], // the spectrum
+  maxSp: 0.5,
+  summits: [],
   out: null, // after the filter
   coil: null, // the spectrum, finer and with the clock from the beginning: the curve in 3D
   coiled: null, // the wound signal at the frequency nu
   picture: null, // time–frequency
+  seenCache: null,
   painted: 0, // when, in ms
   cam: { ...HOME, k: 1 },
   swap: false, // on a phone: the 3D curve large and the winding small
@@ -78,8 +83,11 @@ const lab = {
   /** The signal measured a few times a second: { dots, back (rebuilt from them), sp }. */
   few() {
     if (lab.less) return lab.less;
-    const dots = sampled(lab.x, S.rate);
-    return (lab.less = { dots, back: rebuilt(dots, S.rate), sp: sampledSpectrum(dots, S.rate) });
+    const dots = sampled(lab.x, S.rate),
+      sp = sampledSpectrum(dots, S.rate);
+    let maxSp = 0.5;
+    for (let i = 0; i < sp.length; i++) if (sp[i][1] > maxSp) maxSp = sp[i][1];
+    return (lab.less = { dots, back: rebuilt(dots, S.rate), sp, maxSp });
   },
 };
 let S = null,
@@ -89,9 +97,20 @@ let S = null,
 
 const show = () => lab.parts[lab.sel] && PART.forEach((k) => (S[k] = lab.parts[lab.sel][k]));
 function compute() {
+  lab.ver++;
   lab.x = build(lab.parts.filter((c) => !c.off), S.noise);
+  let maxX = 1;
+  for (let i = 0; i < lab.x.length; i++) {
+    const v = Math.abs(lab.x[i]);
+    if (v > maxX) maxX = v;
+  }
+  lab.maxX = maxX;
   lab.sp = spectrum(lab.x);
-  lab.picture = lab.coil = lab.coiled = lab.less = lab.at = null;
+  let maxSp = 0.5;
+  for (let i = 0; i < lab.sp.length; i++) if (lab.sp[i].m > maxSp) maxSp = lab.sp[i].m;
+  lab.maxSp = maxSp;
+  lab.summits = lab.parts.map((c) => summit(c));
+  lab.picture = lab.seenCache = lab.coil = lab.coiled = lab.less = lab.at = null;
   lab.one.clear();
   refilter();
 }
@@ -119,7 +138,7 @@ initBox({
   plane: null,
   theme: () => {
     if (lab.picture) lab.picture.sheet = null;
-    cards?.paint();
+    cards?.paint(true);
   },
   extra: {
     sig: {
@@ -251,7 +270,7 @@ initBox({
       if (S.view === "ft") list.push({ id: "nu", px: f.X(S.nu), py: foot, r: 10 });
       else if (S.flt) list.push({ id: "fc", px: f.X(S.fc), py: foot, r: 10 }, ...edges(S).map((x) => ({ id: "fw", px: f.X(x), py: f.Y(f.y1 * 0.5), r: 9 })));
       lab.parts.forEach((c, i) => {
-        const q = summit(c);
+        const q = lab.summits ? lab.summits[i] : summit(c);
         if (q) list.push({ id: i, px: f.X(q[0]), py: f.Y(Math.min(f.y1, q[1])), r: 9 });
       });
     }
@@ -338,7 +357,8 @@ initBox({
   charts: {
     // the spectrum of the samples: the true one and its copies. A press moves half the rate
     copies: {
-      range: ({ S, t }) => (S.smp ? { x0: 0, x1: FMAX, y0: 0, y1: Math.max(0.5, ...lab.sp.map((q) => q.m), ...lab.few().sp.map((q) => q[1])) * 1.12, dx: 4, labelX: "f (Hz)", labelY: t("sm.y") } : null),
+      key: ({ S }) => `${lab.ver}|${S.smp}|${S.rate}`,
+      range: ({ S, t }) => (S.smp ? { x0: 0, x1: FMAX, y0: 0, y1: Math.max(lab.maxSp, lab.few().maxSp) * 1.12, dx: 4, labelX: "f (Hz)", labelY: t("sm.y") } : null),
       draw(f, { S, t }) {
         f.line([[0, 0], [S.rate / 2, 0], [S.rate / 2, f.y1], [0, f.y1]], { close: true, fill: "tile2", width: 0, alpha: 0.3 });
         f.line(lab.few().sp, { color: "ink", width: 1.6, dash: [5, 3] });
@@ -384,10 +404,17 @@ initBox({
   },
 });
 
+let tableSp = null,
+  tableKey = "";
 // the peaks in a table, and what they become when the signal is measured only a few times a second
 function table(box) {
-  const { S, t, fmtNum } = box,
-    list = peaks(lab.sp),
+  if (document.getElementById("pane-data")?.hidden) return;
+  const { S, t, fmtNum, getLang } = box,
+    key = `${S.smp}|${S.rate}|${getLang()}`;
+  if (tableSp === lab.sp && tableKey === key) return;
+  tableSp = lab.sp;
+  tableKey = key;
+  const list = peaks(lab.sp),
     half = S.rate / 2,
     low = list.filter((q) => q.f > half);
   document.getElementById("peaks").innerHTML = list.length

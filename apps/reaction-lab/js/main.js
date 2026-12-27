@@ -22,20 +22,53 @@ const GRIP = { dry: 7, wet: 4, ice: 1 }; // m/s²
 let log = [],
   people = [""],
   who = 0,
-  gone = null; // attempts just cleared, to be put back
+  gone = null, // attempts just cleared, to be put back
+  logVer = 0,
+  dataVer = 0,
+  mineCacheVer = -1,
+  mineCache = {},
+  statsCache = {},
+  savePeopleTimer = 0;
+function bumpLog() {
+  logVer++;
+  dataVer++;
+}
+function ensureMineCache() {
+  if (mineCacheVer === logVer) return;
+  mineCacheVer = logVer;
+  mineCache = {};
+  statsCache = {};
+}
+function mine(m) {
+  ensureMineCache();
+  return (mineCache[m] ??= times(log, m, who));
+}
+function modeStats(m) {
+  ensureMineCache();
+  return (statsCache[m] ??= stats(mine(m)));
+}
 // what the device remembers: readable only once the kit knows the name of the lab
 function recall() {
   const old = (m) => (store.get(`t.${m}`) || "").split(",").filter(Boolean).map(Number);
   log = readLog(store.getJSON("log"), Object.fromEntries(["light", "sound", "ruler"].map((m) => [m, old(m)])));
   people = store.getJSON("people", [""]).map(String);
   who = Math.max(0, Math.min(people.length - 1, +store.get("who") || 0));
+  bumpLog();
 }
 const keep = () => {
+  clearTimeout(savePeopleTimer);
+  savePeopleTimer = 0;
   store.setJSON("log", log);
   store.setJSON("people", people);
   store.set("who", who);
 };
-const mine = (m) => times(log, m, who);
+const savePeopleDebounced = () => {
+  clearTimeout(savePeopleTimer);
+  savePeopleTimer = setTimeout(() => {
+    savePeopleTimer = 0;
+    store.setJSON("people", people);
+  }, 300);
+};
 const nameOf = (i) => people[i] || box.t("d.person", { n: i + 1 });
 let phase = "idle", // idle → wait → go → done | early | late | wrong
   due = 0,
@@ -45,15 +78,36 @@ let phase = "idle", // idle → wait → go → done | early | late | wrong
   box = null,
   handled = 0,
   side = 0, // the arrow of the choice: −1 left, 1 right
-  picked = ["", ""]; // the two series to compare, "" for automatic
+  picked = ["", ""], // the two series to compare, "" for automatic
+  waitTimer = 0,
+  lateTimer = 0;
 
+function clearTimers() {
+  if (waitTimer) {
+    clearTimeout(waitTimer);
+    waitTimer = 0;
+  }
+  if (lateTimer) {
+    clearTimeout(lateTimer);
+    lateTimer = 0;
+  }
+}
 function arm(S) {
+  clearTimers();
   if (S.mode === "sound") audio(); // the first press is what lets the page make sounds
   phase = "wait";
-  due = performance.now() + wait() * 1000;
+  const delay = wait() * 1000;
+  due = performance.now() + delay;
+  waitTimer = setTimeout(() => {
+    waitTimer = 0;
+    if (phase !== "wait") return;
+    signal(box.S);
+    box.redraw();
+  }, delay);
   box.redraw();
 }
 function signal(S) {
+  clearTimers();
   phase = "go";
   side = Math.random() < 0.5 ? -1 : 1;
   went = performance.now();
@@ -62,11 +116,21 @@ function signal(S) {
     tone = note(880, { gain: 0.3, timbre: "sine", attack: 0.002 });
     went += ((a?.outputLatency || 0) + (a?.baseLatency || 0)) * 1000; // when it leaves the loudspeaker
   }
+  lateTimer = setTimeout(() => {
+    lateTimer = 0;
+    if (phase !== "go") return;
+    phase = "late";
+    record("late");
+    hush();
+    box.sync();
+    box.redraw();
+  }, Math.max(0, Math.ceil(went + LATE - performance.now())));
 }
 function record(r, ms = null) {
   const m = box.S.mode;
   log = [...log, { m, ms: ms === null ? null : Math.round(ms * 10) / 10, at: Date.now(), who, r }].slice(-MOST);
   gone = null;
+  bumpLog();
   keep();
 }
 // where: −1 or 1 when the answer has a side, 0 for the button and the space bar
@@ -75,10 +139,12 @@ function hit(at, where = 0) {
   if (phase === "go" && S.mode === "choice" && !where) return; // the choice wants a side
   handled = performance.now();
   if (phase === "wait") {
+    clearTimers();
     phase = "early";
     record("early");
     sound("stop");
   } else if (phase === "go") {
+    clearTimers();
     const ms = at - went;
     if (ms < MIN) {
       phase = "early";
@@ -143,6 +209,7 @@ box = initBox({
   change(id, b) {
     box = b;
     if (id === "mode" || id === null) {
+      clearTimers();
       phase = "idle";
       last = null;
       hush();
@@ -156,7 +223,7 @@ box = initBox({
   }),
   charts: { trend: TREND(), dots: DOTS() },
   readout({ S, fmtNum, t }) {
-    const s = stats(mine(S.mode));
+    const s = modeStats(S.mode);
     if (!s.n) return [[t("s.n"), "0"]];
     return [
       [t("s.n"), String(s.n)],
@@ -168,14 +235,17 @@ box = initBox({
   draw(g, b) {
     const { S, C, w, h, up, t, fmtNum } = b,
       now = performance.now();
-    if (phase === "wait" && now >= due) signal(S);
-    if (phase === "go" && now - went > LATE) {
-      phase = "late";
-      record("late");
-      hush();
-      b.sync();
+    if (phase === "go" && S.mode === "ruler") {
+      if (now - went > LATE) {
+        clearTimers();
+        phase = "late";
+        record("late");
+        hush();
+        b.sync();
+      } else {
+        b.redraw();
+      }
     }
-    if (phase === "wait" || phase === "go") b.redraw();
     const phone = w < 600,
       H = h - up,
       top = phone ? 130 : 0,
@@ -293,7 +363,7 @@ function hist(b, r) {
     f.line([[a, 0], [a, n], [a + 20, n], [a + 20, 0]], { close: true, fill: on ? "tile2" : MODES[S.mode], width: 1.5 });
   });
   for (const m of Object.keys(MODES)) {
-    const s = stats(mine(m));
+    const s = modeStats(m);
     if (!s.n) continue;
     const here = m === S.mode;
     if (here && s.n > 1) f.line([[s.mean - s.sd, top], [s.mean + s.sd, top]], { color: MODES[m], width: 3 });
@@ -308,7 +378,7 @@ function hist(b, r) {
 function road(b, { l, t: y, w }) {
   const { S, C, fmtNum, t } = b,
     { ctx } = b.g,
-    s = stats(mine(S.mode)),
+    s = modeStats(S.mode),
     ms = phase === "done" ? last : s.n ? s.mean : 250,
     d1 = reactionDistance(S.v, ms / 1000),
     d2 = brakingDistance(S.v, GRIP[S.road]),
@@ -347,14 +417,28 @@ function road(b, { l, t: y, w }) {
 
 // ---------- the Data tab: who, summary, attempts in order, comparison, the list
 
+let lastDataKey = "",
+  timeFmtLang = "",
+  timeFmt = null;
+function fmtTime(ms, lang) {
+  if (timeFmtLang !== lang) {
+    timeFmtLang = lang;
+    timeFmt = new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit" });
+  }
+  return timeFmt.format(ms);
+}
+
 function wireData(b) {
   $("who").addEventListener("click", (e) => {
     const k = e.target.closest("button")?.dataset.who;
     if (k === undefined) return;
     if (k === "add") people.push("");
     who = k === "add" ? people.length - 1 : +k;
+    clearTimers();
+    hush();
     phase = "idle";
     last = null;
+    bumpLog();
     keep();
     b.sync();
     b.redraw();
@@ -362,9 +446,18 @@ function wireData(b) {
   });
   $("name").addEventListener("input", (e) => {
     people[who] = e.target.value.slice(0, 24);
-    keep();
-    b.sync();
-    b.redraw();
+    const label = nameOf(who);
+    const chip = $("who").querySelector(`button[data-who="${who}"]`);
+    if (chip) chip.textContent = label;
+    dataVer++;
+    if (b.S.by === "who") {
+      for (const id of ["serA", "serB"]) {
+        const opt = $(id).querySelector(`option[value="${who}"]`);
+        if (opt) opt.textContent = label;
+      }
+      b.redraw();
+    }
+    savePeopleDebounced();
   });
   $("log").addEventListener("click", (e) => {
     const q = e.target.closest("button"),
@@ -372,6 +465,7 @@ function wireData(b) {
     if (i < 0) return;
     if (q.dataset.del) log = log.filter((_, k) => k !== i);
     else log = log.map((a, k) => (k === i ? { ...a, off: !a.off } : a));
+    bumpLog();
     keep();
     b.sync();
     b.redraw();
@@ -383,8 +477,11 @@ function wireData(b) {
       log = log.filter((e) => e.m !== b.S.mode || e.who !== who);
       toast(b.t("cleared"));
     }
+    clearTimers();
+    hush();
     last = null;
     phase = "idle";
+    bumpLog();
     keep();
     b.sync();
     b.redraw();
@@ -392,13 +489,14 @@ function wireData(b) {
   for (const [i, id] of [[0, "serA"], [1, "serB"]])
     $(id).addEventListener("change", (e) => {
       picked[i] = e.target.value;
+      dataVer++;
       b.sync();
       b.redraw();
     });
 }
 // the rows of the comparison: signals of this person, or people with this signal; only those with some data
 function series(S) {
-  return (S.by === "sig" ? Object.keys(MODES).map((m, i) => ({ id: m, name: box.t(`m.${m}`), color: MODES[m], xs: mine(m), here: m === S.mode })) : people.map((_, i) => ({ id: String(i), name: nameOf(i), color: HUES[i % HUES.length], xs: times(log, S.mode, i), here: i === who }))).filter((q) => q.xs.length);
+  return (S.by === "sig" ? Object.keys(MODES).map((m) => ({ id: m, name: box.t(`m.${m}`), color: MODES[m], xs: mine(m), here: m === S.mode })) : people.map((_, i) => ({ id: String(i), name: nameOf(i), color: HUES[i % HUES.length], xs: times(log, S.mode, i), here: i === who }))).filter((q) => q.xs.length);
 }
 function pairOf(S) {
   const all = series(S),
@@ -407,10 +505,23 @@ function pairOf(S) {
   return { all, a, z };
 }
 function dataTab(b) {
+  if ($("pane-data")?.hidden) return;
   const { S, t, fmtNum } = b,
-    here = log.map((e, i) => ({ ...e, i })).filter((e) => e.m === S.mode && e.who === who),
-    good = here.filter((e) => e.r === "ok"),
-    far = new Set(good.filter((_, k) => outliers(good.map((e) => e.ms))[k]).map((e) => e.i));
+    lang = b.getLang(),
+    key = `${dataVer}|${S.mode}|${S.by}|${lang}`;
+  if (lastDataKey === key) return;
+  lastDataKey = key;
+  const here = [],
+    badByMode = {};
+  for (let i = 0; i < log.length; i++) {
+    const e = log[i];
+    if (e.who !== who) continue;
+    if (e.r !== "ok") badByMode[e.m] = (badByMode[e.m] || 0) + 1;
+    if (e.m === S.mode) here.push({ ...e, i });
+  }
+  const good = here.filter((e) => e.r === "ok"),
+    isFar = outliers(good.map((e) => e.ms)),
+    far = new Set(good.filter((_, k) => isFar[k]).map((e) => e.i));
   $("who").innerHTML = people.map((_, i) => `<button type="button" class="boxchip${i === who ? " on" : ""}" data-who="${i}" aria-pressed="${i === who}">${esc(nameOf(i))}</button>`).join("") + `<button type="button" class="boxchip" data-who="add" aria-label="${t("d.add")}" title="${t("d.add")}">+</button>`;
   if (document.activeElement !== $("name")) $("name").value = people[who];
   $("name").placeholder = t("d.person", { n: who + 1 });
@@ -420,8 +531,8 @@ function dataTab(b) {
     `<thead><tr>${["d.signal", "s.n", "s.mean", "s.sd", "d.median", "s.best", "d.wrong"].map((k) => `<th>${t(k)}</th>`).join("")}</tr></thead><tbody>` +
     Object.keys(MODES)
       .map((m) => {
-        const s = stats(mine(m)),
-          bad = log.filter((e) => e.m === m && e.who === who && e.r !== "ok").length;
+        const s = modeStats(m),
+          bad = badByMode[m] || 0;
         return `<tr${m === S.mode ? ' class="cur"' : ""}><td>${t(`m.${m}`)}</td><td>${s.n}</td><td>${cell(s.mean)}${s.n > 1 ? ` ± ${cell(s.err)}` : ""}</td><td>${cell(s.sd)}</td><td>${cell(s.median)}</td><td>${cell(s.best)}</td><td>${bad}</td></tr>`;
       })
       .join("") +
@@ -445,7 +556,7 @@ function dataTab(b) {
     : `<thead><tr><th>${t("d.nth")}</th><th>${t("d.res")}</th><th>${t("d.when")}</th><th></th></tr></thead><tbody>` +
       here
         .map((e, k) => {
-          const when = e.at ? new Date(e.at).toLocaleTimeString(b.getLang(), { hour: "2-digit", minute: "2-digit" }) : t("d.when0"),
+          const when = e.at ? fmtTime(e.at, lang) : t("d.when0"),
             what = e.r === "ok" ? `${fmtNum(e.ms, 0)} ms${far.has(e.i) ? " *" : ""}` : t(WHY[e.r]);
           const toggle = e.r === "ok" ? `<button type="button" class="boxmini" data-off="${e.i}" aria-pressed="${!!e.off}" title="${t(e.off ? "d.on" : "d.off")}" aria-label="${t(e.off ? "d.on" : "d.off")} ${k + 1}">${e.off ? "+" : "−"}</button> ` : "";
           return `<tr class="${e.off || e.r !== "ok" ? "off" : ""}"><td>${k + 1}</td><td${far.has(e.i) ? ` title="${t("d.out")}"` : ""}>${what}</td><td>${when}</td><td class="act">${toggle}<button type="button" class="boxmini" data-del="${e.i}" title="${t("d.del")}" aria-label="${t("d.del")} ${k + 1}">✕</button></td></tr>`;
@@ -461,6 +572,7 @@ function dataTab(b) {
 function TREND() {
   const xs = (b) => mine(b.S.mode);
   return {
+    key: (b) => `${logVer}|${b.S.mode}`,
     range(b) {
       const v = xs(b);
       if (v.length < 2) return null;
@@ -485,6 +597,7 @@ function TREND() {
 // every attempt as a dot, a row for each series; the bar is the mean, twice its error on each side
 function DOTS() {
   return {
+    key: (b) => `${dataVer}|${b.S.mode}|${b.S.by}`,
     range(b) {
       const all = series(b.S);
       if (!all.length) return null;
@@ -496,7 +609,7 @@ function DOTS() {
       const all = series(b.S);
       all.forEach((q, i) => {
         const y = all.length - i - 0.66,
-          s = stats(q.xs);
+          s = b.S.by === "sig" ? modeStats(q.id) : stats(q.xs);
         q.xs.forEach((ms, k) => f.dot(ms, y + (((k * 0.618) % 1) - 0.5) * 0.34, { r: 3, fill: q.color, width: 0, stroke: null }));
         if (s.n > 1) f.line([[s.mean - 2 * s.err, y], [s.mean + 2 * s.err, y]], { color: "ink", width: 4 });
         f.line([[s.mean, y - 0.24], [s.mean, y + 0.24]], { color: "ink", width: 3 });

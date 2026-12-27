@@ -52,6 +52,12 @@ export function note(freq, { gain = 0.16, timbre = ORGAN, seconds = 0, attack = 
   v.gain.setValueAtTime(0, now);
   v.gain.linearRampToValueAtTime(gain, now + attack);
   o.connect(v).connect(bus);
+  o.onended = () => {
+    try {
+      o.disconnect();
+      v.disconnect();
+    } catch {}
+  };
   o.start(now);
   let stopAt = Infinity;
   const stop = (at = a.currentTime) => {
@@ -89,7 +95,7 @@ export function play(samples, rate, { gain = 0.5, onEnd } = {}) {
     src = a.createBufferSource(),
     v = a.createGain(),
     t0 = a.currentTime;
-  buf.copyToChannel(Float32Array.from(samples), 0);
+  buf.copyToChannel(samples instanceof Float32Array ? samples : Float32Array.from(samples), 0);
   src.buffer = buf;
   v.gain.value = gain;
   src.connect(v).connect(bus);
@@ -97,6 +103,10 @@ export function play(samples, rate, { gain = 0.5, onEnd } = {}) {
   src.onended = () => {
     if (live) onEnd?.();
     live = false;
+    try {
+      src.disconnect();
+      v.disconnect();
+    } catch {}
   };
   src.start();
   return {

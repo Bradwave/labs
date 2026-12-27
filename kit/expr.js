@@ -158,24 +158,35 @@ export function compile(src, vars = ["x"]) {
 const bin = (op, a, b) => ({ op, a, b });
 
 function build(n) {
-  if (n.op === "num") return () => n.v;
+  if (n.op === "num") {
+    const fn = () => n.v;
+    fn._c = true;
+    fn._v = n.v;
+    return fn;
+  }
   if (n.op === "var") return (s) => s[n.v] ?? NaN;
   const a = build(n.a);
-  if (n.op === "neg") return (s) => -a(s);
+  const fold = (v) => {
+    const fn = () => v;
+    fn._c = true;
+    fn._v = v;
+    return fn;
+  };
+  if (n.op === "neg") return a._c ? fold(-a._v) : (s) => -a(s);
   if (n.op === "fn") {
     const f = F1[n.v];
-    return (s) => f(a(s));
+    return a._c ? fold(f(a._v)) : (s) => f(a(s));
   }
   const b = build(n.b);
   switch (n.op) {
-    case "+": return (s) => a(s) + b(s);
-    case "-": return (s) => a(s) - b(s);
-    case "*": return (s) => a(s) * b(s);
-    case "/": return (s) => a(s) / b(s);
-    case "^": return (s) => power(a(s), b(s));
+    case "+": return a._c && b._c ? fold(a._v + b._v) : (s) => a(s) + b(s);
+    case "-": return a._c && b._c ? fold(a._v - b._v) : (s) => a(s) - b(s);
+    case "*": return a._c && b._c ? fold(a._v * b._v) : (s) => a(s) * b(s);
+    case "/": return a._c && b._c ? fold(a._v / b._v) : (s) => a(s) / b(s);
+    case "^": return a._c && b._c ? fold(power(a._v, b._v)) : (s) => power(a(s), b(s));
     default: {
       const f = F2[n.v];
-      return (s) => f(a(s), b(s));
+      return a._c && b._c ? fold(f(a._v, b._v)) : (s) => f(a(s), b(s));
     }
   }
 }

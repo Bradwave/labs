@@ -48,23 +48,29 @@ export class Frame {
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.beginPath();
-    let pen = null;
+    let hasPen = false,
+      px = 0,
+      py = 0;
     for (const p of pts) {
       if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) {
-        pen = null;
+        hasPen = false;
         continue;
       }
-      let x = this.X(p[0]),
-        y = this.Y(p[1]);
+      let x = this.l + (p[0] - this.x0) * this.sx,
+        y = this.t + (this.y1 - p[1]) * this.sy;
       // far off the canvas a point is pulled in along its own segment, so the slope stays right
       const far = Math.max(Math.abs(x), Math.abs(y)) / 1e5;
       if (far > 1) {
-        const [u, v] = pen || [0, 0];
+        const u = hasPen ? px : 0,
+          v = hasPen ? py : 0;
         x = u + (x - u) / far;
         y = v + (y - v) / far;
       }
-      pen ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
-      pen = [x, y];
+      if (hasPen) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+      px = x;
+      py = y;
+      hasPen = true;
     }
     if (close) ctx.closePath();
     if (fill) {
@@ -82,15 +88,53 @@ export class Frame {
   }
   // f sampled once per pixel over the frame (or [a, b])
   curve(f, opts = {}) {
+    const { color = "ink", width = 2, dash = [], close = false, fill = null, alpha = 1 } = opts;
     const a = opts.a ?? this.x0,
       b = opts.b ?? this.x1,
-      n = Math.max(2, Math.min(4000, Math.ceil((b - a) * this.sx)));
-    const pts = [];
+      n = Math.max(2, Math.min(4000, Math.ceil((b - a) * this.sx))),
+      span = b - a,
+      { ctx } = this;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.beginPath();
+    let hasPen = false,
+      px = 0,
+      py = 0;
     for (let i = 0; i <= n; i++) {
-      const x = a + ((b - a) * i) / n;
-      pts.push([x, f(x)]);
+      const xv = a + (span * i) / n,
+        yv = f(xv);
+      if (!Number.isFinite(xv) || !Number.isFinite(yv)) {
+        hasPen = false;
+        continue;
+      }
+      let x = this.l + (xv - this.x0) * this.sx,
+        y = this.t + (this.y1 - yv) * this.sy;
+      const far = Math.max(Math.abs(x), Math.abs(y)) / 1e5;
+      if (far > 1) {
+        const u = hasPen ? px : 0,
+          v = hasPen ? py : 0;
+        x = u + (x - u) / far;
+        y = v + (y - v) / far;
+      }
+      if (hasPen) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+      px = x;
+      py = y;
+      hasPen = true;
     }
-    this.line(pts, opts);
+    if (close) ctx.closePath();
+    if (fill) {
+      ctx.fillStyle = this.color(fill);
+      ctx.fill();
+    }
+    if (width) {
+      ctx.strokeStyle = this.color(color);
+      ctx.lineWidth = width;
+      ctx.lineJoin = "round";
+      ctx.setLineDash(dash);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
   // a point of the lab: a filled disc with an ink outline; r in px
   dot(x, y, { r = 5, fill = "accent", stroke = "ink", width = 2 } = {}) {
@@ -256,7 +300,15 @@ function paintChart(cv, c, box) {
   const q = c.range(box);
   cv.hidden = !q;
   const size = q && fitCanvas(cv);
-  if (!size || size.w < 40 || size.h < 30) return;
+  if (!size || size.w < 40 || size.h < 30) {
+    c._key = null;
+    return;
+  }
+  if (c.key) {
+    const k = `${c.key(box)}|${size.w}x${size.h}@${size.dpr}|${box.C.ink}|${box.C.surface}|${getLang()}`;
+    if (c._key === k && c.f) return c.f;
+    c._key = k;
+  }
   const { ctx } = size,
     r = { width: size.w, height: size.h };
   ctx.clearRect(0, 0, r.width, r.height);
@@ -281,8 +333,20 @@ function paintChart(cv, c, box) {
   const xs = ticks(q.x0, q.x1, Math.max(2, Math.round((r.width - left) / 52)), q.dx, q.logX),
     f = new Frame(ctx, box.C, { l: left, t: top, w: r.width - left - 10, h: r.height - top - foot }, q);
   f.begin();
-  for (const v of xs) f.line([[v, q.y0], [v, q.y1]], { color: "gridline", width: 1 });
-  for (const v of ys) f.line([[q.x0, v], [q.x1, v]], { color: "gridline", width: 1 });
+  ctx.beginPath();
+  for (const v of xs) {
+    const x = f.X(v);
+    ctx.moveTo(x, top);
+    ctx.lineTo(x, top + f.h);
+  }
+  for (const v of ys) {
+    const y = f.Y(v);
+    ctx.moveTo(left, y);
+    ctx.lineTo(left + f.w, y);
+  }
+  ctx.strokeStyle = box.C.gridline;
+  ctx.lineWidth = 1;
+  ctx.stroke();
   c.draw(f, box);
   f.end();
   ctx.font = '11px "Space Mono", monospace';
@@ -368,7 +432,12 @@ export function initBox(spec) {
     ],
   });
   for (const b of $$("[data-ic]")) b.insertAdjacentHTML("afterbegin", icon(b.dataset.ic));
-  initTabs();
+  let tabReady = false;
+  initTabs(document, () => {
+    if (!tabReady) return;
+    sync();
+    redraw(true);
+  });
   const from = location.hash.length > 1 ? location.hash : store.get("state") || "";
   decode(from);
   if (location.hash.length > 1) history.replaceState(null, "", location.pathname + location.search);
@@ -377,6 +446,8 @@ export function initBox(spec) {
   // ---- controls
   const panels = [];
   const presets = $$("[data-preset]");
+  const lgBtns = $$(".lg[data-key]");
+  const binds = $$("[data-bind]").map((el) => ({ el, id: el.dataset.bind, isInput: el.matches("input"), btns: el.matches("input") ? [] : $$("button", el) }));
   const changed = (id, value, from) => {
     if (id != null) presets.forEach((b) => b.classList.remove("stamped"));
     spec.change?.(id, box, from);
@@ -390,32 +461,33 @@ export function initBox(spec) {
   for (const [el, part] of rooms) if (el && part.length) panels.push(renderControls(part, box.S, el, { all: schema, onChange: changed, moreTitle: "box.more" }));
   function sync() {
     panels.forEach((p) => p.sync());
-    for (const b of $$(".lg[data-key]")) {
+    for (const b of lgBtns) {
       const on = !!box.S[b.dataset.key];
       b.classList.toggle("on", on);
       b.setAttribute("aria-pressed", String(on));
     }
-    for (const el of $$("[data-bind]")) {
-      const v = box.S[el.dataset.bind];
-      if (el.matches("input")) el.value = v;
-      else
-        for (const b of $$("button", el)) {
-          const on = (b.dataset.v ?? b.dataset.view) === String(v);
+    for (const { el, id, isInput, btns } of binds) {
+      const v = box.S[id];
+      if (isInput) el.value = v;
+      else {
+        const sv = String(v);
+        for (const b of btns) {
+          const on = (b.dataset.v ?? b.dataset.view) === sv;
           b.classList.toggle("on", on);
           b.setAttribute("aria-pressed", String(on));
         }
+      }
     }
     playFace();
     spec.sync?.(box);
   }
-  for (const b of $$(".lg[data-key]"))
+  for (const b of lgBtns)
     b.addEventListener("click", () => {
       box.S[b.dataset.key] = !box.S[b.dataset.key];
       changed(b.dataset.key);
     });
-  for (const el of $$("[data-bind]")) {
-    const id = el.dataset.bind,
-      c = schema.find((q) => q.id === id);
+  for (const { el, id } of binds) {
+    const c = schema.find((q) => q.id === id);
     const put = (v) => {
       box.S[id] = typeof c.default === "number" ? Number(v) : v;
       changed(id);
@@ -507,15 +579,15 @@ export function initBox(spec) {
     ctx.clearRect(0, 0, w, h);
     g = box.g = frame();
     spec.draw(g, box);
-    if (out && spec.readout) {
-      const html = spec.readout(box).map(([k, v, cls = ""]) => `<span class="${cls}">${k}</span><b class="${cls}">${v}</b>`).join("");
-      if (out._html !== html) out.innerHTML = out._html = html;
-    }
     if (box.running) redraw();
-    // the charts follow at a slower pace while things move
+    // the charts follow at a slower pace while things move (read layout before DOM write below to avoid forced reflow)
     if (ms - drawn > 90) {
       drawn = ms;
       for (const [cv, c] of charts) if (cv.parentElement.offsetParent) c.f = paintChart(cv, c, box);
+    }
+    if (out && spec.readout) {
+      const html = spec.readout(box).map(([k, v, cls = ""]) => `<span class="${cls}">${k}</span><b class="${cls}">${v}</b>`).join("");
+      if (out._html !== html) out.innerHTML = out._html = html;
     }
   }
   function saveCSV() {
@@ -633,8 +705,9 @@ export function initBox(spec) {
     if (!was) {
       if (e.pointerType === "touch") return;
       const q = pick(px, py),
-        id = q ? q.id : null;
-      cv.style.cursor = q ? "grab" : spec.cursor || (plane ? "move" : "default");
+        id = q ? q.id : null,
+        cur = q ? "grab" : spec.cursor || (plane ? "move" : "default");
+      if (cv.style.cursor !== cur) cv.style.cursor = cur;
       if (id !== box.hot) {
         box.hot = id;
         redraw();
@@ -688,9 +761,10 @@ export function initBox(spec) {
   cv.addEventListener("pointercancel", up);
   cv.addEventListener("pointerleave", () => {
     if (down.size) return;
+    const had = box.hot !== null;
     box.hot = null;
     spec.hover?.(null, null, box);
-    redraw();
+    if (had || spec.hover) redraw();
   });
   if (plane || spec.wheel)
     cv.addEventListener(
@@ -740,6 +814,7 @@ export function initBox(spec) {
   spec.change?.(null, box);
   if (plane) fit();
   sync();
+  tabReady = true;
   if (spec.playing && !calm()) play(true);
   redraw();
   return box;

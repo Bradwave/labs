@@ -7,6 +7,7 @@ import { wind } from "./fourier.js";
 
 export function initPictures() {
   let small = null;
+  let woundCache = { version: -1, freq: NaN, wound: null, a: 0, b: 0, c: 0, d: 0 };
   stageViews({
     playing: () => S.playing,
     inks: { circles: [1.3, ["--accent", "--ccw", "--cw"]], wind: [1.6, ["--wound", "--accent"]] },
@@ -25,10 +26,23 @@ export function initPictures() {
           S.snap = null;
           if (view === "wind" && S.pts.length) {
             // the wound curve is off centre: frame it
-            S.wound = wind(S.pts, S.o.freq);
-            const xs = S.wound.map((p) => p.x),
-              ys = S.wound.map((p) => p.y),
-              [a, b, c, d] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+            if (woundCache.version !== S.version || woundCache.freq !== S.o.freq) {
+              const wound = wind(S.pts, S.o.freq);
+              let a = Infinity,
+                b = -Infinity,
+                c = Infinity,
+                d = -Infinity;
+              for (let i = 0; i < wound.length; i++) {
+                const p = wound[i];
+                if (p.x < a) a = p.x;
+                if (p.x > b) b = p.x;
+                if (p.y < c) c = p.y;
+                if (p.y > d) d = p.y;
+              }
+              woundCache = { version: S.version, freq: S.o.freq, wound, a, b, c, d };
+            }
+            S.wound = woundCache.wound;
+            const { a, b, c, d } = woundCache;
             S.view = { x: (a + b) / 2, y: (c + d) / 2, k: Math.min((w * 0.88) / (b - a || 1), (h * 0.84) / (d - c || 1)) };
           }
           return old;

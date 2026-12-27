@@ -145,19 +145,44 @@ export class Tissue {
   }
   step({ feed, kill, dx, dy }) {
     const { n, x, y, p, q } = this,
-      out = feed + kill;
+      out = feed + kill,
+      n1 = n - 1;
     for (let j = 0; j < n; j++) {
       const c = j * n,
-        a = (j ? j - 1 : n - 1) * n,
-        b = (j + 1 < n ? j + 1 : 0) * n;
-      for (let i = 0; i < n; i++) {
-        const l = i ? i - 1 : n - 1,
-          r = i + 1 < n ? i + 1 : 0,
-          k = c + i,
+        a = (j ? j - 1 : n1) * n,
+        b = (j < n1 ? j + 1 : 0) * n;
+      // column 0 (l = n - 1, r = 1)
+      {
+        const u = x[c],
+          v = y[c],
+          lu = 0.2 * (x[a] + x[b] + x[c + n1] + x[c + 1]) + 0.05 * (x[a + n1] + x[a + 1] + x[b + n1] + x[b + 1]) - u,
+          lv = 0.2 * (y[a] + y[b] + y[c + n1] + y[c + 1]) + 0.05 * (y[a + n1] + y[a + 1] + y[b + n1] + y[b + 1]) - v,
+          w = u * v * v;
+        p[c] = u + dx * lu - w + feed * (1 - u);
+        q[c] = v + dy * lv + w - out * v;
+      }
+      // interior columns 1 .. n - 2 (branchless)
+      for (let i = 1; i < n1; i++) {
+        const k = c + i,
+          ai = a + i,
+          bi = b + i,
           u = x[k],
-          v = y[k];
-        const lu = 0.2 * (x[a + i] + x[b + i] + x[c + l] + x[c + r]) + 0.05 * (x[a + l] + x[a + r] + x[b + l] + x[b + r]) - u,
-          lv = 0.2 * (y[a + i] + y[b + i] + y[c + l] + y[c + r]) + 0.05 * (y[a + l] + y[a + r] + y[b + l] + y[b + r]) - v,
+          v = y[k],
+          lu = 0.2 * (x[ai] + x[bi] + x[k - 1] + x[k + 1]) + 0.05 * (x[ai - 1] + x[ai + 1] + x[bi - 1] + x[bi + 1]) - u,
+          lv = 0.2 * (y[ai] + y[bi] + y[k - 1] + y[k + 1]) + 0.05 * (y[ai - 1] + y[ai + 1] + y[bi - 1] + y[bi + 1]) - v,
+          w = u * v * v;
+        p[k] = u + dx * lu - w + feed * (1 - u);
+        q[k] = v + dy * lv + w - out * v;
+      }
+      // column n - 1 (l = n - 2, r = 0)
+      if (n > 1) {
+        const k = c + n1,
+          ai = a + n1,
+          bi = b + n1,
+          u = x[k],
+          v = y[k],
+          lu = 0.2 * (x[ai] + x[bi] + x[k - 1] + x[c]) + 0.05 * (x[ai - 1] + x[a] + x[bi - 1] + x[b]) - u,
+          lv = 0.2 * (y[ai] + y[bi] + y[k - 1] + y[c]) + 0.05 * (y[ai - 1] + y[a] + y[bi - 1] + y[b]) - v,
           w = u * v * v;
         p[k] = u + dx * lu - w + feed * (1 - u);
         q[k] = v + dy * lv + w - out * v;
@@ -183,6 +208,16 @@ export function mode(x, s) {
   }
   return (Math.hypot(re, im) * (s === 0 || 2 * s === n ? 1 : 2)) / n;
 }
+
+let _mN = 0,
+  _mW = 0,
+  _mc = null,
+  _ms = null,
+  _mA = null,
+  _mB = null,
+  _mDown = null,
+  _mPow = null;
+
 /**
  * The pattern of a square of n × n cells in numbers: share (of cells where the substance is above `cut`) and the spectrum:
  * power[k] is how much of the pattern repeats k times across the square, whatever the direction. wave: the mean distance
@@ -191,48 +226,95 @@ export function mode(x, s) {
 export function measure(y, n, cut = 0.2, most = 40) {
   let over = 0,
     mean = 0;
-  for (const v of y) {
+  const len = y.length;
+  for (let i = 0; i < len; i++) {
+    const v = y[i];
     if (v > cut) over++;
     mean += v;
   }
-  mean /= y.length;
-  const c = Float32Array.from({ length: n }, (_, i) => Math.cos((2 * Math.PI * i) / n)),
-    s = Float32Array.from({ length: n }, (_, i) => Math.sin((2 * Math.PI * i) / n)),
-    w = most + 1,
-    A = new Float32Array(n * w),
-    B = new Float32Array(n * w);
-  for (let j = 0; j < n; j++)
+  mean /= len;
+  const downsample = n === 192 && most <= 44,
+    m = downsample ? 96 : n,
+    w = most + 1;
+  let src = y;
+  if (downsample) {
+    if (!_mDown || _mDown.length !== m * m) _mDown = new Float32Array(m * m);
+    for (let j = 0; j < m; j++) {
+      const r0 = (j << 1) * n,
+        r1 = r0 + n,
+        dst = j * m;
+      for (let i = 0; i < m; i++) {
+        const i2 = i << 1;
+        _mDown[dst + i] = 0.25 * (y[r0 + i2] + y[r0 + i2 + 1] + y[r1 + i2] + y[r1 + i2 + 1]) - mean;
+      }
+    }
+    src = _mDown;
+  }
+  if (_mN !== m) {
+    _mN = m;
+    _mc = new Float32Array(m);
+    _ms = new Float32Array(m);
+    const step = (2 * Math.PI) / m;
+    for (let i = 0; i < m; i++) {
+      _mc[i] = Math.cos(step * i);
+      _ms[i] = Math.sin(step * i);
+    }
+  }
+  if (!_mA || _mA.length < m * w) {
+    _mA = new Float32Array(m * w);
+    _mB = new Float32Array(m * w);
+  }
+  if (_mW !== w) {
+    _mW = w;
+    _mPow = new Float64Array(w);
+  } else _mPow.fill(0);
+  const c = _mc,
+    s = _ms,
+    A = _mA,
+    B = _mB,
+    power = _mPow,
+    subMean = downsample ? 0 : mean;
+  for (let j = 0; j < m; j++) {
+    const row = j * m,
+      outRow = j * w;
     for (let k = 0; k < w; k++) {
       let re = 0,
         im = 0;
-      for (let i = 0, a = 0; i < n; i++) {
-        const v = y[j * n + i] - mean;
+      for (let i = 0, a = 0; i < m; i++) {
+        const v = src[row + i] - subMean;
         re += v * c[a];
         im -= v * s[a];
-        if ((a += k) >= n) a -= n;
+        if ((a += k) >= m) a -= m;
       }
-      A[j * w + k] = re;
-      B[j * w + k] = im;
+      A[outRow + k] = re;
+      B[outRow + k] = im;
     }
-  const power = new Float64Array(w);
+  }
   let all = 0,
     sum = 0;
-  for (let k = 0; k < w; k++)
+  const most2 = most * most;
+  for (let k = 0; k < w; k++) {
+    const k2 = k * k,
+      weight = k ? 2 : 1;
     for (let q = -most; q <= most; q++) {
-      const d = Math.hypot(k, q);
-      if (d < 0.5 || d > most) continue;
+      const d2 = k2 + q * q;
+      if (d2 < 0.25 || d2 > most2) continue;
+      const d = Math.sqrt(d2);
       let re = 0,
         im = 0;
-      const h = ((q % n) + n) % n;
-      for (let j = 0, a = 0; j < n; j++) {
-        const [u, v] = [A[j * w + k], B[j * w + k]];
-        re += u * c[a] + v * s[a];
-        im += v * c[a] - u * s[a];
-        if ((a += h) >= n) a -= n;
+      const h = ((q % m) + m) % m;
+      for (let j = 0, a = 0, off = k; j < m; j++, off += w) {
+        const u = A[off],
+          v = B[off],
+          ca = c[a],
+          sa = s[a];
+        re += u * ca + v * sa;
+        im += v * ca - u * sa;
+        if ((a += h) >= m) a -= m;
       }
-      const p = (re * re + im * im) * (k ? 2 : 1);
-      power[Math.round(d)] += p;
+      power[Math.round(d)] += (re * re + im * im) * weight;
     }
+  }
   // repeats longer than a fifth of the square are the shape of the patch while it spreads, not its pattern
   let top = 5;
   for (let k = 1; k < w; k++) {
@@ -243,6 +325,6 @@ export function measure(y, n, cut = 0.2, most = 40) {
   for (let k = Math.max(1, top - 2); k <= Math.min(most, top + 2); k++) sum += power[k];
   let at = 0;
   for (let k = Math.max(1, top - 2); k <= Math.min(most, top + 2); k++) at += (k * power[k]) / (sum || 1);
-  const flat = all / n ** 4 < 1e-6;
-  return { share: over / y.length, power: Array.from(power, (p) => (all ? p / all : 0)), wave: flat || !at ? null : n / at };
+  const flat = all / m ** 4 < 1e-6;
+  return { share: over / len, power: Array.from(power, (p) => (all ? p / all : 0)), wave: flat || !at ? null : n / at };
 }
