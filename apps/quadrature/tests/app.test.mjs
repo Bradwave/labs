@@ -201,3 +201,13 @@ test("Italian and English string tables share exact keys, non-empty values and c
     }
   }
 });
+
+test("the guide says true things of the leaf: half the side, half the uncertainty, twice the border; 50 × 50 is the first under 10%", () => {
+  const wr = toWorldRings(LIB.Leaf());
+  const at = NS.map((n) => ({ n, ...measure(wr, 10 / n, 0.5) }));
+  const half = ({ n, nB }) => ((10 / n) ** 2 * nB) / 2;
+  const [a, b] = [8, 16].map((n) => at.find((m) => m.n === n));
+  assert.equal(b.nB, 2 * a.nB);
+  assert.ok(Math.abs(half(b) / half(a) - 0.5) < 1e-9);
+  assert.equal(at.find((m) => m.nB / (m.nMin + m.nMax) < 0.1).n, 50);
+});

@@ -55,7 +55,7 @@ const ALL_FONTS = readdirSync(join(KIT_DIR, "fonts"))
   .filter((f) => f.endsWith(".woff2"))
   .sort()
   .map((f) => "fonts/" + f);
-const KIT_CORE = ["box.js", "controls.js", "dither.js", "figures.js", "kit.css", "kit.js", "mathtext.js", "phone.css", "particles.js", "phone.js", "plot.js", "predict.js", "qr.js", "scenes.js", "schema.js", "stage.js", "tone.js", "expr.js", ...ALL_FONTS];
+const KIT_CORE = ["box.js", "controls.js", "dither.js", "figures.js", "guide.js", "kit.css", "kit.js", "mathtext.js", "phone.css", "particles.js", "phone.js", "plot.js", "predict.js", "qr.js", "scenes.js", "schema.js", "stage.js", "tone.js", "expr.js", ...ALL_FONTS];
 const KIT_XR = [
   "three.min.js",
   ...readdirSync(join(KIT_DIR, "xr"))

@@ -36,6 +36,10 @@ export function stageHeight(pos, free, frac, monitor) {
 const GLIDE = { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+// the guide (guide.js) needs the whole stage: the panel closes, as when its tab is pressed
+let comps = null;
+export const closePanel = () => comps && comps.pos > 1 && comps.go(1);
+
 // initCompositions({ rest: "watch" | "work", split: fraction of the free height for the stage in Work,
 //   monitor, stage: selector of the stage element, editOnFocus })
 export function initCompositions(options = {}) {
@@ -282,11 +286,12 @@ export function initCompositions(options = {}) {
   onLang(label);
   apply();
 
-  return {
+  comps = {
     get pos() {
-      return pos;
+      return active ? pos : 0;
     },
     go,
     relayout,
   };
+  return comps;
 }

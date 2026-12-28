@@ -7,6 +7,7 @@ import { initKit, initTabs, icon, t, getLang, onLang, onTheme, readColors, fmtNu
 import { renderControls, defaultState, encodeSchemaState, decodeSchemaState } from "./schema.js";
 import { stageRoom, onStageRoom } from "./stage.js";
 import { initCompositions } from "./phone.js";
+import { initGuide } from "./guide.js";
 import { drawMath } from "./mathtext.js";
 import { exportCSV } from "./plot.js";
 
@@ -438,6 +439,8 @@ function paintChart(cv, c, box) {
  *   wheel(f, x, y, box), fit(box), // a box without a plane that has views of its own: zoom by f around (x, y), and home
  *   charts: { canvasId: { range(box), draw(f, box), pick(x, y, box, phase) } },  // small charts in the panel, see paintChart
  *   csv(box),                      // { headers, rows, decimals, name }: adds "Save the data (CSV)" to the menu, and to #csvBtn
+ *   guide: { minutes, steps },     // the guide, kit/guide.js: every function of a step gets the box as its last argument, mark() may
+ *                                  // give { x, y, r, to } in units, and scene: "a=1&b=2" sets the box before start()
  *   menu: [],                      // more items for the settings menu
  * }
  * Markup it wires, when present: #cv, .readout, #playBtn, #stepBtn, #resetBtn, #fitBtn, #controls, [data-controls],
@@ -471,9 +474,11 @@ export function initBox(spec) {
     for (const [k, x] of Object.entries(spec.extra || {})) if (p.has(k) || !keep) x.set(p.get(k) || "");
   };
   const link = () => location.href.split("#")[0] + (encode() ? "#" + encode() : "");
-  let saving = 0;
+  let saving = 0,
+    guide = null;
   const save = () => {
     clearTimeout(saving);
+    if (guide?.on) return; // the scenes of the guide are not what the student left here
     saving = setTimeout(() => store.set("state", encode()), 300);
   };
 
@@ -878,5 +883,55 @@ export function initBox(spec) {
   tabReady = true;
   if (spec.playing && !calm()) play(true);
   redraw();
+  if (spec.guide) guide = box.guide = initGuide(boxGuide(spec.guide));
   return box;
+
+  // the steps of a box, with the box in their hands
+  function boxGuide({ minutes, steps }) {
+    // on a narrow view the legend is over the scene, not beside it: the scene goes in the middle of what is left
+    const middle = () => {
+      const l = document.querySelector(".stage .kit-legend");
+      if (!plane || !l || box.w > 600) return;
+      view.y += (l.offsetTop + l.offsetHeight) / 2 / frame().sy;
+      redraw();
+    };
+    const bind = (f) => f && ((...a) => f(...a, box));
+    const px = (p) => ({ x: p.px ?? g.X(p.x), y: p.py ?? g.Y(p.y) });
+    return {
+      minutes,
+      steps: steps.map((s) => ({
+        ...s,
+        start(said) {
+          if (s.scene != null) {
+            play(false);
+            box.time = 0;
+            set(s.scene);
+            presets.forEach((b) => b.classList.remove("stamped"));
+            fit();
+            middle();
+          }
+          s.start?.(said, box);
+        },
+        mark: () => {
+          const m = g && s.mark?.(box);
+          if (!m || m.el) return m;
+          const { x, y } = px(m);
+          return { x, y, r: m.r, to: m.to && Object.values(px({ x: m.to[0], y: m.to[1] })) };
+        },
+        ...Object.fromEntries(["say", "tell", "done", "show", "ready"].filter((k) => s[k]).map((k) => [k, bind(s[k])])),
+      })),
+      save: () => ({ hash: encode(), view: { ...view }, running: box.running }),
+      restore({ hash, view: v, running }) {
+        play(false);
+        set(hash);
+        Object.assign(view, v);
+        if (running && spec.playing) play(true);
+        redraw(true);
+      },
+      closed() {
+        save();
+        redraw(true);
+      },
+    };
+  }
 }

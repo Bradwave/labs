@@ -6,6 +6,7 @@ import { onStageRoom } from '../../kit/stage.js';
 import STRINGS from './strings.js';
 import { periodTrack, sample } from './data.js';
 import { fluidStep, liquidAdvance } from './fluid.js';
+import { initPendulumGuide } from './guide.js';
 import { initInteraction, releaseAngle } from './interaction.js';
 import { initPictures } from './pictures.js';
 import { drawGraph, updatePeriod, updateReadout } from './panels.js';
@@ -79,5 +80,6 @@ onStageRoom(() => { draw(cur()); wake(); });
 for (const ev of ["pointerdown", "pointerup", "input", "change", "click", "keydown", "wheel"]) {
   document.addEventListener(ev, wake, { passive: true, capture: true });
 }
+initPendulumGuide(wake);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
 wake();

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 · 2026-12-28
+
+- **A guide inside the lab** (`kit/guide.js`, `initGuide()`, `guide` in `initBox()`): three or four steps on the real view, do something, predict, see why, use it. A button over the console and one in the info dialog open it, never the lab by itself. A ring shows what to touch and an arrow the way the finger goes; "Show me" does it for who can't; the answer is given before the view shows it; ✕ puts everything back as it was. First in **Field Lab** (the lines are the force, not the path), **Pendulum Lab** (why the rod pulls more than the weight) and **Quadrature** (half the uncertainty, twice the work). `kit/README.md` §23.
+- `tools/browser-test.mjs` plays every guide to the end, on the desktop in English with a mouse, on the phone in Italian with a finger: an instruction that stops working stops the deploy.
+- `stageRoom()` counts the card of the guide too; `cardRoom()`, `stageParts()` and `closePanel()` are new.
+- Field Lab: on a slow phone a thrown charge stayed where it was, now it leaves.
+
 ## 1.5.0 · 2026-12-28
 
 - **Live over the network** (XR labs, `kit/xr/net.js`, `kit/xr/live.js`): a headset shares its view with a 6-character code or a QR code, and up to 30 computers, tablets and phones follow it, also in another lab. Several headsets can share at the same time. PeerJS, as in Motus: a public server introduces the devices, the data goes from one to the other, encrypted. USB-C still works, also together.

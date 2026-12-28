@@ -35,12 +35,22 @@ let S = null;
 const calmly = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const roomFns = new Set();
 
-// how much of the view the console covers, from the bottom edge, in CSS px: a lab that fits something in its view leaves
-// this much out. The function is called now and whenever it changes
-export const stageRoom = () => S?.up || 0;
+// how much of the view the console covers (and the card of the guide, while there is one), from the bottom edge, in CSS
+// px: a lab that fits something in its view leaves this much out. The function is called now and whenever it changes
+export const stageRoom = () => (S?.up || 0) + (S?.card || 0);
 export function onStageRoom(fn) {
   roomFns.add(fn);
-  if (S) fn(S.up);
+  if (S) fn(stageRoom());
+}
+
+// the guide (guide.js) puts its card over the console, and what the lab shows moves up into the room that is left
+export const stageParts = () => S && { stage: S.stage, screen: S.screen, desk: S.desk, main: S.main };
+export function cardRoom(px) {
+  if (!S || S.card === px) return;
+  S.card = px;
+  S.screen.style.setProperty("--card", `${px}px`);
+  S.still?.();
+  roomFns.forEach((fn) => fn(stageRoom()));
 }
 
 // kit/phone.js, at the start of a move that makes the view lower: what lies on it folds then, not when the view gets there.
@@ -122,7 +132,7 @@ export function setupStage() {
   }
   screen.append(...[left.childElementCount && left, legend, bar].filter(Boolean));
   stage.append(attic);
-  S = { stage, screen, desk: bar, main, legend, left: left.isConnected ? left : null, attic, views, up: 0 };
+  S = { stage, screen, desk: bar, main, legend, left: left.isConnected ? left : null, attic, views, up: 0, card: 0 };
   if (views) viewClicks();
   standIns();
   roomLoop();
@@ -183,7 +193,7 @@ function roomLoop() {
     if (up === S.up) return;
     S.up = up;
     screen.style.setProperty("--up", `${up}px`);
-    roomFns.forEach((fn) => fn(up));
+    roomFns.forEach((fn) => fn(stageRoom()));
   };
   S.measure = () => requestAnimationFrame(measure);
   S.measure.now = measure;
@@ -204,12 +214,15 @@ function legendLoop() {
   let small = false,
     open = false,
     auto = false,
-    chosen = null;
+    chosen = null,
+    looked = false; // opened during the guide
   // quiet: two numbers, the tool in use, the names of the other views. One press on the numbers folds it all, one opens
   // it; remembered per lab. A low view on a phone starts folded, and remembers its own choice
   const many = () => S.views?.dataset.many !== undefined;
   const slot = () => (auto ? "quietLow" : "quiet");
-  const quiet = () => chosen ?? auto;
+  // with the card of the guide a small view has no room for both: it folds, until you open it
+  const guided = () => S.card > 0 && small;
+  const quiet = () => (guided() ? !looked : chosen ?? auto);
   const face = () => {
     const off = every(".lg", list).filter((b) => !b.hidden && (!lit(b) || b.disabled || b.classList.contains("na"))).length,
       state = open ? "all" : small ? "shut" : "brief";
@@ -267,8 +280,11 @@ function legendLoop() {
     if (!getSelection().isCollapsed) return; // copying a number
     if (!quiet() && !e.target.closest(".ear, .kit-nums, .raw, .kit-lead")) return;
     if (!quiet() && e.target.closest("button:not(.ear), input, select, a")) return;
-    chosen = !quiet();
-    store.set(slot(), chosen ? "1" : "0");
+    if (guided()) looked = !looked;
+    else {
+      chosen = !quiet();
+      store.set(slot(), chosen ? "1" : "0");
+    }
     still();
   });
   fold.addEventListener("click", () => {
@@ -304,6 +320,10 @@ function legendLoop() {
   if (read) watch(read, pour, { childList: true, subtree: true, characterData: true, attributes: true });
   watch(list, face, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "aria-pressed", "disabled", "hidden"] });
   onLang(still);
+  S.still = () => {
+    looked = false;
+    still();
+  };
   S.resized = () => {
     const now = screen.clientWidth < 480 || (coming ?? screen.clientHeight) < 420;
     if (now !== small) {
@@ -431,7 +451,7 @@ export function stageToast(el) {
     if (low) {
       el.style.left = `${s.left + s.width / 2}px`;
       el.style.maxWidth = `${Math.min(480, s.width - 24)}px`;
-      el.style.setProperty("--low", `${Math.max(12, innerHeight - s.bottom + S.up)}px`);
+      el.style.setProperty("--low", `${Math.max(12, innerHeight - s.bottom + stageRoom())}px`);
     }
     S.screen.style.setProperty("--told", `${el.offsetHeight + 12}px`); // the legend gives way to it
     S.screen.classList.toggle("told", low && el.classList.contains("show"));
@@ -451,7 +471,7 @@ export function stageToast(el) {
 function dragLoop() {
   const { screen, desk, legend, left } = S;
   let from = null;
-  const over = () => [desk, legend, ...(left?.children || [])].filter(Boolean);
+  const over = () => [desk, legend, ...(left?.children || []), ...screen.querySelectorAll(":scope > :is(.kit-guide, .kit-offer)")].filter(Boolean);
   const drop = () => {
     if (!from) return;
     from = null;

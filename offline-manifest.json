@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-647314b643",
+  "kitCache": "labs-kit-ba3cb6bc51",
   "kitFiles": [
     "./kit/box.js",
     "./kit/controls.js",
@@ -12,6 +12,7 @@
     "./kit/fonts/space-mono-latin-ext-700-normal.woff2",
     "./kit/fonts/unbounded-latin-900-normal.woff2",
     "./kit/fonts/unbounded-latin-ext-900-normal.woff2",
+    "./kit/guide.js",
     "./kit/hand/detect.js",
     "./kit/hand/filters.js",
     "./kit/hand/pose.js",
@@ -583,7 +584,7 @@
     },
     {
       "slug": "pendulum-lab",
-      "cache": "pendulum-lab-912bb5fe58",
+      "cache": "pendulum-lab-caa6b64db0",
       "files": [
         "./pendulum-lab/",
         "./pendulum-lab/apple-touch-icon.png",
@@ -595,6 +596,7 @@
         "./pendulum-lab/index.html",
         "./pendulum-lab/js/data.js",
         "./pendulum-lab/js/fluid.js",
+        "./pendulum-lab/js/guide.js",
         "./pendulum-lab/js/interaction.js",
         "./pendulum-lab/js/main.js",
         "./pendulum-lab/js/panels.js",
@@ -612,7 +614,7 @@
     },
     {
       "slug": "quadrature",
-      "cache": "quadrature-f30d31f237",
+      "cache": "quadrature-5e3380d8ea",
       "files": [
         "./quadrature/",
         "./quadrature/apple-touch-icon.png",
@@ -628,6 +630,7 @@
         "./quadrature/js/dom.js",
         "./quadrature/js/format.js",
         "./quadrature/js/geometry.js",
+        "./quadrature/js/guide.js",
         "./quadrature/js/main.js",
         "./quadrature/js/manual.js",
         "./quadrature/js/measure.js",
@@ -998,7 +1001,7 @@
     },
     {
       "slug": "field-lab",
-      "cache": "field-lab-193e6d22ec",
+      "cache": "field-lab-0cbff63def",
       "files": [
         "./field-lab/",
         "./field-lab/apple-touch-icon.png",
@@ -1008,6 +1011,7 @@
         "./field-lab/icon-512.png",
         "./field-lab/icon-maskable-512.png",
         "./field-lab/index.html",
+        "./field-lab/js/guide.js",
         "./field-lab/js/main.js",
         "./field-lab/js/model.js",
         "./field-lab/js/strings.js",

@@ -11,6 +11,8 @@ Assumptions and integration: `docs/MODEL.md`.
 - Strings: `js/strings.js` (same keys in `it` and `en`); generated lists (show switches, quick chips, graph chips) are rebuilt by `relabel()` in `js/ui.js` when the language changes.
 - Code style: dense one-statement-per-line modules from before the kit; new code may follow Prettier style (DEFAULTS.md §16).
 
+- The guide (`js/guide.js`, `../../kit/README.md` §23): at the lowest point the rod pulls more than the weight. From 60° T is twice W, from 90° three times, for every length and mass: a change to the starting values must keep the two numbers true. ✕ gives back the setup and the release, not the instant: the swing starts again.
+
 ## Model notes
 - Integration: fixed small steps (≤ 0.5 ms, smaller when the support is driven fast), rendering at display rate (`js/main.js`).
 - Physics colours: weight uses `--pos` (blue), tension `--force` (red), velocity `--vel`, acceleration `--acc`; pendulum-only colours (`--drag`, `--app`, `--liquid`, `--ball2`, `--spr`) live in `css/app.css`.

@@ -319,6 +319,8 @@ function stair(V, isMax, X, Y, s) {
 }
 
 // ---------- pointer ----------
+// where a point of the plane (cm) is in the view, px
+const toScreen = ([x, y]) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
 const scr2w = (e) => {
   const r = cv.getBoundingClientRect();
   return [
@@ -435,6 +437,7 @@ export {
   draw,
   stair,
   scr2w,
+  toScreen,
   endPtr,
   finishDraw,
   toWorldWith,

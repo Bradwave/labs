@@ -16,6 +16,7 @@ An interactive 2D lab for measuring the area of an irregular shape by counting g
 - `js/shapes.js` — built-in shape library (`LIB`), random shape generator and part/hole validation (`validAdd`).
 - `js/format.js` — pure uncertainty rounding (`fmtPM`), summary helpers (`stats`, `uncertaintySummary`), ticks and label placement.
 - `js/strings.js` — Italian and English UI strings.
+- `js/guide.js` — the guide (`../../kit/README.md` §23): half the side of the squares, half the uncertainty, twice the work. Its numbers are those of the leaf on grids 8, 16 and 50, checked in `tests/`.
 - `js/state.js`, `js/canvas.js`, `js/controls.js`, `js/manual.js`, `js/numberline.js`, `js/panel.js`, `js/series.js`, `js/photo.js`, `js/main.js` — kit wiring, rendering, manual counting, repeated series (`kit.store`), photo thresholding and phone compositions.
 
 ## Checks

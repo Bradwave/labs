@@ -8,6 +8,7 @@ import { ic, pickRandomShape, setHint, syncTrueBtn, toggleTrue, updN } from "./c
 import { $, $$ } from "./dom.js";
 import { setFormatLang } from "./format.js";
 import { signsOf } from "./geometry.js";
+import { initQuadratureGuide } from "./guide.js";
 import { renderCard } from "./manual.js";
 import { updateMeasure } from "./panel.js";
 import { openPhoto, phScaleUI } from "./photo.js";
@@ -105,6 +106,8 @@ phScaleUI();
 markDefaults();
 initCompositions({ rest: "watch", split: 0.5 });
 
-new ResizeObserver(resize).observe(wrap);
+// the view, and the canvas in it: the canvas alone gets lower when the console or the guide's card grows
+for (const el of [wrap, cv]) new ResizeObserver(resize).observe(el);
 resize();
 if (document.fonts) document.fonts.ready.then(() => req());
+initQuadratureGuide();

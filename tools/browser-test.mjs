@@ -2,7 +2,8 @@
 // Labs · tools/browser-test.mjs
 // Opens every lab in headless Chrome, on a desktop and on a phone, and checks that it starts without errors, that
 // everything is where it is in the other labs (DESIGN.md §4, §5), and that the main button, the tabs and the settings
-// menu can be pressed without errors. CI runs it before deploying.
+// menu can be pressed without errors. Where a lab has a guide (kit/README.md §23) it is played to the end on a page of its
+// own, in English with a mouse on the desktop, in Italian with a finger on the phone. CI runs it before deploying.
 // Usage: node tools/browser-test.mjs [slug…] [--shots folder] [--jobs 4]
 //        --shots also saves a picture of each page, to look at: never commit them (DEFAULTS.md §16)
 // Needs Node 22+ and Chrome or Chromium (found in the usual places, or CHROME=/path/to/chrome).
@@ -165,8 +166,97 @@ function judge(size, m, otherwise) {
   return bad;
 }
 
+// ---------- the guide ----------
+// the card as a student finds it, and what is wrong with where it is
+function guideNow() {
+  const card = document.querySelector(".kit-guide:not(.ghost)");
+  if (!card) return null;
+  const box = (e) => e?.getClientRects().length ? e.getBoundingClientRect() : null;
+  const meet = (a, b) => a && b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+  const b = box(card), stage = box(document.querySelector(".stage")), mark = document.querySelector(".kit-guide-mark");
+  const main = document.querySelector(".stage .console .main") || document.querySelector(".stage .console .primary");
+  const bad = [];
+  const { state, step } = card.dataset;
+  const from = mark?.dataset.from || "", to = mark?.dataset.to || "";
+  if (b.left < stage.left || b.right > stage.right || b.top < stage.top || b.bottom > stage.bottom) bad.push("the card is out of the stage");
+  if (meet(b, box(document.querySelector(".stage .console")))) bad.push("the card is over the console");
+  if (meet(b, box(document.querySelector(".stage .kit-legend")))) bad.push("the card is over the legend");
+  if (/[{}]|undefined|NaN|gd\.\d/.test(card.innerText)) bad.push(`words missing: ${card.innerText}`);
+  if (state !== "do" && main && getComputedStyle(main).boxShadow !== "none") bad.push("two raised buttons: the card's and the console's");
+  if (from) {
+    const [x, y] = from.split(",").map(Number), top = document.elementFromPoint(x, y);
+    if (!top || top.closest(".kit-guide, .kit-legend, .left, .kit-offer")) bad.push("what the ring marks is covered");
+  }
+  return { state, step, from, to, bad };
+}
+async function playGuide({ run, send, touch }) {
+  const bad = new Set();
+  const now = () => run(`(${guideNow})()`);
+  const finger = async (type, x, y) => touch
+    ? send("Input.dispatchTouchEvent", { type: { down: "touchStart", move: "touchMove", up: "touchEnd" }[type], touchPoints: type === "up" ? [] : [{ x, y }] })
+    : send("Input.dispatchMouseEvent", { type: { down: "mousePressed", move: "mouseMoved", up: "mouseReleased" }[type], x, y, button: "left", buttons: type === "up" ? 0 : 1, clickCount: 1 });
+  // a real press in the middle of a button: one that something covers is not pressed
+  const press = async (selector) => {
+    const at = await run(`(() => { const e = document.querySelector(${JSON.stringify(selector)}), r = e?.getBoundingClientRect();
+      if (!r?.width) return null; const x = r.x + r.width / 2, y = r.y + r.height / 2; return e.contains(document.elementFromPoint(x, y)) ? [x, y] : null; })()`);
+    if (!at) throw new Error(`the guide: nothing to press at ${selector}`);
+    await finger("down", ...at), await finger("up", ...at);
+  };
+  const until = async (ok, ms) => {
+    for (const t = Date.now(); Date.now() - t < ms; await sleep(80)) {
+      const g = await now();
+      if (ok(g)) return { g, ms: Date.now() - t };
+    }
+    return null;
+  };
+  // a message may lie on it for a moment
+  for (let i = 0; i < 80 && !(await run(`(() => { const e = document.querySelector(".kit-offer"); return !e.closest(".told") && getComputedStyle(e).opacity === "1"; })()`)); i++) await sleep(100);
+  await press(".kit-offer");
+  if (!(await until((g) => g, 2000))) return ["the guide does not open"];
+  for (let i = 0; i < 20; i++) {
+    let g = await now();
+    if (!g) break;
+    const at = `the guide, step ${g.step}`, here = (q) => q && q.step === g.step && q.state === g.state;
+    if (g.state === "wait") {
+      const w = await until((q) => q?.state !== "wait", 12000);
+      if (!w || w.ms > 8500) bad.add(`${at}: what it waits for never comes`);
+      if (!w) break;
+      continue;
+    }
+    // the buttons change and the view moves to its place first
+    await sleep(200);
+    for (let last = ""; last !== (g = await now())?.from; ) last = g.from, await sleep(150);
+    for (const b of g.bad) bad.add(`${at}: ${b}`);
+    if (g.state === "do") {
+      let gone = null;
+      if (g.to) {
+        const [[x, y], [X, Y]] = [g.from, g.to].map((p) => p.split(",").map(Number));
+        await finger("down", x, y);
+        for (let n = 1; n <= 12; n++) await finger("move", x + ((X - x) * n) / 12, y + ((Y - y) * n) / 12), await sleep(16);
+        await finger("up", X, Y);
+        gone = await until((q) => !here(q), 5000);
+        if (!gone) bad.add(`${at}: following the arrow does not do it`);
+      }
+      if (!gone) {
+        await press(".kit-guide .gd-quiet");
+        if (!(await until((q) => !here(q), 15000))) return [...bad, `${at}: "Show me" does not do it`];
+      }
+    } else {
+      await press(g.state === "ask" ? `.kit-guide .gd-keys .btn:${touch ? "last" : "first"}-child` : ".kit-guide .gd-next");
+      if (!(await until((q) => !here(q), 3000))) return [...bad, `${at}: it does not go on`];
+    }
+  }
+  if (await now()) bad.add("the guide does not end");
+  // once more from the info dialog, and out at once: the lab goes back as it was
+  await run(`document.querySelector(".kit-guide-open")?.click()`);
+  if (!(await until((g) => g, 2000))) bad.add("the info dialog does not open the guide");
+  await press(".kit-guide .gd-close");
+  if (!(await until((g) => !g, 2000))) bad.add("✕ does not close the guide");
+  return [...bad];
+}
+
 // ---------- one lab at one size ----------
-async function visit(c, app, size) {
+async function visit(c, app, size, guide = false) {
   const { width, height, mobile } = SIZES[size];
   const { browserContextId } = await c.send("Target.createBrowserContext"); // storage of its own: always a first visit
   const { targetId } = await c.send("Target.createTarget", { url: "about:blank", browserContextId, width, height });
@@ -190,7 +280,11 @@ async function visit(c, app, size) {
     await send("Network.setBypassServiceWorker", { bypass: true });
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile });
     if (mobile) await send("Emulation.setTouchEmulationEnabled", { enabled: true });
-    await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    if (guide && mobile) {
+      const { userAgent } = await c.send("Browser.getVersion");
+      await send("Network.setUserAgentOverride", { userAgent, acceptLanguage: "it-IT" });
+    }
+    if (!guide || !mobile) await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     await send("Page.navigate", { url: `http://127.0.0.1:${port}/${app.slug}/` });
     const t0 = Date.now();
     let ready = false;
@@ -199,10 +293,19 @@ async function visit(c, app, size) {
       ready = await run(`location.href !== "about:blank" && document.documentElement.classList.contains("kit-ready")`).catch(() => false);
     }
     if (!ready) bad.push(`not ready after ${START / 1000} s`);
-    else {
+    else if (guide) {
+      await sleep(1500); // the entrance, not shortened on the phone
+      const lang = await run(`document.documentElement.lang`);
+      if (lang !== (mobile ? "it" : "en")) bad.push(`the guide is in ${lang}`);
+      bad.push(...(await playGuide({ run, send, touch: mobile })));
+      await sleep(150);
+    } else {
       await sleep(500); // the entrance, and what a lab does once it is there
       bad.push(...judge(size, await run(`(${measure})()`), OTHERWISE[app.slug] || []));
       if (shots) writeFileSync(join(shots, `${app.slug}-${size}.png`), Buffer.from((await send("Page.captureScreenshot")).data, "base64"));
+      const offered = await run(`!!document.querySelector(".kit-offer")`);
+      if (offered) todo.push({ app, size, guide: true });
+      else if (existsSync(join(KIT_ROOT, "apps", app.slug, "js/guide.js"))) bad.push("js/guide.js is there, and no button offers the guide");
       const { menu } = await run(`(${press})()`);
       if (!menu) bad.push("the settings button opens no menu");
       await sleep(150);
@@ -216,7 +319,8 @@ async function visit(c, app, size) {
 }
 
 // ---------- all of them ----------
-let failed = 0;
+const todo = apps.flatMap((app) => Object.keys(SIZES).map((size) => ({ app, size })));
+let failed = 0, guides = 0;
 try {
   const c = await connect();
   for (let i = 0; ; i++) {
@@ -224,17 +328,17 @@ try {
     if (i > 50) throw new Error("the preview server did not start");
     await sleep(100);
   }
-  const todo = apps.flatMap((app) => Object.keys(SIZES).map((size) => ({ app, size })));
   const total = todo.length;
   await Promise.all(Array.from({ length: jobs }, async () => {
     for (let job; (job = todo.shift()); ) {
-      const bad = await visit(c, job.app, job.size);
+      const bad = await visit(c, job.app, job.size, job.guide);
+      if (job.guide) guides++;
       if (!bad.length) continue;
       failed++;
-      console.log(`✖ ${job.app.slug}, ${job.size}\n${bad.map((b) => `    ${b}`).join("\n")}`);
+      console.log(`✖ ${job.app.slug}, ${job.size}${job.guide ? ", the guide" : ""}\n${bad.map((b) => `    ${b}`).join("\n")}`);
     }
   }));
-  console.log(failed ? `\n${failed} of ${total} pages failed` : `✔ ${total} pages: ${apps.length} labs, ${Object.keys(SIZES).join(" and ")}`);
+  console.log(failed ? `\n${failed} of ${total + guides} pages failed` : `✔ ${total} pages: ${apps.length} labs, ${Object.keys(SIZES).join(" and ")}${guides ? `; ${guides} guides played` : ""}`);
   c.close();
 } catch (e) {
   failed++;

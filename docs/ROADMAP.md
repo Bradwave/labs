@@ -4,9 +4,9 @@ Only what is still to do; what is done is in `CHANGELOG.md`. When a line is fini
 
 ## Now, in this order
 
-1. **A guide inside the labs.** Three or four steps on the real view: do something, predict, see why, use it. The student starts it, it never opens by itself. One module in the kit, the steps as data in each lab, played by `tools/browser-test.mjs` so that they can't go stale. First in Field Lab, Pendulum Lab and Quadrature.
-   - *Then stop and look at a class using it.* If the students don't open it, or close it at the first step, change it or drop it before writing forty-five more.
-   - If it works: the 17 boxes, then each full lab when it is next worked on. Crackler and Motus 1D need several short ones, which replace `docs/MANUAL.md`. Not in the headset for now.
+1. **The guide in a class.** It is in Field Lab, Pendulum Lab and Quadrature (`kit/README.md` §23). Look at a class using it before writing more: do they open it, where do they stop, does the prediction make them think?
+   - If the students don't open it, or close it at the first step, change it or drop it before writing forty-five more.
+   - If it works: the other boxes, then each full lab when it is next worked on. Crackler and Motus 1D need several short ones, which replace `docs/MANUAL.md`. Not in the headset for now.
 2. **Generated files out of the repository.** Every lab's `sw.js` and `manifest.webmanifest`, the root's, `offline-manifest.json`, `home/papers.js`, `kit/xr/labs.js` are written by `tools/sync-kit.mjs` and committed, so one change in the kit touches about a hundred files. Make them when the site is published and, in the preview, when they are asked for. The icons stay: they need a browser to be drawn.
 3. **New labs wait** until 1 has been tried. After that a new lab comes with its guide.
 

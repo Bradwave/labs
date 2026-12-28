@@ -84,4 +84,7 @@ test("a thrown charge leaves with the speed of the finger, never too fast; a fin
   assert.deepEqual(fling(drag(3), end + 200), [0, 0]);
   assert.deepEqual(fling(drag(0.1), end), [0, 0]);
   assert.deepEqual(fling([], end), [0, 0]);
+  // a slow phone tells a place every 50 ms, and lifts 50 ms after the last
+  assert.ok(fling([{ x: 0, y: 0, t: 0 }, { x: 0.1, y: 0, t: 50 }], 99)[0] > 0.8);
+  assert.deepEqual(fling([{ x: 0, y: 0, t: 0 }, { x: 0.1, y: 0, t: 400 }], 450), [0, 0]);
 });

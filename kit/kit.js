@@ -5,7 +5,7 @@
 
 import { hasMovingPictures, setupStage, stageToast } from "./stage.js";
 
-export const KIT_VERSION = "1.5.0";
+export const KIT_VERSION = "1.6.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -43,6 +43,19 @@ const KIT_STRINGS = {
     "kit.unfold": "Apri i riquadri",
     "kit.wide": "Allarga la vista",
     "kit.narrow": "Riapri il pannello",
+    "kit.guide": "Guida",
+    "kit.guide.try": "Prova",
+    "kit.guide.size": "{n} passi, {m} minuti",
+    "kit.guide.start": "Comincia la guida",
+    "kit.guide.at": "{i} di {n}",
+    "kit.guide.done": "Fatto",
+    "kit.guide.close": "Chiudi la guida",
+    "kit.guide.next": "Avanti",
+    "kit.guide.again": "Rivedi",
+    "kit.guide.show": "Fammi vedere",
+    "kit.guide.free": "Esplora da qui",
+    "kit.guide.mine": "Torna a com'era",
+    "kit.guide.wait": "Guarda che cosa succede…",
     "kit.badNumber": "Numero non valido: usa per esempio 0,5 oppure -2,25",
     "kit.privacy": "Tutto avviene su questo dispositivo: nessun dato viene inviato.",
     "kit.privacyLive": "Tutto avviene su questo dispositivo. Solo se premi «Dal vivo» i movimenti e lo stato del laboratorio arrivano, cifrati, a chi ha il codice.",
@@ -123,6 +136,19 @@ const KIT_STRINGS = {
     "kit.unfold": "Open what lies on the view",
     "kit.wide": "Widen the view",
     "kit.narrow": "Bring back the panel",
+    "kit.guide": "Guide",
+    "kit.guide.try": "Try it",
+    "kit.guide.size": "{n} steps, {m} minutes",
+    "kit.guide.start": "Start the guide",
+    "kit.guide.at": "{i} of {n}",
+    "kit.guide.done": "Done",
+    "kit.guide.close": "Close the guide",
+    "kit.guide.next": "Next",
+    "kit.guide.again": "See it again",
+    "kit.guide.show": "Show me",
+    "kit.guide.free": "Explore freely",
+    "kit.guide.mine": "Back to how it was",
+    "kit.guide.wait": "Watch what happens…",
     "kit.badNumber": "Not a number: try for example 0.5 or -2.25",
     "kit.privacy": "Everything runs on this device: no data is sent anywhere.",
     "kit.privacyLive": "Everything runs on this device. Only if you press “Live” do your movements and the state of the lab go, encrypted, to those who have the code.",
@@ -662,6 +688,8 @@ export function toast(msg, ms = 2400, kind = "info") {
   let title = "",
     at = null;
   if (ms && typeof ms === "object") ({ ms = 2400, kind = "info", title = "", at = null } = ms);
+  // while the guide is open its card says what just happened: only a refusal or a failure is said as well
+  if (!at && kind !== "warn" && kind !== "error" && document.querySelector(".kit-guide")) return;
   if (!toastEl) {
     toastEl = document.createElement("div");
     toastEl.className = "kit-toast";

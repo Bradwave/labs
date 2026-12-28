@@ -2,7 +2,8 @@
 import { initBox, arrowPx } from "../../kit/box.js";
 import { toast, sound, haptic } from "../../kit/kit.js";
 import STRINGS from "./strings.js";
-import { field, potential, fieldLines, contours, move, kinetic, gauss, outward, fling } from "./model.js";
+import { guide } from "./guide.js";
+import { field, potential, fieldLines, contours, move, kinetic, gauss, outward, fling, trace } from "./model.js";
 
 const MAX = 12;
 const schema = [
@@ -22,12 +23,14 @@ let ch = [],
   sel = 0,
   probe = { x: -0.4, y: 1.2 },
   v0 = { x: 0, y: 0 }, // the velocity it leaves with, m/s
+  still = false, // it was carried and let go without a throw
   finger = [], // the last places of the finger that carries it
   slip = 0, // px between the finger and the ✕ it has pressed: far from it, it has changed its mind
   ball = { x: -1.5, y: 0, r: 0.9 }, // the closed surface of Gauss's law: a sphere, seen where it cuts the plane
   go = null, // the test charge while it moves
   landed = false,
   trail = [],
+  marked = null, // the field line the guide is talking about
   chVer = 0,
   themeVer = 0,
   linesCache = { key: "", lines: null },
@@ -54,7 +57,7 @@ function aim(g) {
 // the ✕ of the chosen charge, on its upper right corner, or on the side where there is room
 function cross(g, box) {
   const c = ch[sel];
-  if (!c || box.running) return null;
+  if (!c || box.running || box.guide?.on) return null; // in the guide there is nothing to take away
   const x = g.X(c.x),
     y = g.Y(c.y),
     d = 21 + Math.min(6, Math.abs(c.q) * 1.2);
@@ -110,6 +113,32 @@ function remove(box) {
   box.changed("ch");
 }
 
+// what the steps of the guide see of the lab, and do to it
+const hands = {
+  get go() {
+    return go;
+  },
+  get landed() {
+    return landed;
+  },
+  get still() {
+    return still;
+  },
+  get start() {
+    return probe;
+  },
+  get v0() {
+    return v0;
+  },
+  knob: (box) => aim(box.g),
+  launch(box, x, y) {
+    v0 = { x, y };
+    leave();
+    box.play(true);
+  },
+  markLine: (on) => (marked = on ? [...trace(ch, probe.x, probe.y, -1).pts.reverse(), ...trace(ch, probe.x, probe.y, 1).pts] : null),
+};
+
 const paneDataEl = document.getElementById("pane-data");
 
 initBox({
@@ -133,6 +162,7 @@ initBox({
     document.getElementById("addNeg").addEventListener("click", () => add(-2, box));
     document.getElementById("del").addEventListener("click", () => remove(box));
   },
+  guide: guide(hands),
   key: (e, box) => ["Delete", "Backspace"].includes(e.key) && (remove(box), true),
   change(id, box) {
     if (id === null) {
@@ -250,7 +280,8 @@ initBox({
       // let go while the finger moves: it is thrown
       const [x, y] = e.type === "pointerup" ? fling(finger, e.timeStamp) : [0, 0];
       finger = [];
-      if (!x && !y) return;
+      still = !x && !y;
+      if (still) return;
       v0 = { x, y };
       leave();
       box.play(true);
@@ -280,6 +311,7 @@ initBox({
   draw(g, box) {
     const { S, C } = box;
     paintStaticScene(g, box);
+    if (marked && box.guide?.on) g.line(marked, { color: "accent", width: 11, alpha: 0.32 });
     if (S.gauss) {
       g.circle(ball.x, ball.y, ball.r, { color: "ek", width: 3, fill: "ek", alpha: 0.16 });
       g.circle(ball.x, ball.y, ball.r, { color: "ek", width: 3 });

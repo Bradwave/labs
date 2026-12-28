@@ -154,3 +154,25 @@ Explore and Predict use the same scenes. In **Predict** the student commits to a
 - **One question, one idea people get wrong.** Three to five for each scene. The explanation (`why`) says the reason in two or three sentences, and *What if…?* opens the same situation in Explore.
 - **Questions by the teacher** come from `asks`: templates that work in any setup of the scene. *Hide and predict* turns the scene as it is now into a question, shared by link or QR code. It holds no names and no answers of students.
 - `node --test` covers the judges (`tests/kit-scenes.test.mjs`). A new question is tried in the page: the option marked right must be the one the simulation gives.
+
+## 23. The guide
+
+Three or four steps on the real view that take a student to one idea of the lab: **do** something, **predict**, see **why**, **use** it. `initGuide(spec)` in `kit/guide.js`; a box passes `guide: { minutes, steps }` to `initBox()`. The steps are data in the lab's `js/guide.js`, the words in `strings.js` (`gd.*`). The whole list of fields is at the top of `initGuide()`.
+
+| Kind of step | What makes it one | Goes on |
+|---|---|---|
+| do | `done()`, and `show()` for who can't | by itself, once done |
+| predict | `ask: [[id, key], …]`, two or three answers | with an answer; the view and the main button are held until then |
+| why | neither | with Next. `ready()` keeps the words back until the view has shown it |
+
+- **One idea, and one people get wrong.** Not a tour of the buttons: what the buttons do is in the tooltips and in the info dialog.
+- **The view answers, not the card.** Run what the student predicted, stop it at the moment that matters, and only then say why, in two or three sentences. The words are the same whatever the answer was: no score. `{said}` is the answer given.
+- **Nothing gives the answer away** while the question is open: hide that arrow or number in `start()`.
+- **`start()` sets the whole scene.** The student may have changed anything in the step before.
+- **`mark()`** gives what to touch, and `to` where the finger goes. The arrow must work: following it does the step.
+- **`tell()`** says what went wrong when a try fails ("your finger had stopped"), or how far it still is.
+- **`save()` and `restore(state)`** hold everything `start()` touches: ✕ gives the lab back as it was. At the end the last scene stays, with a button to go back when the student had changed something before. A box does this by itself.
+- The card goes over the console, and over the panel on a phone on its side. What a lab fits in its view must follow `onStageRoom()`: the card counts as covered room.
+- Short: a text is at most four lines on a desktop. The card keeps the height of the tallest step, so one long text costs the view room in all of them.
+
+`tools/browser-test.mjs` plays every guide at two sizes and in both languages: it follows the arrows with a real press, tries "Show me" where there is no arrow, and checks that the card covers neither console, legend nor what the ring marks. A guide with a missing word or a step that can't be done says so in the console, which fails the test.

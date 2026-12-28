@@ -782,7 +782,7 @@ html {
   color: var(--ink);
   font-size: 12.5px;
   line-height: 1.3;
-  max-height: calc(100% - 2 * var(--edge) - var(--up, 78px));
+  max-height: calc(100% - 2 * var(--edge) - var(--up, 78px) - var(--card, 0px));
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -1065,7 +1065,7 @@ html {
 
 /* a view with something to read or click down to its bottom edge ends above the console: <div class="canvas-wrap above"> */
 .stage.joined > .canvas-wrap.above > canvas:not(.dissolve) {
-  height: calc(100% - var(--up, 78px));
+  height: calc(100% - var(--up, 78px) - var(--card, 0px));
 }
 
 /* hint and messages, over the console */
@@ -1082,6 +1082,245 @@ html {
 .stage.joined > .canvas-wrap > .hint.done,
 .stage.joined > .canvas-wrap.told > .hint {
   opacity: 0;
+}
+
+/* the guide (guide.js): the button that offers it, in the place of the hint, then its card */
+.offered > .hint,
+.guiding > .canvas-wrap > .hint {
+  visibility: hidden;
+}
+.stage .kit-offer {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--up, 78px) + 4px);
+  translate: -50% 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  max-width: calc(100% - 2 * var(--edge));
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  background: var(--tile2);
+  color: #111;
+  --lift: 3px;
+  box-shadow: var(--lift) var(--lift) 0 var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 0.14s;
+}
+.kit-offer b {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 13px;
+}
+.stage .kit-offer:active {
+  transform: translate(var(--lift), var(--lift));
+  box-shadow: none;
+}
+.told > .kit-offer {
+  opacity: 0;
+  pointer-events: none;
+}
+.stage .kit-offer:focus-visible,
+.kit-guide button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.kit-guide {
+  box-sizing: border-box;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--up, 78px) + 4px);
+  translate: -50% 0;
+  z-index: 5;
+  width: min(400px, calc(100% - 2 * var(--edge) - 4px));
+  max-height: calc(100% - var(--up, 78px) - var(--edge) - 4px);
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  transition: opacity 0.14s;
+}
+.kit-guide.ghost {
+  visibility: hidden;
+  pointer-events: none;
+}
+.gd-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding-left: 12px;
+  border-bottom: 2px solid var(--ink);
+  background: var(--tile2);
+  color: #111;
+  font-weight: 700;
+  font-size: 12px;
+}
+.gd-dots {
+  display: flex;
+  gap: 4px;
+}
+.gd-dots u {
+  box-sizing: border-box;
+  width: 15px;
+  height: 10px;
+  border: 1.5px solid #111;
+}
+.gd-dots .past {
+  background: #111;
+}
+.gd-dots .now {
+  background: var(--accent);
+}
+.kit-guide .gd-close {
+  all: unset;
+  box-sizing: border-box;
+  align-self: stretch;
+  width: 42px;
+  margin-left: auto;
+  border-left: 2px solid var(--ink);
+  text-align: center;
+  cursor: pointer;
+}
+.kit-guide .gd-close:hover {
+  background: #111;
+  color: var(--tile2);
+}
+.gd-body {
+  padding: 11px 12px 12px;
+  overflow: auto;
+}
+.gd-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--accent);
+  outline: none;
+}
+.gd-text,
+.gd-tell {
+  margin: 0;
+}
+.gd-text:empty,
+.gd-tell:empty,
+.gd-keys:empty {
+  display: none;
+}
+.gd-tell {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.gd-tell b {
+  color: var(--ink);
+}
+.gd-keys {
+  display: flex;
+  gap: 10px;
+  margin-top: 11px;
+  padding: 0 3px 3px 0;
+}
+.gd-keys .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.kit-guide .gd-quiet {
+  flex: none;
+  margin: -4px 0 -4px auto;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  min-height: 34px;
+  padding: 0 4px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kit-guide-open {
+  margin: 2px 0 10px;
+}
+/* one raised main button on the view: while the card asks something or has the way on, the one of the console lies flat */
+.guide-next .console .main:not(:active, :hover) {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+}
+/* what to touch: a ring and the way the finger goes, over the view, under what lies on it */
+.kit-guide-mark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  overflow: visible;
+  pointer-events: none;
+}
+.kit-guide-mark :is(path, rect) {
+  fill: none;
+}
+.kit-guide-mark .edge {
+  stroke: var(--ink);
+  stroke-width: 9;
+}
+.kit-guide-mark .body {
+  stroke: var(--tile2);
+  stroke-width: 4.5;
+}
+.kit-guide-mark .way .body {
+  stroke-dasharray: 11 7;
+  animation: gd-way 0.9s linear infinite;
+}
+.kit-guide-mark .way .head {
+  fill: var(--tile2);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+@keyframes gd-way {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+@media (pointer: coarse) {
+  .stage .kit-offer,
+  .kit-guide :is(.gd-head, .gd-keys .btn) {
+    min-height: 44px;
+  }
+}
+/* the panel is open on a phone: the card keeps its place, its words wait */
+html.kit-comp:not([data-comp="watch"]) .kit-guide .gd-body,
+html.kit-comp:not([data-comp="watch"]) .kit-offer,
+html.kit-comp[data-comp="edit"] .kit-guide,
+html.kit-comp:not([data-comp="watch"]) .kit-guide-mark {
+  display: none;
+}
+/* a phone on its side: over the panel, where there is room for it */
+.layout > .panel:has(> .kit-guide) {
+  position: relative;
+}
+.panel > .kit-guide {
+  inset: 0 4px 4px 0;
+  width: auto;
+  max-height: none;
+  translate: none;
+  z-index: 13;
 }
 .kit-toast.low {
   top: auto;
@@ -3910,6 +4149,9 @@ dialog.kit-live .qrbox {
    there. A new sticker needs a line here as well as its transition. This block comes after every sticker's own rules: it
    wins over them by its place in the file, as @starting-style rules take no priority of their own. */
 @starting-style {
+  .kit-offer {
+    opacity: 0;
+  }
   .kit-toast.show {
     opacity: 0;
     transform: translate(-50%, -14px) rotate(-6deg) scale(0.8);
@@ -4257,7 +4499,7 @@ html.kit-comp-move :is(.layout > .stage, .layout > .panel > .tabs, .layout > .pa
 // Generated copy in each app: edit lab-kit/kit/kit.js, then run tools/sync-kit.mjs.
 
 
-const KIT_VERSION = "1.5.0";
+const KIT_VERSION = "1.6.0";
 
 // ---------- kit strings ----------
 const KIT_STRINGS = {
@@ -4295,6 +4537,19 @@ const KIT_STRINGS = {
     "kit.unfold": "Apri i riquadri",
     "kit.wide": "Allarga la vista",
     "kit.narrow": "Riapri il pannello",
+    "kit.guide": "Guida",
+    "kit.guide.try": "Prova",
+    "kit.guide.size": "{n} passi, {m} minuti",
+    "kit.guide.start": "Comincia la guida",
+    "kit.guide.at": "{i} di {n}",
+    "kit.guide.done": "Fatto",
+    "kit.guide.close": "Chiudi la guida",
+    "kit.guide.next": "Avanti",
+    "kit.guide.again": "Rivedi",
+    "kit.guide.show": "Fammi vedere",
+    "kit.guide.free": "Esplora da qui",
+    "kit.guide.mine": "Torna a com'era",
+    "kit.guide.wait": "Guarda che cosa succede…",
     "kit.badNumber": "Numero non valido: usa per esempio 0,5 oppure -2,25",
     "kit.privacy": "Tutto avviene su questo dispositivo: nessun dato viene inviato.",
     "kit.privacyLive": "Tutto avviene su questo dispositivo. Solo se premi «Dal vivo» i movimenti e lo stato del laboratorio arrivano, cifrati, a chi ha il codice.",
@@ -4375,6 +4630,19 @@ const KIT_STRINGS = {
     "kit.unfold": "Open what lies on the view",
     "kit.wide": "Widen the view",
     "kit.narrow": "Bring back the panel",
+    "kit.guide": "Guide",
+    "kit.guide.try": "Try it",
+    "kit.guide.size": "{n} steps, {m} minutes",
+    "kit.guide.start": "Start the guide",
+    "kit.guide.at": "{i} of {n}",
+    "kit.guide.done": "Done",
+    "kit.guide.close": "Close the guide",
+    "kit.guide.next": "Next",
+    "kit.guide.again": "See it again",
+    "kit.guide.show": "Show me",
+    "kit.guide.free": "Explore freely",
+    "kit.guide.mine": "Back to how it was",
+    "kit.guide.wait": "Watch what happens…",
     "kit.badNumber": "Not a number: try for example 0.5 or -2.25",
     "kit.privacy": "Everything runs on this device: no data is sent anywhere.",
     "kit.privacyLive": "Everything runs on this device. Only if you press “Live” do your movements and the state of the lab go, encrypted, to those who have the code.",
@@ -4914,6 +5182,8 @@ function toast(msg, ms = 2400, kind = "info") {
   let title = "",
     at = null;
   if (ms && typeof ms === "object") ({ ms = 2400, kind = "info", title = "", at = null } = ms);
+  // while the guide is open its card says what just happened: only a refusal or a failure is said as well
+  if (!at && kind !== "warn" && kind !== "error" && document.querySelector(".kit-guide")) return;
   if (!toastEl) {
     toastEl = document.createElement("div");
     toastEl.className = "kit-toast";
@@ -6155,7 +6425,7 @@ function initKit(options = {}) {
 const _test = { KIT_STRINGS, setLangForTest: (l) => (lang = l) };
 
 // ===== kit/dither.js + stage.js =====
-const { forgetInks, ditherPrint, ditherAway, stageRoom, onStageRoom, expectStage, setupStage, stageToast, paper, drawSmall, hasMovingPictures, stageViews } = (() => {
+const { forgetInks, ditherPrint, ditherAway, stageRoom, onStageRoom, stageParts, cardRoom, expectStage, setupStage, stageToast, paper, drawSmall, hasMovingPictures, stageViews } = (() => {
 // lab-kit · kit/dither.js
 // Ordered dither in the lab's own colours, for the two moments a view changes state (DESIGN.md §4): a printed picture of
 // another view, and one view turning into another. No dependencies; loaded by stage.js.
@@ -6330,12 +6600,22 @@ let S = null;
 const calmly = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const roomFns = new Set();
 
-// how much of the view the console covers, from the bottom edge, in CSS px: a lab that fits something in its view leaves
-// this much out. The function is called now and whenever it changes
-const stageRoom = () => S?.up || 0;
+// how much of the view the console covers (and the card of the guide, while there is one), from the bottom edge, in CSS
+// px: a lab that fits something in its view leaves this much out. The function is called now and whenever it changes
+const stageRoom = () => (S?.up || 0) + (S?.card || 0);
 function onStageRoom(fn) {
   roomFns.add(fn);
-  if (S) fn(S.up);
+  if (S) fn(stageRoom());
+}
+
+// the guide (guide.js) puts its card over the console, and what the lab shows moves up into the room that is left
+const stageParts = () => S && { stage: S.stage, screen: S.screen, desk: S.desk, main: S.main };
+function cardRoom(px) {
+  if (!S || S.card === px) return;
+  S.card = px;
+  S.screen.style.setProperty("--card", `${px}px`);
+  S.still?.();
+  roomFns.forEach((fn) => fn(stageRoom()));
 }
 
 // kit/phone.js, at the start of a move that makes the view lower: what lies on it folds then, not when the view gets there.
@@ -6417,7 +6697,7 @@ function setupStage() {
   }
   screen.append(...[left.childElementCount && left, legend, bar].filter(Boolean));
   stage.append(attic);
-  S = { stage, screen, desk: bar, main, legend, left: left.isConnected ? left : null, attic, views, up: 0 };
+  S = { stage, screen, desk: bar, main, legend, left: left.isConnected ? left : null, attic, views, up: 0, card: 0 };
   if (views) viewClicks();
   standIns();
   roomLoop();
@@ -6478,7 +6758,7 @@ function roomLoop() {
     if (up === S.up) return;
     S.up = up;
     screen.style.setProperty("--up", `${up}px`);
-    roomFns.forEach((fn) => fn(up));
+    roomFns.forEach((fn) => fn(stageRoom()));
   };
   S.measure = () => requestAnimationFrame(measure);
   S.measure.now = measure;
@@ -6499,12 +6779,15 @@ function legendLoop() {
   let small = false,
     open = false,
     auto = false,
-    chosen = null;
+    chosen = null,
+    looked = false; // opened during the guide
   // quiet: two numbers, the tool in use, the names of the other views. One press on the numbers folds it all, one opens
   // it; remembered per lab. A low view on a phone starts folded, and remembers its own choice
   const many = () => S.views?.dataset.many !== undefined;
   const slot = () => (auto ? "quietLow" : "quiet");
-  const quiet = () => chosen ?? auto;
+  // with the card of the guide a small view has no room for both: it folds, until you open it
+  const guided = () => S.card > 0 && small;
+  const quiet = () => (guided() ? !looked : chosen ?? auto);
   const face = () => {
     const off = every(".lg", list).filter((b) => !b.hidden && (!lit(b) || b.disabled || b.classList.contains("na"))).length,
       state = open ? "all" : small ? "shut" : "brief";
@@ -6562,8 +6845,11 @@ function legendLoop() {
     if (!getSelection().isCollapsed) return; // copying a number
     if (!quiet() && !e.target.closest(".ear, .kit-nums, .raw, .kit-lead")) return;
     if (!quiet() && e.target.closest("button:not(.ear), input, select, a")) return;
-    chosen = !quiet();
-    store.set(slot(), chosen ? "1" : "0");
+    if (guided()) looked = !looked;
+    else {
+      chosen = !quiet();
+      store.set(slot(), chosen ? "1" : "0");
+    }
     still();
   });
   fold.addEventListener("click", () => {
@@ -6599,6 +6885,10 @@ function legendLoop() {
   if (read) watch(read, pour, { childList: true, subtree: true, characterData: true, attributes: true });
   watch(list, face, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "aria-pressed", "disabled", "hidden"] });
   onLang(still);
+  S.still = () => {
+    looked = false;
+    still();
+  };
   S.resized = () => {
     const now = screen.clientWidth < 480 || (coming ?? screen.clientHeight) < 420;
     if (now !== small) {
@@ -6726,7 +7016,7 @@ function stageToast(el) {
     if (low) {
       el.style.left = `${s.left + s.width / 2}px`;
       el.style.maxWidth = `${Math.min(480, s.width - 24)}px`;
-      el.style.setProperty("--low", `${Math.max(12, innerHeight - s.bottom + S.up)}px`);
+      el.style.setProperty("--low", `${Math.max(12, innerHeight - s.bottom + stageRoom())}px`);
     }
     S.screen.style.setProperty("--told", `${el.offsetHeight + 12}px`); // the legend gives way to it
     S.screen.classList.toggle("told", low && el.classList.contains("show"));
@@ -6746,7 +7036,7 @@ function stageToast(el) {
 function dragLoop() {
   const { screen, desk, legend, left } = S;
   let from = null;
-  const over = () => [desk, legend, ...(left?.children || [])].filter(Boolean);
+  const over = () => [desk, legend, ...(left?.children || []), ...screen.querySelectorAll(":scope > :is(.kit-guide, .kit-offer)")].filter(Boolean);
   const drop = () => {
     if (!from) return;
     from = null;
@@ -6956,7 +7246,7 @@ function stageViews({ draw, playing, inks = {} }) {
   return { refresh };
 }
 
-return { forgetInks, ditherPrint, ditherAway, stageRoom, onStageRoom, expectStage, setupStage, stageToast, paper, drawSmall, hasMovingPictures, stageViews };
+return { forgetInks, ditherPrint, ditherAway, stageRoom, onStageRoom, stageParts, cardRoom, expectStage, setupStage, stageToast, paper, drawSmall, hasMovingPictures, stageViews };
 })();
 // ===== kit/mathtext.js =====
 // lab-kit · mathtext.js
@@ -7125,6 +7415,10 @@ function stageHeight(pos, free, frac, monitor) {
 
 const GLIDE = { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "both" };
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// the guide (guide.js) needs the whole stage: the panel closes, as when its tab is pressed
+let comps = null;
+const closePanel = () => comps && comps.pos > 1 && comps.go(1);
 
 // initCompositions({ rest: "watch" | "work", split: fraction of the free height for the stage in Work,
 //   monitor, stage: selector of the stage element, editOnFocus })
@@ -7372,13 +7666,14 @@ function initCompositions(options = {}) {
   onLang(label);
   apply();
 
-  return {
+  comps = {
     get pos() {
-      return pos;
+      return active ? pos : 0;
     },
     go,
     relayout,
   };
+  return comps;
 }
 
 // ===== js/strings.js =====

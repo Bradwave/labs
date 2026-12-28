@@ -768,7 +768,7 @@ html {
   color: var(--ink);
   font-size: 12.5px;
   line-height: 1.3;
-  max-height: calc(100% - 2 * var(--edge) - var(--up, 78px));
+  max-height: calc(100% - 2 * var(--edge) - var(--up, 78px) - var(--card, 0px));
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -1051,7 +1051,7 @@ html {
 
 /* a view with something to read or click down to its bottom edge ends above the console: <div class="canvas-wrap above"> */
 .stage.joined > .canvas-wrap.above > canvas:not(.dissolve) {
-  height: calc(100% - var(--up, 78px));
+  height: calc(100% - var(--up, 78px) - var(--card, 0px));
 }
 
 /* hint and messages, over the console */
@@ -1068,6 +1068,245 @@ html {
 .stage.joined > .canvas-wrap > .hint.done,
 .stage.joined > .canvas-wrap.told > .hint {
   opacity: 0;
+}
+
+/* the guide (guide.js): the button that offers it, in the place of the hint, then its card */
+.offered > .hint,
+.guiding > .canvas-wrap > .hint {
+  visibility: hidden;
+}
+.stage .kit-offer {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--up, 78px) + 4px);
+  translate: -50% 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 40px;
+  max-width: calc(100% - 2 * var(--edge));
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  background: var(--tile2);
+  color: #111;
+  --lift: 3px;
+  box-shadow: var(--lift) var(--lift) 0 var(--ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: opacity 0.14s;
+}
+.kit-offer b {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 13px;
+}
+.stage .kit-offer:active {
+  transform: translate(var(--lift), var(--lift));
+  box-shadow: none;
+}
+.told > .kit-offer {
+  opacity: 0;
+  pointer-events: none;
+}
+.stage .kit-offer:focus-visible,
+.kit-guide button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.kit-guide {
+  box-sizing: border-box;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--up, 78px) + 4px);
+  translate: -50% 0;
+  z-index: 5;
+  width: min(400px, calc(100% - 2 * var(--edge) - 4px));
+  max-height: calc(100% - var(--up, 78px) - var(--edge) - 4px);
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 4px 4px 0 var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+  transition: opacity 0.14s;
+}
+.kit-guide.ghost {
+  visibility: hidden;
+  pointer-events: none;
+}
+.gd-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding-left: 12px;
+  border-bottom: 2px solid var(--ink);
+  background: var(--tile2);
+  color: #111;
+  font-weight: 700;
+  font-size: 12px;
+}
+.gd-dots {
+  display: flex;
+  gap: 4px;
+}
+.gd-dots u {
+  box-sizing: border-box;
+  width: 15px;
+  height: 10px;
+  border: 1.5px solid #111;
+}
+.gd-dots .past {
+  background: #111;
+}
+.gd-dots .now {
+  background: var(--accent);
+}
+.kit-guide .gd-close {
+  all: unset;
+  box-sizing: border-box;
+  align-self: stretch;
+  width: 42px;
+  margin-left: auto;
+  border-left: 2px solid var(--ink);
+  text-align: center;
+  cursor: pointer;
+}
+.kit-guide .gd-close:hover {
+  background: #111;
+  color: var(--tile2);
+}
+.gd-body {
+  padding: 11px 12px 12px;
+  overflow: auto;
+}
+.gd-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--accent);
+  outline: none;
+}
+.gd-text,
+.gd-tell {
+  margin: 0;
+}
+.gd-text:empty,
+.gd-tell:empty,
+.gd-keys:empty {
+  display: none;
+}
+.gd-tell {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.gd-tell b {
+  color: var(--ink);
+}
+.gd-keys {
+  display: flex;
+  gap: 10px;
+  margin-top: 11px;
+  padding: 0 3px 3px 0;
+}
+.gd-keys .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  white-space: normal;
+  line-height: 1.2;
+}
+.kit-guide .gd-quiet {
+  flex: none;
+  margin: -4px 0 -4px auto;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  min-height: 34px;
+  padding: 0 4px;
+  color: var(--muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kit-guide-open {
+  margin: 2px 0 10px;
+}
+/* one raised main button on the view: while the card asks something or has the way on, the one of the console lies flat */
+.guide-next .console .main:not(:active, :hover) {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: none;
+}
+/* what to touch: a ring and the way the finger goes, over the view, under what lies on it */
+.kit-guide-mark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  overflow: visible;
+  pointer-events: none;
+}
+.kit-guide-mark :is(path, rect) {
+  fill: none;
+}
+.kit-guide-mark .edge {
+  stroke: var(--ink);
+  stroke-width: 9;
+}
+.kit-guide-mark .body {
+  stroke: var(--tile2);
+  stroke-width: 4.5;
+}
+.kit-guide-mark .way .body {
+  stroke-dasharray: 11 7;
+  animation: gd-way 0.9s linear infinite;
+}
+.kit-guide-mark .way .head {
+  fill: var(--tile2);
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+@keyframes gd-way {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+@media (pointer: coarse) {
+  .stage .kit-offer,
+  .kit-guide :is(.gd-head, .gd-keys .btn) {
+    min-height: 44px;
+  }
+}
+/* the panel is open on a phone: the card keeps its place, its words wait */
+html.kit-comp:not([data-comp="watch"]) .kit-guide .gd-body,
+html.kit-comp:not([data-comp="watch"]) .kit-offer,
+html.kit-comp[data-comp="edit"] .kit-guide,
+html.kit-comp:not([data-comp="watch"]) .kit-guide-mark {
+  display: none;
+}
+/* a phone on its side: over the panel, where there is room for it */
+.layout > .panel:has(> .kit-guide) {
+  position: relative;
+}
+.panel > .kit-guide {
+  inset: 0 4px 4px 0;
+  width: auto;
+  max-height: none;
+  translate: none;
+  z-index: 13;
 }
 .kit-toast.low {
   top: auto;
@@ -3896,6 +4135,9 @@ dialog.kit-live .qrbox {
    there. A new sticker needs a line here as well as its transition. This block comes after every sticker's own rules: it
    wins over them by its place in the file, as @starting-style rules take no priority of their own. */
 @starting-style {
+  .kit-offer {
+    opacity: 0;
+  }
   .kit-toast.show {
     opacity: 0;
     transform: translate(-50%, -14px) rotate(-6deg) scale(0.8);

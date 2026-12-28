@@ -11,6 +11,7 @@ Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and
 - Tests: `node --test 'tests/**/*.test.*'`.
 
 ## Notes
+- The guide (`js/guide.js`, `../../kit/README.md` §23): the lines are the force, not the path of the charge. It sees the lab through `hands` in `js/main.js`.
 - Ported from `Bradwave/efield`, with field lines and the test charge added.
 - Field lines start evenly spaced from positive charges; negative charges then get the lines they still miss, in the widest gaps (`fieldLines()`).
 - The test charge is thrown (`fling()` in `model.js`): slow drags keep their speed, flicks are squeezed under 5 m/s, or the field would have no time to bend the path. A finger that stops before letting go only puts it there. The velocity `v0` stays, so Let go repeats the throw.
