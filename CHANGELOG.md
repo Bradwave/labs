@@ -1,5 +1,13 @@
 # Changelog
 
+## Labs · 2026-12-28
+
+- **Every fact written once.** The root README is a table per subject, written by `tools/readme.mjs` from `apps.json` and checked by CI (`--check`). The 48 READMEs of the labs are gone: they repeated `apps.json`, `CLAUDE.md` and the help inside the lab, and many named files that no longer exist. What only they said is now in `docs/MODEL.md` (Carts, Collision, Crackler, Detach, Metric, Orbit, Pendulum, Quadrature, Units) and `docs/MANUAL.md` (Crackler, Motus 1D).
+- **The design standard in three**: `docs/DESIGN.md`, short and binding, holds the principles and where everything is on the screen; `docs/DEFAULTS.md` what a lab may do otherwise with a reason; `kit/README.md` (and `kit/xr/`, `kit/hand/`) the manual of the shared code. Section numbers are the same as before. No longer rules: one hue per lab, the wrapping of selects and checkboxes (the checker only warns).
+- **Every lab is opened in Chrome before a deploy** (`tools/browser-test.mjs`, desktop and phone): it must start without errors, ask nothing of other sites, have the console, legend, tools, panel and header buttons where the other labs have them, and survive a press on the main button, the tabs and the settings.
+- Metric Lab: the header is as tall as in the other labs (its buttons were 6 px lower, the stage 12).
+- Removed as done: `docs/MIGRATION.md`, Crackler's first plan and style notes, Orbit Lab's progress notes. `docs/ROADMAP.md` lists only what is next.
+
 ## Labs · 2026-12-26
 
 - **No more screenshots in the repository**: the picture of each lab, the six of Motus 1D Lab's README and `tools/screenshot.mjs` are gone. They went stale at every visible change, every new take stayed in the git history, and those in the labs' `docs/` were published with the site. The root README is a plain list with links to the live labs.

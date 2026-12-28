@@ -38,3 +38,7 @@ panel, or drag a handle on the ray), double tap = kick along the ray; A/X tap = 
 down goes back to Track). Hands: pinch or fist near the ball = grab; pinch or fist on the knob = move/turn the track (second hand pinching = resize); pinch a handle = drag; pinch with the ray on a panel = click; pinch elsewhere = band;
 fist then snapped open = kick along the palm; left palm up towards the eyes 0.3 s = the kit palm menu: Tracks (opens the window's Tracks tab), Reset (retry, no undo), Window (show or hide it; the ✕ right of its grab bar hides it too), Recentre (stage home and the window in front), Labs (the list of XR labs: a tile ends the session and opens that lab, which offers Enter AR/VR) and Exit (held); index fingertip pokes buttons. Button indices (`GP` in `app.js`) and the palm sign are **unverified on the Quest**:
 open `?monitor=1`.
+
+## Exceptions
+
+- The numbers are on the left of the stage, not on the right (DESIGN.md §4): the gates of most tracks rise towards the right, and the card would cover them. It is a drawing (`#hudcv`), the same as in the headset, not the legend of the kit. Known to `tools/browser-test.mjs`.

@@ -50,3 +50,7 @@ The constants are estimates. To tune them from a real recording of the same set-
 4. **Spring plunger**: `K_SPRING`, `ZETA_SPRING`; and for launches `K_FIRE`, `FIRE_E`.
 
 After changing constants, run `npm test`: the tests check conservation laws and orders of magnitude, not exact values, and use tolerances that should still hold for reasonable settings.
+
+## Feature levels
+
+An item of the settings menu goes through three levels that progressively reveal tools: *Reading*, *Analysis*, *Full*. The level is stored in the URL hash (`#livello-1` … `#livello-3`, or `#level-1` … `#level-3`), so a link can open the app at a given level. The table of which feature appears at which level is `FEATURES` in `js/config.js`.

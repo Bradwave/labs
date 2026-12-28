@@ -2,6 +2,8 @@
 
 Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header, settings menu, components, Italian and English, PWA, repository layout). This file only adds what is specific to Units Lab.
 
+Rules for numbers, diagnosis, link parameters and new contexts: `docs/MODEL.md`.
+
 ## What this lab is
 
 Interactive physics classroom trainer for scientific notation, SI prefixes, orders of magnitude, unit conversions (linear, areas/volumes/capacity, composite quantities) and measure comparisons, with a mountain climb progression and two modes (Guided balance method and Independent).
@@ -26,3 +28,7 @@ From the repository root:
 node tools/check-app.mjs units-lab
 node --test 'apps/units-lab/tests/**/*.test.*'
 ```
+
+## Exceptions
+
+- No stage and no panel, and the page scrolls (DESIGN.md §4): it is a game made of screens. Known to `tools/browser-test.mjs`.

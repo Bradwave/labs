@@ -11,7 +11,7 @@ Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header
 
 ## Notes
 - Not Carts Lab (one rail experiment with sensors and data analysis) and not Impulse Lab (the force during one collision): this lab is about conservation, in 2D, in the lab and centre-of-mass frames.
-- Physics is pure and tested: `js/physics.js` (discs, rigid clusters, exact contact times, sticking, explosions, bumpers) and `js/scenes.js` (experiments, drag handles). Model: `docs/MODEL.md`.
+- Physics is pure and tested: `js/physics.js` (discs, rigid clusters, exact contact times, sticking, explosions, bumpers) and `js/scenes.js` (experiments, drag handles). Model, links to a prepared scene: `docs/MODEL.md`.
 - Disc colours: `--d1…--d5` (fills, both themes) and `--l1…--l5` (lines in graphs and diagrams, darker in the light theme); physics quantities use the kit tokens (`--vel`, `--mom`, `--ek`).
 - Dragging works only at t = 0, in the lab frame and when the scene is not locked.
 - Links (`js/state.js`, pure and tested): physical keys (`s`, parameters, `e`, `st`, `w`, `f`) as in 0.1.0, and presentation keys (`show`, `tab`, `g`, `hide`, `lock`) kept apart in `pres`. `parseLink` applies defaults → preset (`#p=`, `js/presets.js`) → hash keys; physical keys count only once a scene is known (from `s` or a preset), as before. `toHash` writes presentation keys only when the link gave them and, with a preset, writes `p=` plus only what differs, so hidden values (e in `urti/s4`) stay out of the URL. `tests/state.test.mjs` compares every kind of old link with a frozen copy of the 0.1.0 parser: keep it passing.

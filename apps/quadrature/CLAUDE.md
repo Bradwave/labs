@@ -2,6 +2,8 @@
 
 Follow `../../docs/DESIGN.md`.
 
+The counting algorithm and its quantities: `docs/MODEL.md`.
+
 ## What this lab is
 
 An interactive 2D lab for measuring the area of an irregular shape by counting grid squares, bounding it between $A_{\min}$ and $A_{\max}$, estimating $\bar{A} \pm \delta$ and $A_{\text{est}}$, comparing automatic and manual counts, running repeated series, and extracting shapes from photos.

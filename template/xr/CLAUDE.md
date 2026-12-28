@@ -23,3 +23,6 @@ Headless check: set `__app.SRC[i].kind = "controller"`, give it a fake `gp` (`bu
 
 ## Notes
 <!-- the maths, decisions, open questions -->
+
+## Exceptions
+<!-- what this lab does otherwise than docs/DEFAULTS.md, one line each: what and why -->

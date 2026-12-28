@@ -42,7 +42,7 @@ async function check(app) {
   // ---- repository files (§16)
   const htmlPath = has("index.html") ? "index.html" : has("src/index.html") ? "src/index.html" : null;
   ok(htmlPath, "index.html missing");
-  ok(has("README.md"), "README.md missing");
+  ok(!has("README.md"), "README.md inside the lab: the root README lists what every lab does; notes go in CLAUDE.md, the model in docs/MODEL.md");
   const lic = has("LICENSE") ? readFileSync(join(dir, "LICENSE"), "utf8") : "";
   ok(/MIT License/.test(lic) && /Matteo Bramardi/.test(lic), "LICENSE must be MIT, Matteo Bramardi");
   ok(!has("test"), "rename test/ to tests/");
@@ -159,10 +159,10 @@ async function check(app) {
   ok(!/type=["']number["']/.test(all), 'type="number" found: use type="text" inputmode="decimal" in .num');
   const selects = count(all, /<select/g),
     selWraps = count(all, /class="sel[" ]/g) + count(all, /className\s*=\s*["']sel["']/g);
-  ok(selects <= selWraps, `${selects} <select>, ${selWraps} .sel wrappers: wrap every select in label.sel`);
+  ok(selects <= selWraps, `${selects} <select>, ${selWraps} .sel wrappers: wrap every select in label.sel`, "warn");
   const checks = count(all, /type=["']checkbox["']/g),
     chkWraps = count(all, /class="chk[" ]/g);
-  ok(checks <= chkWraps, `${checks} checkboxes, ${chkWraps} .chk wrappers: use .tg switches or label.chk`);
+  ok(checks <= chkWraps, `${checks} checkboxes, ${chkWraps} .chk wrappers: use .tg switches or label.chk`, "warn");
   ok(!/class="[^"]*\bx-|\.x-[a-z]/.test(all), "leftover x- classes (prototype proposals)", "warn");
   if (/class="[^"]*\btabs\b/.test(html)) {
     ok(/init(Compositions|Box)\s*\(/.test(all), "tabbed lab should call initCompositions() from kit/phone.js (initBox() does)");

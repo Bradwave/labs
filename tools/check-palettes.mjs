@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Labs · tools/check-palettes.mjs
-// Compares the light backgrounds of every lab and reports clashes (DESIGN.md §2) and weak contrast (§8).
+// Compares the light backgrounds of every lab and lists the ones that are close (DEFAULTS.md §2: information,
+// a choice) and weak contrast (§8: to fix, the exit code says so).
 // Usage: node tools/check-palettes.mjs            current palettes
 //        node tools/check-palettes.mjs --proposed  with the proposed backgrounds applied
 import { loadApps, hsl, hueDistance, contrast } from "./lib.mjs";
@@ -32,7 +33,7 @@ for (let i = 0; i < rows.length; i++)
     if (a.box || b.box) continue; // boxes may share a hue (DESIGN.md §21), only their contrast is checked
     if (!grey && dh < 18 && dl < 0.2) clashes.push(`${a.slug} ${a.bg} ↔ ${b.slug} ${b.bg}: hue ${dh.toFixed(0)}° apart, lightness ${(dl * 100).toFixed(0)} points apart`);
   }
-console.log(clashes.length ? `\nClashes (${clashes.length}):\n  ${clashes.join("\n  ")}` : "\nNo clashes.");
+console.log(clashes.length ? `\nClose to each other (${clashes.length}):\n  ${clashes.join("\n  ")}` : "\nNone close to another.");
 
 const weak = [];
 for (const r of rows) {
@@ -47,4 +48,4 @@ for (const r of rows) {
   }
 }
 console.log(weak.length ? `\nContrast to fix (${weak.length}):\n  ${weak.join("\n  ")}` : "\nContrast OK.");
-process.exitCode = clashes.length ? 1 : 0;
+process.exitCode = weak.length ? 1 : 0;

@@ -2,13 +2,15 @@
 
 Follow `../../docs/DESIGN.md`. A teaching web app for one-dimensional kinematics on the shared kit (`../kit/kit.css`, `../kit/phone.css`, `../../kit/kit.js`, `../../kit/phone.js`). Tests: `node --test 'tests/**/*.test.*'` (from `apps/motus1d-lab/`).
 
+The manual for teachers and students: `docs/MANUAL.md`; keep it in step with the lab.
+
 ## Working preferences of the maintainer
 
 - **Ask before installing anything** on the maintainer's machine: npm or pip packages, Playwright, Homebrew, anything else.
 - **Discuss design questions before coding them.** When asked "what do you think" or "elaborate", answer first and wait. When told "apply" or "go ahead", implement.
 - **Honest feedback, not agreement.** If an idea has a cost or a better alternative, say so plainly.
 - **Math in chat** in LaTeX ($…$ inline, $$…$$ display).
-- **Keep public docs generic.** README and the files in `docs/` don't mention people, schools, classes, courses or specific events.
+- **Keep public docs generic.** The files in `docs/` don't mention people, schools, classes, courses or specific events.
 - **Testing happens on a Mac and on phones.** The app is Italian first, then English; every text exists in both.
 
 ## What it is, technically
@@ -157,7 +159,6 @@ Worth rebuilding as `tests/` (Playwright + `python3 -m http.server`), but instal
 - **Labels can overlap curves.** Curves could become obstacles if this matters.
 - **Level 4 is dense.** For students, links at levels 1–2 work better.
 - **Possible features discussed but not built:** an RMS deviation readout when a manual model is overlaid on a recording, and an "explain" step after predict (observe → explain → test).
-- **README:** has a hidden placeholder for the GitHub Pages link.
 
 ## Publishing
 
@@ -169,3 +170,7 @@ Worth rebuilding as `tests/` (Playwright + `python3 -m http.server`), but instal
   ```
 
   Only commit or push when the maintainer asks.
+
+## Exceptions
+
+- The numbers are a table under the graphs, not the legend on the right of the stage (DESIGN.md §4): one row per motion and one column per graph, at the time shown. Known to `tools/browser-test.mjs`.

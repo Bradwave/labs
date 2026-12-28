@@ -2,6 +2,8 @@
 
 Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header, settings menu, components, Italian and English, PWA, repository layout). This file only adds what is specific to Metric Lab.
 
+Metrics and the zero-set method: `docs/MODEL.md`.
+
 ## What this lab is
 
 Interactive laboratory to explore and compare definitions of distance on the plane: Euclidean ($L_2$), Manhattan ($L_1$), Chebyshev ($L_\infty$), Minkowski ($L_p$), discrete, railway (SNCF) and regular polygonal norms — across distances, shortest paths, loci, multi-metric scenes (with SVG export), prediction challenges, set/Hausdorff distances, Voronoi diagrams and metric axiom counterexamples.

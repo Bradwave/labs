@@ -2,6 +2,8 @@
 
 Follow `../../docs/DESIGN.md`.
 
+Model, calibration and feature levels: `docs/MODEL.md`.
+
 ## What this lab is
 
 Two carts on a rail with dual position sensors (S1 and S2), magnetic/velcro/spring-plunger collisions, rolling friction, rail tilt, hidden masses with a digital scale, trigger start, and linked `x(t)` and `v(t)` graphs with cursors, cropping, and polynomial fits.
@@ -28,3 +30,7 @@ From the repository root:
 node apps/carts-lab/tests/physics.test.mjs
 node tools/check-app.mjs carts-lab
 ```
+
+## Exceptions
+
+- The console is in the middle of the stage, not at the bottom (DESIGN.md §4): under the carts, which it moves, and over their graphs. The numbers are on the carts and in the panel, with no legend. Known to `tools/browser-test.mjs`.

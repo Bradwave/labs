@@ -2,6 +2,8 @@
 
 Follow `../../docs/DESIGN.md`.
 
+Physics notes, limitations and ideas: `docs/MODEL.md`.
+
 ## What this lab is
 
 Interactive orbital mechanics simulator (Newton's cannon, thrust programs, prograde/retrograde/radial burns, rendezvous chase mode, energy bars, Kepler strobe/equal-area wedges, Ship cam, and guided Predict–Observe–Explain missions). Dimensionless units: `GM = 1`, planet radius `R = 1`, surface circular speed `v_c0 = 1`.

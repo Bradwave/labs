@@ -1,55 +1,26 @@
-# Roadmap
+# What comes next
 
-Where the labs project stands and what comes next. Updated 2026-12-19 (Kit `1.0.0`). ✅ = done.
+Only what is still to do; what is done is in `CHANGELOG.md`. When a line is finished, delete it.
 
-## Completed (Kit 1.0.0) ✅
+## Now, in this order
 
-- ✅ **Design standard & Kit 1.0.0 (`kit/`, `docs/DESIGN.md`)**: unified look, Italian/English i18n, light/dark themes, joined stage + phone compositions (`kit/phone.js`), sounds/haptics, offline QR, hand tracking (`kit/hand/`), shared 2D plots (`kit/plot.js`), declarative control schemas (`kit/schema.js`), and pre-1.0 compatibility shims removed.
-- ✅ **All 30 labs unified (18 2D + 12 XR)**: every lab in `apps.json` is on Kit `1.0.0`, passes `node tools/check-app.mjs --all` with 0 failures and 0 warnings, and has its own automated test suite executed by `node tools/test-all.mjs`.
-- ✅ **3D landing room (`home/`)**: bespoke 3D apparatus for all 30/30 labs across 5 themed rooms (`mechanics`, `waves-cosmos`, `math`, `xr`, `xr-analysis`), zero spillover into *New arrivals*, root + per-lab offline PWAs with shared `labs-kit-<hash>` cache.
-- ✅ **USB-C WebUSB-ADB spectator link hardened (`kit/xr/adb.js`, `spectator.js`, `app.js`)**: packet-aligned bulk-IN reads, USB stall recovery, RFC 6455 Ping/Pong keepalive, multi-window/PWA `BroadcastChannel` yield, silent-first reconnect, and `?debug=usb` diagnostics.
-- ✅ **Palette workflow (`demo.html`, `tools/apply-palettes.mjs`)**: interactive Palette Editor in `demo.html` (live preview, contrast & hue-clash checks, 1-click JSON export) + `npm run palettes:apply` to propagate changes from `apps.json` across CSS, HTML, manifests, and service workers.
+1. **A guide inside the labs.** Three or four steps on the real view: do something, predict, see why, use it. The student starts it, it never opens by itself. One module in the kit, the steps as data in each lab, played by `tools/browser-test.mjs` so that they can't go stale. First in Field Lab, Pendulum Lab and Quadrature.
+   - *Then stop and look at a class using it.* If the students don't open it, or close it at the first step, change it or drop it before writing forty-five more.
+   - If it works: the 17 boxes, then each full lab when it is next worked on. Crackler and Motus 1D need several short ones, which replace `docs/MANUAL.md`. Not in the headset for now.
+2. **Generated files out of the repository.** Every lab's `sw.js` and `manifest.webmanifest`, the root's, `offline-manifest.json`, `home/papers.js`, `kit/xr/labs.js` are written by `tools/sync-kit.mjs` and committed, so one change in the kit touches about a hundred files. Make them when the site is published and, in the preview, when they are asked for. The icons stay: they need a browser to be drawn.
+3. **New labs wait** until 1 has been tried. After that a new lab comes with its guide.
 
-## Older apps, ported as boxes (Kit 1.3.0)
+## Needs a person or a device
 
-| Older repository | Now |
-|---|---|
-| DiophEq | Lattice Lab |
-| KleinInt | Klein Lab |
-| parabolawhat | Parabola Lab (freely remade) |
-| trigonopoly | Harmonic Lab |
-| complexp | Euler Lab |
-| juliaset | Julia Lab |
-| chaosgame | Chaos Lab |
-| dynagraph (2D) | Dynagraph |
-| peanocurve | Peano Lab (extended to other space-filling curves) |
-| fourier3d, timefreq, ftfilter, gabor | Signal Lab |
-| turingpattern (1D and 2D) | Turing Lab |
-| PianoFreq | Tuning Lab |
-| MuseFraction (idea only) | Microtone Lab |
-| motus2d, movplots | Motus 2D Lab |
-| efield | Field Lab |
-| emwave | Wave Lab |
-| reactiontime | Reaction Lab |
+- **Meta Quest 3.** Nobody has checked the controls of the 12 XR labs on the headset: scenes, hands, palm menu, the USB-C link to a computer (`?debug=usb` when it drops). What to look at is in each lab's `docs/PLAN.md` or `CLAUDE.md`. Better before any new XR work.
+- **Phones**: the long press in Motus 1D on iOS and Android, recording on older iPads.
+- **Words**: a second teacher reading the Italian and the English.
+- **Old addresses**: `pendulum-lab`, `crackler`, `quadrature`, `attracthm` `.matephis.com` and `bradwave.github.io/carts-lab` should lead to `labs.matephis.com/<slug>/`, keeping what follows the `#` and removing their old service workers.
 
-Left out on purpose: inertia, drawingfourier (Epicycle Lab does it), spaziotempo; motus was already Motus 1D Lab.
+## Later
 
-## Next
-
-1. **Meta Quest 3 hardware testing**
-   - Test the hardened USB-C spectator link on a real Quest 3 (Chrome browser vs installed PWA, unplug/replug, sleep/wake, multi-tab yield) using `?debug=usb` if anything drops.
-   - Verify the 12 XR labs' immersive scenes, palm menu, and spectator sync on hardware.
-2. **Corridor Lab XR deepening (`apps/corridor-lab-xr/`)**
-   - Dedicated sessions to expand the mathematical pedagogy, 3D strategy-wedge interactions, and classroom presets for ε–δ limits.
-3. **Palette tuning**
-   - Tune any desired lab palettes in `demo.html`, paste into `apps.json`, and run `npm run palettes:apply`.
-4. **Old domain redirects & repo cleanup**
-   - Redirect legacy standalone domains (`pendulum-lab.matephis.com`, `crackler.matephis.com`, `quadrature.matephis.com`, `attracthm.matephis.com`, `bradwave.github.io/carts-lab`) to `labs.matephis.com/<slug>/` while preserving URL hashes and clearing old service workers.
-   - Prune merged historical branches and worktrees once verified.
-
-## Later / Architectural Notes
-
-- **Three.js r128 → r160+ evaluation**: All 12 XR labs and `home/` currently share `kit/three.min.js` (r128, 603 kB, classic global `THREE`, zero build step). Upgrading to modern ESM Three.js (`r160+`) would gain built-in WebXR foveation and newer geometry/shader helpers, but requires updating classic `<script>` loading to import maps/ESM and migrating r128 APIs across `home/` and all 12 XR labs (with full Quest 3 re-verification). Retaining r128 for Kit 1.0 keeps the offline footprint compact and avoids unverified regressions; revisit only when adopting WebXR features that require newer Three.js.
-- **Landing page in XR**: optional WebXR walkthrough of the laboratory rooms.
-- **Classroom resources**: short teacher guides (activities, worksheets) linked from each lab's info dialog, and second-teacher review of Italian/English phrasing.
-- **Legacy `*.matephis.com` apps**: decide one by one whether each becomes a lab, merges into an existing one, or is retired.
+- **Activities by link**: a teacher picks or writes the steps of a guide and shares them. Motus 1D has the first form of it (`js/pdc.js`).
+- **Corridor Lab XR**: more work on the teaching of ε–δ limits, the 3D wedge and presets for the class.
+- **Three.js** r128 → r160 or later: only when a WebXR feature needs it. It means import maps, porting the home page and 12 labs, and trying them all on the headset again.
+- **The home page in XR.**
+- **The other `*.matephis.com` apps**: one by one, a lab, part of a lab, or retired. Left out on purpose: inertia, drawingfourier (Epicycle Lab does it), spaziotempo.
