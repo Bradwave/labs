@@ -13,6 +13,7 @@ Only what is still to do; what is done is in `CHANGELOG.md`. When a line is fini
 ## Needs a person or a device
 
 - **Meta Quest 3.** Nobody has checked the controls of the 12 XR labs on the headset: scenes, hands, palm menu, the USB-C link to a computer (`?debug=usb` when it drops). What to look at is in each lab's `docs/PLAN.md` or `CLAUDE.md`. Better before any new XR work.
+- **Live over the network** (`kit/xr/net.js`) on the school Wi-Fi: one headset and two phones first, then a whole class. If the Wi-Fi keeps devices apart it cannot connect (there is no relay): a router of your own or a phone hotspot is the way round.
 - **Phones**: the long press in Motus 1D on iOS and Android, recording on older iPads.
 - **Words**: a second teacher reading the Italian and the English.
 - **Old addresses**: `pendulum-lab`, `crackler`, `quadrature`, `attracthm` `.matephis.com` and `bradwave.github.io/carts-lab` should lead to `labs.matephis.com/<slug>/`, keeping what follows the `#` and removing their old service workers.

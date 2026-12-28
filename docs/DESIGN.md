@@ -18,7 +18,7 @@ Sections keep their numbers wherever they are, because the code cites them ("DES
 4. **One colour, one quantity**, in every lab (§3).
 5. **Italian and English**, all of it, numbers included (§7).
 6. **For everyone**: keyboard, touch, screen reader, enough contrast in both themes, reduced motion (§8, §13).
-7. **Offline and private.** Nothing is loaded from other sites, nothing leaves the device, a school network that is down changes nothing.
+7. **Offline and private.** Nothing is loaded from other sites, nothing leaves the device, a school network that is down changes nothing. One exception, and only for who asks: **Live** in the XR labs sends movements and state, encrypted, to the devices that have the code, and says so in the info dialog.
 8. **A link that worked keeps working** (§14).
 9. **The physics and the maths are right**, in pure modules with tests, and a lab says where its model stops.
 

@@ -2,42 +2,34 @@
 
 ## 1.5.0 · 2026-12-28
 
+- **Live over the network** (XR labs, `kit/xr/net.js`, `kit/xr/live.js`): a headset shares its view with a 6-character code or a QR code, and up to 30 computers, tablets and phones follow it, also in another lab. Several headsets can share at the same time. PeerJS, as in Motus: a public server introduces the devices, the data goes from one to the other, encrypted. USB-C still works, also together.
+- **Free 3rd-person view** while following (`kit/xr/fly.js`): WASD or arrows, Q/E, Shift, drag to look; on touch a stick and ▲ ▼.
+- The bar shown while following fits on one row on a phone. `setPrivacy()`: the privacy line of the info dialog says what Live sends.
 - **Three new labs on rotation: Torque Lab, Spin Lab, Wheel Lab.** Torque starts from two linked particles and F = ma alone, and ends with levers, balance and a falling weight; Spin is about angular momentum and what counts as the system; Wheel goes from rolling and friction to slopes and tables, the reason why a real wheel stops, and a car with its pedals. They stand on a new bench, *Rotation*, in the mechanics room, and hang on a new idea of the map.
 - **Labs with several scenes** (`kit/scenes.js`, `initScenes()`): one page with scenes to switch between, each one file with its controls, presets, legend, graphs and handles; `kit/figures.js` (balls, marks, a view that follows) and `kit/particles.js` (bodies made of particles).
 - **Predict and check** (`kit/predict.js`): a tab where values and arrows are hidden, the answer is chosen, drawn, placed or sketched, and then the scene runs and shows both. Teachers turn any setup into a question with a link or a QR code. `docs/DESIGN.md` §22.
 - **`kit/box.js`**: vectors with a label at the head (`vec`), curved arrows for ω, α, τ and L (`turn`), app colour tokens with a dash in their name.
 - `tools/check-app.mjs` knows `initScenes()`.
+- **Hands you can point with** (`kit/xr/pointer.js`): in every XR lab, thumb and index held close to each other show a beam, as in the headset's own menus; closing them presses, keeping them closed drags. It works on the window (buttons, tabs, sliders, plots, the header), on the palm menu and on what a lab offers from afar (Limit's intervals and axes, Transform's boards and equation, Orbit's launch handles and thrusters, Surface's choice of a surface and its probe). It gives way to what a pinch already does: near an object or the window the hand touches, a palm towards the eyes is the menu, a pinch while the other hand holds the scene scales it, and in Force a pinch in the air is still the rubber band. Unverified on the Quest.
+- **Hands as see-through gloves** (`kit/xr/hands.js`): a card-coloured veil with a thin, soft ink outline, in the lab's palette, dissolving at the wrist, with a dot on each of the 25 tracked joints; the thumb and index dots turn yellow when the pinch closes. What is behind the hand (a slider, a label, the beam) stays readable, in AR and VR. Two draw calls per hand and under 2 KB a frame.
+- **A better beam**: thicker, with an ink edge and a coloured core that reads on light and dark walls; it fades in from the hand, fades out in the air, and ends in a round cursor on what it meets. Yellow while pressed.
+- **For labs**: `aim(s)` tells what the beam meets among the lab's own objects, `direct(s)` when a hand is about to touch something; `hasRay(s)` replaces `s.kind === "controller"` for anything done from a distance.
+- The same hands and beams in the view that follows a headset over USB-C.
 
 ## Labs · 2026-12-28
 
 - The map of the labs: nothing overlaps on a phone any more, however many the labs are (on small ones a few boxes ended on others).
-
 - **Corridor Lab XR is now Limit Lab XR** (`apps/limit-lab-xr/`; `apps/corridor-lab-xr/` only takes the old links there, with their function, ε and δ), rebuilt around one idea: a function is what sends inputs to outputs, and its graph is a drawing of it that comes later.
   - **Two axes free in space**, δ on one and ε on the other, and between them the function as a band of light beams that leave the inputs and land on the outputs. A discontinuous function tears the band. Then, a step at a time: the axes turn square, the beams turn a sharp corner and the corners are the graph, and a third axis opens the tunnel.
   - **Intervals held between thumb and index**, both hands at once (`js/pinch.js`): no tremor, no jump on catching or letting go, and with closed fingers the axis grows so that you can keep closing.
   - **The challenge**: Mr. ε closes his interval and locks it (padlock, card over the scene), by rounds or without stopping; you answer with δ, then claim "δ always exists" or "no δ here". A wrong "always" is answered with an ε that beats every δ. A mystery function hides name and graph until the end.
   - **The tunnel**: all the pairs (ε, δ) that work, in 3D. It goes all the way if the limit exists, a wall closes it if not; one side at a time it shows one-sided limits, its shadow is the function ε ↦ δₘₐₓ(ε), and it can be walked. One more function: x·sin(2/x).
   - Hands unverified on the Quest. It already answers the `aim` and `direct` hooks of Kit 1.5.
-
-## 1.5.0 · 2026-12-28
-
-- **Hands you can point with** (`kit/xr/pointer.js`): in every XR lab, thumb and index held close to each other show a beam, as in the headset's own menus; closing them presses, keeping them closed drags. It works on the window (buttons, tabs, sliders, plots, the header), on the palm menu and on what a lab offers from afar (Corridor's handles, Transform's boards and equation, Orbit's launch handles and thrusters, Surface's choice of a surface and its probe). It gives way to what a pinch already does: near an object or the window the hand touches, a palm towards the eyes is the menu, a pinch while the other hand holds the scene scales it, and in Force a pinch in the air is still the rubber band. Unverified on the Quest.
-- **Hands as see-through gloves** (`kit/xr/hands.js`): a card-coloured veil with a thin, soft ink outline, in the lab's palette, dissolving at the wrist, with a dot on each of the 25 tracked joints; the thumb and index dots turn yellow when the pinch closes. What is behind the hand (a slider, a label, the beam) stays readable, in AR and VR. Two draw calls per hand and under 2 KB a frame.
-- **A better beam**: thicker, with an ink edge and a coloured core that reads on light and dark walls; it fades in from the hand, fades out in the air, and ends in a round cursor on what it meets. Yellow while pressed.
-- **For labs**: `aim(s)` tells what the beam meets among the lab's own objects, `direct(s)` when a hand is about to touch something; `hasRay(s)` replaces `s.kind === "controller"` for anything done from a distance.
-- **Corridor Lab XR**: the δ, ε, L and f(x₀) handles and the base cube can be taken from a distance, with a controller or a hand, without the value jumping.
-- The same hands and beams in the view that follows a headset over USB-C.
-
-## Labs · 2026-12-28
-
 - **Every fact written once.** The root README is a table per subject, written by `tools/readme.mjs` from `apps.json` and checked by CI (`--check`). The 48 READMEs of the labs are gone: they repeated `apps.json`, `CLAUDE.md` and the help inside the lab, and many named files that no longer exist. What only they said is now in `docs/MODEL.md` (Carts, Collision, Crackler, Detach, Metric, Orbit, Pendulum, Quadrature, Units) and `docs/MANUAL.md` (Crackler, Motus 1D).
 - **The design standard in three**: `docs/DESIGN.md`, short and binding, holds the principles and where everything is on the screen; `docs/DEFAULTS.md` what a lab may do otherwise with a reason; `kit/README.md` (and `kit/xr/`, `kit/hand/`) the manual of the shared code. Section numbers are the same as before. No longer rules: one hue per lab, the wrapping of selects and checkboxes (the checker only warns). Contrast is binding and now checked by CI (`tools/check-palettes.mjs`), and so are the places and the buttons in the headset (§17).
 - **Every lab is opened in Chrome before a deploy** (`tools/browser-test.mjs`, desktop and phone): it must start without errors, ask nothing of other sites, have the console, legend, tools, panel and header buttons where the other labs have them, and survive a press on the main button, the tabs and the settings.
 - Metric Lab: the header is as tall as in the other labs (its buttons were 6 px lower, the stage 12).
 - Removed as done: `docs/MIGRATION.md`, Crackler's first plan and style notes, Orbit Lab's progress notes. `docs/ROADMAP.md` lists only what is next.
-
-## Labs · 2026-12-26
-
 - **No more screenshots in the repository**: the picture of each lab, the six of Motus 1D Lab's README and `tools/screenshot.mjs` are gone. They went stale at every visible change, every new take stayed in the git history, and those in the labs' `docs/` were published with the site. The root README is a plain list with links to the live labs.
 
 ## 1.4.3 · 2026-12-26
