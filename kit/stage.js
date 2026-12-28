@@ -207,12 +207,15 @@ function legendLoop() {
     chosen = null;
   // quiet: two numbers, the tool in use, the names of the other views. One press on the numbers folds it all, one opens
   // it; remembered per lab. A low view on a phone starts folded, and remembers its own choice
+  const many = () => S.views?.dataset.many !== undefined;
   const slot = () => (auto ? "quietLow" : "quiet");
   const quiet = () => chosen ?? auto;
   const face = () => {
     const off = every(".lg", list).filter((b) => !b.hidden && (!lit(b) || b.disabled || b.classList.contains("na"))).length,
       state = open ? "all" : small ? "shut" : "brief";
     if (legend.dataset.state !== state) legend.dataset.state = state;
+    // in a low view the other views are always just names, and so they are on a phone when they are many (data-many)
+    screen.classList.toggle("names", quiet() || auto || (small && many()));
     fold.hidden = !every(".lg", list).some((b) => !b.hidden) || (!off && !small);
     fold.setAttribute("aria-expanded", open);
     setText(fold, open && !quiet() ? t("kit.less") : small || quiet() ? t("kit.show") : t("kit.others", { n: off }));
@@ -253,7 +256,6 @@ function legendLoop() {
   };
   const still = () => {
     screen.classList.toggle("quiet", quiet());
-    screen.classList.toggle("names", quiet() || auto); // in a low view the other views are always just names
     palettes.forEach((p) => p.classList.remove("open"));
     ear.setAttribute("aria-expanded", !quiet());
     ear.title = t(quiet() ? "kit.unfold" : "kit.fold");
@@ -292,7 +294,7 @@ function legendLoop() {
   addEventListener("pointerdown", (e) => palettes.forEach((p) => !p.contains(e.target) && p.classList.remove("open")), true);
   const saved = () => ({ 1: true, 0: false })[store.get(slot())] ?? null;
   const low = () => {
-    const now = screen.classList.contains("low") && upright.matches;
+    const now = screen.classList.contains("low") && (upright.matches || many());
     if (now === auto) return;
     auto = now;
     chosen = saved();

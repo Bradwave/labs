@@ -1,0 +1,39 @@
+/* Wheel Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #C0C2F5;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #F7F7FE;
+  --ink: #10113A;
+  --muted: color-mix(in srgb, #10113A 65%, #F7F7FE);
+  --accent: #B4430C;
+  --onaccent: #FFFFFF;
+  --tile2: #FFC53D;
+  --gridline: color-mix(in srgb, #10113A 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #292B7C;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #171947;
+    --ink: #ECEDFF;
+    --muted: color-mix(in srgb, #ECEDFF 65%, #171947);
+    --accent: #FF9152;
+    --onaccent: #2A1003;
+    --tile2: #F2B632;
+    --gridline: color-mix(in srgb, #ECEDFF 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #292B7C;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #171947;
+  --ink: #ECEDFF;
+  --muted: color-mix(in srgb, #ECEDFF 65%, #171947);
+  --accent: #FF9152;
+  --onaccent: #2A1003;
+  --tile2: #F2B632;
+  --gridline: color-mix(in srgb, #ECEDFF 14%, transparent);
+}
+
+/* ---------- app-specific styles below ---------- */

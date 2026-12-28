@@ -1,0 +1,39 @@
+/* Spin Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #F29BDB;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #FFF5FC;
+  --ink: #2B0823;
+  --muted: color-mix(in srgb, #2B0823 65%, #FFF5FC);
+  --accent: #006E66;
+  --onaccent: #FFFFFF;
+  --tile2: #FFE04D;
+  --gridline: color-mix(in srgb, #2B0823 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #66245A;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #2C1628;
+    --ink: #FFE9F9;
+    --muted: color-mix(in srgb, #FFE9F9 65%, #2C1628);
+    --accent: #4FD6C8;
+    --onaccent: #08211E;
+    --tile2: #F2CF3A;
+    --gridline: color-mix(in srgb, #FFE9F9 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #66245A;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #2C1628;
+  --ink: #FFE9F9;
+  --muted: color-mix(in srgb, #FFE9F9 65%, #2C1628);
+  --accent: #4FD6C8;
+  --onaccent: #08211E;
+  --tile2: #F2CF3A;
+  --gridline: color-mix(in srgb, #FFE9F9 14%, transparent);
+}
+
+/* ---------- app-specific styles below ---------- */
