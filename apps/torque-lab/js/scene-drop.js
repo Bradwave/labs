@@ -2,7 +2,7 @@
 // The experiment: a weight on a string turns an axle with two masses on a rod. From the time of the fall, the moment of
 // inertia; from many falls, how it depends on where the masses are.
 import { g as G, bodyInertia, fall, inertiaFrom, lineFit, BODY, DRUM } from "./bench.js";
-import { sizeOf, ball, knob, clamp } from "./draw.js";
+import { sizeOf, ball, knob, clamp } from "../../kit/figures.js";
 import { drawBars } from "../../kit/scenes.js";
 import { sound } from "../../kit/kit.js";
 

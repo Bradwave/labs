@@ -73,7 +73,7 @@ export function rangeOf(values, least = 1, zero = true) {
 
 /**
  * Bars drawn on the view, bottom left, over the console: rows [{ label, value, color, parts? }], all on one scale. parts: a
- * list of { value, color } one after the other. Signed values go left and right of zero.
+ * list of { value, color } one after the other. max: the scale of a row with another unit. Signed values go left and right of zero.
  */
 export function drawBars(g, box, rows, { title = "", max = null, digits = 1, width = 210 } = {}) {
   if (box.mini || !rows.length || (box.w < 560 && box.h - box.up < 330)) return; // no room: the numbers are in the readout
@@ -87,14 +87,14 @@ export function drawBars(g, box, rows, { title = "", max = null, digits = 1, wid
     x = (box.pics?.y ?? 0) > box.h - box.up - h - 12 ? box.pics.x + 8 : phone ? 8 : 16,
     y = box.h - box.up - h - (phone ? 6 : 10),
     sum = (r) => (r.parts ? r.parts.reduce((s, p) => s + Math.abs(p.value), 0) : Math.abs(r.value)),
-    big = Math.max(1e-9, max ?? Math.max(...rows.map(sum))),
+    big = Math.max(1e-9, max ?? Math.max(...rows.filter((r) => !r.max).map(sum), 0)),
     neg = rows.some((r) => (r.parts || [r]).some((p) => p.value < -1e-6 * big)),
     lab = Math.max(...rows.map((r) => ((ctx.font = '700 12px "Space Mono", monospace'), ctx.measureText(r.label.replace(/[_{}\\]/g, "")).width))) + 14,
     num = phone ? 0 : 50,
     x0 = x + lab + 4,
     room = w - lab - num - 12,
     zero = neg ? x0 + room / 2 : x0,
-    k = (neg ? room / 2 : room) / big;
+    scaleOf = (r) => (neg ? room / 2 : room) / (r.max || big);
   if (y < 40) return;
   ctx.save();
   ctx.globalAlpha = 0.93;
@@ -108,6 +108,7 @@ export function drawBars(g, box, rows, { title = "", max = null, digits = 1, wid
   rows.forEach((r, i) => {
     const yy = y + top + i * rowH;
     drawMath(ctx, r.label, x + 8, yy + 13, { size: 12, color: C.ink, weight: 700 });
+    const k = scaleOf(r);
     let up = zero,
       down = zero;
     for (const p of r.parts || [r]) {

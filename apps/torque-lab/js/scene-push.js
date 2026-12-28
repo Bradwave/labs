@@ -1,7 +1,7 @@
 // Torque Lab · scene-push.js
 // A plate that turns about a pin, seen from above, and a force: where it is applied, which way it points, its lever arm.
 import { torqueOf, plateInertia } from "./bench.js";
-import { sizeOf, centreMark, pinMark, knob, clamp, DEG } from "./draw.js";
+import { sizeOf, centreMark, pinMark, knob, clamp, DEG } from "../../kit/figures.js";
 
 const PER_N = 0.075,
   MASS = 3;

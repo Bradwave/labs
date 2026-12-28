@@ -94,7 +94,7 @@ const el = (tag, cls = "", html = "") => {
  *   "way":    at: (S) => [x, y], truth: (S) => number, names: [back, zero, forward], color, zero, dir: [1, 0]
  *   "arrow":  at, truth: (S) => [x, y], color
  *   "mark":   line: (S) => [[x0, y0], [x1, y1]], truth: (S) => 0…1, tol, say: (u, S) => text
- *             go(S, box, answer) runs when the run starts (any kind)
+ *             go(S, box, answer) runs when the run starts, plan: [[seconds, (S, box) => …]] during it (any kind)
  *   "sketch": key (of the trace), color, unit, label, range: (S) => { x1, y0, y1 }
  */
 export function createPredict(host) {
@@ -151,6 +151,7 @@ export function createPredict(host) {
     P.phase = "run";
     box.veil = false;
     host.restart();
+    P.plan = P.q.plan?.slice();
     P.q.go?.(box.S, box, P.answer);
     box.sync(); // what happens during the run: a link that shortens, the answer put in place
     box.play(true);
@@ -184,7 +185,9 @@ export function createPredict(host) {
   }
   // after every step of the scene
   function tick() {
-    if (P.phase === "run" && over()) finish();
+    if (P.phase !== "run") return;
+    follow();
+    if (over()) finish();
   }
   /** Leaves the question. The scene stays as it is, with everything in view. */
   function leave() {
@@ -194,9 +197,19 @@ export function createPredict(host) {
     box.veil = false;
     box.redraw(true);
   }
+  /** What the question does while it runs: plan: [[seconds, (S, box) => …]] */
+  function follow() {
+    while (P.plan?.length && host.time() >= P.plan[0][0]) {
+      P.plan.shift()[1](box.S, box);
+      box.sync();
+    }
+  }
   function skip() {
     // the rest of the run, all at once
-    for (let i = 0; i < 6000 && !over(); i++) host.advance(1 / 60);
+    for (let i = 0; i < 6000 && !over(); i++) {
+      host.advance(1 / 60);
+      follow();
+    }
     finish();
   }
 

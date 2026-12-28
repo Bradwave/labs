@@ -1,7 +1,7 @@
 // Torque Lab · scene-pair.js
 // Two particles and one link: a push, a pull along the line that joins them, and nothing else. They end up spinning.
 import { Cluster, STEP } from "./cluster.js";
-import { moved, sizeOf, ball, centreMark, knob, clamp, DEG } from "./draw.js";
+import { moved, sizeOf, ball, centreMark, knob, clamp, DEG } from "../../kit/figures.js";
 
 const PER_N = 0.16; // metres of arrow for each newton
 let c = null,

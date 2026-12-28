@@ -1,6 +1,7 @@
-// Torque Lab · draw.js
-// Small drawings shared by the scenes: a view that follows something, balls, the centre of mass, a pivot, a support.
-import { Frame } from "../../kit/box.js";
+// lab-kit · figures.js (Kit 1.5)
+// Small drawings for labs with scenes: a view that follows something, balls, the centre of mass, a pivot, a knob.
+// Must never import outside kit/.
+import { Frame } from "./box.js";
 
 /** The same view, moved by (cx, cy): what is drawn on it is in the coordinates of the bench. */
 export const moved = (g, cx, cy) => new Frame(g.ctx, g.C, { l: g.l, t: g.t, w: g.w, h: g.h }, { x0: g.x0 + cx, x1: g.x1 + cx, y0: g.y0 + cy, y1: g.y1 + cy });

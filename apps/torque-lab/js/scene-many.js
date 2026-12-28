@@ -3,7 +3,7 @@
 // beside them a ghost moves by one formula, τ = Iα.
 import { Cluster, STEP, M, R, L, pinOf, fullInertia } from "./cluster.js";
 import { discOf, rodOf, chainOf, triangleOf, inertiaOf } from "../../kit/particles.js";
-import { moved, sizeOf, centreMark, pinMark, knob, clamp, DEG } from "./draw.js";
+import { moved, sizeOf, centreMark, pinMark, knob, clamp, DEG } from "../../kit/figures.js";
 
 const PER_N = 0.11;
 let c = null,

@@ -1,7 +1,7 @@
 // Torque Lab · scene-balance.js
 // Balance: weights on a beam, and an uneven bat that can be cut where it balances.
 import { g as G, beamTorques, beamInertia, batPieces, batRadius } from "./bench.js";
-import { sizeOf, centreMark, clamp } from "./draw.js";
+import { sizeOf, centreMark, clamp } from "../../kit/figures.js";
 import { drawBars } from "../../kit/scenes.js";
 
 const NAMES = ["A", "B", "C"],
