@@ -79,14 +79,13 @@
   color: #2B1B00;
 }
 .top .word {
-  position: relative;
-  padding-bottom: 14px;
+  position: relative; /* the paths hang below the tiles, in the gap above the stage: the header is as tall as in the other labs */
 }
 .word .trail {
   position: absolute;
   left: 0.66em;
   right: 0.66em;
-  bottom: 0;
+  bottom: -14px;
   width: calc(100% - 1.32em);
   height: 12px;
   overflow: visible;

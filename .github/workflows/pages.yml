@@ -1,6 +1,6 @@
 # Labs · CI and deploy
 # On every push to main: run the kit tests, every lab's tests and the conformance check of the migrated labs
-# (tools/test-all.mjs); if they pass, build the site folder and publish it to GitHub Pages (labs.matephis.com).
+# (tools/test-all.mjs), and open every lab in Chrome (tools/browser-test.mjs); if they pass, build the site folder and publish it to GitHub Pages (labs.matephis.com).
 # Pages publishes only from this workflow (Settings → Pages → Source: GitHub Actions).
 name: Test and deploy
 
@@ -29,12 +29,29 @@ jobs:
           node-version: 22
       - run: node tools/test-all.mjs
 
+  # every lab opened in Chrome, on a desktop and on a phone; the pictures are kept a week, only when something fails
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tools/browser-test.mjs --shots "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pages
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
+          if-no-files-found: ignore
+
   # build and deploy are two jobs, as in GitHub's Pages template: deploy-pages looks the artifact up through the
   # API, which can lag a moment behind the upload (in one job it found 0 artifacts); and re-running a failed deploy
   # then deploys the artifact already built instead of uploading a second one
   build:
     if: github.event_name != 'pull_request'
-    needs: test
+    needs: [test, browser]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,7 +69,7 @@ jobs:
           done
           # the one-file starter for prototyping stays downloadable
           mkdir -p _site/template && cp template/single-file.html _site/template/
-          # stamp landing, kit, and all 28 lab assets with the commit short SHA so browsers never mix cached files across deploys
+          # stamp landing, kit, and every lab's assets with the commit short SHA so browsers never mix cached files across deploys
           node tools/stamp-site.mjs _site "${GITHUB_SHA:0:7}"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

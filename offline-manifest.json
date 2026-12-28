@@ -43,7 +43,7 @@
   "labs": [
     {
       "slug": "attractor-lab",
-      "cache": "attractor-lab-72362c6587",
+      "cache": "attractor-lab-a5fcd60c19",
       "files": [
         "./attractor-lab/",
         "./attractor-lab/apple-touch-icon.png",
@@ -376,7 +376,7 @@
     },
     {
       "slug": "metric-lab",
-      "cache": "metric-lab-ab746bf7d0",
+      "cache": "metric-lab-6e9089d950",
       "files": [
         "./metric-lab/",
         "./metric-lab/apple-touch-icon.png",

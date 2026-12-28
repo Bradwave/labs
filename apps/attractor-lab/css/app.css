@@ -77,7 +77,7 @@
   color: var(--bad) !important;
 }
 
-/* ---------- colour picker (DESIGN.md / MIGRATION.md: 36 px square with ink border) ---------- */
+/* ---------- colour picker (36 px square with ink border) ---------- */
 input[type="color"] {
   -webkit-appearance: none;
   appearance: none;
