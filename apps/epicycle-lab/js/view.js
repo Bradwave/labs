@@ -6,7 +6,7 @@ import { drawMath } from "../../kit/mathtext.js";
 import { drawPlot, prepCanvas } from "../../kit/plot.js";
 import { S, TAU, X, Y, world, cur, terms, maxFreq, samples } from "./state.js";
 import { bounds, sample } from "./curve.js";
-import { chain, evaluate, windAt } from "./fourier.js";
+import { chainInto, windAt } from "./fourier.js";
 
 const cv = document.getElementById("cv");
 const amps = document.getElementById("amps");
@@ -112,25 +112,46 @@ function box(b, color) {
 export const imageBox = (m) => ({ x0: m.x, x1: m.x + m.w, y0: m.y - m.h, y1: m.y });
 
 // ---------- circles ----------
+// Reusable joint coordinates so chain() is computed once per frame with zero per-joint object allocations.
+let jx = new Float64Array(64),
+  jy = new Float64Array(64);
+let chainVer = -1,
+  chainN = -1,
+  chainT = NaN,
+  chainCount = 0;
+export function getChain(coeffs, N, t, version = S.version) {
+  const count = Math.min(N, coeffs.length);
+  if (chainVer === version && chainN === count && chainT === t) return { jx, jy, count: chainCount };
+  if (jx.length <= count) {
+    const len = Math.max(count + 1, jx.length * 2);
+    jx = new Float64Array(len);
+    jy = new Float64Array(len);
+  }
+  chainCount = chainInto(coeffs, count, t, jx, jy);
+  chainVer = version;
+  chainN = count;
+  chainT = t;
+  return { jx, jy, count: chainCount };
+}
+
 // All the circles of one direction are one path, and so are their vectors: with hundreds of terms the calls count.
-function drawCircles(N) {
-  const J = chain(S.coeffs, N, S.t),
-    k = S.view.k;
+function drawCircles(count, cx, cy) {
+  const k = S.view.k;
   for (const [sign, color] of [[1, C.ccw], [-1, C.cw]]) {
     const rings = new Path2D(),
       shafts = new Path2D(),
       heads = new Path2D();
-    for (let i = 1; i < N; i++) {
+    for (let i = 1; i < count; i++) {
       const { n, r } = S.coeffs[i],
         px = r * k;
       if (Math.sign(n) !== sign || px < 1.5) continue;
-      const x = X(J[i].x),
-        y = Y(J[i].y);
+      const x = X(cx[i]),
+        y = Y(cy[i]);
       if (x + px < 0 || y + px < 0 || x - px > S.size.w || y - px > S.size.h) continue;
       rings.moveTo(x + px, y);
       rings.arc(x, y, px, 0, TAU);
-      const ex = X(J[i + 1].x),
-        ey = Y(J[i + 1].y),
+      const ex = X(cx[i + 1]),
+        ey = Y(cy[i + 1]),
         ux = (ex - x) / px,
         uy = (ey - y) / px,
         head = px > 14 ? 10 : 0;
@@ -153,7 +174,8 @@ function drawCircles(N) {
 }
 function drawSeries() {
   const N = terms(),
-    tip = evaluate(S.coeffs, N, S.t);
+    ch = getChain(S.coeffs, N, S.t),
+    tip = { x: ch.jx[ch.count], y: ch.jy[ch.count] };
   if (S.o.curve && S.path.length > 1) {
     pen(C.accent, 3, 0.35);
     polyline(S.path, true);
@@ -163,7 +185,7 @@ function drawSeries() {
     polyline([S.path[done - 1], tip], false);
     dot(S.path[0], 5, C.accent);
   }
-  if (S.o.circles) drawCircles(N);
+  if (S.o.circles) drawCircles(ch.count, ch.jx, ch.jy);
   if (S.o.curve || S.o.circles) dot(tip, 7, C.accent);
 }
 // The pen goes along the drawing while the sheet turns the other way: z on the drawing, w on the wound curve, at the

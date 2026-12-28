@@ -110,14 +110,29 @@ export function initEdit(cv, h) {
   }
 
   // ---------- selecting ----------
-  const onHandle = (b, p) => Math.abs(p.x - X(b.x1)) <= HANDLE && Math.abs(p.y - Y(b.y0)) <= HANDLE;
+  const boundsMap = new WeakMap();
+  const cachedBounds = (pts) => {
+    let b = boundsMap.get(pts);
+    if (b === undefined) {
+      b = bounds(pts);
+      boundsMap.set(pts, b);
+    }
+    return b;
+  };
+  const onHandle = (b, p) => b && Math.abs(p.x - X(b.x1)) <= HANDLE && Math.abs(p.y - Y(b.y0)) <= HANDLE;
   function find(p) {
     const w = world(p.x, p.y),
       c = cur(),
       m = S.images[S.img];
-    if (c && onHandle(bounds(c.points), p)) return { type: "size", c };
+    if (c && onHandle(cachedBounds(c.points), p)) return { type: "size", c };
     if (m && onHandle(imageBox(m), p)) return { type: "size", m };
-    for (let i = S.curves.length - 1; i >= 0; i--) if (distanceTo(S.curves[i].points, w) * S.view.k < 12) return { type: "move", c: S.curves[i] };
+    const pad = 12 / S.view.k;
+    for (let i = S.curves.length - 1; i >= 0; i--) {
+      const pts = S.curves[i].points,
+        b = cachedBounds(pts);
+      if (!b || w.x < b.x0 - pad || w.x > b.x1 + pad || w.y < b.y0 - pad || w.y > b.y1 + pad) continue;
+      if (distanceTo(pts, w) * S.view.k < 12) return { type: "move", c: S.curves[i] };
+    }
     for (let i = S.images.length - 1; i >= 0; i--) {
       const b = imageBox(S.images[i]);
       if (w.x >= b.x0 && w.x <= b.x1 && w.y >= b.y0 && w.y <= b.y1) return { type: "move", m: S.images[i] };
@@ -125,15 +140,17 @@ export function initEdit(cv, h) {
     return null;
   }
   function startSelect(p) {
+    const prevSel = S.sel,
+      prevImg = S.img;
     const f = find(p);
     S.sel = f?.c ? S.curves.indexOf(f.c) : -1;
     S.img = f?.m ? S.images.indexOf(f.m) : -1;
     if (!f) startPan(p);
     else {
-      const b = f.c ? bounds(f.c.points) : imageBox(f.m);
-      g = { ...f, from: world(p.x, p.y), b, points: f.c?.points, moved: false };
+      const b = f.c ? cachedBounds(f.c.points) : imageBox(f.m);
+      g = { ...f, from: world(p.x, p.y), b, points: f.c?.points, moved: false, nonUniform: false, base: null };
     }
-    h.selected();
+    if (S.sel !== prevSel || S.img !== prevImg) h.selected();
   }
   function dragSelect(p, keep) {
     const w = world(p.x, p.y),
@@ -141,23 +158,35 @@ export function initEdit(cv, h) {
       dy = w.y - g.from.y,
       b = g.b;
     if (!g.moved && Math.hypot(dx, dy) * S.view.k < 3) return;
+    if (!g.moved && g.c && h.beginTransform) g.base = h.beginTransform();
     g.moved = true;
     if (g.type === "move") {
-      if (g.c) g.c.points = move(g.points, dx, dy);
-      else Object.assign(g.m, { x: b.x0 + dx, y: b.y1 + dy });
+      if (g.c) {
+        g.c.points = move(g.points, dx, dy);
+        delete g.c.preset;
+        if (g.base && h.transform) h.transform(g.base, "move", { dx, dy });
+        else h.changed();
+      } else {
+        Object.assign(g.m, { x: b.x0 + dx, y: b.y1 + dy });
+        S.imagesMoved = true;
+      }
     } else {
       const bw = Math.max(1e-6, b.x1 - b.x0),
         bh = Math.max(1e-6, b.y1 - b.y0),
         least = 10 / S.view.k;
       const sx = Math.max(least, bw + dx) / bw,
         sy = keep ? sx : Math.max(least, bh - dy) / bh;
-      if (g.c) g.c.points = stretch(g.points, b.x0, b.y1, sx, sy);
-      else Object.assign(g.m, { w: bw * sx, h: bh * sy });
+      if (g.c) {
+        g.nonUniform = Math.abs(sx - sy) > 1e-12;
+        g.c.points = stretch(g.points, b.x0, b.y1, sx, sy);
+        delete g.c.preset;
+        if (g.base && h.transform) h.transform(g.base, "size", { ox: b.x0, oy: b.y1, sx, sy });
+        else h.changed();
+      } else {
+        Object.assign(g.m, { w: bw * sx, h: bh * sy });
+        S.imagesMoved = true;
+      }
     }
-    if (g.c) {
-      delete g.c.preset;
-      h.changed();
-    } else S.imagesMoved = true;
     h.view();
     h.used("select");
   }
@@ -211,11 +240,13 @@ export function initEdit(cv, h) {
     S.pointer = p;
     if (!g) {
       S.brush = p;
+      const prevSnap = S.snap;
       S.snap = findSnap(p);
       if (S.mode === "select") {
         const f = find(p);
         cv.style.cursor = f ? (f.type === "size" ? "nwse-resize" : "move") : "grab";
       }
+      if ((S.mode === "pan" || S.mode === "select") && S.snap === prevSnap) return;
     } else if (g.type === "pan") {
       S.view.x -= (p.x - g.last.x) / S.view.k;
       S.view.y += (p.y - g.last.y) / S.view.k;
@@ -237,6 +268,9 @@ export function initEdit(cv, h) {
     } else if (type === "draw") {
       if (e.type === "pointercancel") S.stroke = S.snap = null;
       else endStroke();
+    } else if (type === "size" && g.moved && g.c && g.nonUniform) {
+      // Non-uniform scaling may alter closing-segment point counts or amplitude sort order: reconcile once on release.
+      h.changed();
     }
     g = null;
     if (type === "pan") cv.style.cursor = S.mode === "select" ? "grab" : "";
@@ -250,8 +284,9 @@ export function initEdit(cv, h) {
   cv.addEventListener("pointercancel", up);
   cv.addEventListener("pointerleave", () => {
     if (g) return;
+    const hadSnap = S.snap !== null;
     S.brush = S.pointer = S.snap = null;
-    h.view();
+    if (S.mode === "draw" || S.mode === "erase" || hadSnap) h.view();
   });
   cv.addEventListener("contextmenu", (e) => e.ctrlKey && e.preventDefault());
   cv.addEventListener(

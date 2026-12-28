@@ -11,49 +11,101 @@ export const CURVES = {
   koch: { axiom: "F", rules: { F: "F+F--F+F" }, turn: 60, max: 7, dim: Math.log(4) / Math.log(3) },
 };
 
+const S3 = Math.sqrt(3) / 2;
+const DX4 = [1, 0, -1, 0],
+  DY4 = [0, 1, 0, -1];
+const DX6 = [1, 0.5, -0.5, -1, -0.5, 0.5],
+  DY6 = [0, S3, S3, 0, -S3, -S3];
+const GOSPER_SPAN = [0, 2.5, 7.5, 12 * Math.sqrt(3), 57, 151];
+
 function word({ axiom, rules }, n) {
   let w = axiom;
   for (let i = 0; i < n; i++) w = w.replace(/[A-Z]/g, (c) => rules[c] || c);
   return w;
 }
+
+/** Exact { steps, step, length } at order n without generating the curve's points. */
+export function curveStats(kind, n) {
+  if (kind === "hilbert") {
+    const steps = 4 ** n - 1,
+      step = 2 ** -n;
+    return { steps, step, length: steps * step };
+  }
+  if (kind === "peano") {
+    const steps = 9 ** n - 1,
+      step = 3 ** -n;
+    return { steps, step, length: steps * step };
+  }
+  if (kind === "moore") {
+    const steps = 4 ** n,
+      step = 2 ** -n;
+    return { steps, step, length: steps * step };
+  }
+  if (kind === "koch") {
+    const steps = 4 ** n,
+      step = 3 ** -n;
+    return { steps, step, length: steps * step };
+  }
+  if (kind === "dragon") {
+    const steps = 2 ** n,
+      span = n === 2 ? 2 : n % 2 ? 2 ** ((n + 1) / 2) - 1 : 3 * 2 ** (n / 2 - 1) - 1,
+      step = 1 / span;
+    return { steps, step, length: steps * step };
+  }
+  if (kind === "gosper" && n >= 1 && n < GOSPER_SPAN.length) {
+    const steps = 7 ** n,
+      step = 1 / GOSPER_SPAN[n];
+    return { steps, step, length: steps * step };
+  }
+  const { steps, step, length } = curve(kind, n);
+  return { steps, step, length };
+}
+
 /**
  * The curve at order n: { pts: [[x, y], …], steps, length } with the drawing in 0…1. Curves that visit cells start at the
  * centre of the first one; orders of Moore start from its first closed loop.
  */
 export function curve(kind, n) {
   const c = CURVES[kind],
-    w = word(c, kind === "moore" ? n - 1 : n);
+    w = word(c, kind === "moore" ? n - 1 : n),
+    is90 = c.turn === 90,
+    dx = is90 ? DX4 : DX6,
+    dy = is90 ? DY4 : DY6,
+    dirs = is90 ? 4 : 6;
   let x = 0,
     y = 0,
-    a = 0;
+    dir = 0,
+    minX = 0,
+    maxX = 0,
+    minY = 0,
+    maxY = 0;
   const pts = [[0, 0]];
-  for (const ch of w) {
-    if (ch === "F" || ch === "G") {
-      x += Math.cos((a * Math.PI) / 180);
-      y += Math.sin((a * Math.PI) / 180);
+  for (let i = 0; i < w.length; i++) {
+    const ch = w.charCodeAt(i);
+    if (ch === 70 || ch === 71) {
+      x += dx[dir];
+      y += dy[dir];
+      if (x < minX) minX = x;
+      else if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      else if (y > maxY) maxY = y;
       pts.push([x, y]);
-    } else if (ch === "+") a += c.turn;
-    else if (ch === "-") a -= c.turn;
+    } else if (ch === 43) dir = (dir + 1) % dirs;
+    else if (ch === 45) dir = (dir + dirs - 1) % dirs;
   }
-  const xs = pts.map((p) => p[0]),
-    ys = pts.map((p) => p[1]);
-  const lo = [Math.min(...spread(xs)), Math.min(...spread(ys))],
-    hi = [Math.max(...spread(xs, 1)), Math.max(...spread(ys, 1))];
   const pad = c.cells ? 0.5 : 0; // half a cell around the centres
-  const size = Math.max(hi[0] - lo[0], hi[1] - lo[1]) + 2 * pad;
+  const size = Math.max(maxX - minX, maxY - minY) + 2 * pad;
   const step = 1 / size,
-    ox = (1 - (hi[0] - lo[0]) * step) / 2,
-    oy = (1 - (hi[1] - lo[1]) * step) / 2;
-  const out = pts.map(([u, v]) => [(u - lo[0]) * step + ox, (v - lo[1]) * step + oy]);
-  if (c.closed) out.push(out[0]);
+    ox = (1 - (maxX - minX) * step) / 2,
+    oy = (1 - (maxY - minY) * step) / 2;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    p[0] = (p[0] - minX) * step + ox;
+    p[1] = (p[1] - minY) * step + oy;
+  }
+  if (c.closed) pts.push(pts[0]);
   // the copies of a Koch curve lose a third each time, the squares stay the same: the length tells them apart
-  return { pts: out, steps: out.length - 1, step, length: (out.length - 1) * step };
-}
-// Math.min(...array) overflows the stack on long curves: reduce to a short list first
-function spread(list, max = 0) {
-  let m = list[0];
-  for (const v of list) m = max ? Math.max(m, v) : Math.min(m, v);
-  return [m];
+  return { pts, steps: pts.length - 1, step, length: (pts.length - 1) * step };
 }
 
 /** Row by row, back and forth: the ordinary way to visit the same cells, to compare with. */

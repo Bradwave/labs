@@ -38,12 +38,14 @@ export function buildDecor(ctx) {
   const { root, halfW, halfD, winZs, winW } = ctx;
   const animators = [];
   const textures = [];
+  const ownedMats = [];
   const themed = []; // [material, lightHex, darkHex] for lit materials
   const themedBasic = []; // the same for unlit (glowing) ones
   const themeHooks = [];
   let dark = false;
 
   const T = (t) => (textures.push(t), t);
+  const own = (m) => (ownedMats.push(m), m);
   const M = (light, darkHex, opts) => {
     const m = toonMat(light, opts);
     themed.push([m, light, darkHex]);
@@ -111,8 +113,9 @@ export function buildDecor(ctx) {
     p,
     M,
     T,
+    own,
     plane,
-    posterMat: (tex) => toonMat(0xffffff, { map: T(tex) }),
+    posterMat: (tex) => own(toonMat(0xffffff, { map: T(tex) })),
     animators,
     themedBasic,
     onTheme: (fn) => themeHooks.push(fn),
@@ -150,6 +153,9 @@ export function buildDecor(ctx) {
         if (m && !SHARED_RESOURCES.has(m)) m.dispose();
       }
       for (const [m] of themedBasic) {
+        if (m && !SHARED_RESOURCES.has(m)) m.dispose();
+      }
+      for (const m of ownedMats) {
         if (m && !SHARED_RESOURCES.has(m)) m.dispose();
       }
       for (const m of p.bookMats) {

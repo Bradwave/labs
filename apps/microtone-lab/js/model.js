@@ -125,13 +125,18 @@ export function records(aims, period = 1200, from = 5, to = 60) {
   return out;
 }
 const SIMPLE = [[1, 1], [2, 1], [3, 1], [3, 2], [4, 3], [5, 3], [5, 4], [6, 5], [7, 3], [7, 4], [7, 5], [7, 6], [8, 5], [8, 7], [9, 5], [9, 7], [9, 8], [10, 7], [10, 9], [11, 8], [11, 9], [12, 7], [15, 8], [16, 9], [16, 15], [25, 24]];
+const SIMPLE_META = SIMPLE.map(([p, q]) => ({ p, q, c: cents(p / q), pen: 1.5 * Math.log2(p * q) }));
 /** The simple ratio nearest to c cents, within 25: { p, q, off }, or null. A more complicated one must be clearly nearer to win. */
 export function nearest(c) {
   let hit = null;
-  for (const [p, q] of SIMPLE) {
-    const off = c - cents(p / q),
-      cost = Math.abs(off) + 1.5 * Math.log2(p * q);
-    if (Math.abs(off) <= 25 && (!hit || cost < hit.cost)) hit = { p, q, off, cost };
+  for (let i = 0; i < SIMPLE_META.length; i++) {
+    const s = SIMPLE_META[i],
+      off = c - s.c,
+      absOff = Math.abs(off);
+    if (absOff <= 25) {
+      const cost = absOff + s.pen;
+      if (!hit || cost < hit.cost) hit = { p: s.p, q: s.q, off, cost };
+    }
   }
   return hit;
 }

@@ -53,9 +53,10 @@ function speak(el, c, v, label) {
 const name = (c, translate, state) => translate(typeof c.label === "function" ? c.label(state) : c.label || c.id);
 
 // ---------- a number typed in place of the one you touched
-function typeIn(el, c, value, set) {
+function typeIn(el, c, value, set, seed = null) {
   if (el.parentElement.querySelector(".tok-in")) return;
-  const box = node("input", "tok-in", { type: "text", inputMode: "decimal", autocomplete: "off", value: fmtNum(value, c.decimals ?? 2).replace("−", "-") });
+  const init = seed != null ? seed : fmtNum(value, c.decimals ?? 2).replace("−", "-");
+  const box = node("input", "tok-in", { type: "text", inputMode: "decimal", autocomplete: "off", value: init });
   box.setAttribute("aria-label", el.getAttribute("aria-label") || "");
   box.style.width = `${Math.max(5, box.value.length + 2)}ch`;
   let over = false;
@@ -74,7 +75,8 @@ function typeIn(el, c, value, set) {
   el.hidden = true;
   el.after(box);
   box.focus();
-  box.select();
+  if (seed != null) box.setSelectionRange(init.length, init.length);
+  else box.select();
   box.addEventListener("blur", () => done(true));
   box.addEventListener("keydown", (e) => {
     e.stopPropagation();
@@ -109,7 +111,7 @@ function scrubber(root, find, set) {
     root.classList.add("dragging");
     held.x = e.clientX;
     held.ms = e.timeStamp;
-    held.raw = clamp(held.raw + dragUnits(c, dx, e.shiftKey ? speed / 10 : speed), c.min, c.max);
+    held.raw = clamp(held.raw + dragUnits(c, dx, e.shiftKey ? speed / 10 : speed), c.min ?? -Infinity, c.max ?? Infinity);
     const v = snap(c, held.raw);
     if (v !== held.from) {
       held.from = v;
@@ -137,7 +139,8 @@ function scrubber(root, find, set) {
     const { c, v } = find(el);
     if (e.key === "Enter" || /^[\d.,-]$/.test(e.key)) {
       e.preventDefault();
-      return typeIn(el, c, v, (n) => set(el.dataset.id, n));
+      e.stopPropagation();
+      return typeIn(el, c, v, (n) => set(el.dataset.id, n), e.key === "Enter" ? null : e.key);
     }
     const n = keyValue(c, v, e);
     if (n === null) return;
@@ -251,7 +254,7 @@ export function dial(root, { c, state, set, translate = t }) {
     if (tok.textContent !== written(c, v)) tok.textContent = written(c, v);
     speak(face, c, v, name(c, translate, state));
     if (c.turn) {
-      const b = Math.abs(a) >= 359.9 ? 359.9 : a;
+      const b = Math.abs(a) >= 359.9 ? Math.sign(a) * 359.9 : a;
       fill.setAttribute("d", Math.abs(b) < 0.5 || c.axis ? "" : `M32 32L${at(13, 0)}${arc(13, 0, b).replace(/^M[^A]+/, "")}Z`);
       const tip = `M${at(21, a)}L${at(12, a + 24)}L${at(12, a - 24)}Z`;
       hand.setAttribute("d", c.axis ? `M${at(20, a + 180)}L${at(20, a)}` : `M32 32L${at(14, a)}${tip}`);
@@ -351,7 +354,8 @@ export function stepper(root, { c, state, set, translate = t }) {
     let timer = 0;
     const stop = () => clearTimeout(timer);
     b.addEventListener("click", (e) => (e.detail === 0 || !b._ran) && put(state[c.id] + d * c.step));
-    b.addEventListener("pointerdown", () => {
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
       b._ran = false;
       const go = () => {
         b._ran = true;
@@ -365,11 +369,15 @@ export function stepper(root, { c, state, set, translate = t }) {
   if (few) {
     const at = (e) => {
       const r = mid.getBoundingClientRect(),
-        i = clamp(Math.floor(((e.clientX - r.left) / r.width) * count), 0, count - 1),
-        v = snap(c, first + i * c.step);
+        raw = Math.floor(((e.clientX - r.left) / r.width) * count),
+        v = raw < 0 ? c.min : snap(c, first + clamp(raw, 0, count - 1) * c.step);
       if (v !== state[c.id]) put(v);
     };
-    mid.addEventListener("pointerdown", (e) => (mid.setPointerCapture(e.pointerId), at(e)));
+    mid.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      mid.setPointerCapture(e.pointerId);
+      at(e);
+    });
     mid.addEventListener("pointermove", (e) => e.buttons && at(e));
     mid.addEventListener("keydown", (e) => {
       const v = keyValue(c, state[c.id], e);
@@ -498,8 +506,8 @@ export function pad(root, { c, find, state, set, translate = t }) {
   let held = null;
   const move = (e) => {
     const r = cv.getBoundingClientRect(),
-      x = m.ix(e.clientX - r.left - held.dx),
-      y = m.iy(e.clientY - r.top - held.dy);
+      x = m.ix(e.clientX - r.left - cv.clientLeft - held.dx),
+      y = m.iy(e.clientY - r.top - cv.clientTop - held.dy);
     let [a, b] = [x, y];
     if (c.polar) {
       a = Math.hypot(x, y);
@@ -518,8 +526,8 @@ export function pad(root, { c, find, state, set, translate = t }) {
     e.preventDefault();
     const r = cv.getBoundingClientRect(),
       [x, y] = point(),
-      dx = e.clientX - r.left - m.X(x),
-      dy = e.clientY - r.top - m.Y(y);
+      dx = e.clientX - r.left - cv.clientLeft - m.X(x),
+      dy = e.clientY - r.top - cv.clientTop - m.Y(y);
     // taken near the point, it does not jump under the finger
     held = Math.hypot(dx, dy) < 26 ? { dx, dy } : { dx: 0, dy: 0 };
     haptic("pick");
@@ -571,7 +579,7 @@ export function band(root, { c, state, set, translate = t }) {
     el.tabIndex = 0;
     el.setAttribute("role", "slider");
   });
-  const gap = c.gap ?? c.step;
+  const gap = c.gap ?? c.step ?? 0;
   const put = (a, b) => {
     const was = c.get(state).join();
     c.put(state, snap(c, a), snap(c, b));

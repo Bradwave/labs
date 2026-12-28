@@ -257,8 +257,9 @@ export default function buildGeneric(k) {
   }
 
   // ── SPARE BENCH SLOTS: clipboard with a checklist, tape measure, tape, box cutter ──
-  const listMat = toonMat(0xffffff, { map: T(drawNotebookPage("list")) });
+  let listMat = null;
   eachSpareSlot(k, () => {
+    listMat ||= k.posterMat(drawNotebookPage("list"));
     batch.box(0.34, 0.015, 0.46, darkWood, -0.15, 0.008, 0);
     batch.box(0.3, 0.012, 0.4, listMat, -0.15, 0.02, 0.02);
     batch.box(0.12, 0.02, 0.04, steel, -0.15, 0.025, -0.21);

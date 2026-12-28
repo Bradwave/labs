@@ -32,6 +32,7 @@ export function stampJs(src, v, threeHash = v) {
     .replace(/(\bfrom\s+["'])(\.\.?\/[^"'?#]+\.m?js)(["'])/g, (_, pre, url, post) => add(pre, url, post))
     .replace(/((?:^|[;\n])\s*import\s+["'])(\.\.?\/[^"'?#]+\.m?js)(["'])/g, (_, pre, url, post) => add(pre, url, post))
     .replace(/(\bimport\(\s*["'])(\.\.?\/[^"'?#]+\.m?js)(["']\s*\))/g, (_, pre, url, post) => add(pre, url, post))
+    .replace(/(\bnew\s+URL\(\s*["'])(\.\.?\/[^"'?#]+\.m?js)(["']\s*,\s*import\.meta\.url\s*\))/g, (_, pre, url, post) => add(pre, url, post))
     .replace(/(\bfetch\(\s*["'])((?:\.\/)?apps\.json)(["'])/g, (_, pre, url, post) => add(pre, url, post));
 }
 

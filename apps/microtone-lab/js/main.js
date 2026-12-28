@@ -20,7 +20,11 @@ const schema = [
   { id: "names", type: "toggle", label: "lg.names", default: true },
 ];
 const IVORY = "#FFFDF8",
-  EBONY = "#1D1A18";
+  EBONY = "#1D1A18",
+  TAU = 2 * Math.PI,
+  HALF_PI = Math.PI / 2;
+const HEX_X = Array.from({ length: 6 }, (_, k) => Math.sin((k * Math.PI) / 3) / 0.866);
+const HEX_Y = Array.from({ length: 6 }, (_, k) => Math.cos((k * Math.PI) / 3) / 0.866);
 let made = { key: "" },
   finger = null, // what the pointer plays
   song = null,
@@ -28,9 +32,15 @@ let made = { key: "" },
   aims = [0, 1, 3], // which pure intervals count, by place in AIMS
   taking = null, // recording: { from, events }
   loop = null, // { long, notes, from, timer }
-  tape = null; // the last loop recorded, stopped or not
+  tape = null, // the last loop recorded, stopped or not
+  rowTimer = 0;
 const $ = (id) => document.getElementById(id);
 const on = new Map(); // key → { notes, at: [cents…] }
+const activeCents = [];
+function gatherActive() {
+  activeCents.length = 0;
+  for (const o of on.values()) for (let i = 0; i < o.at.length; i++) activeCents.push(o.at[i]);
+}
 
 // everything that follows from the controls
 function build(S) {
@@ -40,8 +50,18 @@ function build(S) {
     g = Math.min(period - 20, S.gen === "own" ? S.g : cents(GENERATORS[S.gen])),
     s = scale({ n: S.n, g, period, equal: S.equal }),
     stops = rows(S.n, s.g, period).slice(-5),
-    level = s.rank.map((r) => stops.findIndex((m) => r < m));
-  return (made = { key, period, g, pure: g, ...s, stops, level, gap: gaps(s.notes, period), good: convergents(continued(g / period), TOP), fifths: S.gen === "fifth" && S.per === "octave" });
+    level = s.rank.map((r) => stops.findIndex((m) => r < m)),
+    good = convergents(continued(g / period), TOP),
+    goodSet = new Set(good.map((q) => q.q)),
+    rankToIndex = new Int32Array(S.n),
+    byRank = s.notes.map((c, i) => ({ c, i, r: s.rank[i] })).sort((p, q) => p.r - q.r),
+    genBars = new Float64Array(TOP + 1);
+  for (let i = 0; i < S.n; i++) rankToIndex[s.rank[i]] = i;
+  for (let k = 5; k <= TOP; k++) {
+    const e = Math.abs(best(k, g, period).off) / (period / 2 / k);
+    genBars[k] = Math.max(0.03, 1 - e);
+  }
+  return (made = { key, period, g, pure: g, ...s, stops, level, gap: gaps(s.notes, period), good, goodSet, rankToIndex, byRank, genBars, fifths: S.gen === "fifth" && S.per === "octave" });
 }
 const mod = (a, b) => ((a % b) + b) % b;
 function label(m, rank, i) {
@@ -68,7 +88,11 @@ function release(key) {
   on.delete(key);
   box.redraw();
 }
-const silence = () => [...on.keys()].forEach(release);
+const silence = () => {
+  clearTimeout(rowTimer);
+  rowTimer = 0;
+  [...on.keys()].forEach(release);
+};
 const clock = () => performance.now() / 1000;
 // The loop keeps the cents that were played: each turn looks for the nearest notes of the scale of that moment, so the same
 // tune can be heard with 5, 12 or 31 notes.
@@ -89,7 +113,13 @@ function goRound(yes) {
   [...on.keys()].filter((k) => k.startsWith("loop")).forEach(release);
   loop = yes && tape ? { ...tape, from: clock(), timer: setInterval(turn, 15) } : null;
 }
-const lit = (m, c, exact) => [...on.values()].some((o) => o.at.some((v) => Math.abs(exact ? v - c : mod(v - c + 1, m.period) - 1) < 0.5));
+function lit(m, c, exact) {
+  for (let i = 0; i < activeCents.length; i++) {
+    const v = activeCents[i];
+    if (Math.abs(exact ? v - c : mod(v - c + 1, m.period) - 1) < 0.5) return true;
+  }
+  return false;
+}
 
 // ---------- places
 const frameOf = ({ w, h, up }) => {
@@ -107,15 +137,18 @@ const disc = (b) => {
   return { ...f, low, R, cx: f.phone ? b.w / 2 : (b.w - 144) / 2, cy: t + room / 2 };
 };
 const onDisc = (d, c, period, r) => {
-  const a = (c / period) * 2 * Math.PI - Math.PI / 2;
+  const a = (c / period) * TAU - HALF_PI;
   return [d.cx + r * Math.cos(a), d.cy + r * Math.sin(a)];
 };
 const errors = (b, d) => b.frame({ l: d.l + 8, t: d.H - d.low + 20, w: d.r - d.l - 16, h: d.low - 42 }, { x0: 4.4, x1: TOP + 0.6, y0: 0, y1: 1.05 });
 
 // The piano: a row of keys ends where the longer ones, below it, spread to fill its place. Bands go from the top down.
+let pianoCache = { key: "", val: null };
 function piano(b) {
+  const m = build(b.S),
+    key = `${m.key}|${b.w}|${b.h}|${b.up}`;
+  if (pianoCache.key === key) return pianoCache.val;
   const f = frameOf(b),
-    m = build(b.S),
     { n } = b.S,
     levels = [...m.level, 0],
     count = m.stops.length,
@@ -129,7 +162,8 @@ function piano(b) {
       cut = here.map((i, k) => (k ? (here[k - 1] + i + 1) / 2 : 0));
     bands.push({ t: top + (q === count - 1 ? 0 : deep(q + 1)), b: top + deep(q), here, l: cut.map((c) => f.l + c * slot), r: [...cut.slice(1), n + 1].map((c) => f.l + c * slot) });
   }
-  return { m, levels, slot, bands };
+  pianoCache = { key, val: { m, levels, slot, bands } };
+  return pianoCache.val;
 }
 const HEX = (b) => {
   const f = frameOf(b),
@@ -185,6 +219,29 @@ function typed(code, b) {
   return [`k${i}`, m.notes[i % b.S.n] + m.period * Math.floor(i / b.S.n)];
 }
 
+let bestCache = { key: "", err: null, max: 0, recs: null, recSet: null };
+function getBest(S) {
+  const key = `${S.per}|${aims.join(",")}`;
+  if (bestCache.key === key) return bestCache;
+  const w = wanted(S),
+    p = cents(PERIODS[S.per]),
+    err = new Float64Array(TOP + 1),
+    recs = [],
+    recSet = new Set();
+  let max = 0;
+  for (let n = 5; n <= TOP; n++) {
+    const e = misses(n, w, p);
+    err[n] = e;
+    if (e > max) max = e;
+    if (!recs.length || e < recs[recs.length - 1].e - 1e-9) {
+      recs.push({ n, e });
+      recSet.add(n);
+    }
+  }
+  bestCache = { key, err, max, recs, recSet };
+  return bestCache;
+}
+
 initBox({
   slug: "microtone-lab",
   name: "Microtone Lab",
@@ -224,14 +281,19 @@ initBox({
       aims = aims.includes(i) ? aims.filter((k) => k !== i) : [...aims, i].sort();
       if (!aims.length) aims = [i];
       b.sync();
+      b.redraw(true);
     });
     $("table").addEventListener("click", (e) => {
       const r = e.target.closest("[data-row]");
       if (!r) return;
       const c = +r.dataset.row;
+      clearTimeout(rowTimer);
       release("row");
       on.set("row", { at: [c], notes: [note(b.S.base * 2 ** (c / 1200), { gain: 0.15 })] });
-      setTimeout(() => release("row"), 500);
+      rowTimer = setTimeout(() => {
+        rowTimer = 0;
+        release("row");
+      }, 500);
       b.redraw();
     });
     $("scl").addEventListener("click", () => {
@@ -264,17 +326,36 @@ initBox({
   charts: {
     // the mean error on the chosen intervals for every number of notes; a press chooses it
     best: {
+      key: ({ S }) => `${S.per}|${aims.join(",")}|${S.n}`,
       range({ S, t }) {
-        const p = cents(PERIODS[S.per]);
-        return { x0: 4, x1: TOP + 1, y0: 0, y1: Math.max(...Array.from({ length: TOP - 4 }, (_, i) => misses(i + 5, wanted(S), p))) * 1.08, dx: 10, labelX: t("be.x"), labelY: t("be.y") };
+        return { x0: 4, x1: TOP + 1, y0: 0, y1: getBest(S).max * 1.08, dx: 10, labelX: t("be.x"), labelY: t("be.y") };
       },
       draw(f, { S }) {
-        const p = cents(PERIODS[S.per]),
-          top = new Set(records(wanted(S), p, 5, TOP).map((q) => q.n));
+        const { err, recSet } = getBest(S),
+          { ctx } = f,
+          y0 = f.Y(0);
+        ctx.strokeStyle = f.color("gridline");
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
         for (let n = 5; n <= TOP; n++) {
-          const e = misses(n, wanted(S), p);
-          f.line([[n, 0], [n, e]], { color: "gridline", width: 1.5 });
-          f.dot(n, e, { r: n === S.n ? 7 : top.has(n) ? 5 : 3, fill: n === S.n ? "tile2" : top.has(n) ? "accent" : "muted", width: n === S.n || top.has(n) ? 2 : 0 });
+          const x = f.X(n);
+          ctx.moveTo(x, y0);
+          ctx.lineTo(x, f.Y(err[n]));
+        }
+        ctx.stroke();
+        ctx.fillStyle = f.color("muted");
+        ctx.beginPath();
+        for (let n = 5; n <= TOP; n++) {
+          if (n === S.n || recSet.has(n)) continue;
+          const x = f.X(n),
+            y = f.Y(err[n]);
+          ctx.moveTo(x + 3, y);
+          ctx.arc(x, y, 3, 0, TAU);
+        }
+        ctx.fill();
+        for (let n = 5; n <= TOP; n++) {
+          if (n !== S.n && !recSet.has(n)) continue;
+          f.dot(n, err[n], { r: n === S.n ? 7 : 5, fill: n === S.n ? "tile2" : "accent", width: 2 });
         }
       },
       pick(x, y, b) {
@@ -365,6 +446,7 @@ initBox({
     ];
   },
   draw(g, b) {
+    gatherActive();
     ({ circle: drawCircle, keys: drawPiano, hex: drawHex })[b.S.view](g, b);
   },
 });
@@ -376,21 +458,42 @@ function drawCircle(g, b) {
     m = build(S),
     d = disc(b),
     { n } = S,
-    byRank = m.notes.map((c, i) => ({ c, i, r: m.rank[i] })).sort((p, q) => p.r - q.r);
-  // the steps, coloured by size
-  m.gap.all.forEach((len, i) => {
-    const a = (m.notes[i] / m.period) * 2 * Math.PI - Math.PI / 2;
-    ctx.beginPath();
-    ctx.arc(d.cx, d.cy, d.R, a, a + (len / m.period) * 2 * Math.PI);
-    ctx.strokeStyle = C[m.gap.sizes.length === 1 ? "vel" : GAP[m.gap.kind[i] + (m.gap.sizes.length === 2 && m.gap.kind[i] ? 1 : 0)] || "err"];
-    ctx.lineWidth = 9;
-    ctx.stroke();
-  });
-  // the chain of the generator, from note to note
-  byRank.forEach((q, k) => {
-    const next = byRank[k + 1];
-    if (next && Math.floor(q.r / m.loop) === Math.floor(next.r / m.loop)) g.line([onDisc(d, q.c, m.period, d.R), onDisc(d, next.c, m.period, d.R)], { color: "accent", width: n > 30 ? 1 : 2, alpha: n > 30 ? 0.6 : 0.85 });
-  });
+    { byRank, goodSet, genBars } = m;
+  // the steps, coloured by size (batched by color)
+  const arcPaths = { vel: new Path2D(), ek: new Path2D(), err: new Path2D() },
+    arcHas = { vel: false, ek: false, err: false };
+  for (let i = 0; i < m.gap.all.length; i++) {
+    const len = m.gap.all[i],
+      a = (m.notes[i] / m.period) * TAU - HALF_PI,
+      ck = m.gap.sizes.length === 1 ? "vel" : GAP[m.gap.kind[i] + (m.gap.sizes.length === 2 && m.gap.kind[i] ? 1 : 0)] || "err",
+      p = arcPaths[ck];
+    p.moveTo(d.cx + d.R * Math.cos(a), d.cy + d.R * Math.sin(a));
+    p.arc(d.cx, d.cy, d.R, a, a + (len / m.period) * TAU);
+    arcHas[ck] = true;
+  }
+  ctx.lineWidth = 9;
+  for (const ck of GAP) {
+    if (!arcHas[ck]) continue;
+    ctx.strokeStyle = C[ck];
+    ctx.stroke(arcPaths[ck]);
+  }
+  // the chain of the generator, from note to note (batched into one path)
+  ctx.save();
+  ctx.strokeStyle = C.accent;
+  ctx.lineWidth = n > 30 ? 1 : 2;
+  ctx.globalAlpha = n > 30 ? 0.6 : 0.85;
+  ctx.beginPath();
+  for (let k = 0; k < byRank.length - 1; k++) {
+    const q = byRank[k],
+      next = byRank[k + 1];
+    if (Math.floor(q.r / m.loop) !== Math.floor(next.r / m.loop)) continue;
+    const [x1, y1] = onDisc(d, q.c, m.period, d.R),
+      [x2, y2] = onDisc(d, next.c, m.period, d.R);
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+  }
+  ctx.stroke();
+  ctx.restore();
   // the last one jumps past the start: what is missing is the comma
   const last = byRank[m.loop - 1],
     end = last.c + m.g;
@@ -408,7 +511,7 @@ function drawCircle(g, b) {
     g.text(s, d.cx, d.cy, { align: "center", dy: 5, size: 13, color: "err" });
   }
   const r = Math.max(4, Math.min(d.phone ? 11 : 15, (Math.PI * d.R) / n - 1.5)),
-    show = S.names && (2 * Math.PI * (d.R + 20)) / n > (d.phone ? 21 : 24);
+    show = S.names && (TAU * (d.R + 20)) / n > (d.phone ? 21 : 24);
   m.notes.forEach((c, i) => {
     const [x, y] = onDisc(d, c, m.period, d.R),
       a = lit(m, c);
@@ -419,18 +522,33 @@ function drawCircle(g, b) {
     }
   });
   if (d.small) return;
-  // how well each number of notes catches the generator
+  // how well each number of notes catches the generator (batched by color)
   const f = errors(b, d);
   f.begin();
+  const y0 = f.Y(0),
+    bw = 0.72 * f.sx,
+    mutedBars = new Path2D(),
+    goodBars = new Path2D(),
+    curBar = new Path2D();
   for (let k = 5; k <= TOP; k++) {
-    const e = Math.abs(best(k, m.pure, m.period).off) / (m.period / 2 / k),
-      good = m.good.find((q) => q.q === k);
-    f.line([[k - 0.36, 0], [k - 0.36, Math.max(0.03, 1 - e)], [k + 0.36, Math.max(0.03, 1 - e)], [k + 0.36, 0]], { close: true, fill: k === n ? "ink" : good ? "accent" : "muted", alpha: k === n || good ? 1 : 0.35, width: 0 });
+    const x = f.X(k - 0.36),
+      y = f.Y(genBars[k]),
+      p = k === n ? curBar : goodSet.has(k) ? goodBars : mutedBars;
+    p.rect(x, y, bw, y0 - y);
   }
+  ctx.fillStyle = C.muted;
+  ctx.globalAlpha = 0.35;
+  ctx.fill(mutedBars);
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = C.accent;
+  ctx.fill(goodBars);
+  ctx.fillStyle = C.ink;
+  ctx.fill(curBar);
   f.end();
   let free = -9;
+  const stepPx = f.X(1) - f.X(0);
   for (let k = 5; k <= TOP; k++) {
-    if (k !== n && !(m.good.some((q) => q.q === k) && Math.abs(k - n) * (f.X(1) - f.X(0)) > 20)) continue;
+    if (k !== n && !(goodSet.has(k) && Math.abs(k - n) * stepPx > 20)) continue;
     if (f.X(k) - free < 18) continue;
     f.text(String(k), k, 0, { dy: 15, align: "center", size: 12, color: k === n ? "ink" : "accent" });
     free = f.X(k);
@@ -481,7 +599,12 @@ function drawHex(g, b) {
     { ctx } = g,
     m = build(S),
     h = HEX(b),
-    s = h.s - 1.5;
+    s = h.s - 1.5,
+    vx = HEX_X.map((v) => v * s),
+    vy = HEX_Y.map((v) => v * s),
+    borders = new Path2D(),
+    labels = S.names ? [] : null,
+    isIt = b.getLang() === "it";
   for (const [c, r] of hexes(h)) {
     const [x, y] = hexAt(h, c, r),
       raw = 2 * c + r + m.down,
@@ -489,19 +612,31 @@ function drawHex(g, b) {
       l = m.stops.findIndex((q) => rank < q),
       a = lit(m, lattice(c, r, m.g, m.period), true);
     ctx.beginPath();
-    for (let k = 0; k < 6; k++) ctx.lineTo(x + (s / 0.866) * Math.sin((k * Math.PI) / 3), y + (s / 0.866) * Math.cos((k * Math.PI) / 3));
+    ctx.moveTo(x + vx[0], y + vy[0]);
+    borders.moveTo(x + vx[0], y + vy[0]);
+    for (let k = 1; k < 6; k++) {
+      ctx.lineTo(x + vx[k], y + vy[k]);
+      borders.lineTo(x + vx[k], y + vy[k]);
+    }
     ctx.closePath();
+    borders.closePath();
     ctx.fillStyle = a ? C.pos : paint(l, C);
     ctx.fill();
-    ctx.strokeStyle = C.ink;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    if (!S.names) continue;
-    const s1 = m.fifths ? fifthName(rank, b.getLang() === "it") : String(m.rank.indexOf(rank));
-    ctx.font = `700 ${Math.min(h.phone ? 12 : 14, (2 * s - 6) / (s1.length * 0.62))}px "Space Mono", monospace`;
+    if (labels) labels.push([x, y, rank, l, a]);
+  }
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 2;
+  ctx.stroke(borders);
+  if (labels) {
     ctx.textAlign = "center";
-    ctx.fillStyle = a ? C.surface : inkOn(l, C);
-    ctx.fillText(s1, x, y + 5);
+    const maxSz = h.phone ? 12 : 14;
+    for (let i = 0; i < labels.length; i++) {
+      const [x, y, rank, l, a] = labels[i],
+        s1 = m.fifths ? fifthName(rank, isIt) : String(m.rankToIndex[rank]);
+      ctx.font = `700 ${Math.min(maxSz, (2 * s - 6) / (s1.length * 0.62))}px "Space Mono", monospace`;
+      ctx.fillStyle = a ? C.surface : inkOn(l, C);
+      ctx.fillText(s1, x, y + 5);
+    }
   }
   if (m.loop < S.n) g.text(t("c.half"), h.l + 4, h.t - 8, { size: 12, color: "muted" });
 }
@@ -510,26 +645,43 @@ function drawHex(g, b) {
 function wanted(S) {
   return aims.map((i) => AIMS[S.per][i]);
 }
-function tables({ S, t, fmtNum }) {
-  const m = build(S),
-    sign = (v) => `${v >= 0.05 ? "+" : ""}${fmtNum(v, 1)}`,
-    list = AIMS[S.per],
-    p = m.period;
+let aimsDomKey = "",
+  recordsDomKey = "",
+  tableDomKey = "";
+function tables({ S, t, fmtNum, getLang }) {
   $("take").textContent = t(taking ? "lo.end" : tape ? "lo.again" : "lo.take");
   $("take").classList.toggle("on", !!taking);
   $("round").textContent = t(loop ? "lo.stop" : "lo.play");
   $("round").hidden = !tape || !!taking;
-  $("aims").innerHTML = list.map(([a, b], i) => `<button type="button" class="boxchip${aims.includes(i) ? " on" : ""}" data-aim="${i}" aria-pressed="${aims.includes(i)}">${a}/${b}</button>`).join("");
-  const rowsOf = records(wanted(S), p, 5, TOP);
-  if (!rowsOf.some((q) => q.n === S.n)) rowsOf.push({ n: S.n, e: misses(S.n, wanted(S), p) });
-  $("records").innerHTML = `<thead><tr><th>${t("be.n")}</th>${list.map(([a, b]) => `<th>${a}/${b}</th>`).join("")}</tr></thead><tbody>${rowsOf
-    .sort((a, b) => a.n - b.n)
-    .map((q) => `<tr${q.n === S.n ? ' class="cur"' : ""}><td>${q.n}</td>${list.map(([a, b]) => `<td>${sign(best(q.n, cents(a / b), p).off)}</td>`).join("")}</tr>`)
-    .join("")}</tbody>`;
-  $("table").innerHTML = `<thead><tr><th>${t("sc.name")}</th><th>cent</th><th>Hz</th><th>${t("sc.near")}</th><th>${t("sc.off")}</th></tr></thead><tbody>${[...m.notes, p]
-    .map((c, i) => {
-      const q = nearest(c);
-      return `<tr data-row="${c}"><td>${i < S.n ? label(m, m.rank[i], i) : label(m, m.rank[0], m.fifths ? 0 : S.n)}</td><td>${fmtNum(c, 1)}</td><td>${fmtNum(S.base * 2 ** (c / 1200), 1)}</td><td>${q ? `${q.p}/${q.q}` : "–"}</td><td>${q ? sign(q.off) : ""}</td></tr>`;
-    })
-    .join("")}</tbody>`;
+  if ($("pane-data")?.hidden) return;
+  const m = build(S),
+    lang = getLang(),
+    sign = (v) => `${v >= 0.05 ? "+" : ""}${fmtNum(v, 1)}`,
+    list = AIMS[S.per],
+    p = m.period,
+    ak = `${S.per}|${aims.join(",")}`;
+  if (ak !== aimsDomKey) {
+    aimsDomKey = ak;
+    $("aims").innerHTML = list.map(([a, b], i) => `<button type="button" class="boxchip${aims.includes(i) ? " on" : ""}" data-aim="${i}" aria-pressed="${aims.includes(i)}">${a}/${b}</button>`).join("");
+  }
+  const rk = `${ak}|${S.n}|${lang}`;
+  if (rk !== recordsDomKey) {
+    recordsDomKey = rk;
+    const { recs, err, recSet } = getBest(S),
+      rowsOf = recSet.has(S.n) ? recs.slice() : [...recs, { n: S.n, e: err[S.n] }];
+    $("records").innerHTML = `<thead><tr><th>${t("be.n")}</th>${list.map(([a, b]) => `<th>${a}/${b}</th>`).join("")}</tr></thead><tbody>${rowsOf
+      .sort((a, b) => a.n - b.n)
+      .map((q) => `<tr${q.n === S.n ? ' class="cur"' : ""}><td>${q.n}</td>${list.map(([a, b]) => `<td>${sign(best(q.n, cents(a / b), p).off)}</td>`).join("")}</tr>`)
+      .join("")}</tbody>`;
+  }
+  const tk = `${m.key}|${S.base}|${lang}`;
+  if (tk !== tableDomKey) {
+    tableDomKey = tk;
+    $("table").innerHTML = `<thead><tr><th>${t("sc.name")}</th><th>cent</th><th>Hz</th><th>${t("sc.near")}</th><th>${t("sc.off")}</th></tr></thead><tbody>${[...m.notes, p]
+      .map((c, i) => {
+        const q = nearest(c);
+        return `<tr data-row="${c}"><td>${i < S.n ? label(m, m.rank[i], i) : label(m, m.rank[0], m.fifths ? 0 : S.n)}</td><td>${fmtNum(c, 1)}</td><td>${fmtNum(S.base * 2 ** (c / 1200), 1)}</td><td>${q ? `${q.p}/${q.q}` : "–"}</td><td>${q ? sign(q.off) : ""}</td></tr>`;
+      })
+      .join("")}</tbody>`;
+  }
 }

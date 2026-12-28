@@ -127,7 +127,7 @@ export function drawMathBlackboard(ctx, w, h) {
   line([[tx, ty], [tx + 72, ty], [tx, ty - 54], [tx, ty]], WHITE, 2.5);
   ctx.strokeStyle = BLUE;
   ctx.lineWidth = 2;
-  ctx.strokeRect(tx, ty, 72, 54);
+  ctx.strokeRect(tx, ty, 72, 72);
   ctx.strokeRect(tx - 54, ty - 54, 54, 54);
   ctx.save();
   ctx.translate(tx + 72, ty);

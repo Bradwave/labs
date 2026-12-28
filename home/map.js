@@ -5,18 +5,18 @@
 // frame, home/map-frame.js; the places in home/map-layout.js. Loaded by home/main.js the first time the map is opened.
 import { ideasFor } from "./map-links.js";
 import { eraserSweeps, hash, pixelCurve, random, screenPage, turnsAt, wipedBoard } from "./map-art.js";
-import { drawCase, drawFrame } from "./map-frame.js";
+import { drawCaseSlices, drawFrameSlices } from "./map-frame.js";
 import { bendLinks, restLayout } from "./map-layout.js";
 
 // by kind of board (`board` in home/themes.js): the three colours of the lines, the highlight, the board by day and by
 // night; whether dust is lighter or darker than it, and how strong the marks of the eraser are; on a screen, its dots
 const INKS = {
   chalk: { lines: [[238, 246, 242], [150, 205, 240], [243, 160, 168]], hot: [255, 217, 106], day: [35, 57, 54], night: [24, 40, 38], depth: [15, 13], blank: 53 },
-  whiteboard: { lines: [[38, 50, 64], [35, 80, 216], [196, 60, 48]], hot: [15, 154, 99], day: [243, 246, 248], night: [156, 167, 179], depth: [-11, -9], blank: 246 },
+  whiteboard: { lines: [[38, 50, 64], [35, 80, 216], [184, 48, 38]], hot: [8, 110, 70], day: [243, 246, 248], night: [156, 167, 179], depth: [-11, -9], blank: 246 },
   smart: { lines: [[232, 240, 255], [90, 214, 255], [255, 122, 190]], hot: [182, 255, 92], day: [19, 29, 54], night: [13, 20, 40], dots: [[46, 65, 112], [36, 52, 92]] },
 };
 // a white board with the lights off is grey: on it the markers have to be darker
-INKS.whiteboard.dim = { ...INKS.whiteboard, lines: [[22, 30, 40], [18, 48, 146], [134, 26, 20]], hot: [4, 78, 48] };
+INKS.whiteboard.dim = { ...INKS.whiteboard, lines: [[16, 22, 30], [12, 34, 116], [98, 14, 12]], hot: [3, 58, 36] };
 const NAMES_FROM = [900, 11000]; // the labs show their names from this width of the board, and with this room (px²) for each
 const FONT = '11px "Departure Mono"';
 const WIPE_MS = 820;
@@ -96,6 +96,10 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     n.img.alt = "";
     n.img.draggable = false;
     n.img.src = `${n.key}/favicon.svg`;
+    n.img.onerror = () => {
+      const fb = `${n.key}/favicon.svg`;
+      if (n.img.getAttribute("src") !== fb) n.img.src = fb;
+    };
     n.label = document.createElement("span");
     n.el.append(n.img, n.label);
     byKey.set(n.key, n);
@@ -145,6 +149,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     last = 0,
     t0 = 0;
   let picked = null,
+    pinned = null,
     searching = null,
     lit = null; // the nodes to light, or null
   let wiping = null; // the picture of the board while the eraser is going over it, clear where it has not been yet
@@ -177,7 +182,11 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     root.setAttribute("aria-label", words("mapTitle"));
     $(".lm-open").textContent = words("mapOpen");
     $(".lm-show").textContent = words("mapShow");
-    $(".lm-back .lbl").textContent = words("overviewBtn");
+    const back = $(".lm-back"),
+      backWord = words("overviewBtn");
+    $(".lm-back .lbl").textContent = backWord;
+    back.setAttribute("aria-label", backWord);
+    back.title = backWord;
   }
 
   /**
@@ -205,6 +214,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       w = boardEl.clientWidth,
       h = boardEl.clientHeight,
       layKey = [w, h, dpr, lang()].join();
+    if (!w || !h) return false;
     if (layKey !== laid) {
       left = box.left;
       top = box.top;
@@ -228,7 +238,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       night = dark(),
       at = surface.rect,
       paintKey = [cw, ch, night, surface.id, at && [at.left, at.top, at.right].map(Math.round)].join();
-    paintFrame(night);
+    if (!(await paintFrame(night, wanted, budget))) return false;
     if (paintKey !== painted) {
       const ink = inks(),
         r = random(41),
@@ -294,17 +304,16 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
   }
 
   /** The frame and the tray, over the whole window. */
-  function paintFrame(night) {
+  async function paintFrame(night, wanted, budget) {
     high = root.clientHeight;
     const w = Math.ceil(root.clientWidth / CELL),
       h = Math.ceil(high / CELL),
       foot = Math.round((top + H) / CELL),
       tone = surface.frame[+night],
       key = [w, h, foot, CELL, night, tone, surface.kind, lang()].join();
-    if (key === framed || !w || !h) return;
-    framed = key;
+    if (key === framed || !w || !h) return true;
     const { lines } = INKS[surface.kind],
-      data = (screen() ? drawCase : drawFrame)({
+      gen = (screen() ? drawCaseSlices : drawFrameSlices)({
         w,
         h,
         rim: Math.ceil(boardEl.offsetLeft / CELL),
@@ -315,12 +324,16 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
         inks: lines,
         x0: Math.ceil(parseFloat(getComputedStyle(tray).paddingLeft) / CELL),
         x1: Math.floor(($(".lm-back").getBoundingClientRect().left - 8) / CELL),
-      });
+      }),
+      data = await inSlices(gen, wanted, budget);
+    if (!data) return false;
+    framed = key;
     frameEl.width = w;
     frameEl.height = h;
     frameEl.style.width = `${w * CELL}px`;
     frameEl.style.height = `${h * CELL}px`;
     frameEl.getContext("2d").putImageData(new ImageData(data, w, h), 0, 0);
+    return true;
   }
 
   /** How much is written on the room's board, 0–1 per pixel of this one, each word where it is seen. */
@@ -455,15 +468,22 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
 
   // On a screen, signals run along what is lit, from the idea to the labs. Nothing else moves then: only the part of the
   // picture where they are is drawn, thirty times a second.
-  const flowing = () => !!lit && screen() && !reduced();
+  const flowing = () => !!(lit && lit.size) && screen() && !reduced() && !document.hidden;
   const SIGNAL_MS = 32;
   function drawSignals(now) {
     if (signals && now - signals < SIGNAL_MS) return;
     const { px, still, w, h } = sheet,
       hot = edges.filter((e) => isHot(e) && e.pts),
       white = packed([255, 255, 255]);
-    if (signals) px.set(still);
-    else {
+    if (!hot.length) return;
+    if (signals) {
+      const [x0, y0, x1, y1] = sheet.box;
+      if (x1 >= x0) {
+        const r0 = Math.max(0, y0 - 2),
+          r1 = Math.min(h, y1 + 3);
+        px.set(still.subarray(r0 * w, r1 * w), r0 * w);
+      }
+    } else {
       still.set(px);
       const box = (sheet.box = [w, h, 0, 0]);
       for (const { pts } of hot) {
@@ -484,8 +504,11 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     }
     for (const n of lit) clearUnder(n);
     const [x0, y0, x1, y1] = sheet.box;
-    if (hot.length) ctx.putImageData(sheet.image, 0, 0, x0 - 2, y0 - 2, x1 - x0 + 5, y1 - y0 + 5);
+    ctx.putImageData(sheet.image, 0, 0, x0 - 2, y0 - 2, x1 - x0 + 5, y1 - y0 + 5);
   }
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && isOpen && flowing()) wake();
+  });
 
   // ── moving ── every node is on a spring to its place, and every link is one
 
@@ -573,25 +596,36 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     }
     card.hidden = !picked?.app;
     if (picked?.app) {
+      // keep the card immediately after the picked lab in DOM order so Tab reaches Open / Show directly
+      if (card.previousElementSibling !== picked.el) picked.el.after(card);
       card.querySelector("b").textContent = picked.app.name;
       card.querySelector("p").textContent = said(picked.app.description);
       placeCard();
-    }
+    } else if (card.parentElement !== boardEl) boardEl.append(card);
     wake();
   }
-  /** The card goes where it covers the fewest of the labs that are lit, the picked one last of all. */
+  /** The card goes where it covers the fewest of the labs that are lit, keeping clear of the header and the picked lab. */
   function placeCard() {
     const w = card.offsetWidth,
       h = card.offsetHeight,
       m = names ? 24 : 8,
-      mid = (W - w) / 2,
-      low = H - h - m,
-      high = names ? m : Math.max(m, ...hud().map((el) => el.getBoundingClientRect().bottom - top + m));
+      hudRects = hud()
+        .map((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width && { left: r.left - left - 8, top: r.top - top - 4, right: r.right - left + 8, bottom: r.bottom - top + 8 };
+        })
+        .filter(Boolean),
+      maxX = Math.max(m, W - w - m),
+      maxY = Math.max(m, H - h - m),
+      mid = Math.max(m, Math.min(maxX, (W - w) / 2)),
+      low = maxY,
+      high = Math.min(maxY, Math.max(m, ...hudRects.map((r) => r.bottom)));
     const spots = [[mid, low], [mid, high]];
-    if (names) spots.push([m, low], [W - w - m, low], [m, (H - h) / 2], [W - w - m, (H - h) / 2]);
+    if (names) spots.push([m, low], [maxX, low], [m, Math.max(m, Math.min(maxY, (H - h) / 2))], [maxX, Math.max(m, Math.min(maxY, (H - h) / 2))]);
     let best = Infinity;
     for (const [x, y] of spots) {
       let cost = 0;
+      for (const r of hudRects) if (r.right > x && r.left < x + w && r.bottom > y && r.top < y + h) cost += 50;
       for (const n of lit) if (n.rx + n.w / 2 > x && n.rx - n.w / 2 < x + w && n.ry + n.h / 2 > y && n.ry - n.h / 2 < y + h) cost += n === picked ? 20 : 1;
       if (cost >= best) continue;
       best = cost;
@@ -613,22 +647,27 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     let fromX = 0,
       fromY = 0,
       gone = 0, // how far it has been dragged
-      before = false, // whether it was picked before this press
+      wasPinned = false, // whether it was already pinned before this press
       by = "",
       at = 0;
-    // not while they come in, nor for one that comes up under a pointer that stays still
+    // hover previews only when nothing is pinned, so moving the mouse to the card never loses it
     n.el.addEventListener("pointermove", (e) => {
-      if (e.pointerType === "mouse" && picked !== n && performance.now() - t0 > WIPE_MS && (e.movementX || e.movementY) && !nodes.some((m) => m.held)) pick(n);
+      if (e.pointerType === "mouse" && !pinned && picked !== n && performance.now() - t0 > WIPE_MS && (e.movementX || e.movementY) && !nodes.some((m) => m.held)) pick(n);
     });
     n.el.addEventListener("focus", () => {
-      if (n.el.matches(":focus-visible")) pick(n);
+      if (n.el.matches(":focus-visible")) {
+        pinned = null;
+        pick(n);
+      }
     });
     n.el.addEventListener("pointerdown", (e) => {
       gone = 0;
       if (e.button) return;
-      n.el.setPointerCapture(e.pointerId);
+      try {
+        n.el.setPointerCapture(e.pointerId);
+      } catch {}
       n.held = true;
-      before = picked === n;
+      wasPinned = pinned === n;
       by = e.pointerType;
       fromX = e.clientX - n.x;
       fromY = e.clientY - n.y;
@@ -637,15 +676,15 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     });
     n.el.addEventListener("pointermove", (e) => {
       if (!n.held) return;
-      const x = e.clientX - fromX,
-        y = e.clientY - fromY,
+      const x = Math.max(0, Math.min(W, e.clientX - fromX)),
+        y = Math.max(0, Math.min(H, e.clientY - fromY)),
         dt = Math.max(4, e.timeStamp - at) / 1000;
       gone = Math.max(gone, Math.hypot(x - n.x, y - n.y));
       if (gone < 6) return;
       at = e.timeStamp;
-      // let go, it keeps half of its speed
-      n.vx = ((x - n.x) / dt) * 0.5;
-      n.vy = ((y - n.y) / dt) * 0.5;
+      // let go, it keeps half of its speed (clamped against fling spikes)
+      n.vx = Math.max(-2500, Math.min(2500, ((x - n.x) / dt) * 0.5));
+      n.vy = Math.max(-2500, Math.min(2500, ((y - n.y) / dt) * 0.5));
       n.x = x;
       n.y = y;
       wake();
@@ -668,14 +707,30 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       const dragged = gone >= 6;
       gone = 0;
       if (dragged) return;
-      // a finger can't point: the first tap picks, the second opens. e.detail is 0 for a click from the keyboard
-      if (n.app && (e.detail === 0 || by === "mouse" || before)) onOpen(n.key, ...where(n));
-      else pick(n);
+      // desktop mirrors mobile: first click/tap pins the lab and its card; second click/tap opens it.
+      // e.detail === 0 (keyboard Enter on a lab link) opens directly; clicking an already-pinned idea toggles it off.
+      if (n.app) {
+        if (e.detail === 0 || wasPinned) onOpen(n.key, ...where(n));
+        else {
+          pinned = n;
+          if (picked !== n) pick(n);
+          else sound("tick", n.y / H);
+        }
+      } else if (wasPinned || (e.detail === 0 && picked === n)) {
+        pinned = null;
+        pick(null);
+      } else {
+        pinned = n;
+        pick(n);
+      }
     });
   }
   const where = (n) => [n.x + left, n.y + top];
   boardEl.addEventListener("pointerdown", (e) => {
-    if (!e.target.closest(".lm-lab, .lm-idea, .lm-card")) pick(null);
+    if (!e.target.closest(".lm-lab, .lm-idea, .lm-card")) {
+      pinned = null;
+      pick(null);
+    }
   });
   $(".lm-open").addEventListener("click", () => picked && onOpen(picked.key, ...where(picked)));
   $(".lm-show").addEventListener("click", () => picked && onShow(picked.key));
@@ -703,10 +758,20 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     isOpen: () => isOpen,
     prepare,
     refresh,
+    /** Unpins an active card/idea on Escape, returning true if one was cleared. */
+    clearPin() {
+      if (!pinned && !card.contains(document.activeElement)) return false;
+      const backTo = card.contains(document.activeElement) ? picked?.el : null;
+      pinned = null;
+      pick(null);
+      backTo?.focus({ preventScroll: true });
+      return true;
+    },
     /** Shows what prepare() has made ready. covered(): the room can't be seen any more. atOnce: with no way in. */
     open({ covered = () => {}, atOnce = false } = {}) {
       isOpen = true;
       picked = null;
+      pinned = null;
       arrived = covered;
       const still = atOnce || reduced();
       wiping = still ? null : new ImageData(after.width, after.height);
@@ -720,7 +785,8 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
       root.classList.toggle("entering", !still);
       if (!still) {
         // from just out of the window. Nothing is measured here: with all that changes, it would be laid out twice.
-        const k = high / (2 * (top + H) - high) + 0.02;
+        const denom = Math.max(40, 2 * (top + H) - high),
+          k = Math.min(3, high / denom + 0.02);
         for (const el of [frameEl, tray]) el.animate([{ transform: `scale(${k})` }, { transform: "none" }], { duration: FRAME_MS, easing: "cubic-bezier(.22,.7,.2,1)", fill: "backwards" });
       }
       light();
@@ -737,6 +803,8 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
         return;
       }
       isOpen = false;
+      picked = null;
+      pinned = null;
       cancelAnimationFrame(raf);
       raf = 0;
       if (wiping) drawWipe(1);
@@ -758,6 +826,7 @@ export function createLabMap({ apps, lang, words, sound, dark, reduced, hud, onO
     search(test) {
       searching = test;
       picked = null;
+      pinned = null;
       if (isOpen) light();
     },
     hasFocus: () => root.contains(document.activeElement),

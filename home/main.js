@@ -120,9 +120,17 @@ function triggerSuiteSync() {
   postSuiteMsg({ type: "SUITE_SYNC" });
 }
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  // the worker starts the download when it activates, but the browser may stop it halfway: the page's message keeps it going
+  let resumed = false; // once for each worker, or a lab that cannot be downloaded would be asked for forever
+  const resumeSuite = () => {
+    resumed = true;
+    postSuiteMsg({ type: "SUITE_SYNC", auto: true });
+  };
+  navigator.serviceWorker.addEventListener("controllerchange", resumeSuite);
   navigator.serviceWorker.addEventListener("message", (e) => {
     const d = e.data;
     if (!d || d.type !== "SUITE_STATUS") return;
+    if (!resumed && d.ready < d.total) resumeSuite();
     const wasSyncing = suiteState.syncing;
     suiteState.ready = d.ready || 0;
     suiteState.total = d.total || 0;
@@ -588,13 +596,16 @@ async function warmMap() {
     key = board && [board.id, viewW, viewH, isDark(), getLang()].join();
   if (!board || key === mapWarm || activeBenchId === "map" || navigator.connection?.saveData) return;
   mapWarm = key;
+  let map = null;
   try {
-    const map = await getLabMap();
+    map = await getLabMap();
     // meanwhile it may have been opened, which stops this
     if (activeBenchId !== "map" && (await map.prepare(onBoard(board), Infinity))) map.gone();
     else mapWarm = "";
   } catch {
-    // as offline, the first time: it is loaded when it is opened
+    mapWarm = "";
+  } finally {
+    if (map && !map.isOpen() && activeBenchId !== "map") map.gone();
   }
 }
 /** atOnce: with no flight, as when the page is opened on the map. */
@@ -621,15 +632,21 @@ async function openMap(atOnce = false) {
   updateZoneButtons();
 
   const mine = ++mapCall,
-    hurry = performance.now() + (atOnce ? 0 : MAP_IN_MS * FLIGHT_NEAR);
+    hurry = performance.now() + (atOnce ? 0 : MAP_IN_MS * FLIGHT_NEAR),
+    snapKey = () => [viewW, viewH, isDark(), getLang()].join();
   // whatever moves the camera meanwhile (Back, a drag, a search, another room) calls the map off
   const wanted = () => mine === mapCall && activeBenchId === "map" && room3d?.board === board && roomAnim.phase === "idle" && !labTransition.isActive();
   let ready = false;
+  let preparedKey = "";
   try {
     await getLabMap();
     if (!wanted()) return;
+    preparedKey = snapKey();
     ready = await labMap.prepare(onBoard(board), hurry);
     if (wanted()) await landed;
+    if (wanted() && ready && snapKey() !== preparedKey) {
+      ready = await labMap.prepare(onBoard(board), 0);
+    }
   } catch (err) {
     console.error(err);
   }
@@ -639,6 +656,10 @@ async function openMap(atOnce = false) {
   }
   if (!ready) return flyToOverview();
   renderSearchTray([]);
+  if (wrapRef) {
+    wrapRef.setAttribute("aria-hidden", "true");
+    wrapRef.inert = true;
+  }
   labMap.open({
     atOnce,
     covered: () => {
@@ -654,6 +675,10 @@ function closeMap() {
   const wasOpen = labMap.isOpen(),
     hadFocus = labMap.hasFocus();
   labMap.close();
+  if (wrapRef) {
+    wrapRef.removeAttribute("aria-hidden");
+    wrapRef.inert = false;
+  }
   if (!wasOpen) return;
   mapCovers = false;
   // the window or the room may have changed under the map
@@ -662,6 +687,7 @@ function closeMap() {
   snapCamera();
   activeBenchId = "";
   mapLeaving = { t: 0, from: null };
+  document.body.classList.remove("at-map");
   document.body.classList.add("from-map");
   if (isReducedMotion()) endMapLeaving();
   else setTimeout((it) => it === mapLeaving && endMapLeaving(), MAP_DISSOLVE_MS * 5, mapLeaving); // if the room can't be drawn
@@ -694,12 +720,20 @@ function stepMapLeaving(dt) {
     now = { o, x: [r[0] - o[0], r[1] - o[1]], y: [d[0] - o[0], d[1] - o[1]] };
   it.from ||= now;
   it.t = Math.min(1, it.t + (dt * 1000) / MAP_DISSOLVE_MS);
+  if (!Number.isFinite(it.from.x[0]) || !Number.isFinite(it.from.y[1]) || Math.abs(it.from.x[0]) < 1e-4 || Math.abs(it.from.y[1]) < 1e-4) {
+    endMapLeaving();
+    return;
+  }
   const k = 1 / it.from.x[0],
     q = 1 / it.from.y[1],
     [a, b, c, e] = [now.x[0] * k, now.x[1] * k, now.y[0] * q, now.y[1] * q],
-    det = a * e - b * c,
-    // from a point of the window to one of the map, -1..1 across it
-    back = (x, y) => [((x - o[0]) * e - (y - o[1]) * c) / det / (viewW / 2), ((y - o[1]) * a - (x - o[0]) * b) / det / (viewH / 2)],
+    det = a * e - b * c;
+  if (!Number.isFinite(det) || Math.abs(det) < 1e-4) {
+    endMapLeaving();
+    return;
+  }
+  // from a point of the window to one of the map, -1..1 across it
+  const back = (x, y) => [((x - o[0]) * e - (y - o[1]) * c) / det / (viewW / 2), ((y - o[1]) * a - (x - o[0]) * b) / det / (viewH / 2)],
     from = back(-viewW / 2, viewH / 2),
     [right, up] = [back(viewW / 2, viewH / 2), back(-viewW / 2, -viewH / 2)];
   labMap.follow(`matrix(${[a, b, c, e, ...o].map((v) => v.toFixed(5)).join()})`);
@@ -1039,6 +1073,14 @@ function getOrBuildRoomEntry(roomId) {
         hoveredTopic = null;
         markDirty();
       });
+      el.addEventListener("focus", () => {
+        hoveredTopic = topic.id;
+        markDirty();
+      });
+      el.addEventListener("blur", () => {
+        if (hoveredTopic === topic.id) hoveredTopic = null;
+        markDirty();
+      });
       pinWrap.append(el);
       entryTopicPins.push(tp);
     }
@@ -1147,6 +1189,8 @@ function getOrBuildRoomEntry(roomId) {
 /**
  * Mount a laboratory Wing into roomStage (reusing cached room GPU resources for zero-freeze swaps).
  */
+let forceShadows = true;
+
 function loadRoom(roomId, snapCamera = false) {
   if (!sceneRef || !roomStage || !pinLayerRef) return;
   activeRoomId = roomId;
@@ -1212,6 +1256,7 @@ function loadRoom(roomId, snapCamera = false) {
   renderZoneBar();
   flyToOverview(snapCamera);
   room3d?.setView(camState.yaw, camState.pitch);
+  forceShadows = true;
   markDirty();
 }
 
@@ -1220,6 +1265,7 @@ function loadRoom(roomId, snapCamera = false) {
  * glides in with staggered apparatus pop-in; instant under prefers-reduced-motion).
  */
 let kitReadyPromise = Promise.resolve();
+let roomSwapSeq = 0;
 
 function switchRoom(targetRoomId, afterSwap = null) {
   if (targetRoomId === activeRoomId && roomAnim.phase === "idle") {
@@ -1228,12 +1274,14 @@ function switchRoom(targetRoomId, afterSwap = null) {
   }
   dismissHint();
   sound("page");
+  const seq = ++roomSwapSeq;
   const targetRoom = plan.rooms.find((r) => r.id === targetRoomId);
   const targetTheme = targetRoom?.theme || "generic";
-  kitReadyPromise = preloadDecorTheme(targetTheme);
+  kitReadyPromise = preloadDecorTheme(targetTheme).catch(() => {});
 
   if (isReducedMotion()) {
     kitReadyPromise.then(() => {
+      if (seq !== roomSwapSeq) return;
       loadRoom(targetRoomId, true);
       afterSwap?.();
     });
@@ -1306,6 +1354,7 @@ function applySearch(shouldFly = true) {
 
 function renderFallbackLinks(allApps) {
   labTransition.resetImmediate();
+  document.body.classList.add("no-webgl");
   const stage = document.getElementById("sceneWrap");
   stage.innerHTML = `<div class="webgl-fallback card">
     <p>${esc(t("webglFallback"))}</p>
@@ -1377,6 +1426,7 @@ function bootScene(allApps, initialRoomId) {
     roomStage.clear();
     pinLayerRef.innerHTML = "";
     pixelPass.resize(viewW, viewH);
+    forceShadows = true;
     loadRoom(activeRoomId, true);
     markDirty();
   });
@@ -1404,6 +1454,14 @@ function bootScene(allApps, initialRoomId) {
     camera.bottom = -frustumH / 2;
     camera.updateProjectionMatrix();
     recomputeOverviewZoom();
+    if (activeBenchId === "map" && room3d?.board) {
+      aimAtBoard(room3d.board);
+      if (!flight) snapCamera();
+    } else if (activeBenchId === "overview") {
+      camState.goalZoom = cachedOverviewZoom;
+      if (!flight) snapCamera();
+      updateZoneButtons();
+    }
     pixelPass.resize(viewW, viewH);
     markDirty();
   }
@@ -1542,6 +1600,7 @@ function bootScene(allApps, initialRoomId) {
       opts[opts.length - 1]?.focus();
     } else if (e.key === "Escape") {
       e.preventDefault();
+      e.stopPropagation();
       closeRoomMenu(true);
     }
   });
@@ -1553,8 +1612,10 @@ function bootScene(allApps, initialRoomId) {
 
   // Clicking the wordmark swings the cradle again and goes back to the room view
   document.getElementById("homeWord")?.addEventListener("click", () => {
-    swingWordmark(true);
+    const wasMap = activeBenchId === "map" || labMap?.isOpen();
     if (activeBenchId !== "overview") flyToOverview(false, false);
+    if (wasMap) requestAnimationFrame(() => swingWordmark(true));
+    else swingWordmark(true);
   });
 
   // Search tray hover preview & dithered lab launch
@@ -1565,7 +1626,7 @@ function bootScene(allApps, initialRoomId) {
     prefetchLab(item.dataset.slug);
     if (item.dataset.room === activeRoomId) setHovered(item.dataset.slug);
   });
-  searchTrayEl?.addEventListener("mouseout", () => setHovered(null));
+  searchTrayEl?.addEventListener("mouseleave", () => setHovered(null));
   searchTrayEl?.addEventListener("click", (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     const item = e.target.closest(".sr-item");
@@ -1579,6 +1640,12 @@ function bootScene(allApps, initialRoomId) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const keys = new Set();
+  const leaveMapFlight = () => {
+    if (activeBenchId === "map") {
+      activeBenchId = "";
+      updateZoneButtons();
+    }
+  };
 
   let pointerMode = null;
   let lastX = 0;
@@ -1720,6 +1787,7 @@ function bootScene(allApps, initialRoomId) {
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       dragMoved += Math.hypot(dx, dy);
+      leaveMapFlight();
       camState.goalYaw -= dx * 0.0065;
       camState.goalPitch += dy * 0.0055;
       clampCamera();
@@ -1778,6 +1846,7 @@ function bootScene(allApps, initialRoomId) {
     (e) => {
       e.preventDefault();
       dismissHint();
+      leaveMapFlight();
       if (activeTopic()) activeBenchId = ""; // the names of all the boxes again
       camState.goalZoom *= 1 - Math.sign(e.deltaY) * Math.min(0.15, Math.abs(e.deltaY) * 0.0014);
       clampCamera();
@@ -1787,18 +1856,20 @@ function bootScene(allApps, initialRoomId) {
     { passive: false },
   );
 
-  // Esc closes what is on top: with the settings menu or a dialog open it is theirs (seen here before they close)
+  // Esc closes what is on top: with the settings menu, room picker, or a dialog open it is theirs (seen here before they close)
   let escTaken = false;
-  window.addEventListener("keydown", () => (escTaken = !!document.querySelector("dialog[open], .menu:not([hidden])")), true);
+  window.addEventListener("keydown", () => (escTaken = !!document.querySelector("dialog[open], .menu:not([hidden]), .room-menu:not([hidden])")), true);
   window.addEventListener("keydown", (e) => {
     if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
     const k = e.key.toLowerCase();
-    if (labMap?.isOpen() || k === "m") {
+    if (labMap?.isOpen() || activeBenchId === "map" || k === "m") {
       if (escTaken || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      if (k === "m" && !labMap?.isOpen()) openMap();
+      if (k === "escape" && labMap?.isOpen() && labMap.clearPin?.()) return;
+      if (k === "m" && !labMap?.isOpen() && activeBenchId !== "map") openMap();
       else if (["m", "escape", "r"].includes(k)) flyToOverview(false, true);
       return;
     }
+    if (escTaken || e.ctrlKey || e.metaKey || e.altKey) return;
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
       keys.add(k);
       markDirty();
@@ -1807,20 +1878,25 @@ function bootScene(allApps, initialRoomId) {
     } else if (k === "r") {
       flyToOverview(false, true);
     } else if (k === "q") {
+      leaveMapFlight();
       camState.goalYaw -= Math.PI / 4;
       markDirty();
     } else if (k === "e") {
+      leaveMapFlight();
       camState.goalYaw += Math.PI / 4;
       markDirty();
     }
   });
   window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
+  window.addEventListener("blur", () => keys.clear());
 
   document.getElementById("rotLeftBtn")?.addEventListener("click", () => {
+    leaveMapFlight();
     camState.goalYaw -= Math.PI / 4;
     markDirty();
   });
   document.getElementById("rotRightBtn")?.addEventListener("click", () => {
+    leaveMapFlight();
     camState.goalYaw += Math.PI / 4;
     markDirty();
   });
@@ -1838,7 +1914,7 @@ function bootScene(allApps, initialRoomId) {
     renderRoomTabs();
     renderZoneBar();
     updateHudCount();
-    if (query.trim()) renderSearchTray(apps.filter((a) => matchesQuery(a, query.trim().toLowerCase())));
+    if (query.trim() && !labMap?.isOpen()) renderSearchTray(apps.filter((a) => matchesQuery(a, query.trim().toLowerCase())));
     syncEntryLang(activeRoomEntry, newLang);
     labMap?.refresh();
     markDirty();
@@ -1875,6 +1951,7 @@ function bootScene(allApps, initialRoomId) {
   wakeLoop = ensureLoop;
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
+      keys.clear();
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
@@ -2048,15 +2125,20 @@ function bootScene(allApps, initialRoomId) {
       pixelPass.setRoomTransition(easeIn * 0.85, u * 0.5, roomAnim.bgFrom, roomAnim.bgTo, roomAnim.dir);
       if (u >= 1 && !swappingAwait) {
         const nextId = roomAnim.nextRoomId;
-        const cb = roomAnim.afterSwap;
-        roomAnim.afterSwap = null;
         if (roomCache.has(nextId)) {
+          const cb = roomAnim.afterSwap;
+          roomAnim.afterSwap = null;
           completeRoomSwap(nextId, cb);
         } else {
+          const seq = roomSwapSeq;
           swappingAwait = true;
           kitReadyPromise.then(() => {
             swappingAwait = false;
-            completeRoomSwap(nextId, cb);
+            if (seq !== roomSwapSeq) return;
+            const latestId = roomAnim.nextRoomId || nextId;
+            const cb = roomAnim.afterSwap;
+            roomAnim.afterSwap = null;
+            completeRoomSwap(latestId, cb);
           });
         }
       }
@@ -2083,7 +2165,8 @@ function bootScene(allApps, initialRoomId) {
     }
 
     if (mapLeaving) stepMapLeaving(Math.min(dt, 1 / 30));
-    const shadows = !slow || roomAnim.phase !== "idle" || ++shadowAge > 2;
+    const shadows = forceShadows || !slow || roomAnim.phase !== "idle" || ++shadowAge > 2;
+    forceShadows = false;
     if (shadows) shadowAge = 0;
     pixelPass.render(sceneRef, camera, shadows);
     needsRender = lampsMoving;
@@ -2146,6 +2229,10 @@ function bootScene(allApps, initialRoomId) {
     }
 
     // ── the subjects of the shelf ── beside it where there is room, else under their boxes while these have no names
+    for (const shelf of layout?.shelves || []) {
+      proj.set(shelf.x, shelf.topY / 2, shelf.z).project(camera);
+      shelf.inFocus = !isSwapping && zoomedIn && !hasSearch && Math.abs(proj.x) < 0.5 && Math.abs(proj.y) < 0.55;
+    }
     let besideShelf = null,
       besideFits = false,
       edgeL = 0,
@@ -2164,10 +2251,9 @@ function bootScene(allApps, initialRoomId) {
             edgeR = Math.max(edgeR, px);
           }
         besideFits = edgeL >= TOPIC_W - 8 && w - edgeR >= TOPIC_W - 8;
-        proj.set(shelf.x, shelf.topY / 2, shelf.z).project(camera);
-        shelf.inFocus = !isSwapping && zoomedIn && !hasSearch && Math.abs(proj.x) < 0.5 && Math.abs(proj.y) < 0.55;
       }
       if (!shelf.inFocus || (!besideFits && boxNames)) {
+        if (hoveredTopic === topic.id) hoveredTopic = null;
         if (ui.visible) {
           tp.el.classList.add("hidden-lod");
           ui.visible = false;
@@ -2277,6 +2363,7 @@ searchInput.addEventListener("keydown", (e) => {
       applySearch(true);
     }
   } else if (e.key === "Escape") {
+    e.stopPropagation();
     clearQuery();
     searchInput.blur();
     applySearch(true);

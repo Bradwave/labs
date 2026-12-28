@@ -9,13 +9,23 @@ const START = { f: "x + 1", g: "x²/2", h: "sin x" };
 const src = { ...START };
 const fn = {}; // f, g, h as functions of a number
 const bad = {};
+const fnVer = { f: 0, g: 0, h: 0 };
+let metaF = { line: null, fix: [] };
 let secret = null, // the game: { src, f, mine (the function of the player), tries: [{ text, at }], won, seen }
   solved = [0, 0, 0]; // functions found at each level, on this device
 const make = (text) => {
   const e = compile(text, ["x"]);
   if (e.names.length) throw Object.assign(new Error("name"), { code: "name", name: e.names[0] });
-  return (x) => e.f({ x });
+  const env = { x: 0 };
+  return (x) => {
+    env.x = x;
+    return e.f(env);
+  };
 };
+function updateMetaF() {
+  fnVer.f++;
+  metaF = bad.f ? { line: null, fix: [] } : { line: linear(fn.f), fix: fixedPoints(fn.f).slice(0, 4).map((v) => +v.toFixed(2)) };
+}
 function use(k, text) {
   src[k] = text;
   try {
@@ -25,6 +35,8 @@ function use(k, text) {
     fn[k] = () => NaN;
     bad[k] = e;
   }
+  if (k === "f") updateMetaF();
+  else fnVer[k]++;
 }
 Object.keys(START).forEach((k) => use(k, START[k]));
 
@@ -33,8 +45,8 @@ const schema = [
   {
     id: "at", type: "formula",
     parts: (s) => [
-      "f(", { id: "x" }, ") = ", { text: say(fn.f(s.x)), color: "accent" },
-      ...(s.g ? ["\ng(", { id: s.link ? "x" : "x2" }, ") = ", { text: say(fn.g(s.link ? s.x : s.x2)), color: "force" }] : []),
+      "f(", { id: "x" }, ") = ", { text: " ", color: "accent" },
+      ...(s.g ? ["\ng(", { id: s.link ? "x" : "x2" }, ") = ", { text: " ", color: "force" }] : []),
     ],
   },
   { id: "x", within: "at", type: "slider", label: "p.x", min: -8, max: 8, step: 0.05, decimals: 2, default: 1 },
@@ -49,12 +61,40 @@ const schema = [
   { id: "cart", type: "toggle", label: "lg.cart", default: false },
 ];
 const view = { x: 0, u: 46 }; // centre of the axes, px per unit
-let trail = [],
-  dir = 1,
-  grabbed = null;
+const TRAIL_MAX = 160;
+const trail = { buf: new Array(TRAIL_MAX), head: 0, count: 0, now: "" };
+const clearTrail = () => {
+  trail.head = 0;
+  trail.count = 0;
+  trail.now = "";
+};
+const allCache = { f: null, g: null, h: null };
+let dir = 1,
+  grabbed = null,
+  stepTick = 0;
 const $ = (id) => document.getElementById(id);
 const inputs = (S) => [["f", S.x], ...(S.g ? [["g", S.link ? S.x : S.x2]] : [])];
 const color = { f: "accent", g: "force", h: "vel" };
+
+function syncAt(S, updateToks = false) {
+  const fm = document.querySelector('[data-ctl-id="at"] .fm');
+  if (!fm) return;
+  const outs = fm.querySelectorAll('span[style*="color"]');
+  if (outs[0]) {
+    const s = say(fn.f(S.x));
+    if (outs[0].textContent !== s) outs[0].textContent = s;
+  }
+  if (outs[1]) {
+    const s = say(fn.g(S.link ? S.x : S.x2));
+    if (outs[1].textContent !== s) outs[1].textContent = s;
+  }
+  if (updateToks) {
+    for (const el of fm.querySelectorAll(".tok")) {
+      const txt = fmtNum(S[el.dataset.id], 2);
+      if (el.textContent !== txt) el.textContent = txt;
+    }
+  }
+}
 
 initBox({
   slug: "dynagraph",
@@ -67,12 +107,12 @@ initBox({
     for (const k of Object.keys(START))
       document.getElementById(`in-${k}`).addEventListener("input", (e) => {
         use(k, e.target.value);
-        trail = [];
+        clearTrail();
         box.changed(k);
       });
     solved = solved.map((_, i) => +store.getJSON("solved", [])[i] || 0);
     const refresh = () => {
-      trail = [];
+      clearTrail();
       box.sync();
       box.redraw();
     };
@@ -80,12 +120,14 @@ initBox({
       if (secret) {
         fn.f = secret.mine;
         secret = null;
+        updateMetaF();
         return refresh();
       }
       let text = mystery(box.S.level);
       while (text === src.f) text = mystery(box.S.level);
       secret = { src: text, f: make(text), mine: fn.f, tries: [], won: false, seen: false };
       fn.f = secret.f;
+      updateMetaF();
       box.S.x = 1;
       $("guess").value = "";
       refresh();
@@ -119,9 +161,16 @@ initBox({
       refresh();
     });
   },
-  change: (id) => (["x", "x2", "trace", "all"].includes(id) ? 0 : (trail = [])),
+  change(id) {
+    if (id === null && secret) {
+      secret = null;
+      use("f", src.f);
+    }
+    if (!["x", "x2", "trace", "all"].includes(id)) clearTrail();
+  },
   sync(box) {
-    const { S, t, fmtNum } = box;
+    const { S, t } = box;
+    syncAt(S);
     game(box);
     for (const k of Object.keys(START)) {
       const el = document.getElementById(`in-${k}`),
@@ -131,9 +180,7 @@ initBox({
       document.getElementById(`er-${k}`).textContent = !e ? "" : e.code === "name" ? t("e.name", { n: e.name }) : t(`ex.${e.code}`);
       el.closest(".fx").classList.toggle("off", k === "g" ? !S.g && S.h !== "g" : k === "h" && S.h === "no");
     }
-    const { f } = fn,
-      line = linear(f);
-    const fix = fixedPoints(f).slice(0, 4).map((v) => +v.toFixed(2));
+    const { line, fix } = metaF;
     $("facts").textContent = secret || bad.f ? "" : line ? (line.a === 1 ? t(line.b ? "n.shift" : "n.same", { b: line.b }) : t(line.a === 0 ? "n.flat" : "n.line", { a: line.a, b: line.b })) : fix.length ? t("n.fix", { p: fix.join("; ").replace(/-/g, "−") }) : t("n.nofix");
   },
   step(dt, box) {
@@ -142,7 +189,11 @@ initBox({
     let x = S.x + dir * dt * 1.6;
     if (Math.abs(x) > lim) dir = -Math.sign(x);
     S.x = Math.max(-8, Math.min(8, x));
-    box.sync();
+    syncAt(S, true);
+    if (++stepTick >= 6) {
+      stepTick = 0;
+      if (!$("pane-data")?.hidden) syncChain(box);
+    }
   },
   handles(box) {
     const r = rows(box);
@@ -152,7 +203,8 @@ initBox({
     const v = Math.max(-8, Math.min(8, Math.round((view.x + (x - box.w / 2) / view.u) * 20) / 20));
     box.play(false);
     box.S[id === "g" && !box.S.link ? "x2" : "x"] = v;
-    box.sync();
+    syncAt(box.S, true);
+    if (!$("pane-data")?.hidden) syncChain(box);
   },
   drag(x, y, box, phase) {
     if (phase === "start") grabbed = x;
@@ -173,6 +225,7 @@ initBox({
   charts: {
     // f again and again: up to the graph, across to the line y = x, and so on
     web: {
+      key: ({ S }) => `${fnVer.f}|${S.x}|${bad.f ? 1 : 0}|${secret ? (secret.won ? 1 : 2) : 0}`,
       range({ S }) {
         if (bad.f || (secret && !secret.won)) return null;
         const list = repeat(fn.f, S.x).filter((v) => Math.abs(v) < 60),
@@ -183,7 +236,10 @@ initBox({
         f.line([[f.x0, 0], [f.x1, 0]], { width: 1 });
         f.line([[0, f.y0], [0, f.y1]], { width: 1 });
         f.line([[f.x0, f.x0], [f.x1, f.x1]], { color: "muted", width: 1.5, dash: [5, 4] });
-        f.curve((x) => (Math.abs(fn.f(x)) < 1e3 ? fn.f(x) : NaN), { color: "accent", width: 3 });
+        f.curve((x) => {
+          const y = fn.f(x);
+          return Math.abs(y) < 1e3 ? y : NaN;
+        }, { color: "accent", width: 3 });
         const list = repeat(fn.f, S.x, 30),
           pts = [[list[0], 0]];
         for (let i = 1; i < list.length; i++) pts.push([list[i - 1], list[i]], [list[i], list[i]]);
@@ -201,7 +257,10 @@ initBox({
     const n = (v) => (Number.isFinite(v) ? fmtNum(v, 2) : t("r.none"));
     const out = inputs(S).flatMap(([k, x]) => [[`${k}(${n(x)})`, n(fn[k](x))]]);
     if (S.h !== "no") out.push([`h(${S.h}(x))`, n(fn.h(fn[S.h](S.h === "g" && !S.link ? S.x2 : S.x)))]);
-    if (!secret || secret.won) out.push([t("r.stretch"), Number.isFinite(stretch(fn.f, S.x)) ? "×" + fmtNum(stretch(fn.f, S.x), 2) : t("r.none")]);
+    if (!secret || secret.won) {
+      const st = stretch(fn.f, S.x);
+      out.push([t("r.stretch"), Number.isFinite(st) ? "×" + fmtNum(st, 2) : t("r.none")]);
+    }
     return out;
   },
   draw(g, box) {
@@ -215,12 +274,41 @@ initBox({
       const v = fn[S.h](S.h === "g" && !S.link ? S.x2 : S.x);
       maps.push({ k: "h", v, f: fn.h, a: 1 });
     }
-    const seg = (k, a, b, row, o) => Number.isFinite(b) && Math.abs(x(b)) < 1e5 && g.line([[x(a), r[row]], [x(b), r[row + 1]]], { color: color[k], ...o });
     if (S.all) {
-      const lo = Math.ceil((view.x - w / 2 / view.u - 1) / S.every),
+      const step = Math.max(S.every, Math.ceil((6 / view.u) / S.every) * S.every),
+        lo = Math.ceil((view.x - w / 2 / view.u - 1) / step),
         hi = view.x + w / 2 / view.u + 1;
-      for (const m of maps) for (let i = lo; i * S.every < hi; i++) seg(m.k, i * S.every, m.f(i * S.every), m.a, { width: 1.5, alpha: 0.4 });
-      const line = maps[0].k === "f" && linear(fn.f),
+      ctx.save();
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = 0.4;
+      for (const m of maps) {
+        const key = `${fnVer[m.k]}|${view.x}|${view.u}|${w}|${step}`;
+        let c = allCache[m.k];
+        if (!c || c.key !== key) {
+          const segs = [];
+          for (let i = lo; i * step < hi; i++) {
+            const a = i * step,
+              b = m.f(a);
+            if (!Number.isFinite(b)) continue;
+            const xb = x(b);
+            if (Math.abs(xb) < 1e5) segs.push(x(a), xb);
+          }
+          c = allCache[m.k] = { key, segs };
+        }
+        const { segs } = c;
+        if (!segs.length) continue;
+        const ya = r[m.a],
+          yb = r[m.a + 1];
+        ctx.strokeStyle = g.color(color[m.k]);
+        ctx.beginPath();
+        for (let j = 0; j < segs.length; j += 2) {
+          ctx.moveTo(segs[j], ya);
+          ctx.lineTo(segs[j + 1], yb);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      const line = maps[0].k === "f" && metaF.line,
         p = line && focus(line);
       if (p) {
         const y = r[1] + (r[0] - r[1]) * p.y;
@@ -230,11 +318,44 @@ initBox({
     if (S.trace) {
       const now = maps.map((m) => m.v).join();
       if (now !== trail.now) {
-        trail.push(maps.map(({ k, v, f, a }) => ({ k, v, o: f(v), a })));
+        const entry = maps.map(({ k, v, f, a }) => ({ k, v, o: f(v), a }));
+        if (trail.count < TRAIL_MAX) {
+          trail.buf[(trail.head + trail.count) % TRAIL_MAX] = entry;
+          trail.count++;
+        } else {
+          trail.buf[trail.head] = entry;
+          trail.head = (trail.head + 1) % TRAIL_MAX;
+        }
         trail.now = now;
-        if (trail.length > 160) trail.shift();
       }
-      trail.forEach((ms, i) => ms.forEach((m) => seg(m.k, m.v, m.o, m.a, { width: 1.5, alpha: (0.45 * (i + 1)) / trail.length })));
+      if (trail.count) {
+        ctx.save();
+        ctx.lineWidth = 1.5;
+        const BUCKETS = 8;
+        for (let b = 0; b < BUCKETS; b++) {
+          const start = Math.floor((b * trail.count) / BUCKETS),
+            end = Math.floor(((b + 1) * trail.count) / BUCKETS);
+          if (start >= end) continue;
+          ctx.globalAlpha = (0.45 * ((start + end) * 0.5 + 0.5)) / trail.count;
+          for (let mi = 0; mi < maps.length; mi++) {
+            const k = maps[mi].k;
+            ctx.strokeStyle = g.color(color[k]);
+            ctx.beginPath();
+            let any = false;
+            for (let i = start; i < end; i++) {
+              const m = trail.buf[(trail.head + i) % TRAIL_MAX][mi];
+              if (!m || !Number.isFinite(m.o)) continue;
+              const xb = x(m.o);
+              if (Math.abs(xb) >= 1e5) continue;
+              ctx.moveTo(x(m.v), r[m.a]);
+              ctx.lineTo(xb, r[m.a + 1]);
+              any = true;
+            }
+            if (any) ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
     }
     r.forEach((y, i) => {
       if (i === 2 && S.h === "no") return;
@@ -287,19 +408,44 @@ function cartesian(g, box, maps) {
   f.begin();
   f.grid({ labels: false, dx: 1, dy: 1 });
   f.line([[-5, -5], [5, 5]], { color: "muted", width: 1, dash: [4, 4] });
-  for (const m of maps) f.curve((x) => (Math.abs(m.f(x)) < 200 ? m.f(x) : NaN), { color: color[m.k], width: 2.5 });
-  for (const m of maps) if (Number.isFinite(m.f(m.v))) f.dot(m.v, m.f(m.v), { r: 5, fill: color[m.k] });
+  for (const m of maps)
+    f.curve((x) => {
+      const y = m.f(x);
+      return Math.abs(y) < 200 ? y : NaN;
+    }, { color: color[m.k], width: 2.5 });
+  for (const m of maps) {
+    const y = m.f(m.v);
+    if (Number.isFinite(y)) f.dot(m.v, y, { r: 5, fill: color[m.k] });
+  }
   f.end();
 }
 
 // ---------- the Data tab: the game with its table of guesses, and what happens when f is repeated
-function game(box) {
+function syncChain(box) {
   const { S, t, fmtNum } = box,
     open = !secret || secret.won,
+    n = (v) => (Number.isFinite(v) ? fmtNum(v, 2).replace(/[.,]00$/, "") : t("r.none"));
+  if (!open || bad.f) {
+    $("chain").innerHTML = "";
+    $("fate").textContent = !open ? t("rp.hidden") : "";
+    return;
+  }
+  // the chain x, f(x), f(f(x))…
+  const list = repeat(fn.f, S.x);
+  $("chain").innerHTML = list.length ? `<thead><tr><th>n</th><th>xₙ</th><th>xₙ − xₙ₋₁</th></tr></thead><tbody>${list.map((v, i) => `<tr><td>${i}</td><td>${fmtNum(v, 4)}</td><td>${i ? fmtNum(v - list[i - 1], 4) : ""}</td></tr>`).join("")}</tbody>` : "";
+  const a = list.at(-1),
+    long = repeat(fn.f, S.x, 400),
+    end = long.at(-1),
+    fEnd = fn.f(end);
+  $("fate").textContent = Math.abs(fn.f(S.x) - S.x) < 1e-9 ? t("rp.still", { x: n(S.x) }) : long.length < 401 ? t(Number.isFinite(fEnd) ? "rp.away" : "rp.stop", { x: n(end) }) : Math.abs(fEnd - end) < 1e-6 * (1 + Math.abs(end)) ? t("rp.fixed", { x: fmtNum(end, 3) }) : Math.abs(fn.f(fEnd) - end) < 1e-6 * (1 + Math.abs(end)) ? t("rp.two", { a: fmtNum(end, 3), b: fmtNum(fEnd, 3) }) : Math.abs(a) > 1e6 || Math.abs(end) > 1e3 ? t("rp.away") : t("rp.wild");
+}
+function game(box) {
+  const { S, t, fmtNum } = box,
     n = (v) => (Number.isFinite(v) ? fmtNum(v, 2).replace(/[.,]00$/, "") : t("r.none"));
   $("in-f").closest(".fx").hidden = !!secret;
   $("er-f").hidden = !!secret;
   $("hidden").hidden = !secret;
+  if ($("pane-data")?.hidden) return;
   $("hide").textContent = t(secret ? "my.stop" : "my.start");
   $("form").hidden = !secret || secret.won;
   $("reveal").hidden = !secret || secret.won || secret.seen;
@@ -309,11 +455,5 @@ function game(box) {
   $("tries").innerHTML = !secret?.tries.length
     ? ""
     : `<thead><tr><th>${t("my.guess")}</th><th>x</th><th>${t("my.yours")}</th><th>${t("my.his")}</th></tr></thead><tbody>${secret.tries.map((q) => (q.at === null ? `<tr class="cur"><td>${esc(q.text)}</td><td colspan="3">${t("my.right")}</td></tr>` : `<tr><td>${esc(q.text)}</td><td>${n(q.at)}</td><td>${n(q.yours)}</td><td>${n(q.his)}</td></tr>`)).join("")}</tbody>`;
-  // the chain x, f(x), f(f(x))…
-  const list = open && !bad.f ? repeat(fn.f, S.x) : [];
-  $("chain").innerHTML = list.length ? `<thead><tr><th>n</th><th>xₙ</th><th>xₙ − xₙ₋₁</th></tr></thead><tbody>${list.map((v, i) => `<tr><td>${i}</td><td>${fmtNum(v, 4)}</td><td>${i ? fmtNum(v - list[i - 1], 4) : ""}</td></tr>`).join("")}</tbody>` : "";
-  const a = list.at(-1),
-    long = repeat(fn.f, S.x, 400),
-    end = long.at(-1);
-  $("fate").textContent = !open ? t("rp.hidden") : bad.f ? "" : Math.abs(fn.f(S.x) - S.x) < 1e-9 ? t("rp.still", { x: n(S.x) }) : long.length < 401 ? t(Number.isFinite(fn.f(end)) ? "rp.away" : "rp.stop", { x: n(end) }) : Math.abs(fn.f(end) - end) < 1e-6 * (1 + Math.abs(end)) ? t("rp.fixed", { x: fmtNum(end, 3) }) : Math.abs(fn.f(fn.f(end)) - end) < 1e-6 * (1 + Math.abs(end)) ? t("rp.two", { a: fmtNum(end, 3), b: fmtNum(fn.f(end), 3) }) : Math.abs(a) > 1e6 || Math.abs(end) > 1e3 ? t("rp.away") : t("rp.wild");
+  syncChain(box);
 }

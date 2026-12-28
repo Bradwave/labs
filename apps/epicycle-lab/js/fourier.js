@@ -111,18 +111,34 @@ export function chain(coeffs, N, t) {
   return out;
 }
 
-// The curve of the first N terms, one point every dt from t = 0 (the last one before 2π). Every vector turns by the
-// same angle at each step, so it is a product and not a new sine and cosine.
-export function trace(coeffs, N, dt) {
-  const S = Math.max(1, Math.ceil(TAU / dt - 1e-6));
-  const xs = new Float64Array(S),
-    ys = new Float64Array(S);
-  for (let i = 0; i < N && i < coeffs.length; i++) {
+// Fill pre-allocated Float64Arrays (jx, jy) with the chain of circles at angle t; returns the number of terms summed
+export function chainInto(coeffs, N, t, jx, jy) {
+  const count = Math.min(N, coeffs.length);
+  let x = 0,
+    y = 0;
+  jx[0] = 0;
+  jy[0] = 0;
+  for (let i = 0; i < count; i++) {
+    const c = coeffs[i],
+      a = c.n * t + c.phi;
+    x += c.r * Math.cos(a);
+    y += c.r * Math.sin(a);
+    jx[i + 1] = x;
+    jy[i + 1] = y;
+  }
+  return count;
+}
+
+// Add (sign = 1) or subtract (sign = -1) terms [from, to) into flat Float64Arrays xs, ys of length S.
+export function traceAdd(xs, ys, coeffs, from, to, dt, sign = 1) {
+  const S = xs.length,
+    end = Math.min(to, coeffs.length);
+  for (let i = Math.max(0, from); i < end; i++) {
     const c = coeffs[i],
       cr = Math.cos(c.n * dt),
       ci = Math.sin(c.n * dt);
-    let re = c.re,
-      im = c.im;
+    let re = c.re * sign,
+      im = c.im * sign;
     for (let s = 0; s < S; s++) {
       xs[s] += re;
       ys[s] += im;
@@ -131,6 +147,15 @@ export function trace(coeffs, N, dt) {
       re = r;
     }
   }
+}
+
+// The curve of the first N terms, one point every dt from t = 0 (the last one before 2π). Every vector turns by the
+// same angle at each step, so it is a product and not a new sine and cosine.
+export function trace(coeffs, N, dt) {
+  const S = Math.max(1, Math.ceil(TAU / dt - 1e-6));
+  const xs = new Float64Array(S),
+    ys = new Float64Array(S);
+  traceAdd(xs, ys, coeffs, 0, N, dt, 1);
   return Array.from(xs, (x, s) => ({ x, y: ys[s] }));
 }
 

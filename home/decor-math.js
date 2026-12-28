@@ -301,7 +301,7 @@ export default function buildMath(k) {
   const { root, halfW, halfD, shelfXs, posterX, backFree, batch, leftFrame, leftGroup, backGroup, backFrame, L, p, mats, T, winZs, floorBlob } = k;
   const { paper, rubber, cream, white, yellow, blue, coral, lilac, green, darkWood } = p;
   const { oak, steel, brass } = mats;
-  const leather = LEATHER.map((h) => toonMat(h));
+  const leather = LEATHER.map((h) => k.own(toonMat(h)));
   k.books = { mats: leather, gilt: true }; // for the shelf of the boxes too
 
   // ── SHELF WALL: leather-bound bookcases, a plaster bust on top; the golden-rectangle print ──
@@ -558,8 +558,9 @@ export default function buildMath(k) {
   }
 
   // ── SPARE BENCH SLOTS: squared notebook, compass, set square and eraser ──
-  const pageMat = toonMat(0xffffff, { map: T(drawNotebookPage("geometry")) });
+  let pageMat = null;
   eachSpareSlot(k, () => {
+    pageMat ||= k.posterMat(drawNotebookPage("geometry"));
     notebook(k, pageMat, 0, 0, leather[1]);
     batch.box(0.02, 0.01, 0.3, steel, -0.3, 0.005, 0.55, 0, 0.2, 0);
     batch.box(0.02, 0.01, 0.3, steel, -0.25, 0.005, 0.55, 0, -0.1, 0);
@@ -570,7 +571,7 @@ export default function buildMath(k) {
   });
 
   // ── SHEETS OF WORKING kept in neat stacks: one at each end of every bench, by the back edge ──
-  const sheetMats = ["notes", "graph", "figure", "notes", "yellow", "figure"].map((kind, i) => toonMat(0xffffff, { map: T(drawLooseSheet(kind, 40 + i)) }));
+  const sheetMats = ["notes", "graph", "figure", "notes", "yellow", "figure"].map((kind, i) => k.posterMat(drawLooseSheet(kind, 40 + i)));
   const stack = (r, x, z, n) => {
     for (let i = 0; i < n; i++) {
       const m = sheetMats[Math.floor(r() * sheetMats.length)];

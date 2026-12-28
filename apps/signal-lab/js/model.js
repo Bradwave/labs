@@ -139,47 +139,113 @@ export function turned([re, im], f) {
   const a = -TAU * f * (T / 2);
   return [re * Math.cos(a) - im * Math.sin(a), re * Math.sin(a) + im * Math.cos(a)];
 }
+const SP_FFT = 8192;
+const spRe = new Float64Array(SP_FFT);
+const spIm = new Float64Array(SP_FFT);
 export function spectrum(x, n = 480, fmax = FMAX) {
-  return Array.from({ length: n + 1 }, (_, i) => {
+  const half = N >> 1,
+    mask = SP_FFT - 1,
+    scale = 2 / N;
+  spRe.fill(0);
+  spIm.fill(0);
+  // center t = 0 at index 0 so the zero-padded FFT matches transform(x, f) smoothly across bins
+  for (let i = 0; i < half; i++) {
+    spRe[i] = x[half + i];
+    spRe[SP_FFT - half + i] = x[i];
+  }
+  fft(spRe, spIm);
+  const out = new Array(n + 1);
+  for (let i = 0; i <= n; i++) {
     const f = (i / n) * fmax,
-      [re, im] = transform(x, f);
-    return { f, re, im, m: Math.hypot(re, im) };
-  });
+      u = (f * SP_FFT) / FS,
+      k = Math.floor(u),
+      t = u - k,
+      t1 = t - 1,
+      t2 = t - 2,
+      tp = t + 1,
+      w0 = (-t * t1 * t2) / 6,
+      w1 = (tp * t1 * t2) / 2,
+      w2 = (-tp * t * t2) / 2,
+      w3 = (tp * t * t1) / 6,
+      k0 = (k - 1) & mask,
+      k1 = k & mask,
+      k2 = (k + 1) & mask,
+      k3 = (k + 2) & mask,
+      re = scale * (w0 * spRe[k0] + w1 * spRe[k1] + w2 * spRe[k2] + w3 * spRe[k3]),
+      im = scale * (w0 * spIm[k0] + w1 * spIm[k1] + w2 * spIm[k2] + w3 * spIm[k3]);
+    out[i] = { f, re, im, m: Math.hypot(re, im) };
+  }
+  return out;
 }
 
+const twiddles = new Map();
+const bitRev = new Map();
 /** In-place FFT of a length that is a power of two. */
 export function fft(re, im, inverse = false) {
   const n = re.length;
-  for (let i = 1, j = 0; i < n; i++) {
-    let bit = n >> 1;
-    for (; j & bit; bit >>= 1) j ^= bit;
-    j ^= bit;
+  let rev = bitRev.get(n);
+  if (!rev) {
+    rev = new Int32Array(n);
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      rev[i] = j;
+    }
+    bitRev.set(n, rev);
+  }
+  for (let i = 1; i < n; i++) {
+    const j = rev[i];
     if (i < j) {
-      [re[i], re[j]] = [re[j], re[i]];
-      [im[i], im[j]] = [im[j], im[i]];
+      let tmp = re[i];
+      re[i] = re[j];
+      re[j] = tmp;
+      tmp = im[i];
+      im[i] = im[j];
+      im[j] = tmp;
     }
   }
   for (let len = 2; len <= n; len <<= 1) {
-    const a = ((inverse ? 1 : -1) * TAU) / len;
-    for (let i = 0; i < n; i += len)
-      for (let k = 0; k < len / 2; k++) {
-        const c = Math.cos(a * k),
-          s = Math.sin(a * k),
+    const half = len >> 1;
+    let tw = twiddles.get(half);
+    if (!tw) {
+      const c = new Float64Array(half),
+        s = new Float64Array(half),
+        si = new Float64Array(half),
+        a = -TAU / len;
+      for (let k = 0; k < half; k++) {
+        c[k] = Math.cos(a * k);
+        s[k] = Math.sin(a * k);
+        si[k] = -s[k];
+      }
+      twiddles.set(half, (tw = { c, s, si }));
+    }
+    const tc = tw.c,
+      ts = inverse ? tw.si : tw.s;
+    for (let i = 0; i < n; i += len) {
+      for (let k = 0; k < half; k++) {
+        const c = tc[k],
+          s = ts[k],
           p = i + k,
-          q = p + len / 2,
-          x = re[q] * c - im[q] * s,
-          y = re[q] * s + im[q] * c;
+          q = p + half,
+          rq = re[q],
+          iq = im[q],
+          x = rq * c - iq * s,
+          y = rq * s + iq * c;
         re[q] = re[p] - x;
         im[q] = im[p] - y;
         re[p] += x;
         im[p] += y;
       }
-  }
-  if (inverse)
-    for (let i = 0; i < n; i++) {
-      re[i] /= n;
-      im[i] /= n;
     }
+  }
+  if (inverse) {
+    const invN = 1 / n;
+    for (let i = 0; i < n; i++) {
+      re[i] *= invN;
+      im[i] *= invN;
+    }
+  }
 }
 /** How much of a frequency goes through: filter { shape: "gauss" | "box", fc, fw, stop }. */
 export function gain({ shape, fc, fw, stop }, f) {
@@ -236,10 +302,83 @@ export function shortTime(x, tw, f, sigma) {
     const w = x[i] * Math.exp(-((times[i] - tw) ** 2) / (2 * sigma * sigma));
     re += w * pr;
     im += w * pi;
-    [pr, pi] = [pr * c - pi * s, pr * s + pi * c];
+    const npr = pr * c - pi * s;
+    pi = pr * s + pi * c;
+    pr = npr;
   }
   return (2 * Math.hypot(re, im)) / FS / (sigma * Math.sqrt(TAU));
 }
+
+const TF_FFT = 1024;
+const WIG_FFT = 512;
+const WAVE_FFT = 1024;
+const tfRe = new Float64Array(TF_FFT);
+const tfIm = new Float64Array(TF_FFT);
+const wigRe = new Float64Array(WIG_FFT);
+const wigIm = new Float64Array(WIG_FFT);
+const waveXRe = new Float64Array(WAVE_FFT);
+const waveXIm = new Float64Array(WAVE_FFT);
+const waveBufRe = new Float64Array(WAVE_FFT);
+const waveBufIm = new Float64Array(WAVE_FFT);
+const SQRT_TAU = Math.sqrt(TAU);
+
+function lagrangeGrid(rows, fftSize, scaleF = 1) {
+  const mask = fftSize - 1,
+    k0 = new Int32Array(rows),
+    k1 = new Int32Array(rows),
+    k2 = new Int32Array(rows),
+    k3 = new Int32Array(rows),
+    w0 = new Float64Array(rows),
+    w1 = new Float64Array(rows),
+    w2 = new Float64Array(rows),
+    w3 = new Float64Array(rows);
+  for (let j = 0; j < rows; j++) {
+    const f = ((j + 0.5) / rows) * FMAX,
+      u = (scaleF * f * fftSize) / FS,
+      k = Math.floor(u),
+      t = u - k,
+      t1 = t - 1,
+      t2 = t - 2,
+      tp = t + 1;
+    k0[j] = (k - 1) & mask;
+    k1[j] = k & mask;
+    k2[j] = (k + 1) & mask;
+    k3[j] = (k + 2) & mask;
+    w0[j] = (-t * t1 * t2) / 6;
+    w1[j] = (tp * t1 * t2) / 2;
+    w2[j] = (-tp * t * t2) / 2;
+    w3[j] = (tp * t * t1) / 6;
+  }
+  return { k0, k1, k2, k3, w0, w1, w2, w3 };
+}
+
+function stftColumn(x, tw, sig, grid, dst) {
+  const a = Math.max(0, Math.ceil((tw - 3.2 * sig) * FS + N / 2)),
+    b = Math.min(N - 1, Math.floor((tw + 3.2 * sig) * FS + N / 2)),
+    rows = dst.length;
+  if (a > b) {
+    dst.fill(0);
+    return;
+  }
+  const mid = (a + b) >> 1,
+    mask = TF_FFT - 1,
+    inv2s2 = 1 / (2 * sig * sig),
+    scale = 2 / (FS * sig * SQRT_TAU);
+  tfRe.fill(0);
+  tfIm.fill(0);
+  for (let m = a; m <= b; m++) {
+    const dt = times[m] - tw;
+    tfRe[(m - mid) & mask] = x[m] * Math.exp(-dt * dt * inv2s2);
+  }
+  fft(tfRe, tfIm);
+  const { k0, k1, k2, k3, w0, w1, w2, w3 } = grid;
+  for (let j = 0; j < rows; j++) {
+    const vr = w0[j] * tfRe[k0[j]] + w1[j] * tfRe[k1[j]] + w2[j] * tfRe[k2[j]] + w3[j] * tfRe[k3[j]],
+      vi = w0[j] * tfIm[k0[j]] + w1[j] * tfIm[k1[j]] + w2[j] * tfIm[k2[j]] + w3[j] * tfIm[k3[j]];
+    dst[j] = scale * Math.hypot(vr, vi);
+  }
+}
+
 /**
  * A picture of time (columns) and frequency (rows, from 0 to FMAX): how = "gabor", "double" (the geometric mean of a long and a
  * short window), "wave" (window shorter where the frequency is high) or "wigner" (Wigner–Ville, smoothed by the window; it has
@@ -247,58 +386,202 @@ export function shortTime(x, tw, f, sigma) {
  */
 export function timeFrequency(x, how, sigma, cols = 150, rows = 110) {
   const out = new Float32Array(cols * rows);
-  const z = how === "wigner" ? analytic(x) : null;
   let top = 1e-9;
-  for (let i = 0; i < cols; i++) {
-    const tw = ((i + 0.5) / cols - 0.5) * T,
-      n0 = Math.round(tw * FS + N / 2),
-      M = z ? Math.min(Math.ceil(2.5 * sigma * FS), 110, n0, N - 1 - n0) : 0,
-      kr = [],
-      ki = [];
-    for (let m = 0; m <= M && z; m++) {
-      const p = n0 + m,
-        q = n0 - m,
-        w = Math.exp(-((m / FS) ** 2) / (2 * sigma * sigma));
-      kr.push((z[0][p] * z[0][q] + z[1][p] * z[1][q]) * w);
-      ki.push((z[1][p] * z[0][q] - z[0][p] * z[1][q]) * w);
+  if (how === "wigner") {
+    const z = analytic(x),
+      z0 = z[0],
+      z1 = z[1],
+      maxM = Math.min(Math.ceil(2.5 * sigma * FS), 110),
+      win = new Float64Array(maxM + 1),
+      inv2s2 = 1 / (2 * sigma * sigma);
+    for (let m = 0; m <= maxM; m++) {
+      const dt = m / FS;
+      win[m] = Math.exp(-dt * dt * inv2s2);
+    }
+    const { k0, k1, k2, k3, w0, w1, w2, w3 } = lagrangeGrid(rows, WIG_FFT, 2);
+    for (let i = 0; i < cols; i++) {
+      const tw = ((i + 0.5) / cols - 0.5) * T,
+        n0 = Math.round(tw * FS + N / 2),
+        M = Math.min(maxM, n0, N - 1 - n0);
+      if (M < 0) continue;
+      wigRe.fill(0);
+      wigIm.fill(0);
+      wigRe[0] = (z0[n0] * z0[n0] + z1[n0] * z1[n0]) * win[0];
+      for (let m = 1; m <= M; m++) {
+        const p = n0 + m,
+          q = n0 - m,
+          w = win[m],
+          zp0 = z0[p],
+          zp1 = z1[p],
+          zq0 = z0[q],
+          zq1 = z1[q],
+          kr = (zp0 * zq0 + zp1 * zq1) * w,
+          ki = (zp1 * zq0 - zp0 * zq1) * w;
+        wigRe[m] = kr;
+        wigIm[m] = ki;
+        wigRe[WIG_FFT - m] = kr;
+        wigIm[WIG_FFT - m] = -ki;
+      }
+      fft(wigRe, wigIm);
+      for (let j = 0; j < rows; j++) {
+        const v = w0[j] * wigRe[k0[j]] + w1[j] * wigRe[k1[j]] + w2[j] * wigRe[k2[j]] + w3[j] * wigRe[k3[j]];
+        out[j * cols + i] = v;
+        const av = Math.abs(v);
+        if (av > top) top = av;
+      }
+    }
+  } else if (how === "wave") {
+    waveXRe.fill(0);
+    waveXIm.fill(0);
+    for (let i = 0; i < N; i++) waveXRe[i] = x[i];
+    fft(waveXRe, waveXIm);
+    const colN0 = new Int32Array(cols),
+      colN1 = new Int32Array(cols),
+      colF = new Float64Array(cols),
+      dfBin = FS / WAVE_FFT,
+      half = WAVE_FFT >> 1,
+      mask = WAVE_FFT - 1;
+    for (let i = 0; i < cols; i++) {
+      const u = Math.max(0, Math.min(N - 1, ((i + 0.5) / cols) * N)),
+        n0 = Math.min(N - 1, Math.floor(u));
+      colN0[i] = n0;
+      colN1[i] = Math.min(N - 1, n0 + 1);
+      colF[i] = u - n0;
     }
     for (let j = 0; j < rows; j++) {
-      const f = ((j + 0.5) / rows) * FMAX;
-      let v;
-      if (z) {
-        v = kr[0] || 0;
-        for (let m = 1; m <= M; m++) {
-          const a = (2 * TAU * f * m) / FS;
-          v += 2 * (kr[m] * Math.cos(a) + ki[m] * Math.sin(a));
+      const f = ((j + 0.5) / rows) * FMAX,
+        sj = sigmaAt("wave", sigma, f),
+        c2 = 2 * Math.PI * Math.PI * sj * sj,
+        rad = Math.min(half, Math.ceil(0.95 / (sj * dfBin)) + 2),
+        kc = Math.round(f / dfBin);
+      waveBufRe.fill(0);
+      waveBufIm.fill(0);
+      for (let d = -rad; d <= rad; d++) {
+        const b = kc + d;
+        if (b <= -half || b > half) continue;
+        const k = b & mask,
+          df = b * dfBin - f,
+          g = 2 * Math.exp(-c2 * df * df);
+        waveBufRe[k] = waveXRe[k] * g;
+        waveBufIm[k] = waveXIm[k] * g;
+      }
+      fft(waveBufRe, waveBufIm, true);
+      const rowOff = j * cols;
+      for (let i = 0; i < cols; i++) {
+        const n0 = colN0[i],
+          n1 = colN1[i],
+          v0 = Math.hypot(waveBufRe[n0], waveBufIm[n0]),
+          v1 = Math.hypot(waveBufRe[n1], waveBufIm[n1]),
+          v = v0 + colF[i] * (v1 - v0);
+        out[rowOff + i] = v;
+        if (v > top) top = v;
+      }
+    }
+  } else {
+    const grid = lagrangeGrid(rows, TF_FFT, 1),
+      colA = new Float64Array(rows),
+      colB = how === "double" ? new Float64Array(rows) : null;
+    for (let i = 0; i < cols; i++) {
+      const tw = ((i + 0.5) / cols - 0.5) * T;
+      if (colB) {
+        stftColumn(x, tw, sigma * 2, grid, colA);
+        stftColumn(x, tw, sigma / 2, grid, colB);
+        for (let j = 0; j < rows; j++) {
+          const v = Math.sqrt(colA[j] * colB[j]);
+          out[j * cols + i] = v;
+          if (v > top) top = v;
         }
-      } else if (how === "double") v = Math.sqrt(shortTime(x, tw, f, sigma * 2) * shortTime(x, tw, f, sigma / 2));
-      else v = shortTime(x, tw, f, sigmaAt(how, sigma, f));
-      out[j * cols + i] = v;
-      top = Math.max(top, Math.abs(v));
+      } else {
+        stftColumn(x, tw, sigma, grid, colA);
+        for (let j = 0; j < rows; j++) {
+          const v = colA[j];
+          out[j * cols + i] = v;
+          if (v > top) top = v;
+        }
+      }
     }
   }
   for (let i = 0; i < out.length; i++) out[i] /= top;
   return { cols, rows, v: out, top };
 }
 
+const WAVE_TBL = 2048;
 /** The sound: the same pieces with every frequency × mult, through the filter if there is one (piece by piece). */
 export function render(parts, noise, flt, mult = 55, rate = 22050) {
   const n = Math.round(T * rate),
     y = new Float32Array(n),
-    rnd = noiseSource();
+    rnd = noiseSource(),
+    tab = new Float32Array(WAVE_TBL + 1);
   for (const c of parts) {
     const H = harmonics(c.kind, c.f);
-    for (let i = 0; i < n; i++) {
-      const t = i / rate - T / 2,
-        e = envelope(c, t);
-      if (!e) continue;
-      const [p, f] = phase(c, t);
-      for (const [k, b] of H) y[i] += c.a * e * b * (flt ? gain(flt, k * f) : 1) * Math.sin(TAU * ((k * p * mult) % 1));
+    if (c.kind === "chirp") {
+      const s = (c.f2 - c.f) / T,
+        fmid = (c.f + c.f2) / 2,
+        ph0 = (c.ph || 0) / 360,
+        a = c.a;
+      for (let i = 0; i < n; i++) {
+        const t = i / rate - T / 2,
+          e = envelope(c, t);
+        if (!e) continue;
+        const p = fmid * t + 0.5 * s * t * t + ph0,
+          g = flt ? gain(flt, fmid + s * t) : 1;
+        if (g) y[i] += a * e * g * Math.sin(TAU * ((p * mult) % 1));
+      }
+      continue;
+    }
+    const weights = [];
+    for (let h = 0; h < H.length; h++) {
+      const [k, b] = H[h],
+        w = c.a * b * (flt ? gain(flt, k * c.f) : 1);
+      if (w) weights.push([k, w]);
+    }
+    if (!weights.length) continue;
+    for (let j = 0; j < WAVE_TBL; j++) {
+      const a = (TAU * j) / WAVE_TBL;
+      let v = 0;
+      for (let h = 0; h < weights.length; h++) v += weights[h][1] * Math.sin(weights[h][0] * a);
+      tab[j] = v;
+    }
+    tab[WAVE_TBL] = tab[0];
+    const du = (c.f * mult) / rate,
+      step = (du - Math.floor(du)) * WAVE_TBL,
+      ph0 = (c.ph || 0) / 360;
+    let i0 = 0,
+      i1 = n - 1;
+    if (c.env === "box") {
+      i0 = Math.max(0, Math.ceil((c.t0 - c.w / 2 + T / 2) * rate));
+      i1 = Math.min(n - 1, Math.floor((c.t0 + c.w / 2 + T / 2) * rate));
+    } else if (c.env === "note") {
+      i0 = Math.max(0, Math.ceil((c.t0 + T / 2) * rate));
+    }
+    if (i0 > i1) continue;
+    const u0 = (c.f * (i0 / rate - T / 2) + ph0) * mult;
+    let pos = (((u0 % 1) + 1) % 1) * WAVE_TBL;
+    if (c.env === "all" || c.env === "box") {
+      for (let i = i0; i <= i1; i++) {
+        const idx = pos | 0;
+        y[i] += tab[idx] + (pos - idx) * (tab[idx + 1] - tab[idx]);
+        pos += step;
+        if (pos >= WAVE_TBL) pos -= WAVE_TBL;
+      }
+    } else {
+      for (let i = i0; i <= i1; i++) {
+        const e = envelope(c, i / rate - T / 2);
+        if (e) {
+          const idx = pos | 0;
+          y[i] += e * (tab[idx] + (pos - idx) * (tab[idx + 1] - tab[idx]));
+        }
+        pos += step;
+        if (pos >= WAVE_TBL) pos -= WAVE_TBL;
+      }
     }
   }
   if (noise && !flt) for (let i = 0; i < n; i++) y[i] += noise * rnd() * 0.5;
   let top = 1;
-  for (const v of y) top = Math.max(top, Math.abs(v));
+  for (let i = 0; i < n; i++) {
+    const av = Math.abs(y[i]);
+    if (av > top) top = av;
+  }
   // soft ends, no clicks
   for (let i = 0; i < n; i++) y[i] *= Math.min(1, i / 400, (n - i) / 400) / top;
   return y;

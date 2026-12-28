@@ -100,9 +100,11 @@ async function syncSuite(force = false) {
     await broadcast({ type: "SUITE_STATUS", ...lastStatus });
 
     // Ensure full kit cache (including XR + three.min.js + legacy helpers) is present
+    let kitFailed = false;
     try {
       await precacheMissing(KIT_CACHE, manifest.kitFiles || KIT_FILES);
     } catch {
+      kitFailed = true;
       /* individual lab sync continues below */
     }
 
@@ -119,7 +121,7 @@ async function syncSuite(force = false) {
     }
 
     // Only prune obsolete caches after a clean pass so partially offline devices keep older cached labs
-    if (failed === 0) {
+    if (failed === 0 && !kitFailed) {
       const ks = await caches.keys();
       const stale = ks.filter(
         (k) =>
@@ -159,7 +161,8 @@ self.addEventListener("activate", (e) => {
       .then((ks) => Promise.all(ks.filter((k) => k !== ROOT_CACHE && k.startsWith("labs-root-")).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
       .then(() => {
-        // Kick off Tier 2 suite sync in background without blocking activation
+        // Not awaited: the browser holds every page of the scope until activation ends. The landing page asks again
+        // with SUITE_SYNC, and that message keeps the worker alive while the labs download.
         syncSuite(false);
       }),
   );
@@ -168,9 +171,9 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("message", (e) => {
   const data = e.data || {};
   if (data.type === "SUITE_GET_STATUS") {
-    computeStatus().then((st) => broadcast({ type: "SUITE_STATUS", ...st }));
+    e.waitUntil(computeStatus().then((st) => broadcast({ type: "SUITE_STATUS", ...st })));
   } else if (data.type === "SUITE_SYNC") {
-    syncSuite(true);
+    e.waitUntil(syncSuite(!data.auto)); // auto: asked by the page itself, so it respects the data saver
   }
 });
 

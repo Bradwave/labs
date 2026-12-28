@@ -69,8 +69,8 @@ export function* restLayout({ nodes, edges, area, keep = [], tall = false }) {
     }
     for (let p = it > SETTLE ? 8 : 1; p > 0; p--) {
       const hits = pushApart(nodes);
-      stayIn(nodes, area, keep);
-      if (!hits) break;
+      const moved = stayIn(nodes, area, keep);
+      if (!hits && !moved) break;
     }
     if (it % 6 === 5) yield;
   }
@@ -112,28 +112,38 @@ function pushApart(nodes) {
 
 /** Out of the boxes to keep clear, by the shortest way that stays on the board, and inside the board. */
 function stayIn(nodes, area, keep) {
+  let moved = false;
   for (const n of nodes) {
     const hw = n.w / 2,
       hh = n.h / 2;
-    for (const k of keep) {
-      const l = n.x + hw - k.left,
-        r = k.right - (n.x - hw),
-        t = n.y + hh - k.top,
-        b = k.bottom - (n.y - hh);
-      if (l <= 0 || r <= 0 || t <= 0 || b <= 0) continue;
-      const ways = [];
-      if (n.x - l - hw >= area.x0) ways.push([l, -l, 0]);
-      if (n.x + r + hw <= area.x1) ways.push([r, r, 0]);
-      if (n.y - t - hh >= area.y0) ways.push([t, 0, -t]);
-      if (n.y + b + hh <= area.y1) ways.push([b, 0, b]);
-      if (!ways.length) continue;
-      const way = ways.reduce((p, q) => (q[0] < p[0] ? q : p));
-      n.x += way[1];
-      n.y += way[2];
+    for (let pass = 0; pass < 2; pass++) {
+      let hit = false;
+      for (const k of keep) {
+        const l = n.x + hw - k.left,
+          r = k.right - (n.x - hw),
+          t = n.y + hh - k.top,
+          b = k.bottom - (n.y - hh);
+        if (l <= 0 || r <= 0 || t <= 0 || b <= 0) continue;
+        const ways = [];
+        if (n.x - l - hw >= area.x0) ways.push([l, -l, 0]);
+        if (n.x + r + hw <= area.x1) ways.push([r, r, 0]);
+        if (n.y - t - hh >= area.y0) ways.push([t, 0, -t]);
+        if (n.y + b + hh <= area.y1) ways.push([b, 0, b]);
+        if (!ways.length) continue;
+        const way = ways.reduce((p, q) => (q[0] < p[0] ? q : p));
+        n.x += way[1];
+        n.y += way[2];
+        hit = moved = true;
+      }
+      if (!hit) break;
     }
-    n.x = Math.max(area.x0 + hw, Math.min(area.x1 - hw, n.x));
-    n.y = Math.max(area.y0 + hh, Math.min(area.y1 - hh, n.y));
+    const cx = Math.max(area.x0 + hw, Math.min(area.x1 - hw, n.x)),
+      cy = Math.max(area.y0 + hh, Math.min(area.y1 - hh, n.y));
+    if (cx !== n.x || cy !== n.y) moved = true;
+    n.x = cx;
+    n.y = cy;
   }
+  return moved;
 }
 
 const BENDS = [0.07, -0.07, 0.13, -0.13, 0.2, -0.2, 0.27, -0.27];

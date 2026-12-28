@@ -455,16 +455,21 @@ body {
   }
 }
 
-.bench-pin.hidden-lod,
-.lab-pin.hidden-lod {
+.bench-pin.hidden-lod {
   opacity: 0 !important;
   visibility: hidden;
   will-change: auto;
   pointer-events: none !important;
 }
+/* Keep lab links in the accessibility tree and keyboard Tab order when zoomed out;
+   focus-visible reveals the pin and flies the camera to that station. */
+.lab-pin.hidden-lod {
+  opacity: 0 !important;
+  will-change: auto;
+  pointer-events: none !important;
+}
 .lab-pin:focus-visible {
   opacity: 1 !important;
-  visibility: visible;
   pointer-events: auto !important;
 }
 
@@ -846,9 +851,16 @@ body {
 }
 
 /* ---------- WebGL fallback ---------- */
+body.no-webgl .scene-wrap {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+body.no-webgl .bottom-hud {
+  display: none;
+}
 .webgl-fallback {
   max-width: 720px;
-  margin: 120px auto 24px;
+  margin: 120px auto 32px;
   padding: 20px;
 }
 .fb-grid {

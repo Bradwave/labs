@@ -1247,10 +1247,10 @@ export function buildLabRoom3D(scene, layout, lang) {
 
   // ── Island benches and their pendant lamps (the lamps dither out when zooming onto a bench) ──
   if (!sharedLampCordGeo) {
-    sharedLampCordGeo = registerShared(releaseStaticGeo(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6)));
-    sharedLampShadeGeo = registerShared(releaseStaticGeo(new THREE.ConeGeometry(0.56, 0.34, 12)));
-    sharedLampBulbGeo = registerShared(releaseStaticGeo(new THREE.SphereGeometry(0.14, 10, 8)));
-    sharedLampConeGeo = registerShared(releaseStaticGeo(new THREE.ConeGeometry(2.5, 3.6, 14, 1, true)));
+    sharedLampCordGeo = registerShared(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6));
+    sharedLampShadeGeo = registerShared(new THREE.ConeGeometry(0.56, 0.34, 12));
+    sharedLampBulbGeo = registerShared(new THREE.SphereGeometry(0.14, 10, 8));
+    sharedLampConeGeo = registerShared(new THREE.ConeGeometry(2.5, 3.6, 14, 1, true));
   }
   const lamps = [];
   let baseConeOpacity = 0.045;

@@ -129,6 +129,7 @@ export function setupStage() {
   if (legend) legendLoop();
   hintLoop();
   dragLoop();
+  onTheme(forgetInks);
   return S;
 }
 
@@ -175,8 +176,9 @@ function roomLoop() {
     screen.classList.toggle("low", (coming ?? screen.clientHeight) < 430);
     if (left) {
       // pictures and tools one above the other; side by side where the console is in the way
+      const dTop = coming != null ? s.top + coming - d.height - 10 : d.top;
       screen.classList.remove("side");
-      screen.classList.toggle("side", left.childElementCount > 1 && left.getBoundingClientRect().bottom > d.top - 8);
+      screen.classList.toggle("side", left.childElementCount > 1 && left.getBoundingClientRect().bottom > dTop - 8);
     }
     if (up === S.up) return;
     S.up = up;
@@ -225,9 +227,14 @@ function legendLoop() {
     let left = "",
       html = "";
     for (const c of read.children) {
-      if (c.tagName === "SPAN" && !c.classList.contains("full")) rows.push([c.innerHTML, "", c.className, c.textContent.trim()]);
-      else if (c.tagName === "B" && rows.length) rows.at(-1)[1] = c.innerHTML;
-      else left += `<p class="${c.className}"${c.style.color ? ' data-alert' : ""}>${c.innerHTML}</p>`;
+      if (c.tagName === "SPAN" && !c.classList.contains("full")) rows.push([c.innerHTML, "", c.className, c.textContent.trim(), false]);
+      else if (c.tagName === "B" && !c.classList.contains("full") && rows.length && !rows.at(-1)[4]) {
+        rows.at(-1)[1] = c.innerHTML;
+        rows.at(-1)[4] = true;
+      } else {
+        if (rows.length) rows.at(-1)[4] = true;
+        if (c.innerHTML.trim()) left += `<p class="${c.className}"${c.style.color ? ' data-alert' : ""}>${c.innerHTML}</p>`;
+      }
     }
     for (const [k, v, cls, name] of rows) {
       // a number goes on the line of its switch (data-num, the same word as in the readout)
@@ -301,6 +308,7 @@ function legendLoop() {
       small = now;
       open = false;
     }
+    low();
     face();
   };
   new ResizeObserver(() => requestAnimationFrame(S.resized)).observe(screen);
@@ -409,7 +417,12 @@ function hintLoop() {
 let told = null;
 export function stageToast(el) {
   if (!S || !S.up) return false;
+  el.dataset.stageToast = "1";
   const place = () => {
+    if (el.dataset.stageToast !== "1") {
+      S.screen.classList.remove("told");
+      return false;
+    }
     const s = S.screen.getBoundingClientRect(),
       low = s.width >= 240 && s.bottom > 60 && s.top < innerHeight - 60;
     el.classList.toggle("low", low);
@@ -555,8 +568,12 @@ export function stageViews({ draw, playing, inks = {} }) {
   const paint = (p) => {
     if (p.b.hidden || !p.c.clientWidth || document.hidden) return;
     fine = p.hot;
-    const src = draw(p.view, p.c);
-    fine = false;
+    let src;
+    try {
+      src = draw(p.view, p.c);
+    } finally {
+      fine = false;
+    }
     if (!src || !src.width) return;
     if (!p.hot) return ditherPrint(p.c, src, ...(inks[p.view] ?? [1.1]));
     const dpr = pixelRatio();

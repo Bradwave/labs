@@ -25,7 +25,10 @@ const schema = [
   { id: "even", type: "toggle", label: "lg.even", default: false },
 ];
 let tune = [...TEMPERAMENTS.equal],
-  given = "";
+  given = "",
+  tuneVer = 0,
+  triesVer = 0,
+  beatEnv = new Float32Array(0);
 const on = new Map(); // key (0 to 12) → the note that sounds
 let pair = [], // the last keys pressed, to compare
   song = null, // { i, next }
@@ -34,7 +37,10 @@ let pair = [], // the last keys pressed, to compare
   box = null,
   ask = null, // tuning by ear: the question, with what sounds and where the player has put the high note
   tries = [], // attempts on this device: { r: "3/2", e: error in cents, at }
-  gone = null; // the ones just cleared
+  gone = null, // the ones just cleared
+  tempsKey = "",
+  earKey = "",
+  sumsKey = "";
 const $ = (id) => document.getElementById(id);
 
 const hz = (i) => box.S.base * ratio(place(tune, i));
@@ -119,6 +125,7 @@ initBox({
     box = b;
     document.getElementById("mix").addEventListener("click", () => {
       tune = shuffled();
+      tuneVer++;
       silence();
       b.S.temp = "own";
       b.changed("mix");
@@ -145,6 +152,7 @@ initBox({
         const v = given.split(",").map(Number);
         if (v.length === 11 && v.every(Number.isFinite)) tune = [0, ...v.map((c) => Math.min(1250, Math.max(-50, c)))];
       }
+      tuneVer++;
       for (const [i, n] of on) n.set(hz(i));
     }
     if (id === "base") for (const [i, n] of on) n.set(hz(i));
@@ -153,12 +161,15 @@ initBox({
     if (id === "ear" || id === null) stopEar();
     if (id === "tune" || id === "root") {
       song = null;
+      ring.forEach((n) => n.stop());
+      ring = [];
       b.play(false);
     }
   },
   charts: {
     // each attempt with its sign: above zero the note was left too high
     tries: {
+      key: () => `${triesVer}|${tries.length}`,
       range({ t }) {
         if (!tries.length) return null;
         const list = tries.slice(-40),
@@ -207,6 +218,7 @@ initBox({
       keys = [].concat(what).map((k) => k + +S.root);
     song.keys = keys;
     song.left += sec;
+    ring.forEach((n) => n.stop());
     ring = keys.map((k) => note(hz(k), { gain: 0.14, seconds: sec * 0.92 }));
     if (keys.length > 1) pair = keys.map((k) => ((k % 12) + 12) % 12);
   },
@@ -233,6 +245,7 @@ initBox({
       // it clicks gently on the pure intervals from C, when they are shown
       if (b.S.pure) for (const [p, q] of PURE) if (Math.abs(c - cents(p / q)) < 4) c = cents(p / q);
       tune[drag.i] = Math.min(1250, Math.max(-50, c));
+      tuneVer++;
       on.get(drag.i)?.set(hz(drag.i));
       if (b.S.temp !== "own") {
         b.S.temp = "own";
@@ -255,8 +268,10 @@ initBox({
   },
   draw(g, b) {
     if (b.S.view === "circle") drawCircle(g, b);
-    else drawKeys(g, b);
-    if (on.size && b.S.view === "keys") b.redraw();
+    else {
+      const c = drawKeys(g, b);
+      if (on.size > 1 && c?.near && c.beats > 0.01 && c.beats < 60) b.redraw();
+    }
   },
 });
 const PURE = [[1, 1], [9, 8], [6, 5], [5, 4], [4, 3], [3, 2], [8, 5], [5, 3], [9, 5], [15, 8], [2, 1]];
@@ -319,17 +334,46 @@ function drawKeys(g, b) {
   f.line([[0, 0], [1, 0]], { color: "gridline", width: 1.5 });
   if (c?.near) {
     const now = on.size > 1 ? (performance.now() / 1000) % 1000 : 0,
-      B = c.beats,
-      edge = (s) => 2 * Math.abs(Math.cos(Math.PI * B * (s + now)));
+      B = c.beats;
     if (B < 60) {
-      f.curve((s) => edge(s) * Math.sin(2 * Math.PI * 70 * s), { color: "pos", width: 1.2 });
-      f.curve(edge, { color: "accent", width: 2.2 });
-      f.curve((s) => -edge(s), { color: "accent", width: 2.2 });
+      const n = Math.max(280, Math.min(2000, Math.ceil(f.w / 2))),
+        kB = Math.PI * B,
+        kW = 2 * Math.PI * 70,
+        fctx = f.ctx;
+      if (beatEnv.length < n + 1) beatEnv = new Float32Array(n + 1);
+      for (let i = 0; i <= n; i++) beatEnv[i] = 2 * Math.abs(Math.cos(kB * (i / n + now)));
+      fctx.save();
+      fctx.lineJoin = "round";
+      fctx.strokeStyle = f.color("pos");
+      fctx.lineWidth = 1.2;
+      fctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const x = f.l + (i / n) * f.w,
+          y = f.Y(beatEnv[i] * Math.sin((kW * i) / n));
+        i ? fctx.lineTo(x, y) : fctx.moveTo(x, y);
+      }
+      fctx.stroke();
+      fctx.strokeStyle = f.color("accent");
+      fctx.lineWidth = 2.2;
+      fctx.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const x = f.l + (i / n) * f.w,
+          y = f.Y(beatEnv[i]);
+        i ? fctx.lineTo(x, y) : fctx.moveTo(x, y);
+      }
+      for (let i = 0; i <= n; i++) {
+        const x = f.l + (i / n) * f.w,
+          y = f.Y(-beatEnv[i]);
+        i ? fctx.lineTo(x, y) : fctx.moveTo(x, y);
+      }
+      fctx.stroke();
+      fctx.restore();
     } else f.line([[0, 2], [1, 2], [1, -2], [0, -2]], { close: true, fill: "gridline", width: 0 });
   }
   f.end();
   g.text(c ? t(c.near ? "s.beats" : "s.far") : t("s.two"), r.l, r.bottom + 19, { size: 12, color: "muted" });
   g.text("1 s", r.l + r.W, r.bottom + 19, { size: 12, color: "muted", align: "right" });
+  return c;
 }
 
 // how a fifth sounds, from its distance from pure: fine, so so, wolf
@@ -383,6 +427,7 @@ function tapCircle(b, x, y) {
 // ---------- tuning by ear: two notes sound, a slider without numbers moves the high one until the beats stop
 function ear(b) {
   tries = store.getJSON("ear", []).filter((a) => a && typeof a.r === "string" && Number.isFinite(a.e)).slice(-500);
+  triesVer++;
   $("temps").addEventListener("click", (e) => {
     const r = e.target.closest("[data-row]");
     if (!r || !TEMPERAMENTS[r.dataset.row]) return;
@@ -407,8 +452,10 @@ function ear(b) {
   $("wipe").addEventListener("click", () => {
     // the same button brings them back, until the next attempt
     [tries, gone] = gone ? [gone, null] : [[], tries];
+    triesVer++;
     store.setJSON("ear", tries);
     b.sync();
+    b.redraw(true);
   });
 }
 // the slider spans 60 cents each way
@@ -423,29 +470,46 @@ function answer(b) {
   gone = null;
   tries.push({ r: `${ask.p}/${ask.q}`, e: ask.e, at: Date.now() });
   tries = tries.slice(-500);
+  triesVer++;
   store.setJSON("ear", tries);
   sound(Math.abs(ask.e) < 5 ? "done" : "tick");
   b.sync();
+  b.redraw(true);
   // now the pure interval, to compare
+  ring.forEach((n) => n.stop());
   ring = [ask.low, (ask.low * ask.p) / ask.q].map((f) => note(f, { gain: 0.13, seconds: 1.6 }));
 }
 function tables() {
-  const { S, t, fmtNum } = box,
+  if ($("pane-data")?.hidden) return;
+  const { S, t, fmtNum, getLang } = box,
+    lang = getLang(),
     f = (v, d = 1) => fmtNum(v, d),
-    sign = (v) => `${v > 0 ? "+" : ""}${f(v)}`,
-    list = [...Object.entries(TEMPERAMENTS), ...(S.temp === "own" ? [["own", tune]] : [])];
-  $("temps").innerHTML = `<thead><tr><th>${t("p.temp")}</th><th>${t("tq.fifth")}</th><th>${t("tq.wolf")}</th><th>${t("tq.third")}</th><th>${t("tq.keys")}</th></tr></thead><tbody>${list
-    .map(([k, v]) => {
-      const q = quality(v);
-      return `<tr data-row="${k}"${k === S.temp ? ' class="cur"' : ""}><td>${t(`temp.${k}`)}</td><td>${f(q.fifth)}</td><td>${f(q.wolf)}</td><td>${f(q.third)}</td><td>${q.good}</td></tr>`;
-    })
-    .join("")}</tbody>`;
-  const live = !!ask?.live;
-  $("go").textContent = t(live ? "ea.done" : "ea.start");
-  $("bend").closest(".bend").hidden = !live;
-  $("verdict").textContent = live ? t("ea.now", { r: `${ask.p}/${ask.q}` }) : ask?.e !== undefined ? t(Math.abs(ask.e) < 2 ? "ea.great" : ask.e > 0 ? "ea.high" : "ea.low", { e: f(Math.abs(ask.e)), r: `${ask.p}/${ask.q}` }) : t("ea.how");
-  const sums = progress(tries);
-  $("sums").innerHTML = sums.length ? `<thead><tr><th>${t("ea.int")}</th><th>${t("ea.n")}</th><th>${t("ea.mean")}</th><th>${t("ea.best")}</th><th>${t("ea.lean")}</th></tr></thead><tbody>${sums.map((q) => `<tr><td>${q.r}</td><td>${q.n}</td><td>${f(q.mean)}</td><td>${f(q.best)}</td><td>${sign(q.lean)}</td></tr>`).join("")}</tbody>` : "";
-  $("kept").hidden = !tries.length && !gone;
-  $("wipe").textContent = t(gone ? "ea.back" : "ea.wipe");
+    sign = (v) => `${v > 0 ? "+" : ""}${f(v)}`;
+  const tk = `${S.temp}|${S.temp === "own" ? tuneVer : ""}|${lang}`;
+  if (tempsKey !== tk) {
+    tempsKey = tk;
+    const list = [...Object.entries(TEMPERAMENTS), ...(S.temp === "own" ? [["own", tune]] : [])];
+    $("temps").innerHTML = `<thead><tr><th>${t("p.temp")}</th><th>${t("tq.fifth")}</th><th>${t("tq.wolf")}</th><th>${t("tq.third")}</th><th>${t("tq.keys")}</th></tr></thead><tbody>${list
+      .map(([k, v]) => {
+        const q = quality(v);
+        return `<tr data-row="${k}"${k === S.temp ? ' class="cur"' : ""}><td>${t(`temp.${k}`)}</td><td>${f(q.fifth)}</td><td>${f(q.wolf)}</td><td>${f(q.third)}</td><td>${q.good}</td></tr>`;
+      })
+      .join("")}</tbody>`;
+  }
+  const live = !!ask?.live,
+    ek = `${live}|${ask?.p}|${ask?.q}|${ask?.e}|${lang}`;
+  if (earKey !== ek) {
+    earKey = ek;
+    $("go").textContent = t(live ? "ea.done" : "ea.start");
+    $("bend").closest(".bend").hidden = !live;
+    $("verdict").textContent = live ? t("ea.now", { r: `${ask.p}/${ask.q}` }) : ask?.e !== undefined ? t(Math.abs(ask.e) < 2 ? "ea.great" : ask.e > 0 ? "ea.high" : "ea.low", { e: f(Math.abs(ask.e)), r: `${ask.p}/${ask.q}` }) : t("ea.how");
+  }
+  const sk = `${triesVer}|${tries.length}|${!!gone}|${lang}`;
+  if (sumsKey !== sk) {
+    sumsKey = sk;
+    const sums = progress(tries);
+    $("sums").innerHTML = sums.length ? `<thead><tr><th>${t("ea.int")}</th><th>${t("ea.n")}</th><th>${t("ea.mean")}</th><th>${t("ea.best")}</th><th>${t("ea.lean")}</th></tr></thead><tbody>${sums.map((q) => `<tr><td>${q.r}</td><td>${q.n}</td><td>${f(q.mean)}</td><td>${f(q.best)}</td><td>${sign(q.lean)}</td></tr>`).join("")}</tbody>` : "";
+    $("kept").hidden = !tries.length && !gone;
+    $("wipe").textContent = t(gone ? "ea.back" : "ea.wipe");
+  }
 }
