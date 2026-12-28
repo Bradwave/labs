@@ -165,7 +165,7 @@ async function check(app) {
   ok(checks <= chkWraps, `${checks} checkboxes, ${chkWraps} .chk wrappers: use .tg switches or label.chk`, "warn");
   ok(!/class="[^"]*\bx-|\.x-[a-z]/.test(all), "leftover x- classes (prototype proposals)", "warn");
   if (/class="[^"]*\btabs\b/.test(html)) {
-    ok(/init(Compositions|Box)\s*\(/.test(all), "tabbed lab should call initCompositions() from kit/phone.js (initBox() does)");
+    ok(/init(Compositions|Box|Scenes)\s*\(/.test(all), "tabbed lab should call initCompositions() from kit/phone.js (initBox() and initScenes() do)");
   }
 
   // language (§7)

@@ -8,7 +8,7 @@ What every lab has in common, so that who has used one lab can use them all. The
 | [`DEFAULTS.md`](DEFAULTS.md) | names, palettes, logos, plots, details of the look | yes, with a reason ([how](#doing-otherwise)) |
 | [`../kit/README.md`](../kit/README.md) | what the shared code does and how to use it | it is a manual, not a rule |
 
-Sections keep their numbers wherever they are, because the code cites them ("DESIGN.md §15"): **here** 3 (physics colours), 4, 5, 7, 8, 12, 13, 14, 17 (the places in the headset), 19 · **DEFAULTS** 2, 3 (the rest), 9, 10, 11, 16, 18, 21 · **kit** 1, 4 (the machinery), 6, 15, 21 (`initBox`) · [`kit/xr`](../kit/xr/README.md) 17 (the machinery) · [`kit/hand`](../kit/hand/README.md) 20.
+Sections keep their numbers wherever they are, because the code cites them ("DESIGN.md §15"): **here** 3 (physics colours), 4, 5, 7, 8, 12, 13, 14, 17 (the places in the headset), 19 · **DEFAULTS** 2, 3 (the rest), 9, 10, 11, 16, 18, 21 · **kit** 1, 4 (the machinery), 6, 15, 21 (`initBox`), 22 (scenes and Predict) · [`kit/xr`](../kit/xr/README.md) 17 (the machinery) · [`kit/hand`](../kit/hand/README.md) 20.
 
 ## Principles
 

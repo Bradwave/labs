@@ -1,4 +1,4 @@
-// lab-kit · box.js (Kit 1.4)
+// lab-kit · box.js (Kit 1.5)
 // The engine of a box: a small lab with one view, one panel and one idea (DESIGN.md §21). A box gives a control schema, a
 // draw function and, if something moves, a step; this file does the rest: kit setup, state in the link and on the device,
 // controls, presets, pan and zoom, things to drag, the loop, keyboard, share menu, themes and languages.
@@ -42,7 +42,8 @@ export class Frame {
   Y = (y) => this.t + (this.y1 - y) * this.sy;
   ix = (px) => this.x0 + (px - this.l) / this.sx;
   iy = (py) => this.y1 - (py - this.t) / this.sy;
-  color = (c) => this.C[c] || c || this.C.ink;
+  /** A token by its name ("ink", "vel", "f-friction"), or any CSS colour. */
+  color = (c) => (c ? this.C[c] || this.C[c.replace(/-(\w)/g, (_, l) => l.toUpperCase())] || c : this.C.ink);
   line(pts, { color = "ink", width = 2, dash = [], close = false, fill = null, alpha = 1 } = {}) {
     const { ctx } = this;
     ctx.save();
@@ -170,6 +171,63 @@ export class Frame {
   arrow(xa, ya, xb, yb, { color = "vel", width = 2.5, head = 9 } = {}) {
     arrowPx(this.ctx, this.X(xa), this.Y(ya), this.X(xb), this.Y(yb), this.color(color), width, head);
   }
+  // a vector from (x, y) with components (dx, dy) in units, times k px per unit when k is given; its name beside the head
+  vec(x, y, dx, dy, { color = "vel", width = 3, head = 11, label = "", k = null, size = 12, alpha = 1, dash = null } = {}) {
+    const xa = this.X(x),
+      ya = this.Y(y),
+      xb = xa + dx * (k ?? this.sx),
+      yb = ya - dy * (k ?? this.sy),
+      len = Math.hypot(xb - xa, yb - ya),
+      { ctx } = this;
+    if (!(len > 2)) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    arrowPx(ctx, xa, ya, xb, yb, this.color(color), width, head, dash);
+    ctx.restore();
+    if (label && len > 7) {
+      const ux = (xb - xa) / len,
+        uy = (yb - ya) / len;
+      drawMath(ctx, label, xb + ux * 9 + (Math.abs(ux) < 0.4 ? 9 : 0), yb + uy * 11 + 4, { size, align: ux < -0.4 ? "right" : "left", color: this.color(color), halo: this.C.surface, weight: 700 });
+    }
+  }
+  // a turn: an arc of r px around (x, y) from a0 through sweep (radians, anticlockwise positive) with a head at its end. It is
+  // how the quantities of rotation are drawn, in the colour of the linear ones (DESIGN.md §11)
+  turn(x, y, r, a0, sweep, { color = "vel", width = 3, head = 11, label = "", size = 12, alpha = 1, dash = null } = {}) {
+    const { ctx } = this,
+      cx = this.X(x),
+      cy = this.Y(y),
+      arc = Math.abs(sweep) * r;
+    if (!(arc > 3)) return;
+    const s = Math.sign(sweep),
+      h = Math.min(head, arc * 0.7),
+      a1 = a0 + sweep,
+      back = a1 - (s * h * 0.8) / r,
+      c = this.color(color);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = ctx.fillStyle = c;
+    ctx.lineWidth = width;
+    if (dash) ctx.setLineDash(dash);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, -a0, -back, s > 0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // the head points along the arc: its middle is on the circle
+    const p = [cx + r * Math.cos(a1), cy - r * Math.sin(a1)],
+      q = a1 - (s * h) / r,
+      m = [cx + r * Math.cos(q), cy - r * Math.sin(q)],
+      n = [Math.cos(q), -Math.sin(q)];
+    ctx.beginPath();
+    ctx.moveTo(p[0], p[1]);
+    ctx.lineTo(m[0] + n[0] * h * 0.55, m[1] + n[1] * h * 0.55);
+    ctx.lineTo(m[0] - n[0] * h * 0.55, m[1] - n[1] * h * 0.55);
+    ctx.fill();
+    ctx.restore();
+    if (label) {
+      const q2 = a1 + (s * 12) / r;
+      drawMath(ctx, label, cx + (r + 4) * Math.cos(q2), cy - (r + 4) * Math.sin(q2) + 4, { size, align: "center", color: c, halo: this.C.surface, weight: 700 });
+    }
+  }
   text(str, x, y, { dx = 0, dy = 0, size = 12, align = "left", color = "ink", halo = true } = {}) {
     drawMath(this.ctx, String(str), this.X(x) + dx, this.Y(y) + dy, { size, align, color: this.color(color), halo: halo ? this.C.surface : undefined });
   }
@@ -257,7 +315,7 @@ export class Frame {
   }
 }
 
-export function arrowPx(ctx, x0, y0, x1, y1, color, width = 2.5, head = 9) {
+export function arrowPx(ctx, x0, y0, x1, y1, color, width = 2.5, head = 9, dash = null) {
   const len = Math.hypot(x1 - x0, y1 - y0);
   if (!(len > 1.5) || !Number.isFinite(len)) return;
   const ux = (x1 - x0) / len,
@@ -266,11 +324,12 @@ export function arrowPx(ctx, x0, y0, x1, y1, color, width = 2.5, head = 9) {
   ctx.save();
   ctx.strokeStyle = ctx.fillStyle = color;
   ctx.lineWidth = width;
-  ctx.setLineDash([]);
+  ctx.setLineDash(dash || []);
   ctx.beginPath();
   ctx.moveTo(x0, y0);
   ctx.lineTo(x1 - ux * h * 0.8, y1 - uy * h * 0.8);
   ctx.stroke();
+  ctx.setLineDash([]);
   ctx.beginPath();
   ctx.moveTo(x1, y1);
   ctx.lineTo(x1 - ux * h - uy * h * 0.5, y1 - uy * h + ux * h * 0.5);

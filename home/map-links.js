@@ -4,9 +4,10 @@
 // functions" is two ideas. `at` is where the idea sits on a wide board, 0–1 (turned on its side on a tall screen): physics
 // on the left, maths on the right, what they share in the middle, so the map keeps the same geography every time.
 export const IDEAS = [
-  { id: "motion", at: [0.12, 0.24], title: { it: "Moto", en: "Motion" }, labs: ["motus1d-lab", "motus2d-lab", "relative-motion-lab", "crackler", "reaction-lab", "derivative-lab"] },
-  { id: "momentum", at: [0.08, 0.62], title: { it: "Urti", en: "Collisions" }, labs: ["carts-lab", "collision-lab", "impulse-lab"] },
-  { id: "forces", at: [0.2, 0.84], title: { it: "Forze", en: "Forces" }, labs: ["pendulum-lab", "force-lab-xr", "impulse-lab", "orbit-lab", "orbit-lab-xr"] },
+  { id: "motion", at: [0.12, 0.24], title: { it: "Moto", en: "Motion" }, labs: ["motus1d-lab", "motus2d-lab", "relative-motion-lab", "crackler", "reaction-lab", "derivative-lab", "wheel-lab"] },
+  { id: "momentum", at: [0.08, 0.62], title: { it: "Urti", en: "Collisions" }, labs: ["carts-lab", "collision-lab", "impulse-lab", "spin-lab"] },
+  { id: "forces", at: [0.2, 0.84], title: { it: "Forze", en: "Forces" }, labs: ["pendulum-lab", "force-lab-xr", "impulse-lab", "orbit-lab", "orbit-lab-xr", "torque-lab", "wheel-lab"] },
+  { id: "rotation", at: [0.22, 0.44], title: { it: "Rotazione", en: "Rotation" }, labs: ["torque-lab", "spin-lab", "wheel-lab"] },
   { id: "light", at: [0.38, 0.9], title: { it: "Cariche e luce", en: "Charges & light" }, labs: ["field-lab", "wave-lab", "detach-lab"] },
   { id: "frames", at: [0.35, 0.56], title: { it: "Punti di vista", en: "Points of view" }, labs: ["relative-motion-lab", "detach-lab", "frame-lab-xr", "transform-lab-xr"] },
   { id: "measure", at: [0.33, 0.12], title: { it: "Misurare", en: "Measuring" }, labs: ["quadrature", "units-lab", "crackler", "reaction-lab", "metric-lab"] },

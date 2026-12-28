@@ -82,6 +82,7 @@ All colours are CSS custom properties on `:root`; dark overrides go under `@medi
 ## 11. Diagrams and vectors
 
 - Vectors: shaft 2.5 px (3 px on phones), filled triangular head 10 × 8 px, colour of the quantity. Components dashed `4 3` in the same colour at 70 % opacity.
+- **Turning**: ω, α, τ and L take the colours of v, a, F and p, drawn as curved arrows (`g.turn()` in `kit/box.js`) round the axis they turn about, never as straight ones.
 - Labels next to the head, mathtext, 12 px bold, with a 3 px `--surface` halo (stroke) so they read over anything.
 - Objects: fills from `--tile2`/`--accent`, ink 2 px outlines, no gradients (except the sky in an explicit camera view).
 - Ghosts, predictions, trails: dashed or 35 % opacity; never a new hue.

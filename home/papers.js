@@ -41,6 +41,36 @@ export default {
       "line": "#F0BFA826"
     }
   },
+  "torque-lab": {
+    "light": {
+      "bg": "#9DB82A",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#38450A",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "spin-lab": {
+    "light": {
+      "bg": "#F29BDB",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#66245A",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "wheel-lab": {
+    "light": {
+      "bg": "#C8C9F4",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#292B7C",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
   "crackler": {
     "light": {
       "bg": "#bfe88a",

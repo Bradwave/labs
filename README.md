@@ -25,8 +25,11 @@ By [matephis.com](https://matephis.com). Vibecoded with Claude, with <3.
 | [Pendulum Lab](https://labs.matephis.com/pendulum-lab/) | Swing a pendulum, watch every force and its third-law partner. |  |
 | [Reaction Lab](https://labs.matephis.com/reaction-lab/) | Measure your reaction time to a visual or sound signal and see how far a car goes before you brake. |  |
 | [Relative Motion Lab](https://labs.matephis.com/relative-motion-lab/) | One motion seen from two reference frames. |  |
+| [Spin Lab](https://labs.matephis.com/spin-lab/) | Angular momentum and when it is conserved: a skater, two discs that touch, a puck thrown at a door, a satellite. |  |
+| [Torque Lab](https://labs.matephis.com/torque-lab/) | What makes things turn: two particles and a push, then bodies of hundreds of particles, levers, balance and a falling weight. |  |
 | [Units Lab](https://labs.matephis.com/units-lab/) | Scientific notation and unit conversions, one correct answer at a time. |  |
 | [Wave Lab](https://labs.matephis.com/wave-lab/) | Shake a charge and watch the wave leave; then the wave in 3D, with its E and B fields and its polarisation. |  |
+| [Wheel Lab](https://labs.matephis.com/wheel-lab/) | How a wheel moves: rolling, friction, slopes, the real wheel that stops and the car that speeds up and brakes. |  |
 
 ### Mathematics
 

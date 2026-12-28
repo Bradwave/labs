@@ -1,0 +1,41 @@
+{
+  "name": "Spin Lab",
+  "short_name": "Spin",
+  "description": "Angular momentum and when it is conserved: a skater, two discs that touch, a puck thrown at a door, a satellite.",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F29BDB",
+  "theme_color": "#F29BDB",
+  "color_scheme_dark": {
+    "background_color": "#66245A",
+    "theme_color": "#66245A"
+  },
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

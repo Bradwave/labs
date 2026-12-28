@@ -1229,7 +1229,7 @@ html {
 .names .pics {
   gap: 0;
 }
-.stage .names .pics .pic.pic {
+.stage .names .pics .pic.pic.pic {
   width: auto;
   min-width: 84px;
   height: 34px;
@@ -3118,6 +3118,216 @@ kbd {
   color: var(--ink);
   border: 2px solid var(--ink);
   cursor: pointer;
+}
+/* a graph of a lab with scenes: its name, and the names of its lines in their colours */
+.gh {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  margin-top: 14px;
+  font-size: 12.5px;
+}
+.unveiled > .gh:first-child {
+  margin-top: 2px;
+}
+.gh + .boxchart {
+  margin-top: 2px;
+}
+.gk {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-left: auto;
+}
+.gk > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 700;
+  color: var(--c);
+}
+.gk > span::before {
+  content: "";
+  width: 14px;
+  border-top: 3px solid var(--c);
+}
+.gk > .dash::before {
+  border-top-style: dashed;
+}
+
+/* ---------- predict and check (kit/predict.js, DESIGN.md §22) ---------- */
+.qnav {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.qn {
+  flex: none;
+  position: relative;
+  font: 700 13px var(--font-mono);
+  width: 36px;
+  height: 36px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.qn.on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.qn.ok::after,
+.qn.near::after,
+.qn.no::after {
+  content: "";
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--ink);
+  background: var(--pos-sign);
+}
+.qn.near::after {
+  background: var(--tile2);
+}
+.qn.no::after {
+  background: var(--neg);
+}
+.qtext {
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 700;
+  margin: 0 0 10px;
+  text-wrap: pretty;
+}
+.qsketch {
+  height: 210px;
+  cursor: crosshair;
+}
+.qans {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.qans:empty {
+  display: none;
+}
+.qopt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  font: 700 13px/1.35 var(--font-mono);
+  padding: 10px 12px;
+  min-height: 44px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  cursor: pointer;
+}
+.qopt:disabled,
+.qway button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.qbox {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--ink);
+  background: var(--surface);
+}
+.qopt.on {
+  background: var(--tile2);
+  color: #111;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.qopt.on .qbox {
+  border-color: #111;
+  background: #111;
+}
+.qopt.right {
+  background: color-mix(in srgb, var(--pos-sign) 26%, var(--surface));
+  color: var(--ink);
+}
+.qopt.wrong {
+  background: color-mix(in srgb, var(--neg) 18%, var(--surface));
+  color: var(--ink);
+}
+.qway {
+  display: flex;
+}
+.qway button {
+  flex: 1;
+  min-height: 44px;
+}
+.qgo {
+  width: 100%;
+  justify-content: center;
+}
+.qgo.na {
+  opacity: 0.55;
+}
+.qres {
+  border: 2px solid var(--ink);
+  padding: 12px;
+  margin-top: 12px;
+  --mark: var(--neg);
+}
+.qres.ok {
+  --mark: var(--pos-sign);
+}
+.qres.near {
+  --mark: var(--ek);
+}
+.qres p {
+  margin: 8px 0;
+}
+.qv {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.qv i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  font-style: normal;
+  color: var(--surface);
+  background: var(--mark);
+  border: 2px solid var(--ink);
+}
+.qrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+.qown {
+  margin-top: 28px;
+}
+.qmake .sel,
+.qmake select {
+  width: 100%;
+}
+.qwords {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.qwords input {
+  font: 14px var(--font-mono);
+  min-height: 38px;
+  padding: 6px 10px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--ink);
 }
 .boxchip.on {
   background: var(--ink);
@@ -6121,12 +6331,15 @@ function legendLoop() {
     chosen = null;
   // quiet: two numbers, the tool in use, the names of the other views. One press on the numbers folds it all, one opens
   // it; remembered per lab. A low view on a phone starts folded, and remembers its own choice
+  const many = () => S.views?.dataset.many !== undefined;
   const slot = () => (auto ? "quietLow" : "quiet");
   const quiet = () => chosen ?? auto;
   const face = () => {
     const off = every(".lg", list).filter((b) => !b.hidden && (!lit(b) || b.disabled || b.classList.contains("na"))).length,
       state = open ? "all" : small ? "shut" : "brief";
     if (legend.dataset.state !== state) legend.dataset.state = state;
+    // in a low view the other views are always just names, and so they are on a phone when they are many (data-many)
+    screen.classList.toggle("names", quiet() || auto || (small && many()));
     fold.hidden = !every(".lg", list).some((b) => !b.hidden) || (!off && !small);
     fold.setAttribute("aria-expanded", open);
     setText(fold, open && !quiet() ? t("kit.less") : small || quiet() ? t("kit.show") : t("kit.others", { n: off }));
@@ -6167,7 +6380,6 @@ function legendLoop() {
   };
   const still = () => {
     screen.classList.toggle("quiet", quiet());
-    screen.classList.toggle("names", quiet() || auto); // in a low view the other views are always just names
     palettes.forEach((p) => p.classList.remove("open"));
     ear.setAttribute("aria-expanded", !quiet());
     ear.title = t(quiet() ? "kit.unfold" : "kit.fold");
@@ -6206,7 +6418,7 @@ function legendLoop() {
   addEventListener("pointerdown", (e) => palettes.forEach((p) => !p.contains(e.target) && p.classList.remove("open")), true);
   const saved = () => ({ 1: true, 0: false })[store.get(slot())] ?? null;
   const low = () => {
-    const now = screen.classList.contains("low") && upright.matches;
+    const now = screen.classList.contains("low") && (upright.matches || many());
     if (now === auto) return;
     auto = now;
     chosen = saved();

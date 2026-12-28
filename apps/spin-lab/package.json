@@ -1,0 +1,11 @@
+{
+  "name": "spin-lab",
+  "version": "1.0.0",
+  "description": "Angular momentum: skater, dropped disc, a hit on a door, a satellite",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "type": "module"
+}

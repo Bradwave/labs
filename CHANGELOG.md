@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0 · 2026-12-28
+
+- **Three new labs on rotation: Torque Lab, Spin Lab, Wheel Lab.** Torque starts from two linked particles and F = ma alone, and ends with levers, balance and a falling weight; Spin is about angular momentum and what counts as the system; Wheel goes from rolling and friction to slopes and tables, the reason why a real wheel stops, and a car with its pedals. They stand on a new bench, *Rotation*, in the mechanics room, and hang on a new idea of the map.
+- **Labs with several scenes** (`kit/scenes.js`, `initScenes()`): one page with scenes to switch between, each one file with its controls, presets, legend, graphs and handles; `kit/figures.js` (balls, marks, a view that follows) and `kit/particles.js` (bodies made of particles).
+- **Predict and check** (`kit/predict.js`): a tab where values and arrows are hidden, the answer is chosen, drawn, placed or sketched, and then the scene runs and shows both. Teachers turn any setup into a question with a link or a QR code. `docs/DESIGN.md` §22.
+- **`kit/box.js`**: vectors with a label at the head (`vec`), curved arrows for ω, α, τ and L (`turn`), app colour tokens with a dash in their name.
+- `tools/check-app.mjs` knows `initScenes()`.
+
 ## Labs · 2026-12-28
 
 - **Corridor Lab XR is now Limit Lab XR** (`apps/limit-lab-xr/`; `apps/corridor-lab-xr/` only takes the old links there, with their function, ε and δ), rebuilt around one idea: a function is what sends inputs to outputs, and its graph is a drawing of it that comes later.

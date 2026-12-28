@@ -130,6 +130,108 @@
       }
     },
     {
+      "slug": "torque-lab",
+      "test": "node --test 'tests/**/*.test.*'",
+      "name": "Torque Lab",
+      "kind": "2d",
+      "subject": "physics",
+      "port": 8149,
+      "kit": true,
+      "description": {
+        "it": "Che cosa fa girare le cose: due particelle e una spinta, poi corpi di centinaia di particelle, leve, equilibrio e un peso che cade.",
+        "en": "What makes things turn: two particles and a push, then bodies of hundreds of particles, levers, balance and a falling weight."
+      },
+      "palette": {
+        "light": {
+          "bg": "#9DB82A",
+          "surface": "#F9FBEF",
+          "ink": "#1B2203",
+          "muted": "#59642E",
+          "accent": "#0F5FA8",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFB547"
+        },
+        "dark": {
+          "bg": "#38450A",
+          "surface": "#1F2608",
+          "ink": "#F0F6D3",
+          "muted": "#BECA93",
+          "accent": "#6FB6FF",
+          "onaccent": "#0A1626",
+          "tile2": "#F2A93B"
+        },
+        "note": "olive lime (a workshop bench); blue accent (2026-12-28, new lab)"
+      }
+    },
+    {
+      "slug": "spin-lab",
+      "test": "node --test 'tests/**/*.test.*'",
+      "name": "Spin Lab",
+      "kind": "2d",
+      "subject": "physics",
+      "port": 8150,
+      "kit": true,
+      "description": {
+        "it": "Il momento angolare e quando si conserva: una pattinatrice, due dischi che si toccano, un disco lanciato contro una porta, un satellite.",
+        "en": "Angular momentum and when it is conserved: a skater, two discs that touch, a puck thrown at a door, a satellite."
+      },
+      "palette": {
+        "light": {
+          "bg": "#F29BDB",
+          "surface": "#FFF5FC",
+          "ink": "#2B0823",
+          "muted": "#70475F",
+          "accent": "#006E66",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFE04D"
+        },
+        "dark": {
+          "bg": "#66245A",
+          "surface": "#2C1628",
+          "ink": "#FFE9F9",
+          "muted": "#D3A6C8",
+          "accent": "#4FD6C8",
+          "onaccent": "#08211E",
+          "tile2": "#F2CF3A"
+        },
+        "note": "orchid pink; teal accent (2026-12-28, new lab)"
+      }
+    },
+    {
+      "slug": "wheel-lab",
+      "test": "node --test 'tests/**/*.test.*'",
+      "name": "Wheel Lab",
+      "kind": "2d",
+      "subject": "physics",
+      "port": 8151,
+      "kit": true,
+      "description": {
+        "it": "Come si muove una ruota: rotolamento, attrito, piani inclinati, la ruota vera che si ferma e l'auto che accelera e frena.",
+        "en": "How a wheel moves: rolling, friction, slopes, the real wheel that stops and the car that speeds up and brakes."
+      },
+      "palette": {
+        "light": {
+          "bg": "#C8C9F4",
+          "surface": "#F7F7FE",
+          "ink": "#10113A",
+          "muted": "#55577F",
+          "accent": "#B4430C",
+          "onaccent": "#FFFFFF",
+          "tile2": "#FFC53D"
+        },
+        "dark": {
+          "bg": "#292B7C",
+          "surface": "#171947",
+          "ink": "#ECEDFF",
+          "muted": "#B2B5E8",
+          "accent": "#FF9152",
+          "onaccent": "#2A1003",
+          "tile2": "#F2B632"
+        },
+        "note": "periwinkle; rust accent (2026-12-28, new lab)"
+      }
+    },
+    {
       "slug": "crackler",
       "test": "node --test 'tests/**/*.test.*'",
       "name": "Crackler",

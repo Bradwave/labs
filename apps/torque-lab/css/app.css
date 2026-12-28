@@ -1,0 +1,57 @@
+/* Torque Lab · app.css
+   Brand tokens (from apps.json) and styles that only this app needs. Shared components are in kit/kit.css. */
+:root {
+  --bg: #9DB82A;
+  --bgline: rgba(0, 0, 0, 0.12);
+  --surface: #F9FBEF;
+  --ink: #1B2203;
+  --muted: #59642E;
+  --accent: #0F5FA8;
+  --onaccent: #FFFFFF;
+  --tile2: #FFB547;
+  --gridline: color-mix(in srgb, #1B2203 16%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #38450A;
+    --bgline: rgba(255, 255, 255, 0.07);
+    --surface: #1F2608;
+    --ink: #F0F6D3;
+    --muted: #BECA93;
+    --accent: #6FB6FF;
+    --onaccent: #0A1626;
+    --tile2: #F2A93B;
+    --gridline: color-mix(in srgb, #F0F6D3 14%, transparent);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #38450A;
+  --bgline: rgba(255, 255, 255, 0.07);
+  --surface: #1F2608;
+  --ink: #F0F6D3;
+  --muted: #BECA93;
+  --accent: #6FB6FF;
+  --onaccent: #0A1626;
+  --tile2: #F2A93B;
+  --gridline: color-mix(in srgb, #F0F6D3 14%, transparent);
+}
+
+/* the force of a link or of a string: the family of the forces (docs/DESIGN.md §11) */
+:root {
+  --f-link: #B0269C;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --f-link: #FF9DEB;
+  }
+}
+:root[data-theme="dark"] {
+  --f-link: #FF9DEB;
+}
+
+.book td:first-child {
+  text-align: left;
+}
+.book .cur td {
+  font-weight: 700;
+}

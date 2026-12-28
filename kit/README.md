@@ -136,3 +136,21 @@ Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas
 `box.frame(rect, range)` gives a small chart inside the view with the same drawing words. `box.up` is the height the console covers.
 
 Two more modules, for any lab: `kit/tone.js` (notes, chords and samples with Web Audio, started by a gesture) and `kit/expr.js` (formulas typed by the user, compiled without `eval`).
+
+## 22. Labs with scenes, and Predict
+
+A **lab with scenes** has several views of one subject behind one page (Torque, Spin and Wheel Lab). `initScenes(lab)` in `kit/scenes.js` starts it on top of `initBox()`: the pictures of the other scenes on the view, the tabs **Controls · Graphs · Predict**, legend, readout, links that hold the scene and its state.
+
+- **A scene is one file**, `js/scene-<id>.js`, that exports one object: `schema`, `presets`, `legend`, `plane`, `reset`, `step`, `draw`, `readout`, `log` and `graphs`, and what a finger can do (`handles`, `move`, `drag`, `tap`). The whole list is at the top of `initScenes()`. The physics stays in modules without a page, with tests.
+- **Something to grab in every scene**, and a sentence (`h.<id>`) that says what. Three to six presets with short names.
+- Names of scenes are short (12 letters): on a phone they are the only thing left of the pictures.
+- Bars on the view (`drawBars()`) compare quantities of the same kind; on a small stage they give way to the readout.
+
+### Predict
+Explore and Predict use the same scenes. In **Predict** the student commits to an answer, runs the scene, and sees the answer beside what happened. This only works if nothing gives the answer away: while a question is open `box.veil` is true, and `draw` must hide every arrow, bar, trail and number that tells it.
+
+- Five kinds of answer: `choice`, `way` (which way along a line, or zero), `arrow` (a direction to draw), `mark` (a place to put a flag), `sketch` (a graph by hand). Prefer the last four to `choice`: they ask for a picture, not for a word.
+- Judged as a teacher would: a sketch by its shape, an arrow by its direction, with an "almost". The wrong answer gets the same explanation as the right one, never a score.
+- **One question, one idea people get wrong.** Three to five for each scene. The explanation (`why`) says the reason in two or three sentences, and *What if…?* opens the same situation in Explore.
+- **Questions by the teacher** come from `asks`: templates that work in any setup of the scene. *Hide and predict* turns the scene as it is now into a question, shared by link or QR code. It holds no names and no answers of students.
+- `node --test` covers the judges (`tests/kit-scenes.test.mjs`). A new question is tried in the page: the option marked right must be the one the simulation gives.
