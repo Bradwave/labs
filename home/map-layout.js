@@ -5,6 +5,7 @@ import { hash, random } from "./map-art.js";
 
 const STEPS = 420;
 const SETTLE = 330; // from here on, mostly pushing boxes apart
+const LOOSEN = 240; // how long to go on when some boxes still overlap (most maps need none of it)
 
 /**
  * Sets x and y (the centres) of every node.
@@ -74,10 +75,58 @@ export function* restLayout({ nodes, edges, area, keep = [], tall = false }) {
     }
     if (it % 6 === 5) yield;
   }
-  let left = 0;
-  for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) if (overlap(nodes[i], nodes[j]) > 6) left++;
+  // On a crowded board (a phone) a few boxes can end jammed between their neighbours, each push undoing the one before.
+  // Then: no springs, and every box on another also gives way to the emptier side, until nothing overlaps.
+  let left = overlapping(nodes);
+  for (let k = 0; left && k < LOOSEN; k++) {
+    loosen(nodes, area);
+    for (let p = 8; p > 0; p--) {
+      const hits = pushApart(nodes);
+      if (!stayIn(nodes, area, keep) && !hits) break;
+    }
+    left = overlapping(nodes);
+    if (k % 6 === 5) yield;
+  }
   return left;
 }
+
+/** How many pairs overlap (a little doesn't show). */
+function overlapping(nodes) {
+  let left = 0;
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) if (overlap(nodes[i], nodes[j]) > 6) left++;
+  return left;
+}
+
+/** One step away from the neighbours (and the edges) for the boxes that overlap and for those next to them. */
+function loosen(nodes, area) {
+  for (const n of nodes) (n.fx = 0), (n.fy = 0), (n.jam = false);
+  for (let i = 0; i < nodes.length; i++)
+    for (let j = i + 1; j < nodes.length; j++) if (overlap(nodes[i], nodes[j]) > 1) nodes[i].jam = nodes[j].jam = true;
+  const jams = nodes.filter((n) => n.jam);
+  for (const n of nodes) {
+    if (!jams.some((q) => Math.abs(q.x - n.x) < (q.w + n.w) * 1.5 && Math.abs(q.y - n.y) < (q.h + n.h) * 1.5)) continue;
+    for (const q of nodes) {
+      if (q === n) continue;
+      const dx = n.x - q.x,
+        dy = n.y - q.y,
+        gx = Math.abs(dx) / (n.w + q.w),
+        gy = Math.abs(dy) / (n.h + q.h),
+        g = Math.max(gx, gy); // 0.5: they touch
+      if (g > 1) continue;
+      const f = (1 - g) * (1 - g) * 14,
+        d = Math.hypot(dx, dy) || 1;
+      n.fx += (dx / d) * f;
+      n.fy += (dy / d) * f;
+    }
+    n.fx += push(n.x - area.x0, n.w) - push(area.x1 - n.x, n.w);
+    n.fy += push(n.y - area.y0, n.h) - push(area.y1 - n.y, n.h);
+  }
+  for (const n of nodes) {
+    n.x += Math.max(-9, Math.min(9, n.fx));
+    n.y += Math.max(-9, Math.min(9, n.fy));
+  }
+}
+const push = (gap, size) => (gap < size ? (1 - gap / size) * 6 : 0);
 
 function overlap(a, b) {
   return Math.min((a.w + b.w) / 2 - Math.abs(b.x - a.x), (a.h + b.h) / 2 - Math.abs(b.y - a.y));

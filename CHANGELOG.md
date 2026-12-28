@@ -10,6 +10,8 @@
 
 ## Labs · 2026-12-28
 
+- The map of the labs: nothing overlaps on a phone any more, however many the labs are (on small ones a few boxes ended on others).
+
 - **Corridor Lab XR is now Limit Lab XR** (`apps/limit-lab-xr/`; `apps/corridor-lab-xr/` only takes the old links there, with their function, ε and δ), rebuilt around one idea: a function is what sends inputs to outputs, and its graph is a drawing of it that comes later.
   - **Two axes free in space**, δ on one and ε on the other, and between them the function as a band of light beams that leave the inputs and land on the outputs. A discontinuous function tears the band. Then, a step at a time: the axes turn square, the beams turn a sharp corner and the corners are the graph, and a third axis opens the tunnel.
   - **Intervals held between thumb and index**, both hands at once (`js/pinch.js`): no tremor, no jump on catching or letting go, and with closed fingers the axis grows so that you can keep closing.
