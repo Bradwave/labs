@@ -1,11 +1,11 @@
-// Corridor Lab XR · limit.js
-// Modulo matematico puro (senza DOM né Three.js): 7 preset di limiti ε–δ, δ_max(ε) analitico,
-// rilevazione analitica delle fughe (anche su salto, polo e sin(2/x)), campionamento segmentato
-// e costruzione del cuneo di Skolem in 3D / mappa di strategia (ε, δ).
+// Limit Lab XR · limit.js
+// Modulo matematico puro (senza DOM né Three.js): 8 preset di limiti ε–δ, δ_max(ε) analitico, portata a sinistra e a destra,
+// rilevazione analitica delle fughe (anche su salto, polo e sin(2/x)), prossima mossa di ε.
+// Il campionamento della banda e del grafico è in band.js, il tunnel (ε, δ) in tunnel.js.
 
-export const EPS_MIN = 0.02;
+export const EPS_MIN = 0.002;
 export const EPS_MAX = 1.6;
-export const DELTA_MIN = 0.01;
+export const DELTA_MIN = 0.0005;
 export const MAX_DELTA = 1.5;
 
 const TOL = 1e-12;
@@ -113,6 +113,23 @@ export const PRESETS = [
     name: { it: "Oscillazione sin(2/x)", en: "Oscillation sin(2/x)" },
     f: (x) => (Math.abs(x) < 1e-12 ? NaN : Math.sin(2 / x)),
     trueLimitAt: (x0) => (Math.abs(x0) < 1e-12 ? null : Math.sin(2 / x0)),
+  },
+  {
+    id: "damped",
+    x0: 0,
+    defaultL: 0,
+    trueLimit: 0,
+    movableX0: false,
+    x0Range: [0, 0],
+    hasMovableDot: false,
+    defaultHoleVal: null,
+    domain: [-3.0, 3.0],
+    defaultEps: 0.6,
+    defaultDelta: 0.8,
+    formula: "f(x) = x · sin(2 / x), f(0) = 0",
+    name: { it: "Oscillazione smorzata x·sin(2/x)", en: "Damped oscillation x·sin(2/x)" },
+    f: (x) => (Math.abs(x) < 1e-12 ? 0 : x * Math.sin(2 / x)),
+    trueLimitAt: (x0) => (Math.abs(x0) < 1e-12 ? 0 : x0 * Math.sin(2 / x0)),
   },
   {
     id: "exp",
@@ -256,11 +273,98 @@ export function computeDeltaMax(presetOrId, x0, L, eps, holeVal) {
       break;
     }
 
+    case "damped":
+      d = dampedFirstExit(L, eps);
+      break;
+
     default:
       d = 0;
   }
 
   return Math.max(0, Math.min(MAX_DELTA, d));
+}
+
+// x·sin(2/x) attorno a 0 (funzione pari): il più piccolo x > 0 in cui esce da (L − ε, L + ε).
+// Con u = 2/x la funzione è 2·sin(u)/u: un arco per ogni [kπ, (k+1)π], positivo per k pari. Si parte dagli archi più
+// vicini a 0 che possono arrivare alla soglia (|x·sin| ≤ x) e si va verso archi più alti.
+function dampedFirstExit(L, eps) {
+  const up = L + eps, dn = eps - L; // soglie sopra e sotto, positive (ε > |L|)
+  const g = (u) => (2 * Math.sin(u)) / u;
+  const kStart = Math.ceil(2 / (Math.PI * Math.min(up, dn))) + 1;
+  for (let k = kStart; k >= 0; k--) {
+    const thr = k % 2 === 0 ? up : dn;
+    const h = (u) => Math.abs(g(u)) - thr;
+    // il massimo dell'arco: u·cos u = sin u (per k = 0 il massimo è 2, per u → 0)
+    let uTop = 1e-9;
+    if (k > 0) {
+      let a = k * Math.PI, b = (k + 0.5) * Math.PI;
+      const s = k % 2 === 0 ? 1 : -1;
+      for (let i = 0; i < 50; i++) {
+        const m = (a + b) / 2;
+        if (s * (m * Math.cos(m) - Math.sin(m)) > 0) a = m;
+        else b = m;
+      }
+      uTop = (a + b) / 2;
+    }
+    if (k > 0 ? h(uTop) < 0 : thr >= 2) continue;
+    // x piccolo = u grande: la prima uscita sta tra la cima e la fine dell'arco
+    let a = uTop, b = (k + 1) * Math.PI;
+    for (let i = 0; i < 60; i++) {
+      const m = (a + b) / 2;
+      if (h(m) >= 0) a = m;
+      else b = m;
+    }
+    return 2 / a;
+  }
+  return Infinity;
+}
+
+// Portata a sinistra e a destra di x0: fin dove ci si può allontanare da un lato solo restando nella fascia ε
+// (al più MAX_DELTA). δ_max è la più piccola delle due; con un salto una delle due può essere 0 e l'altra no:
+// è il limite da un lato solo.
+export function computeReach(presetOrId, x0, L, eps, holeVal) {
+  const p = getPreset(presetOrId);
+  const xv = x0 !== undefined ? x0 : p.x0;
+  let lo = xv, hi = xv; // l'intervallo (lo, hi) attorno a x0 la cui immagine sta nella fascia
+  const inside = (y) => Math.abs(y - L) < eps - TOL;
+  const lim = p.trueLimitAt(xv);
+  const zero = { left: 0, right: 0 };
+  if (!(eps > 0)) return zero;
+  if (p.id === "jump" && Math.abs(xv) < 1e-12)
+    return { left: inside(-0.6) ? MAX_DELTA : 0, right: inside(0.6) ? MAX_DELTA : 0 };
+  if (p.id === "osc" || p.id === "damped" || p.id === "jump") {
+    const d = computeDeltaMax(p, xv, L, eps, holeVal);
+    return { left: d, right: d };
+  }
+  if (lim === null || !inside(lim)) return zero;
+  switch (p.id) {
+    case "linear":
+      lo = (L - eps + 1) / 2;
+      hi = (L + eps + 1) / 2;
+      break;
+    case "square": {
+      const r = Math.sqrt(L + eps), q = L - eps > 0 ? Math.sqrt(L - eps) : null;
+      if (q === null) [lo, hi] = [-r, r];
+      else [lo, hi] = xv >= 0 ? [q, r] : [-r, -q];
+      break;
+    }
+    case "removable":
+      lo = L - eps - 1;
+      hi = L + eps - 1;
+      break;
+    case "hyperbola": {
+      const s = xv > 0 ? 1 : -1, sL = s * L;
+      const near = 1 / (sL + eps), far = sL - eps > 0 ? 1 / (sL - eps) : Infinity;
+      [lo, hi] = s > 0 ? [near, far] : [-far, -near];
+      break;
+    }
+    case "exp":
+      lo = 1 + L - eps > 0 ? Math.log(1 + L - eps) : -Infinity;
+      hi = Math.log(1 + L + eps);
+      break;
+    default:
+  }
+  return { left: Math.max(0, Math.min(MAX_DELTA, xv - lo)), right: Math.max(0, Math.min(MAX_DELTA, hi - xv)) };
 }
 
 // Ricerca numerica ausiliaria per sin(2/x) solo se x0 ≠ 0
@@ -305,6 +409,16 @@ function computeMaxErr(p, x0, L, delta, holeVal) {
     case "osc":
       if (Math.abs(x0) <= delta) return 1 + Math.abs(L);
       return Math.max(Math.abs(Math.sin(2 / (x0 - delta)) - L), Math.abs(Math.sin(2 / (x0 + delta)) - L));
+    case "damped": {
+      // il massimo di |x·sin(2/x) − L| su (0, δ): si cerca su una griglia fitta in u = 2/x (basta per il numero mostrato)
+      let m = Math.abs(L);
+      const u0 = 2 / delta;
+      for (let i = 0; i <= 400; i++) {
+        const u = u0 + (i / 400) * 4 * Math.PI;
+        m = Math.max(m, Math.abs((2 * Math.sin(u)) / u - L));
+      }
+      return m;
+    }
     case "exp":
       return Math.max(Math.abs(Math.exp(x0 - delta) - 1 - L), Math.abs(Math.exp(x0 + delta) - 1 - L));
     default:
@@ -346,6 +460,21 @@ export function findEscapes(presetOrId, x0, L, eps, delta, holeVal) {
     if (needNeg) addPeaks((3 * Math.PI) / 2, -1);
     // Filtra i simmetrici che potrebbero non scappare quando L ≠ 0
     return out.filter((pt) => Math.abs(pt.y - L) >= eps - 1e-9);
+  }
+
+  if (p.id === "damped" && dMax > 0) {
+    // appena oltre la prima uscita, e la cima dell'arco che la contiene, se sta nel corridoio
+    for (const k of [1.0005, 1.01, 1.03, 1.08]) {
+      pushIfEscape(dMax * k);
+      pushIfEscape(-dMax * k);
+    }
+    for (let i = 1; i < 24; i++) {
+      const x = dMax + ((delta - dMax) * i) / 24;
+      pushIfEscape(x);
+      pushIfEscape(-x);
+    }
+    if (!out.length) out.push({ x: dMax, y: evalPreset(p, dMax, holeVal) });
+    return out.length > 12 ? out.filter((_, i) => i % Math.ceil(out.length / 12) === 0) : out;
   }
 
   if (p.id === "jump" && Math.abs(xv) < 1e-12) {
@@ -414,166 +543,6 @@ export function hasEscape(presetOrId, x0, L, eps, delta, holeVal) {
   return !evaluateCorridor(presetOrId, x0, L, eps, delta, holeVal).ok;
 }
 
-// Campiona la curva y = f(x) su [xMin, xMax] separandola in tre gruppi di polilinee:
-//   outsideCorridor: |x − x0| ≥ δ
-//   insideOk:        0 < |x − x0| < δ  e  |f(x) − L| < ε
-//   insideEscape:    0 < |x − x0| < δ  e  |f(x) − L| ≥ ε
-// Rispetta salti, poli e buchi senza mai tracciare segmenti verticali fantasma!
-export function sampleCurveSegments(presetOrId, x0, L, eps, delta, holeVal, xMin, xMax, steps = 320, yClip = 20) {
-  const p = getPreset(presetOrId);
-  const xv = x0 !== undefined ? x0 : p.x0;
-  const outsideCorridor = [];
-  const insideOk = [];
-  const insideEscape = [];
-
-  // Costruisce una griglia di ascisse che include i bordi del corridoio e infittisce attorno a 0 per osc
-  const xsSet = new Set();
-  const addX = (x) => {
-    if (x >= xMin && x <= xMax) xsSet.add(x);
-  };
-  for (let i = 0; i <= steps; i++) addX(xMin + ((xMax - xMin) * i) / steps);
-  const leftEdge = xv - delta;
-  const rightEdge = xv + delta;
-  const epsEdge = Math.max((xMax - xMin) * 1e-5, 1e-6);
-  for (const edge of [leftEdge, rightEdge]) {
-    addX(edge - epsEdge);
-    addX(edge);
-    addX(edge + epsEdge);
-  }
-  if (p.id === "osc") {
-    // Infittimento logaritmico verso x = 0 per mostrare le oscillazioni senza perdere i picchi
-    const maxR = Math.max(Math.abs(xMin), Math.abs(xMax));
-    const minR = Math.max((xMax - xMin) * 0.004, 0.008);
-    for (let i = 0; i <= 140; i++) {
-      const r = minR * Math.pow(maxR / minR, i / 140);
-      addX(r);
-      addX(-r);
-    }
-  }
-  if (p.id === "jump" && xMin < 0 && xMax > 0) {
-    addX(-epsEdge);
-    addX(epsEdge);
-  }
-  if (p.id === "removable" && xMin < 1 && xMax > 1) {
-    const gap = Math.max((xMax - xMin) * 0.008, 1e-4);
-    addX(1 - gap);
-    addX(1 + gap);
-  }
-
-  const xs = [...xsSet].sort((a, b) => a - b);
-
-  // Funzione di classificazione di un punto
-  const classify = (x, y) => {
-    const inside = Math.abs(x - xv) < delta - 1e-9;
-    if (!inside) return "out";
-    return Math.abs(y - L) < eps - 1e-9 ? "ok" : "esc";
-  };
-
-  // Controlla se tra xA e xB c'è una discontinuità da spezzare
-  const hasBreak = (xA, xB, yA, yB) => {
-    if (!Number.isFinite(yA) || !Number.isFinite(yB)) return true;
-    if (Math.abs(yA) > yClip || Math.abs(yB) > yClip) return true;
-    if (p.id === "jump" && ((xA < 0 && xB >= 0) || (xA < 0 && xB > 0))) return true;
-    if (p.id === "hyperbola" && xA * xB <= 0) return true;
-    if (p.id === "osc" && xA * xB <= 0) return true;
-    if (p.id === "removable" && (xA - 1) * (xB - 1) <= 0) return true;
-    if (Math.abs(yB - yA) > yClip * 0.75) return true;
-    return false;
-  };
-
-  const buckets = { out: outsideCorridor, ok: insideOk, esc: insideEscape };
-  let curKind = null;
-  let curLine = null;
-  const flush = () => {
-    if (curLine && curLine.length >= 2) buckets[curKind].push(curLine);
-    curKind = null;
-    curLine = null;
-  };
-  const appendPt = (kind, x, y) => {
-    if (curKind !== kind) {
-      flush();
-      curKind = kind;
-      curLine = [{ x, y }];
-    } else {
-      curLine.push({ x, y });
-    }
-  };
-
-  const oscCore = p.id === "osc" ? Math.max((xMax - xMin) * 0.004, 0.008) : 0;
-  const remGap = p.id === "removable" ? Math.max((xMax - xMin) * 0.006, 1e-4) : 0;
-
-  let prevX = null;
-  let prevY = null;
-
-  for (const x of xs) {
-    if (p.id === "osc" && Math.abs(x) < oscCore) {
-      flush();
-      prevX = prevY = null;
-      continue;
-    }
-    if (p.id === "removable" && Math.abs(x - 1) < remGap) {
-      flush();
-      prevX = prevY = null;
-      continue;
-    }
-    if (p.id === "hyperbola" && Math.abs(x) < 1e-4) {
-      flush();
-      prevX = prevY = null;
-      continue;
-    }
-
-    const y = p.id === "removable" ? x + 1 : evalPreset(p, x, holeVal);
-    if (!Number.isFinite(y) || Math.abs(y) > yClip) {
-      flush();
-      prevX = prevY = null;
-      continue;
-    }
-
-    if (prevX !== null && hasBreak(prevX, x, prevY, y)) {
-      flush();
-    } else if (prevX !== null) {
-      // Se dentro il corridoio la curva attraversa y = L ± eps, inserisce il punto esatto di taglio
-      const kPrev = classify(prevX, prevY);
-      const kCurr = classify(x, y);
-      if (kPrev !== kCurr && ((kPrev === "ok" && kCurr === "esc") || (kPrev === "esc" && kCurr === "ok"))) {
-        const yBound = Math.abs(y - (L + eps)) < Math.abs(y - (L - eps)) ? L + eps : L - eps;
-        const denom = y - prevY;
-        if (Math.abs(denom) > 1e-12) {
-          const t = (yBound - prevY) / denom;
-          if (t > 0 && t < 1) {
-            const xm = prevX + t * (x - prevX);
-            appendPt(kPrev, xm, yBound);
-            flush();
-            appendPt(kCurr, xm, yBound);
-          }
-        }
-      }
-    }
-
-    appendPt(classify(x, y), x, y);
-    prevX = x;
-    prevY = y;
-  }
-  flush();
-
-  return { outsideCorridor, insideOk, insideEscape };
-}
-
-// Costruisce il profilo del cuneo di Skolem δ_max(ε) per ε ∈ [epsMin, epsMax]
-// Usato sia per la mesh 3D del cuneo lungo −z sia per la mappa di strategia 2D (ε, δ).
-export function buildSkolemWedge(presetOrId, x0, L, holeVal, epsMin = EPS_MIN, epsMax = EPS_MAX, samples = 80) {
-  const p = getPreset(presetOrId);
-  const xv = x0 !== undefined ? x0 : p.x0;
-  const n = Math.max(2, samples);
-  const pts = [];
-  for (let i = 0; i < n; i++) {
-    const eps = epsMin + ((epsMax - epsMin) * i) / (n - 1);
-    const deltaMax = computeDeltaMax(p, xv, L, eps, holeVal);
-    pts.push({ eps, deltaMax, blocked: deltaMax <= TOL });
-  }
-  return pts;
-}
-
 // Prossima sfida di Mr. ε: dimezza ε o scende appena sotto il muro d'impossibilità per scatenare il momento "aha!"
 export function nextChallengeEps(eps, wallEps = 0) {
   if (eps <= EPS_MIN + 1e-6) return EPS_MIN;
@@ -582,5 +551,5 @@ export function nextChallengeEps(eps, wallEps = 0) {
     next = wallEps * 0.82;
   }
   next = Math.max(EPS_MIN, next);
-  return Math.round(next * 1000) / 1000;
+  return Math.round(next * 1e4) / 1e4;
 }

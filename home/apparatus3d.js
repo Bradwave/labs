@@ -1732,45 +1732,60 @@ const BUILDERS = {
     };
   },
 
-  // Corridor Lab XR: a curve on an upright board through (x0, y0). The ε band (two rails) tightens around y0 and the
-  // δ corridor (two vermilion posts) closes in around x0, keeping the graph inside the band
-  "corridor-lab-xr": (root, m) => {
+  // Limit Lab XR: two rods leaning apart, each with an interval on it (vermilion for the inputs, gold for the outputs).
+  // Beads leave the first and land on the second along an arc; both intervals close and open together
+  "limit-lab-xr": (root, m) => {
     addBox(root, 1.18, 0.1, 0.72, m.brand, 0, 0.05, 0);
-    addBox(root, 1.02, 0.86, 0.05, m.surface, 0, 0.53, -0.24);
-    const X0 = 0;
-    const Y0 = 0.53;
-    const Z = -0.2;
-    const SLOPE = 0.62;
-    const g = (x) => Y0 + SLOPE * (x - X0) + 0.9 * (x - X0) ** 3;
-    const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      const x = -0.46 + (0.92 * i) / 24;
-      pts.push(new THREE.Vector3(x, g(x), Z));
-    }
-    const curve = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 32, 0.02, 6, false), m.ink);
-    curve.castShadow = true;
-    root.add(curve);
+    addBox(root, 1.0, 0.03, 0.54, m.surface, 0, 0.115, 0);
     mergeDirectMeshes(root);
-
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.014, 6, 16), m.accent);
-    ring.position.set(X0, Y0, Z + 0.01);
-    root.add(ring);
-    // the ε rails, in ink, across the board
-    const rails = [0, 1].map(() => addBox(root, 0.98, 0.022, 0.03, m.ink, 0, Y0, Z - 0.005));
-    // the δ posts, in the accent, standing in front of the board; a gold handle on the right one
-    const posts = [0, 1].map(() => addBox(root, 0.03, 0.8, 0.04, m.accent, X0, 0.53, Z + 0.03));
-    const handle = addBox(root, 0.08, 0.08, 0.08, m.tile2, X0, 0.16, Z + 0.06);
-    return (t) => {
-      const p = (t % 4.8) / 4.8;
-      const e = p < 0.7 ? Math.sin((p / 0.7) * Math.PI * 0.5) : 1 - (p - 0.7) / 0.3;
-      const eps = 0.3 - 0.22 * e;
-      const delta = (eps / SLOPE) * 0.9;
-      rails[0].position.y = Y0 + eps;
-      rails[1].position.y = Y0 - eps;
-      posts[0].position.x = X0 - delta;
-      posts[1].position.x = X0 + delta;
-      handle.position.x = X0 + delta;
+    const rod = (x, z, lean, mat) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0.13, z);
+      g.rotation.z = lean;
+      addCyl(g, 0.018, 0.018, 0.9, m.ink, 0, 0.45, 0, 8);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.1, 10), m.ink);
+      tip.position.y = 0.94;
+      const bar = addCyl(g, 0.036, 0.036, 1, mat, 0, 0.48, 0, 12);
+      const caps = [0, 1].map(() => addBox(g, 0.13, 0.03, 0.13, mat, 0, 0.48, 0));
+      g.add(tip);
+      root.add(g);
+      g.updateMatrix();
+      return {
+        set(h) {
+          bar.scale.y = 2 * h;
+          caps[0].position.y = 0.48 - h;
+          caps[1].position.y = 0.48 + h;
+        },
+        at: (y, out) => out.set(0, 0.48 + y, 0).applyMatrix4(g.matrix),
+      };
     };
+    const outs = rod(-0.4, -0.08, 0.16, m.tile2);
+    const ins = rod(0.3, 0.08, -0.3, m.accent);
+    const ball = new THREE.SphereGeometry(0.026, 10, 8);
+    const beads = [0, 1, 2, 3, 4, 5, 6].map((i) => {
+      const b = new THREE.Mesh(ball, i % 3 ? m.surface : m.ink);
+      b.castShadow = true;
+      root.add(b);
+      return b;
+    });
+    const A = new THREE.Vector3();
+    const B = new THREE.Vector3();
+    const step = (t) => {
+      const e = 0.5 - 0.5 * Math.cos((t % 5.2) / 5.2 * 2 * Math.PI);
+      const h = 0.22 - 0.15 * e;
+      outs.set(h);
+      ins.set(h * 0.8);
+      beads.forEach((b, i) => {
+        const k = (t * 0.7 + i / beads.length) % 1;
+        const u = ((i * 0.618) % 1) * 1.7 - 0.85;
+        ins.at(u * h * 0.8, A);
+        outs.at(u * h, B);
+        b.position.lerpVectors(A, B, k);
+        b.position.y += 0.2 * Math.sin(Math.PI * k);
+      });
+    };
+    step(0); // the still pose, for reduced motion
+    return step;
   },
 
   // Frame Lab XR: a gold ellipse fixed to the table, tilted at 45°, and a cobalt coordinate frame (two axes and a

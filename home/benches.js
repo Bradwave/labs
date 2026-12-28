@@ -134,7 +134,7 @@ export const ROOMS = [
         id: "xr-limits-prob",
         code: "01",
         title: { it: "Limiti e probabilità", en: "Limits & probability" },
-        slugs: ["corridor-lab-xr", "condition-lab-xr"],
+        slugs: ["limit-lab-xr", "condition-lab-xr"],
       },
       {
         id: "xr-frames-transforms",

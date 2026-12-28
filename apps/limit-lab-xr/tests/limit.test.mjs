@@ -1,4 +1,4 @@
-// Corridor Lab XR · tests/limit.test.mjs
+// Limit Lab XR · tests/limit.test.mjs
 // Suite di test per il modulo matematico puro js/limit.js. Esecuzione: node --test tests/
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,16 +15,15 @@ import {
   evaluateCorridor,
   hasEscape,
   findEscapes,
-  sampleCurveSegments,
-  buildSkolemWedge,
+  computeReach,
   nextChallengeEps,
 } from "../js/limit.js";
 
 const approx = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) <= tol, `expected ${a} ≈ ${b} (tol ${tol})`);
 
-test("all 7 presets exist with valid metadata and IT/EN names", () => {
+test("all 8 presets exist with valid metadata and IT/EN names", () => {
   const ids = PRESETS.map((p) => p.id);
-  assert.deepEqual(ids, ["linear", "square", "removable", "jump", "hyperbola", "osc", "exp"]);
+  assert.deepEqual(ids, ["linear", "square", "removable", "jump", "hyperbola", "osc", "damped", "exp"]);
   for (const p of PRESETS) {
     assert.ok(p.name.it && p.name.en, `${p.id} names`);
     assert.ok(p.formula, `${p.id} formula`);
@@ -174,56 +173,52 @@ test("exp f(x) = e^x - 1: exact asymmetric upper exit", () => {
   assert.equal(hasEscape("exp", x0, L, eps, expected * 1.15), true);
 });
 
-test("sampleCurveSegments splits cleanly without fake vertical lines across discontinuities", () => {
-  // Salto: nessun segmento deve attraversare x = 0
-  const jmp = sampleCurveSegments("jump", 0, 0, 0.4, 0.5, null, -2, 2, 120);
-  const allJump = [...jmp.outsideCorridor, ...jmp.insideOk, ...jmp.insideEscape];
-  assert.ok(allJump.length >= 2);
-  for (const poly of allJump) {
-    for (let i = 1; i < poly.length; i++) {
-      assert.ok(poly[i - 1].x * poly[i].x >= 0, "no segment bridges x = 0 on jump");
+test("damped x·sin(2/x): the limit exists though it oscillates; δ_max is the first exit, checked by brute force", () => {
+  assert.equal(computeWallEps("damped", 0, 0), 0);
+  for (const eps of [1.2, 0.6, 0.3, 0.1, 0.03, 0.01, 0.002]) {
+    const d = computeDeltaMax("damped", 0, 0, eps);
+    assert.ok(d >= Math.min(MAX_DELTA, eps) - 1e-9, `|x sin| ≤ |x|, so δ = ε always works (ε ${eps}, δ ${d})`);
+    if (d >= MAX_DELTA) continue;
+    let first = null;
+    for (let i = 0; i <= 400000 && first === null; i++) {
+      const u = 2 / (eps * 0.99) - (i / 400000) * (2 / (eps * 0.99) - 2 / MAX_DELTA);
+      if (Math.abs((2 * Math.sin(u)) / u) >= eps) first = 2 / u;
     }
+    approx(d, first, first * 2e-3);
+    assert.equal(evaluateCorridor("damped", 0, 0, eps, d * 0.999).ok, true);
+    const out = evaluateCorridor("damped", 0, 0, eps, Math.min(MAX_DELTA, d * 1.2));
+    assert.equal(out.ok, false);
+    for (const e of out.escapePoints) assert.ok(Math.abs(e.y) >= eps - 1e-9 && Math.abs(e.x) < d * 1.2 + 1e-9);
   }
-
-  // Iperbole: nessun segmento deve attraversare il polo x = 0
-  const hyp = sampleCurveSegments("hyperbola", 0.7, 1 / 0.7, 0.5, 0.3, null, -2, 2, 160);
-  const allHyp = [...hyp.outsideCorridor, ...hyp.insideOk, ...hyp.insideEscape];
-  for (const poly of allHyp) {
-    for (let i = 1; i < poly.length; i++) {
-      assert.ok(poly[i - 1].x * poly[i].x > 0, "no segment bridges pole x = 0 on hyperbola");
-    }
-  }
-
-  // Retta con corridoio troppo largo: produce tutti e tre i bucket (fuori, ok, fuga)
-  const lin = sampleCurveSegments("linear", 1, 1, 0.5, 0.6, null, -1, 3, 120);
-  assert.ok(lin.outsideCorridor.length > 0);
-  assert.ok(lin.insideOk.length > 0);
-  assert.ok(lin.insideEscape.length > 0);
 });
 
-test("buildSkolemWedge is monotonically non-decreasing in eps for every preset", () => {
-  for (const p of PRESETS) {
-    const wedge = buildSkolemWedge(p, p.x0, p.defaultL, p.defaultHoleVal, EPS_MIN, EPS_MAX, 60);
-    assert.equal(wedge.length, 60);
-    for (let i = 1; i < wedge.length; i++) {
-      assert.ok(wedge[i].eps > wedge[i - 1].eps);
-      assert.ok(
-        wedge[i].deltaMax + 1e-12 >= wedge[i - 1].deltaMax,
-        `${p.id}: deltaMax must be monotonic at eps=${wedge[i].eps}`
-      );
+test("computeReach: the smaller side is δ_max; the two sides differ where f bends; a jump has one-sided limits", () => {
+  for (const p of PRESETS)
+    for (const eps of [0.003, 0.05, 0.3, 0.7, 1.1, 1.5]) {
+      const r = computeReach(p, p.x0, p.defaultL, eps, p.defaultHoleVal);
+      approx(Math.min(r.left, r.right), computeDeltaMax(p, p.x0, p.defaultL, eps, p.defaultHoleVal), 1e-9);
     }
-    if (p.id === "jump" || p.id === "osc") {
-      assert.ok(wedge.some((w) => w.blocked), `${p.id} must have blocked region`);
-      assert.ok(wedge.some((w) => !w.blocked), `${p.id} must have winning region above wall`);
-    } else {
-      assert.ok(wedge.every((w) => !w.blocked), `${p.id} at true limit has no impossibility wall`);
+  const sq = computeReach("square", 1.2, 1.44, 0.5);
+  assert.ok(sq.right < sq.left, "x² climbs faster on the right");
+  const right = computeReach("jump", 0, 0.6, 0.2);
+  assert.equal(right.left, 0);
+  assert.equal(right.right, MAX_DELTA);
+});
+
+test("δ_max never decreases as ε grows", () => {
+  for (const p of PRESETS) {
+    let last = -1;
+    for (let i = 0; i < 80; i++) {
+      const d = computeDeltaMax(p, p.x0, p.defaultL, EPS_MIN + ((EPS_MAX - EPS_MIN) * i) / 79, p.defaultHoleVal);
+      assert.ok(d >= last - 1e-9, p.id);
+      last = d;
     }
   }
 });
 
 test("nextChallengeEps halves cleanly and drops below impossibility wall", () => {
   approx(nextChallengeEps(0.8, 0), 0.4);
-  approx(nextChallengeEps(0.03, 0), EPS_MIN);
+  approx(nextChallengeEps(EPS_MIN * 1.5, 0), EPS_MIN);
   // Con muro a 0.6 e eps = 1.2, metà sarebbe 0.6 (sul muro): scende sotto il muro!
   const drop = nextChallengeEps(1.2, 0.6);
   assert.ok(drop < 0.6 && drop >= EPS_MIN, `expected drop below wall 0.6, got ${drop}`);

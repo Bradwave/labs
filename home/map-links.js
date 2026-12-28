@@ -10,7 +10,7 @@ export const IDEAS = [
   { id: "light", at: [0.38, 0.9], title: { it: "Cariche e luce", en: "Charges & light" }, labs: ["field-lab", "wave-lab", "detach-lab"] },
   { id: "frames", at: [0.35, 0.56], title: { it: "Punti di vista", en: "Points of view" }, labs: ["relative-motion-lab", "detach-lab", "frame-lab-xr", "transform-lab-xr"] },
   { id: "measure", at: [0.33, 0.12], title: { it: "Misurare", en: "Measuring" }, labs: ["quadrature", "units-lab", "crackler", "reaction-lab", "metric-lab"] },
-  { id: "calculus", at: [0.42, 0.34], title: { it: "Limiti e aree", en: "Limits & areas" }, labs: ["derivative-lab", "corridor-lab-xr", "impulse-lab", "motus1d-lab", "quadrature"] },
+  { id: "calculus", at: [0.42, 0.34], title: { it: "Limiti e aree", en: "Limits & areas" }, labs: ["derivative-lab", "limit-lab-xr", "impulse-lab", "motus1d-lab", "quadrature"] },
   { id: "conics", at: [0.44, 0.7], title: { it: "Coniche", en: "Conics" }, labs: ["parabola-lab", "surface-lab-xr", "frame-lab-xr", "orbit-lab", "orbit-lab-xr"] },
   { id: "functions", at: [0.56, 0.46], title: { it: "Funzioni", en: "Functions" }, labs: ["dynagraph", "dynagraph-xr", "composition-lab-xr", "transform-lab-xr", "parameter-lab-xr", "parabola-lab"] },
   { id: "integers", at: [0.6, 0.12], title: { it: "Numeri interi", en: "Whole numbers" }, labs: ["lattice-lab", "klein-lab", "microtone-lab"] },

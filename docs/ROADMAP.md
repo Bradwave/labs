@@ -20,7 +20,7 @@ Only what is still to do; what is done is in `CHANGELOG.md`. When a line is fini
 ## Later
 
 - **Activities by link**: a teacher picks or writes the steps of a guide and shares them. Motus 1D has the first form of it (`js/pdc.js`).
-- **Corridor Lab XR**: more work on the teaching of ε–δ limits, the 3D wedge and presets for the class.
+- **Limit Lab XR** (the former Corridor Lab XR): tune the pinch on a Quest 3, every number is in `PINCH` (`js/pinch.js`); then class activities around the challenge and the mystery function.
 - **Three.js** r128 → r160 or later: only when a WebXR feature needs it. It means import maps, porting the home page and 12 labs, and trying them all on the headset again.
 - **The home page in XR.**
 - **The other `*.matephis.com` apps**: one by one, a lab, part of a lab, or retired. Left out on purpose: inertia, drawingfourier (Epicycle Lab does it), spaziotempo.

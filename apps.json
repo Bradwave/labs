@@ -905,16 +905,16 @@
       }
     },
     {
-      "slug": "corridor-lab-xr",
-      "name": "Corridor Lab XR",
+      "slug": "limit-lab-xr",
+      "name": "Limit Lab XR",
       "kind": "xr",
       "subject": "mathematics",
       "port": 8127,
       "kit": true,
       "test": "node --test 'tests/**/*.test.*'",
       "description": {
-        "it": "Limiti ε–δ come sfida in realtà aumentata: stringi il corridoio δ attorno a x₀ per intrappolare il grafico nella fascia ε ed estrudi il cuneo di strategia in 3D.",
-        "en": "ε–δ limits as a challenge in augmented reality: tighten the δ corridor around x₀ to trap the graph inside the ε band and extrude the 3D strategy wedge."
+        "it": "I limiti con le mani, in realtà aumentata: una funzione è un flusso di raggi dagli ingressi alle uscite. Stringi ε con una mano e δ con l'altra, rispondi alla sfida, poi raddrizza gli assi, disegna il grafico e percorri il tunnel di tutte le coppie (ε, δ).",
+        "en": "Limits by hand, in augmented reality: a function is a stream of beams from inputs to outputs. Close ε with one hand and δ with the other, answer the challenge, then square the axes, draw the graph and walk the tunnel of all the pairs (ε, δ)."
       },
       "palette": {
         "light": {

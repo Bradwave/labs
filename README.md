@@ -37,7 +37,6 @@ By [matephis.com](https://matephis.com). Vibecoded with Claude, with <3.
 | [Chaos Lab](https://labs.matephis.com/chaos-lab/) | The chaos game: jump towards a random vertex, repeat, and a fractal grows from the dots. Choose polygon, rules and ratio. |  |
 | [Composition Lab XR](https://labs.matephis.com/composition-lab-xr/) | Function composition in augmented reality: move x with your hand; f lives on the xy plane, g on the yz plane and g∘f on the xz plane. | ✓ |
 | [Condition Lab XR](https://labs.matephis.com/condition-lab-xr/) | Conditional probability, Bayes' theorem and Simpson's paradox in augmented reality: renormalise the unit cube with your hands and watch natural frequencies. | ✓ |
-| [Corridor Lab XR](https://labs.matephis.com/corridor-lab-xr/) | ε–δ limits as a challenge in augmented reality: tighten the δ corridor around x₀ to trap the graph inside the ε band and extrude the 3D strategy wedge. | ✓ |
 | [Debt Lab](https://labs.matephis.com/debt-lab/) | Public debt sustainability as an iterated function: austerity, investment, fixed points and cobweb diagrams. |  |
 | [Derivative Lab](https://labs.matephis.com/derivative-lab/) | The derivative with your hands, in front of the webcam: close your fingers and the secant becomes the tangent, tilt your hand along a curve, move and watch position and velocity. |  |
 | [Dynagraph](https://labs.matephis.com/dynagraph/) | Functions drawn between parallel axes: move the input x and watch the outputs of f, g and the composition. |  |
@@ -50,6 +49,7 @@ By [matephis.com](https://matephis.com). Vibecoded with Claude, with <3.
 | [Julia Lab](https://labs.matephis.com/julia-lab/) | Julia sets: drag c on the Mandelbrot set and watch the shape change, break up and join again. |  |
 | [Klein Lab](https://labs.matephis.com/klein-lab/) | Continued fractions seen as a line through the grid of integers: the convergents are the nails a thread touches. |  |
 | [Lattice Lab](https://labs.matephis.com/lattice-lab/) | Equations ax + by = c: the line, the integer solutions on the grid, the gcd and Euclid's algorithm. |  |
+| [Limit Lab XR](https://labs.matephis.com/limit-lab-xr/) | Limits by hand, in augmented reality: a function is a stream of beams from inputs to outputs. Close ε with one hand and δ with the other, answer the challenge, then square the axes, draw the graph and walk the tunnel of all the pairs (ε, δ). | ✓ |
 | [Metric Lab](https://labs.matephis.com/metric-lab/) | Explore and compare definitions of distance on the plane. |  |
 | [Microtone Lab](https://labs.matephis.com/microtone-lab/) | How many notes in an octave? Continued fractions pick 5, 7, 12, 19, 31, 53… and each one becomes a keyboard to play. |  |
 | [Parabola Lab](https://labs.matephis.com/parabola-lab/) | The parabola in four ways: coefficients, focus and directrix, envelope of folds, and mirror that gathers rays. |  |

@@ -1,7 +1,7 @@
 {
-  "name": "Corridor Lab XR",
-  "short_name": "Corridor XR",
-  "description": "ε–δ limits as a challenge in augmented reality: tighten the δ corridor around x₀ to trap the graph inside the ε band and extrude the 3D strategy wedge.",
+  "name": "Limit Lab XR",
+  "short_name": "Limit XR",
+  "description": "Limits by hand, in augmented reality: a function is a stream of beams from inputs to outputs. Close ε with one hand and δ with the other, answer the challenge, then square the axes, draw the graph and walk the tunnel of all the pairs (ε, δ).",
   "lang": "it",
   "id": "./",
   "start_url": "./",
