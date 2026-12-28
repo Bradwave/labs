@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Limit Lab XR</title>
+<meta name="description" content="Limits by hand, in augmented reality: a function is a stream of beams from inputs to outputs. Close ε with one hand and δ with the other, answer the challenge, then square the axes, draw the graph and walk the tunnel of all the pairs (ε, δ).">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#2CA58D">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0B4D40">
+<meta name="color-scheme" content="light dark">
+<meta name="darkreader-lock">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="../kit/kit.css">
+<link rel="stylesheet" href="../kit/phone.css">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1 class="word" aria-label="Limit Lab XR"><span class="a">l</span><span>i</span><span class="b">m</span><span class="k">i</span><span>t</span><b class="lab">lab<i class="xr">xr</i></b></h1>
+  <div class="top-actions">
+    <button class="icon-btn" id="infoBtn" type="button"></button>
+    <button class="icon-btn" id="settingsBtn" type="button"></button>
+  </div>
+</header>
+
+<main class="layout">
+  <section class="stage card joined">
+    <div class="toolbar card">
+      <button class="btn primary says" type="button" id="chBtn" data-kit-sound><span id="chIcon"></span><span class="lbl" id="chLbl" data-i18n="challenge">Sfida</span></button>
+      <div class="seg small" id="steps" role="group" data-i18n-aria="st.label" data-kit-sound>
+        <button type="button" data-step="0" data-i18n="st.0">Liberi</button><button type="button" data-step="1" data-i18n="st.1">Dritti</button><button type="button" data-step="2" data-i18n="st.2">Grafico</button><button type="button" data-step="3" data-i18n="st.3">Tunnel</button>
+      </div>
+      <button class="btn" type="button" id="resetBtn" data-ic="reset"><span class="lbl" data-i18n="reset">Azzera</span></button>
+      <span class="grow"></span>
+      <button class="btn" type="button" id="arBtn" hidden><span class="lbl" data-i18n="kit.xr.ar">Entra in AR</span></button>
+      <button class="btn" type="button" id="vrBtn" hidden><span class="lbl" data-i18n="kit.xr.vr">Entra in VR</span></button>
+      <button class="btn" type="button" id="headsetBtn" data-ic="qr" data-i18n-title="noimm" hidden><span class="lbl" data-i18n="kit.xr.headset">Apri nel visore</span></button>
+    </div>
+    <div class="canvas-wrap card" id="view">
+      <canvas id="cv" tabindex="0" data-i18n-aria="stage">Scena 3D</canvas>
+      <div class="duel" id="duel" hidden>
+        <div class="duel-top"><b id="duelRound"></b><span class="duel-eps" id="duelEps"></span></div>
+        <p id="duelMsg" aria-live="polite"></p>
+        <div class="duel-hold" aria-hidden="true"><i id="duelHold"></i></div>
+        <div class="duel-claims">
+          <button class="btn" type="button" id="claimAlways" data-kit-sound data-i18n-title="c.alwaysHint"><span data-i18n="c.always">δ c'è sempre</span></button>
+          <button class="btn" type="button" id="claimNever" data-kit-sound data-i18n-title="c.neverHint"><span data-i18n="c.never">Qui δ non c'è</span></button>
+        </div>
+      </div>
+      <div class="hint" id="canvasHint" data-i18n="hint">Stringi i due intervalli</div>
+      <div class="readout" id="readout"></div>
+    </div>
+    <p class="note" id="xrnote"></p>
+  </section>
+
+  <aside class="panel">
+    <!-- le 3 schede della pagina sono le stesse della finestra nel visore -->
+    <div class="tabs" role="tablist">
+      <button class="tab on" type="button" role="tab" aria-selected="true" data-tab="play" data-ic="target"><span class="t" data-i18n="tab.play">Gioca</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="axes" data-ic="axes"><span class="t" data-i18n="tab.axes">Assi</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="tunnel" data-ic="layers"><span class="t" data-i18n="tab.tunnel">Tunnel</span></button>
+    </div>
+
+    <div class="tabpane card" id="pane-play" role="tabpanel">
+      <h3 class="grp" data-i18n="p.preset">Funzione</h3>
+      <label class="sel"><select id="presetSel" data-i18n-aria="p.preset"></select></label>
+      <p class="formula" id="formulaTxt"></p>
+      <p class="note q" id="question"></p>
+
+      <h3 class="grp" data-i18n="p.intervals">I due intervalli</h3>
+      <!-- scala logaritmica: il valore del cursore è log₁₀ -->
+      <div class="ctl c-delta"><label for="deltaIn"><span data-i18n="p.delta">δ, attorno a x₀ (ingressi)</span> <b id="deltaOut"></b></label><input type="range" id="deltaIn" min="-3.3" max="0.176" step="0.01" value="-0.35"></div>
+      <div class="ctl c-eps"><label for="epsIn"><span data-i18n="p.eps">ε, attorno a L (uscite)</span> <b id="epsOut"></b></label><input type="range" id="epsIn" min="-2.69" max="0.204" step="0.01" value="-0.22"></div>
+      <div class="verdict-mini" id="verdictMini" aria-live="polite"></div>
+
+      <h3 class="grp grp-math" data-i18n="p.kind">Sfida: ε non è più in mano tua</h3>
+      <div class="seg full" id="kinds" role="group" data-i18n-aria="p.kind"><button type="button" data-kind="rounds" data-i18n="k.rounds">A turni</button><button type="button" data-kind="chase" data-i18n="k.chase">Insegui</button></div>
+      <p class="note" id="kindTxt"></p>
+    </div>
+
+    <div class="tabpane card" id="pane-axes" role="tabpanel" hidden>
+      <p class="note story" id="stepTxt"></p>
+      <h3 class="grp" data-i18n="p.points">I due centri</h3>
+      <div class="ctl" id="x0Ctl"><label for="x0In"><span data-i18n="p.x0">x₀</span> <b id="x0Out"></b></label><input type="range" id="x0In" min="-1.2" max="1.8" step="0.05" value="1"></div>
+      <div class="ctl"><label for="lIn"><span data-i18n="p.L">L, il limite candidato</span> <b id="lOut"></b></label><input type="range" id="lIn" min="-0.6" max="2.6" step="0.02" value="1"></div>
+      <div class="ctl" id="holeCtl" hidden><label for="holeIn"><span data-i18n="p.holeVal">Il valore nel punto, f(x₀) = c</span> <b id="holeOut"></b></label><input type="range" id="holeIn" min="-0.4" max="3.8" step="0.05" value="0.5"></div>
+      <h3 class="grp" data-i18n="p.show">Si vede</h3>
+      <button class="tg" type="button" id="tgBand" aria-pressed="true"><span class="txt"><span data-i18n="tg.band">La banda</span><small data-i18n="tg.bandHint"></small></span><span class="box"></span></button>
+      <button class="tg" type="button" id="tgHole" aria-pressed="true"><span class="txt"><span data-i18n="tg.hole">Il raggio di x₀</span><small data-i18n="tg.holeHint"></small></span><span class="box"></span></button>
+      <div class="row-btns">
+        <button class="btn" type="button" id="axesBtn" data-ic="axes"><span data-i18n="x.axes">Rimetti gli assi</span></button>
+        <button class="btn" type="button" id="zoomBtn" data-ic="fit"><span data-i18n="x.zoom">Lente a 1×</span></button>
+      </div>
+    </div>
+
+    <div class="tabpane card" id="pane-tunnel" role="tabpanel" hidden>
+      <h3 class="grp" data-i18n="p.tunnel">Il tunnel</h3>
+      <p class="note story" id="tunnelTxt" aria-live="polite"></p>
+      <button class="btn" type="button" id="flyBtn"><span id="flyIcon"></span><span id="flyLbl" data-i18n="fly">Percorri il tunnel</span></button>
+      <button class="tg" type="button" id="tgAnswer" aria-pressed="true"><span class="txt"><span data-i18n="tg.answer">Il δ migliore</span><small data-i18n="tg.answerHint"></small></span><span class="box"></span></button>
+      <button class="tg" type="button" id="tgReach" aria-pressed="false"><span class="txt"><span data-i18n="tg.reach">Destra e sinistra</span><small data-i18n="tg.reachHint"></small></span><span class="box"></span></button>
+      <button class="tg" type="button" id="tgFloor" aria-pressed="true"><span class="txt"><span data-i18n="tg.floor">L'ombra sul pavimento</span><small data-i18n="tg.floorHint"></small></span><span class="box"></span></button>
+      <h3 class="grp" data-i18n="p.map">L'ombra, vista dall'alto</h3>
+      <canvas id="mapPlot" role="img" data-i18n-aria="p.mapAria"></canvas>
+      <p class="note" data-i18n="p.mapHint">Trascina per scegliere una coppia (ε, δ)</p>
+      <div class="metrics" id="metrics"></div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="info">
+  <button class="icon-btn dlg-close" type="button" data-close data-i18n-aria="kit.close">✕</button>
+  <h1 class="word" aria-hidden="true"><span class="a">l</span><span>i</span><span class="b">m</span><span class="k">i</span><span>t</span><b class="lab">lab<i class="xr">xr</i></b></h1>
+  <p data-i18n="info.about"></p>
+  <h3 data-i18n="info.how">Come funziona</h3>
+  <ul>
+    <li data-i18n="info.how1"></li>
+    <li data-i18n="info.how2"></li>
+    <li data-i18n="info.how3"></li>
+  </ul>
+  <h3 data-i18n="info.ctrl">Comandi nel visore</h3>
+  <ul>
+    <li data-i18n="info.c1"></li>
+    <li data-i18n="info.c2"></li>
+    <li data-i18n="info.c3"></li>
+  </ul>
+  <h3 data-i18n="info.keys">Tastiera e mouse</h3>
+  <p data-i18n="info.k1"></p>
+  <p class="note" data-i18n="info.unverified"></p>
+  <p class="meta kit-meta"></p>
+</dialog>
+
+<script src="../kit/three.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

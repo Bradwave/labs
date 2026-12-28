@@ -39,8 +39,8 @@ Left out on purpose: inertia, drawingfourier (Epicycle Lab does it), spaziotempo
 1. **Meta Quest 3 hardware testing**
    - Test the hardened USB-C spectator link on a real Quest 3 (Chrome browser vs installed PWA, unplug/replug, sleep/wake, multi-tab yield) using `?debug=usb` if anything drops.
    - Verify the 12 XR labs' immersive scenes, palm menu, and spectator sync on hardware.
-2. **Corridor Lab XR deepening (`apps/corridor-lab-xr/`)**
-   - Dedicated sessions to expand the mathematical pedagogy, 3D strategy-wedge interactions, and classroom presets for ε–δ limits.
+2. **Limit Lab XR on hardware (`apps/limit-lab-xr/`, the former Corridor Lab XR)**
+   - Tune the pinch on a Quest 3: every number is in `PINCH` (`js/pinch.js`). Then classroom activities around the challenge and the mystery function.
 3. **Palette tuning**
    - Tune any desired lab palettes in `demo.html`, paste into `apps.json`, and run `npm run palettes:apply`.
 4. **Old domain redirects & repo cleanup**

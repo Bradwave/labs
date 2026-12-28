@@ -56,8 +56,8 @@ export const XR_LABS = [
   "ink": "#2B2205"
  },
  {
-  "slug": "corridor-lab-xr",
-  "name": "Corridor Lab XR",
+  "slug": "limit-lab-xr",
+  "name": "Limit Lab XR",
   "bg": "#2CA58D",
   "ink": "#052620"
  },

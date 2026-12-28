@@ -261,7 +261,7 @@ export default {
       "line": "rgba(255, 255, 255, 0.07)"
     }
   },
-  "corridor-lab-xr": {
+  "limit-lab-xr": {
     "light": {
       "bg": "#2CA58D",
       "line": "rgba(0, 0, 0, 0.12)"

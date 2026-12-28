@@ -28,7 +28,7 @@ It should feel like walking into a room full of things to try, not like browsing
 | Surface Lab XR | a 3D surface model under a lamp with a slicing plane | the plane moves, the conic section changes |
 | Debt Lab | an upright cobweb board (the debt map against the diagonal) and a stack of coins | a marble steps along the cobweb to the fixed point, the coin stack (the debt) shrinks with each step |
 | Condition Lab XR | the unit cube split into probability blocks (B and not B, A and not A) | conditioning on B: the not-B blocks shrink away and B stretches to fill the cube |
-| Corridor Lab XR | a curve on an upright board, the ε band as two rails, the δ corridor as two posts | the ε band tightens around y₀ and the δ posts close in around x₀ |
+| Limit Lab XR | two leaning rods with an interval on each, beads flying from the first to the second | the two intervals close and open together, the beads always land inside |
 | Frame Lab XR | a gold ellipse fixed to a round table under a cobalt coordinate frame | the frame turns to line up with the ellipse's axes, then turns back |
 
 The station can borrow from the lab's animated logo (see the roadmap), but it is its own drawing: the logo is a square icon, the station is a piece of the room.

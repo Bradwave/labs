@@ -1,5 +1,14 @@
 # Changelog
 
+## Labs · 2026-12-28
+
+- **Corridor Lab XR is now Limit Lab XR** (`apps/limit-lab-xr/`, a new address: old links to `/corridor-lab-xr/` no longer work), rebuilt around one idea: a function is what sends inputs to outputs, and its graph is a drawing of it that comes later.
+  - **Two axes free in space**, δ on one and ε on the other, and between them the function as a band of light beams that leave the inputs and land on the outputs. A discontinuous function tears the band. Then, a step at a time: the axes turn square, the beams turn a sharp corner and the corners are the graph, and a third axis opens the tunnel.
+  - **Intervals held between thumb and index**, both hands at once (`js/pinch.js`): no tremor, no jump on catching or letting go, and with closed fingers the axis grows so that you can keep closing.
+  - **The challenge**: Mr. ε closes his interval and locks it (padlock, card over the scene), by rounds or without stopping; you answer with δ, then claim "δ always exists" or "no δ here". A wrong "always" is answered with an ε that beats every δ. A mystery function hides name and graph until the end.
+  - **The tunnel**: all the pairs (ε, δ) that work, in 3D. It goes all the way if the limit exists, a wall closes it if not; one side at a time it shows one-sided limits, its shadow is the function ε ↦ δₘₐₓ(ε), and it can be walked. One more function: x·sin(2/x).
+  - Hands unverified on the Quest. It already answers the `aim` and `direct` hooks of Kit 1.5.
+
 ## Labs · 2026-12-26
 
 - **No more screenshots in the repository**: the picture of each lab, the six of Motus 1D Lab's README and `tools/screenshot.mjs` are gone. They went stale at every visible change, every new take stayed in the git history, and those in the labs' `docs/` were published with the site. The root README is a plain list with links to the live labs.

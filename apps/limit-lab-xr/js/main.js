@@ -1,16 +1,16 @@
-// Corridor Lab XR · main.js
+// Limit Lab XR · main.js
 // Punto d'ingresso: inizializza il kit (header, info, impostazioni, lingua, tema, PWA) e avvia l'app XR (app.js).
 import { initKit, initTabs, icon, toast, fmtNum, parseNum, niceTicks, markDefaults, showQR, sound } from "../../kit/kit.js";
 import { initCompositions } from "../../kit/phone.js";
 import STRINGS from "./strings.js";
 import { startApp } from "./app.js";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 const app = { reset: () => {}, share: () => {}, url: () => location.href };
 const kit = initKit({
-  slug: "corridor-lab-xr",
-  name: "Corridor Lab XR",
+  slug: "limit-lab-xr",
+  name: "Limit Lab XR",
   version: VERSION,
   strings: STRINGS,
   menu: [

@@ -1,4 +1,4 @@
-// Corridor Lab XR · tests/app.test.mjs
+// Limit Lab XR · tests/app.test.mjs
 // Test di coerenza per stringhe IT/EN, chiavi dei preset e attributi data-i18n in index.html.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -41,5 +41,5 @@ test("every non-kit data-i18n key in index.html exists in strings.js", () => {
 
 test("desktop page declares the 3 canonical tabs matching XRWindow", () => {
   const tabs = [...html.matchAll(/data-tab="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(tabs, ["challenge", "stage", "strategy"]);
+  assert.deepEqual(tabs, ["play", "axes", "tunnel"]);
 });
