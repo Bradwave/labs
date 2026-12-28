@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 · 2026-12-28
+
+- **Hands you can point with** (`kit/xr/pointer.js`): in every XR lab, thumb and index held close to each other show a beam, as in the headset's own menus; closing them presses, keeping them closed drags. It works on the window (buttons, tabs, sliders, plots, the header), on the palm menu and on what a lab offers from afar (Corridor's handles, Transform's boards and equation, Orbit's launch handles and thrusters, Surface's choice of a surface and its probe). It gives way to what a pinch already does: near an object or the window the hand touches, a palm towards the eyes is the menu, a pinch while the other hand holds the scene scales it, and in Force a pinch in the air is still the rubber band. Unverified on the Quest.
+- **Hands as paper gloves** (`kit/xr/hands.js`): an ink outline around a card-coloured hand, in the lab's palette, with a dot on each of the 25 tracked joints; the thumb and index dots turn yellow when the pinch closes. Still one draw call per hand and under 2 KB a frame. In AR the glove is half see-through, over the real hand.
+- **A better beam**: thicker, with an ink edge and a coloured core that reads on light and dark walls; it fades in from the hand, fades out in the air, and ends in a round cursor on what it meets. Yellow while pressed.
+- **For labs**: `aim(s)` tells what the beam meets among the lab's own objects, `direct(s)` when a hand is about to touch something; `hasRay(s)` replaces `s.kind === "controller"` for anything done from a distance.
+- **Corridor Lab XR**: the δ, ε, L and f(x₀) handles and the base cube can be taken from a distance, with a controller or a hand, without the value jumping.
+- The same hands and beams in the view that follows a headset over USB-C.
+
 ## Labs · 2026-12-26
 
 - **No more screenshots in the repository**: the picture of each lab, the six of Motus 1D Lab's README and `tools/screenshot.mjs` are gone. They went stale at every visible change, every new take stayed in the git history, and those in the labs' `docs/` were published with the site. The root README is a plain list with links to the live labs.

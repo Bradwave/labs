@@ -14,7 +14,7 @@ Follow `../../docs/DESIGN.md` (§17 for XR labs). This file only adds what is sp
 
 | Kit file | What it gives |
 |---|---|
-| `kit/xr/app.js` (`XRApp`) | hands and controllers read into `xr.SRC`, rays, pulses, the head pose, the page's AR / VR / "Open on a headset" buttons, the session, the palm menu with the list of XR labs, placement in front of the viewer, the order of one input frame. The lab gives hooks: `place(f)`, `start(mode)`, `end()`, `grab(s)`, `move(s, dt)`, `release(s)`, `near(p)`, `after(near, dt)`. |
+| `kit/xr/app.js` (`XRApp`) | hands and controllers read into `xr.SRC`, rays, pulses, the head pose, the page's AR / VR / "Open on a headset" buttons, the session, the palm menu with the list of XR labs, placement in front of the viewer, the order of one input frame. The lab gives hooks: `place(f)`, `start(mode)`, `end()`, `grab(s)`, `move(s, dt)`, `release(s)`, `near(p)`, `aim(s)`, `after(near, dt)`. Hands point too (`kit/xr/pointer.js`): for anything done from a distance test `hasRay(s)`, not `s.kind === "controller"`. |
 | `kit/xr/window.js` (`XRWindow`) | the floating window: tabs, buttons, kit sliders, areas the lab draws. Left of the viewer, grab its header or bar. |
 | `kit/xr/menu.js` | the palm menu and the button map: A/X = the focal action, B/Y = reset (Undo for 5 s), B/Y held or left palm up = the menu, stick ↕ = the main parameter, ↔ = previous/next example. |
 | `kit/xr/draw.js` (`XRDraw`) | thick lines (`segs`), labels, arrows, round dots, axes, all coloured by palette role; `D.repaint()` after a theme change. |

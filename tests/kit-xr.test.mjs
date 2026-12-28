@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { GrabController, pinchUpdate } from "../kit/xr/grab.js";
-import { HandJoints, JOINTS } from "../kit/xr/hands.js";
+import { HandJoints, JOINTS, PIECES, HAND_INSTANCES } from "../kit/xr/hands.js";
+import { AimGate, AIM, Beam, HandPointer, hasRay } from "../kit/xr/pointer.js";
 import { rendererOptions, startSession, setFoveation } from "../kit/xr/renderer.js";
 
 const require = createRequire(import.meta.url);
@@ -113,13 +114,14 @@ test("grab: no allocation after the first grab", () => {
   assert.equal(made, after, "vectors, quaternions or matrices made while holding");
 });
 
-test("hand joints: one InstancedMesh, instances on the joints, hidden where there is no pose", () => {
+test("hands: one draw call, a dot on every tracked joint, flesh only between joints with a pose", () => {
   const hand = new THREE.Group();
   const mat = new THREE.MeshBasicMaterial();
   const hj = new HandJoints(THREE, hand, mat);
   assert.equal(hj.mesh.parent, hand);
-  assert.equal(hj.mesh.count, 25);
   assert.equal(JOINTS.length, 25);
+  assert.equal(PIECES.length, 28, "24 bones and 4 webs of the palm");
+  assert.equal(hj.mesh.geometry.instanceCount, HAND_INSTANCES);
   assert.equal(hj.update(), 0, "no joints");
   assert.equal(hj.mesh.visible, false);
   hand.joints = {};
@@ -130,20 +132,25 @@ test("hand joints: one InstancedMesh, instances on the joints, hidden where ther
     if (i === 4) j.jointRadius = 0.005;
     hand.joints[n] = j;
   });
-  assert.equal(hj.update(), 24);
+  const eye = new THREE.Vector3(0.09, 1, 1);
+  assert.equal(hj.update(eye, true), 24);
   assert.equal(hj.mesh.visible, true);
-  const m = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-  hj.mesh.getMatrixAt(9, m); m.decompose(p, q, s);
-  assert.ok(p.distanceTo(new THREE.Vector3(0.09, 1, -0.3)) < 1e-6);
-  assert.ok(Math.abs(s.x - 0.008) < 1e-7, "default radius");
-  hj.mesh.getMatrixAt(4, m); m.decompose(p, q, s);
-  assert.ok(Math.abs(s.x - 0.005) < 1e-7, "the headset's jointRadius");
-  hj.mesh.getMatrixAt(3, m); m.decompose(p, q, s);
-  assert.equal(s.x, 0, "a joint without a pose");
-  // the joint's rotation reaches the instance
-  hand.joints.wrist.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7);
-  hj.update(); hj.mesh.getMatrixAt(0, m); m.decompose(p, q, s);
-  assert.ok(Math.abs(Math.abs(q.dot(hand.joints.wrist.quaternion)) - 1) < 1e-6);
+  const at = (k) => hj.skin.data.subarray(k * 9, k * 9 + 9);
+  const dot = (k) => at(PIECES.length + k);
+  // the dot of the index tip: on the joint, moved towards the eyes by the finger's radius, lit by the pinch
+  assert.ok(Math.abs(dot(9)[0] - 0.09) < 1e-6 && Math.abs(dot(9)[2] - (-0.3 + 0.0065)) < 1e-6);
+  assert.equal(dot(9)[8], 2);
+  assert.equal(dot(8)[8], 1);
+  assert.equal(dot(3)[3], 0, "no dot on a joint without a pose");
+  PIECES.forEach(([a, b], k) => assert.equal(at(k)[3] > 0, a !== 3 && b !== 3, `piece ${a}-${b}`));
+  assert.ok(Math.abs(at(PIECES.findIndex(([a, b]) => a === 8 && b === 9))[7] - 0.0065) < 1e-7, "the usual radius");
+  hand.joints["thumb-phalanx-distal"].visible = true;
+  hj.update(eye, false);
+  assert.ok(Math.abs(at(PIECES.findIndex(([a, b]) => a === 3 && b === 4))[7] - 0.005) < 1e-7, "the headset's jointRadius");
+  assert.equal(dot(9)[8], 1);
+  // the material's colour is the dots' colour, live
+  mat.color.set("#ff0000");
+  assert.equal(hj.skin.uniforms.uDot.value.getHex(), 0xff0000);
   hj.dispose();
   assert.equal(hand.children.includes(hj.mesh), false);
 });
@@ -207,6 +214,7 @@ function makeWindow(extra, more) {
 // a canvas pixel (x, y) on the window, z metres in front of it, in world coordinates
 const onWin = (win, x, y, z) => win.mesh.localToWorld(new THREE.Vector3((x / XRW.W - 0.5) * win.PM, (0.5 - y / XRW.H) * win.PMH, z));
 const mid = (b) => [b.x + b.w / 2, b.y + b.h / 2];
+const W0 = XRW.W;
 
 test("window: the grid of the 4-column body", () => {
   assert.deepEqual(XRW.at(0, 0), { x: 28, y: 188, w: 230, h: 74 });
@@ -340,6 +348,117 @@ test("window: a controller ray presses on the rising edge and pulses", () => {
   s.prevDown = true;
   win.handle(s);
   assert.deepEqual(log.pressed, ["tog"], "held trigger does not repeat");
+});
+
+test("window: the beam of a hand + a pinch presses, drags sliders and the header like a controller; without the beam nothing changes", () => {
+  const { win, log, state, srcs } = makeWindow();
+  const s = srcs[0];
+  const step = (x, y, pinch) => {
+    s.prevDown = s.down;
+    s.down = s.pinch = pinch;
+    s.rayO.copy(onWin(win, x, y, 0.5));
+    s.rayD.set(0, 0, -1).transformDirection(win.mesh.matrixWorld);
+    s.pos.copy(s.rayO);
+    s.tip.copy(s.rayO);
+    win.hover = null;
+    const r = win.handle(s);
+    if (!s.down && s.eng === "ui") s.eng = null;
+    return r;
+  };
+  const go = win.byId("go"), [gx, gy] = mid(go);
+  step(gx, gy, false);
+  step(gx, gy, true);
+  assert.deepEqual(log.pressed, [], "a pinch in the air, no beam");
+  assert.equal(s.eng, null);
+  step(gx, gy, false);
+  s.aim = true;
+  const r = step(gx, gy, false);
+  assert.ok(r.hit && Math.abs(r.hit.d - 0.5) < 1e-6);
+  assert.equal(win.hover, "go");
+  step(gx, gy, true);
+  step(gx, gy, true);
+  assert.deepEqual(log.pressed, ["go"], "once per pinch");
+  assert.equal(s.eng, "ui");
+  step(gx, gy, false);
+  // a slider: taken by the pinch, follows the beam, let go when the pinch opens
+  const sl = win.byId("sl"), y = sl.y + sl.h / 2, x = sl.x + sl.w / 2;
+  step(x, y, false);
+  step(x, y, true);
+  assert.equal(s.eng, "sl");
+  assert.equal(state.v, 5, "no jump");
+  step(x + sl.w * 0.3, y, true);
+  assert.ok(state.v > 5);
+  step(x + sl.w * 0.3, y, false);
+  assert.equal(s.eng, null);
+  // the header comes back as a hit without an item (the shell grabs the window)
+  step(W0 / 2, 20, false);
+  const h = step(W0 / 2, 20, true);
+  assert.ok(h.rising && !h.it && win.inHead(h.hit));
+  // close to the window the hand touches
+  s.tip.copy(onWin(win, gx, gy, 0.05));
+  assert.equal(win.touching(s), true);
+  s.tip.copy(s.pos.copy(onWin(win, gx, gy, 0.3)));
+  assert.equal(win.touching(s), false);
+});
+
+test("aim gate: thumb and index close by turn the beam on; direct touch, a fist, the palm menu and a pinch already closed do not", () => {
+  const ok = { ray: true, gap: 0.045, pinch: false, curl: 1.4, facing: -0.2, block: false, held: false };
+  const run = (g, f, n = 20) => { let r; for (let i = 0; i < n; i++) r = g.update(0.02, { ...ok, ...f }); return r; };
+  const g = new AimGate();
+  assert.equal(g.update(0.02, ok), false, "not at once");
+  assert.equal(run(g, {}), true);
+  assert.equal(run(g, { gap: 0.065 }), true, "hysteresis");
+  assert.equal(run(g, { gap: 0.09 }, 3), true, "a short grace");
+  assert.equal(run(g, { gap: 0.09 }), false, "open hand");
+  for (const [why, f] of Object.entries({ "no direction": { ray: false }, open: { gap: 0.07 }, fist: { curl: 0.8 }, palm: { facing: 0.8 }, touching: { block: true }, "pinch first": { pinch: true, gap: 0.015 } }))
+    assert.equal(run(new AimGate(), f), false, why);
+  // the click: the beam is on, the fingers close, and it stays on while it holds, whatever happens
+  const h = new AimGate();
+  run(h, {});
+  assert.equal(run(h, { pinch: true, gap: 0.015 }), true);
+  assert.equal(run(h, { pinch: true, gap: 0.015, held: true, block: true, facing: 0.9, ray: false }), true);
+  assert.equal(h.update(0.02, { ...ok, block: true }), false, "at once when something is within reach");
+  assert.ok(AIM.gapOn < AIM.gapOff);
+  assert.equal(hasRay({ kind: "controller" }), true);
+  assert.equal(hasRay({ kind: "hand", aim: false }), false);
+  assert.equal(hasRay({ kind: "hand", aim: true }), true);
+});
+
+test("hand pointer and beam: the headset's direction, smoothed; the cursor where it meets something; no allocation per frame", () => {
+  let made = 0;
+  class V extends THREE.Vector3 { constructor(...a) { super(...a); made++; } }
+  const T = { ...THREE, Vector3: V };
+  const ctrl = new THREE.Group(), J = {}, eye = new THREE.Vector3(0, 1.6, 0);
+  // a right hand, palm down, fingers forwards, thumb and index 4 cm apart
+  const at = { wrist: [0, 0, 0], "thumb-tip": [-0.03, -0.03, -0.1], "index-finger-metacarpal": [-0.015, 0, -0.03], "middle-finger-metacarpal": [0, 0, -0.03], "pinky-finger-metacarpal": [0.02, 0, -0.03],
+    "index-finger-phalanx-proximal": [-0.024, 0, -0.094], "index-finger-tip": [-0.024, -0.03, -0.14] };
+  for (const n in at) { J[n] = new THREE.Group(); J[n].position.set(...at[n]).add(new THREE.Vector3(0.2, 1.2, -0.3)); J[n].visible = true; }
+  const s = { kind: "hand", handed: "right", pinch: false, rayO: new THREE.Vector3(), rayD: new THREE.Vector3(), aim: false };
+  const p = new HandPointer(T), b = new Beam(T, new THREE.Group()), from = new THREE.Vector3(0.2, 1.2, -0.4);
+  const frame = (dist) => { p.read(s, ctrl, J, 0.014); p.update(s, J, eye, 0.014, false, false); b.update(0.014, s.aim, from, s.rayO, s.rayD, dist, s.pinch, eye, 0.7); };
+  ctrl.position.set(0.2, 1.2, -0.35);
+  ctrl.updateMatrixWorld(true);
+  for (let i = 0; i < 10; i++) frame(0);
+  assert.equal(s.aim, true);
+  assert.ok(s.rayD.distanceTo(new THREE.Vector3(0, 0, -1)) < 1e-6);
+  const before = made;
+  for (let i = 0; i < 30; i++) frame(0.5);
+  assert.equal(made, before);
+  assert.equal(b.mesh.visible, true);
+  assert.equal(b.dot.visible, true);
+  assert.ok(Math.abs(b.dot.position.z - (-0.35 - 0.494)) < 1e-6, "just before what it meets");
+  frame(0);
+  assert.equal(b.dot.visible, false, "no cursor in the air");
+  // a small turn arrives a little later, steadier when the fingers are closing
+  const lag = (gap) => { J["index-finger-tip"].position.copy(J["thumb-tip"].position).x += gap; ctrl.rotation.y = 0; ctrl.updateMatrixWorld(true); p.reset(s); p.read(s, ctrl, J, 0.014); ctrl.rotation.y = 0.02; ctrl.updateMatrixWorld(true); p.read(s, ctrl, J, 0.014); return Math.abs(s.rayD.x) / 0.02; };
+  const wide = lag(0.05), closing = lag(0.03);
+  assert.ok(wide > closing && closing > 0 && wide < 1);
+  // the palm towards the eyes: the menu's gesture, not a pointer
+  p.reset(s);
+  for (let i = 0; i < 10; i++) { p.read(s, ctrl, J, 0.014); p.update(s, J, new THREE.Vector3(0.2, 0.2, -0.33), 0.014, false, false); }
+  assert.equal(s.aim, false);
+  b.hide();
+  assert.equal(b.mesh.visible, false);
 });
 
 test("window: the grab bar zone and its hot colour", () => {

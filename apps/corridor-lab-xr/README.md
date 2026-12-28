@@ -8,6 +8,7 @@
 
 - **7 funzioni analitiche**: retta $2x - 1$, parabola $x^2$, buco eliminabile $(x^2 - 1)/(x - 1)$ con punto isolato $f(1) = c$ trascinabile, salto a gradino ($\Delta = 1.2$), iperbole $1/x$, oscillazione $\sin(2/x)$ (rilevazione analitica dei picchi anche per $\delta = 10^{-6}$), esponenziale $e^x - 1$.
 - **Maniglia destra simmetrica $\delta$ + zoom microscopio (`1×–12×`)**: evita la collisione tra due mani sotto i 6 cm e mantiene afferrabili anche corridoi microscopici.
+- **Prese a distanza**: le maniglie $\delta$, $\varepsilon$, $L$, $f(x_0)$ e il cubo-base si prendono anche col raggio, del controller o della mano (pollice e indice vicini: raggio; chiusi: presa).
 - **Cuneo di Skolem 3D + mappa di strategia 2D $(\varepsilon, \delta)$**: interattiva sia su desktop sia nella finestra flottante XR (`XRWindow`), con modalità **Prevedi → Svela** e scia delle coppie provate.
 - **Offline PWA**: funziona senza rete dopo la prima visita; interfaccia bilingue IT/EN e tema chiaro/scuro.
 - **Stato su visore**: i comandi WebXR (mani e controller) **non sono ancora stati verificati su Meta Quest 3**.

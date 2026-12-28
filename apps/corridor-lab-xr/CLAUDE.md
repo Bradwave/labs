@@ -16,9 +16,10 @@ Follow `../../docs/DESIGN.md` (§17 for XR labs). This file only adds what is sp
 - `js/app.js` uses `kit/xr/app.js` (`XRApp`), `kit/xr/window.js` (`XRWindow`), and `kit/xr/draw.js` (`XRDraw`):
   - Exact 3-tab parity between desktop (`index.html`) and `XRWindow`: `challenge` (Sfida), `stage` (Piano), `strategy` (Strategia).
   - Single-edge symmetric right-wall δ-handle + microscope zoom (`1×–12×`) so tiny δ corridors stay physically grabbable without two-hand collision.
+  - Handles from a distance: `aim` (`aimAt`) finds the handle nearest to a beam (controller or pointing hand), `s.far` marks a hold taken that way; `rayOnPlane` drags it in the handle's own plane and `s.farX/farY` keep the offset from the *value* (not from the clamped handle), so δ, ε, L and c never jump. The near grab (`nearest`) always wins.
   - Interactive 2D $(\varepsilon, \delta)$ strategy map shared between desktop canvas and `XRWindow` touchable area, with Predict → Reveal mode and tested-pair trail.
 
 Headless check: set `__app.SRC[i].kind = "controller"`, give it a fake `gp` (`buttons` 0–5, `axes`), write `__app.xr.ctrls[i].matrix` and `__app.xr.grips[i].matrix` (with `matrixAutoUpdate = false`, `visible = true`), `scene.updateMatrixWorld(true)` and call `__app.xrInput(now, dt)`.
 
 ## Unverified on Meta Quest 3
-- WebXR hand tracking, pinch/trigger grab reach on the symmetric δ-handle / ε-handle / L-handle / removable dot, ray + fingertip dragging on the `XRWindow` 2D strategy map, and controller haptic pulse feel have **not** yet been verified on physical Meta Quest 3 hardware.
+- WebXR hand tracking, pinch/trigger grab reach on the symmetric δ-handle / ε-handle / L-handle / removable dot, the hand beam (thumb and index close, pinch to press or drag), ray + fingertip dragging on the `XRWindow` 2D strategy map, and controller haptic pulse feel have **not** yet been verified on physical Meta Quest 3 hardware.

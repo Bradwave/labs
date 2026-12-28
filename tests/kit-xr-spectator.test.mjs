@@ -15,7 +15,7 @@ import {
 import {
   createPoseState, encodePose, decodePose,
   XRSender, XRSpectator, SpectatorAvatar,
-  F_STAGE, F_WIN, F_WIN_VIS, F_MENU_VIS, F_HAND0, F_HAND1, F_AR, S_ACTIVE, S_DOWN,
+  F_STAGE, F_WIN, F_WIN_VIS, F_MENU_VIS, F_HAND0, F_HAND1, F_AR, S_ACTIVE, S_DOWN, S_RAY, S_HIT,
 } from "../kit/xr/spectator.js";
 import { JOINTS } from "../kit/xr/hands.js";
 import { arrivalSpectate, arrivalUsbDebug } from "../kit/xr/app.js";
@@ -234,6 +234,17 @@ test("pose codec: roundtrip accuracy (hands + controllers) and compact size", ()
   assert.ok(Math.abs(pHand.stageScale - 0.12) < 1e-5);
   assert.equal(pHand.winTab, 1);
   assert.ok(Number.isNaN(pHand.joints[0][17 * 3]), "missing joint decodes as NaN");
+  // a hand that points sends its beam instead of the fingertip, in the same bytes; without it the fingertip
+  assert.equal(pHand.src[1].flags & (S_RAY | S_HIT), 0);
+  assert.ok(Math.abs(pHand.src[1].rayO.y - 1.17) < 1e-5);
+  handXR.SRC[1].aim = true;
+  handXR.rays[1].visible = true;
+  handXR.beams = [0, 1].map((i) => ({ mesh: { position: new THREE.Vector3(0.3, 1.1, -0.5) }, dir: new THREE.Vector3(-1, 0, 0), hit: i === 1 }));
+  assert.equal(encodePose(handXR, dv), nHand);
+  decodePose(u8.subarray(0, nHand), pHand);
+  assert.equal(pHand.src[1].flags & (S_RAY | S_HIT), S_RAY | S_HIT);
+  assert.equal(pHand.src[0].flags & (S_RAY | S_HIT), 0);
+  assert.ok(Math.abs(pHand.src[1].rayO.x - 0.3) < 1e-6 && pHand.src[1].rayD.x === -1);
   assert.ok(Math.abs(pHand.joints[1][4 * 3] - (0.2 + 4 * 0.005)) < 0.0006, "joint precision <= 0.5 mm");
 });
 

@@ -10,6 +10,7 @@ import * as XRW from "../../kit/xr/window.js";
 import { XRApp } from "../../kit/xr/app.js";
 import { GrabController } from "../../kit/xr/grab.js";
 import { rendererOptions } from "../../kit/xr/renderer.js";
+import { hasRay } from "../../kit/xr/pointer.js";
 
 export function startApp(kit) {
   const { t, onLang, onTheme, isDark, fmtNum, parseNum, store } = kit;
@@ -833,10 +834,12 @@ export function startApp(kit) {
     }
     return best;
   }
-  function probeFor(s) { // controller: lungo il raggio; mano: vicino alla punta dell'indice (5 cm)
-    if (s.kind === "controller") { const h = raySurface(s.rayO, s.rayD); return h ? probeData(h.s, h.point) : null; }
-    const sf = surfAt(s.tip, 0.05);
-    return sf ? probeData(sf, s.tip) : null;
+  function probeFor(s) { // mano: vicino alla punta dell'indice (5 cm); controller, o mano che punta: lungo il raggio
+    const sf = s.kind === "hand" ? surfAt(s.tip, 0.05) : null;
+    if (sf) return probeData(sf, s.tip);
+    if (!hasRay(s)) return null;
+    const h = raySurface(s.rayO, s.rayD);
+    return h ? probeData(h.s, h.point) : null;
   }
 
   // ---------- che cosa afferra una mano (o un controller) ----------
@@ -1112,10 +1115,10 @@ export function startApp(kit) {
       const o = pick(s.pos);
       if (o === frameRoot) return "base";
       if (o) { const sf = surfaces.find((q) => q.group === o); if (sf && sf !== selected) select(sf); return "obj"; }
-      if (s.kind === "controller") { const h = raySurface(s.rayO, s.rayD); if (h) { select(h.s); buzz(s, 0.3, 30); sound("pick"); return "sel"; } }
+      if (hasRay(s)) { const h = raySurface(s.rayO, s.rayD); if (h) { select(h.s); buzz(s, 0.3, 30); sound("pick"); return "sel"; } }
       return null;
     },
-    near: (p) => { const o = pick(p); return o ? "o" : null; },
+    near: (p) => { const o = pick(p); return o ? (o === frameRoot ? "base" : "o") : null; },
     after: (near, dt) => {
       const SRC = xr.SRC;
       for (let k = 0; k < 2; k++) { const s = SRC[k]; objSrc[k].active = s.active; objSrc[k].pinching = s.eng === "obj"; objSrc[k].pos = s.pos; objSrc[k].quat = s.quat; }

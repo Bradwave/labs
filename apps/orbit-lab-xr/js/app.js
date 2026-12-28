@@ -14,6 +14,7 @@
 import * as XRW from "../../kit/xr/window.js";
 import { XRApp } from "../../kit/xr/app.js";
 import { rendererOptions } from "../../kit/xr/renderer.js";
+import { hasRay } from "../../kit/xr/pointer.js";
 import { drawIcon } from "../../kit/xr/slider.js";
 import { toHTML as mathHTML } from "../../kit/mathtext.js";
 
@@ -327,11 +328,13 @@ export function startApp(kit) {
     sim.launchChanged(); resetCaches();
   }
   const _ray = new THREE.Ray(), _pl = new THREE.Plane(), _pn = new THREE.Vector3(), _po = new THREE.Vector3(), _ph = new THREE.Vector3(), _hw = new THREE.Vector3();
+  let planeD = 0; // la distanza dell'ultimo punto trovato, per la lunghezza del raggio
   function rayToOrbitPlane(o, d) { // raggio (mondo) -> punto nel piano dell'orbita, in coordinate matematiche
     world.updateMatrixWorld(true);
     _pn.set(0, 0, 1).transformDirection(world.matrixWorld); _po.setFromMatrixPosition(world.matrixWorld);
     _pl.setFromNormalAndCoplanarPoint(_pn, _po); _ray.set(o, d);
     if (!_ray.intersectPlane(_pl, _ph)) return null;
+    planeD = _ph.distanceTo(o);
     return world.worldToLocal(_ph);
   }
 
@@ -1024,16 +1027,17 @@ export function startApp(kit) {
   function handleFor(s) {
     const k = handleNearPoint(s.kind === "hand" ? s.pos : s.tip);
     if (k) return { k, ray: false };
-    if (s.kind !== "controller") return null;
-    let best = null, bd = 0.025;
+    if (!hasRay(s)) return null; // un controller, o una mano che punta (kit/xr/pointer.js)
+    let best = null, bd = 0.025, bt = 0;
     for (const k2 in HANDLES) {
       const h = HANDLES[k2]; if (!h.visible) continue; h.getWorldPosition(_hp);
       const tt = _hq.copy(_hp).sub(s.rayO).dot(s.rayD); if (tt <= 0) continue;
       const d = _hq.copy(s.rayO).addScaledVector(s.rayD, tt).distanceTo(_hp);
-      if (d < bd) { bd = d; best = k2; }
+      if (d < bd) { bd = d; best = k2; bt = tt; }
     }
-    return best ? { k: best, ray: true } : null;
+    return best ? { k: best, ray: true, d: bt } : null;
   }
+  const aimed = { id: null, d: 0 }; // il bersaglio del raggio, riusato
   const padPoke = {}; // sorgente → tasto premuto col dito
   let frameN = 0;
   const stick = { name: null, seen: false }; // il propulsore tenuto dalla levetta ↕ (seen: mossa in questo fotogramma)
@@ -1092,7 +1096,7 @@ export function startApp(kit) {
     },
     // l'ordine: un tasto della croce, una maniglia di lancio, poi il pianeta (la base)
     grab: (s) => {
-      const k = padKeyAt(s.kind === "hand" ? s.tip : s.pos, 0.01) || (s.kind === "controller" ? padKeyRay(s) : null);
+      const k = padKeyAt(s.kind === "hand" ? s.tip : s.pos, 0.01) || (hasRay(s) ? padKeyRay(s) : null);
       if (k) { holdStart(k); return "pad:" + k; }
       const h = handleFor(s);
       if (h) { s.hRay = h.ray; handle.drag = h.k; return "h:" + h.k; }
@@ -1101,7 +1105,7 @@ export function startApp(kit) {
     move: (s) => {
       if (!s.eng || !s.eng.startsWith("h:")) return;
       let p;
-      if (s.hRay) p = rayToOrbitPlane(s.rayO, s.rayD);
+      if (s.hRay) { p = rayToOrbitPlane(s.rayO, s.rayD); if (p && s.target) s.target.d = planeD; }
       else { world.updateMatrixWorld(true); p = world.worldToLocal(_hw.copy(s.pos)); }
       if (p) dragHandle(s.eng.slice(2), p.x, p.y);
     },
@@ -1110,6 +1114,16 @@ export function startApp(kit) {
       if (s.eng && s.eng.startsWith("h:")) { handle.drag = null; save(); }
       return false;
     },
+    // il raggio: un tasto della croce o una maniglia di lancio (il cursore ci si ferma sopra)
+    aim: (s) => {
+      const k = padKeyRay(s);
+      if (k) { aimed.id = "pad:" + k; aimed.d = _ph.distanceTo(s.rayO); return aimed; }
+      const h = handleFor(s);
+      if (!h || !h.ray) return null;
+      aimed.id = "h:" + h.k; aimed.d = h.d;
+      return aimed;
+    },
+    direct: (s) => !!padKeyAt(s.tip, 0.03), // il dito sulla croce: preme, non punta
     near: (p) => { const k = handleNearPoint(p); return k ? "h:" + k : nearBase(p) ? "base" : null; },
     after: (near) => {
       handle.hot = near["h:hH"] ? "hH" : near["h:hV"] ? "hV" : handle.drag;

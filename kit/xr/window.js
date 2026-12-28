@@ -21,6 +21,7 @@
 //   ("sl" holding a slider, "ui" pressed a window item, or the lab's own values), sl and tipZ are kept by the window.
 
 import * as Slider from "./slider.js";
+import { hasRay } from "./pointer.js";
 
 export { Slider };
 
@@ -634,6 +635,17 @@ export class XRWindow {
     this.gripMat.color.set(on ? C.ink : C.card);
   }
 
+  // a hand at the window: its fingertip or its pinch within 10 cm in front of it (then it touches, and does not point)
+  touching(s) {
+    if (!this.group.visible) return false;
+    for (const p of [s.tip, s.pos]) {
+      const l = this.tipHit(p);
+      if (l && l.z > -0.04 && l.z < 0.1) return true;
+    }
+    const z = this.hideTip(s.tip);
+    return this.nearBar(s.pos) || (z !== null && z > -0.04 && z < 0.1);
+  }
+
   // ---------- the hide button ----------
   // the ray's distance to the button, or null
   hideRay(o, d) {
@@ -649,12 +661,13 @@ export class XRWindow {
     const l = this.hideBtn.worldToLocal(this._v.copy(p));
     return Math.abs(l.x) < 0.03 && Math.abs(l.y) < 0.03 ? l.z - 0.008 : null;
   }
-  // a controller ray + trigger or a fingertip crossing its face (from 2.5 cm to 1 cm) hides the window
+  // a ray + trigger (or a hand's beam + pinch) or a fingertip crossing its face (from 2.5 cm to 1 cm) hides the window
   hideHandle(s) {
     if (!this.hideBtn || !this.group.visible) return null;
     let on = false,
       d = 0;
-    if (s.kind === "controller") {
+    if (hasRay(s)) {
+      s.hideZ = 1;
       const r = this.hideRay(s.rayO, s.rayD);
       if (r !== null) {
         on = true;
@@ -675,7 +688,7 @@ export class XRWindow {
   hide(s) {
     this.visible = false;
     this.setHideHot(false);
-    if (s && s.kind === "controller") {
+    if (s && hasRay(s)) {
       s.eng = "ui";
       this.o.buzz(s, 0.35, 20);
     }
@@ -748,7 +761,7 @@ export class XRWindow {
   }
   // one frame of a source holding a slider: follows the hand or the ray, lets go when the hold ends
   slFollow(s) {
-    if (s.kind === "controller") {
+    if (s.sl.mode === "ray") {
       if (!s.down) this.slEnd(s);
       else this.slMove(s, this.rayU(s.rayO, s.rayD));
       return;
@@ -763,6 +776,7 @@ export class XRWindow {
   // ---------- areas: a press starts a drag that follows the ray or the fingertip ----------
   areaStart(s, it, hit) {
     s.area = it;
+    s.areaRay = hasRay(s);
     s.eng = "area";
     this.o.buzz(s, 0.3, 20);
     it.onTouch(hit.u * W, (1 - hit.v) * H, s);
@@ -771,10 +785,10 @@ export class XRWindow {
     s.area = null;
     s.eng = null;
   }
-  // one frame of a source dragging in an area: a controller while the trigger is down, a fingertip within 4 cm of it
+  // one frame of a source dragging in an area: a ray while the trigger or the pinch is held, a fingertip within 4 cm of it
   areaFollow(s, ray) {
     const it = s.area;
-    if (s.kind === "controller") {
+    if (s.areaRay) {
       if (!s.down) return this.areaEnd(s);
       if (ray) it.onTouch(ray.u * W, (1 - ray.v) * H, s);
       return;
@@ -807,13 +821,13 @@ export class XRWindow {
   // Call once per frame for each active source, after hover = null at the start of the frame. Returns
   // { busy: true, hit } while the source holds a slider (nothing else to do for it), otherwise { hit, it, rising }:
   // hit = where the ray or fingertip meets the window ({ u, v, d | z }) or null, it = the item there.
-  // Presses: controller ray + trigger or grip (rising edge), a fingertip crossing the window (from 2.5 cm in front
-  // to 1.5 cm), a pinch within 3 cm of a slider.
+  // Presses: controller ray + trigger or grip (rising edge), the beam of a hand + a pinch (s.aim, pointer.js), a
+  // fingertip crossing the window (from 2.5 cm in front to 1.5 cm), a pinch within 3 cm of a slider.
   handle(s) {
     const hd = this.hideHandle(s);
     if (hd) return hd;
     if (s.eng === "area") {
-      const ray = s.kind === "controller" ? this.rayHit(s.rayO, s.rayD) : null;
+      const ray = s.areaRay ? this.rayHit(s.rayO, s.rayD) : null;
       this.areaFollow(s, ray);
       if (s.eng === "area") {
         this.hover = s.area.id;
@@ -821,7 +835,7 @@ export class XRWindow {
       }
     }
     if (s.eng === "sl") {
-      const ray = s.kind === "controller" ? this.rayHit(s.rayO, s.rayD) : null; // for the ray's length
+      const ray = s.sl.mode === "ray" ? this.rayHit(s.rayO, s.rayD) : null; // for the ray's length
       this.slFollow(s);
       if (s.eng === "sl") {
         this.hover = this.held;
@@ -829,7 +843,8 @@ export class XRWindow {
       }
     }
     let hit = null;
-    if (s.kind === "controller") hit = this.rayHit(s.rayO, s.rayD);
+    const byRay = hasRay(s);
+    if (byRay) hit = this.rayHit(s.rayO, s.rayD);
     else if (s.kind === "hand" && !s.pinch) {
       const h = this.tipHit(s.tip);
       if (h && h.z > -0.02 && h.z < 0.08) hit = h;
@@ -837,7 +852,7 @@ export class XRWindow {
     const it = hit ? this.itemAt(hit.u, hit.v) : null;
     if (it) this.hover = it.id;
     const rising = s.down && !s.prevDown;
-    if (s.kind === "controller" && rising && it) {
+    if (byRay && rising && it) {
       if (it.kind === "slider") this.slStart(s, it, hit.u, "ray");
       else if (it.kind === "area") this.areaStart(s, it, hit);
       else {
@@ -847,7 +862,8 @@ export class XRWindow {
         s.eng = "ui";
       }
     }
-    if (s.kind === "hand") {
+    if (byRay) s.tipZ = 1; // a finger that comes closer later has to cross the window to press
+    else if (s.kind === "hand") {
       const z = hit ? hit.z : 1;
       if (it && s.tipZ > 0.025 && z <= 0.015) {
         if (it.kind === "slider") this.slStart(s, it, hit.u, "poke");
