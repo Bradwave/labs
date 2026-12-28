@@ -1,6 +1,6 @@
 # Debt Lab
 
-Follow `../../docs/DESIGN.md`.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason).
 
 ## What this lab is
 

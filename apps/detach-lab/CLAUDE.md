@@ -1,6 +1,6 @@
 # Detach Lab
 
-Follow `../../docs/DESIGN.md`. This file only adds what is specific to Detach Lab.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Detach Lab.
 
 Physics and units: `docs/MODEL.md`.
 

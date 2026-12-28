@@ -1,6 +1,6 @@
 # Parameter Lab XR
 
-Follow `../../docs/DESIGN.md` (§17 for XR apps): it is the design standard of all the labs. This file only adds what is specific to Parameter Lab XR. Read `docs/PLAN.md` for decisions and what is next. Conventions follow `../fourier-lab-xr` and `../force-lab-xr`: static site, no build, Three.js **r128** (`js/three.min.js`, global `THREE`), no remote resources (headsets are offline), code comments in Italian, UI strings in Italian **and** English (`js/strings.js`, same keys). Always say what is **unverified on the Quest**.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Parameter Lab XR. Read `docs/PLAN.md` for decisions and what is next. Conventions follow `../fourier-lab-xr` and `../force-lab-xr`: static site, no build, Three.js **r128** (`js/three.min.js`, global `THREE`), no remote resources (headsets are offline), code comments in Italian, UI strings in Italian **and** English (`js/strings.js`, same keys). Always say what is **unverified on the Quest**.
 
 Prototype AR app (2026-11-18) for a teacher: explore parametric equations and inequalities by extruding the (x, y) plane along the parameter k.
 

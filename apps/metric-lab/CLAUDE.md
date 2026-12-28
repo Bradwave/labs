@@ -1,6 +1,6 @@
 # Metric Lab
 
-Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header, settings menu, components, Italian and English, PWA, repository layout). This file only adds what is specific to Metric Lab.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Metric Lab.
 
 Metrics and the zero-set method: `docs/MODEL.md`.
 

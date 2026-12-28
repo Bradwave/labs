@@ -1,6 +1,6 @@
 # Units Lab
 
-Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header, settings menu, components, Italian and English, PWA, repository layout). This file only adds what is specific to Units Lab.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Units Lab.
 
 Rules for numbers, diagnosis, link parameters and new contexts: `docs/MODEL.md`.
 

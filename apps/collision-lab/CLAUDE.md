@@ -1,6 +1,6 @@
 # Collision Lab
 
-Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header, settings menu, components, Italian and English, plots, PWA, repository layout). This file only adds what is specific to Collision Lab.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Collision Lab.
 
 - What it is: Collisions in two dimensions on an air table: momentum, centre of mass and the energy that is lost.
 - Run locally: `node tools/dev-server.mjs` in the repository root, then open http://localhost:8100/collision-lab/ (the page loads the shared `../kit`).

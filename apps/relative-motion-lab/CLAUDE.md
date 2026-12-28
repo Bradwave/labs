@@ -1,6 +1,6 @@
 # Relative Motion Lab
 
-Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header, settings menu, components, Italian and English, plots, PWA, repository layout). This file only adds what is specific to Relative Motion Lab.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Relative Motion Lab.
 
 - Dual-frame relative motion simulator for physics teaching: one object observed simultaneously from fixed frame **S** and moving/rotating frame **S′**, with vector addition, time graphs, comparison table, predict-then-reveal sketching, and custom scenario setup.
 - Run locally: `node tools/dev-server.mjs` in the repository root, then open http://localhost:8100/relative-motion-lab/.

@@ -1,6 +1,6 @@
 # Orbit Lab XR
 
-Follow `../../docs/DESIGN.md` (§17 for XR labs). This file only adds what is specific to Orbit Lab XR.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Orbit Lab XR.
 
 - What it is: Orbit Lab in WebXR, for Meta Quest: launch a ship from a tower, fly it from the cockpit (VR, ship view) or watch the orbit from outside on the table (AR, planet view). Same physics as `../orbit-lab`.
 - Static site, no build, Three.js **r128** as the global `THREE` (`js/three.min.js`), no remote resources. Code comments in Italian; UI strings in Italian **and** English with the same keys in `js/strings.js`. Always say what is **unverified on the Quest**.

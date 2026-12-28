@@ -1,6 +1,6 @@
 # Dynagraph XR
 
-Follow `../../docs/DESIGN.md` (§17 for XR apps). Read `docs/PLAN.md` for decisions and what is next. Same conventions as `../composition-lab-xr` (static site, no build, Three.js **r128** global `THREE`, no remote resources, code comments in Italian, UI strings in Italian **and** English with the same keys in `js/strings.js`). Always say what is **unverified on the Quest**.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). Read `docs/PLAN.md` for decisions and what is next. Same conventions as `../composition-lab-xr` (static site, no build, Three.js **r128** global `THREE`, no remote resources, code comments in Italian, UI strings in Italian **and** English with the same keys in `js/strings.js`). Always say what is **unverified on the Quest**.
 
 AR version (prototype, 2026-11-18) of the *Dynagraph* web app (`Bradwave/dynagraph`, a single `main.js` canvas app): functions as lines between **parallel axes** — IN on top, OUT in the middle, COMP (the composition h) at the bottom; the plane is vertical in front of the user.
 

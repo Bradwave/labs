@@ -1,12 +1,14 @@
 # The kit in XR
 
+What is where in the headset, and what each button does, is binding and written in [`docs/DESIGN.md`](../../docs/DESIGN.md) §17. This is how the shared code does it.
+
 ## 17. XR apps
 
 The XR labs run in the Quest Browser and on desktop. They share:
 - names, slugs, palette (the XR twin shares its 2D app's palette), favicon and icons, physics tokens, Italian/English, PWA files, repository layout and licence;
 - the 2D page around the XR session follows `docs/DESIGN.md` like any other (wordmark, info, settings);
-- inside XR, panels follow the same look in 3D: flat cards, 2 px ink borders, hard offset "shadow" plane, Space Mono rendered to canvas textures, accent buttons; hit targets at least 4 cm at arm's length.
-They do not follow sections 4 and 6 inside the immersive view, where the places are those of the window and the palm menu below, the same in every XR lab.
+- inside XR, panels follow the same look in 3D: flat cards, 2 px ink borders, hard offset "shadow" plane, Space Mono rendered to canvas textures, accent buttons.
+Inside the immersive view section 17 of `DESIGN.md` takes the place of sections 4 and 6.
 
 Shared XR code lives in `kit/xr/` (ES modules, Three.js r128 passed in, never imported by `kit.js`); XR labs import it as `../../kit/xr/…` from `js/`, and `sync-kit` precaches it for labs with `"kind": "xr"`:
 - `grab.js`: `GrabController` (one hand moves and turns, a second hand scales and turns; world pose converted back to local; no allocation per frame, so pass the same source objects every frame) and `pinchUpdate` (hysteresis);

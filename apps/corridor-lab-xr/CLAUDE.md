@@ -1,6 +1,6 @@
 # Corridor Lab XR
 
-Follow `../../docs/DESIGN.md` (§17 for XR labs). This file only adds what is specific to Corridor Lab XR.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Corridor Lab XR.
 
 - What it is: *Il Tunnel ∀–∃* — ε–δ limits as an augmented-reality challenge between **Mr. ε** and **Mrs. δ**, inspired by **Hintikka's Game-Theoretical Semantics** and **Andriano, Arzarello, Ferrari, & Soldano (PME 48, 2025)**. Students tighten the punctured vertical δ-corridor around $x_0$ to trap $y = f(x)$ inside the horizontal ε-band around $L$, extruding the **3D Skolem strategy wedge** $\delta_{\max}(\varepsilon)$ (or a vertical impossibility wall) behind the graph along $-z$.
 - Static site, no build, Three.js **r128** as global `THREE` (`js/three.min.js`), no remote resources. Code comments in Italian; UI strings in Italian **and** English with the same keys in `js/strings.js`. Always state clearly what is **unverified on Meta Quest 3**.

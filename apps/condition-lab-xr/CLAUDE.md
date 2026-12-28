@@ -1,6 +1,6 @@
 # Condition Lab XR
 
-Follow `../../docs/DESIGN.md` (§17 for XR labs). This file only adds what is specific to Condition Lab XR.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Condition Lab XR.
 
 - What it is: Conditional probability, Bayes' theorem, independence vs. disjointness, Simpson's paradox and Bernstein's pairwise independence in augmented reality — a rigid 1 × 1 × 1 unit cube (`SIZE = 0.44 m`) with elastic probability blocks, external rail pull-tabs and 1,000 Gigerenzer natural-frequency particles. (No continuous joint densities in v1.)
 - Static site, no build, Three.js **r128** as the global `THREE` (`js/three.min.js`), no remote resources. Code comments in Italian; UI strings in Italian **and** English with the same keys in `js/strings.js`. Always say what is **unverified on the Quest**.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Labs · tools/check-palettes.mjs
 // Compares the light backgrounds of every lab and lists the ones that are close (DEFAULTS.md §2: information,
-// a choice) and weak contrast (§8: to fix, the exit code says so).
+// a choice) and weak contrast (DESIGN.md §8: to fix, the exit code says so; test-all runs this).
 // Usage: node tools/check-palettes.mjs            current palettes
 //        node tools/check-palettes.mjs --proposed  with the proposed backgrounds applied
 import { loadApps, hsl, hueDistance, contrast } from "./lib.mjs";
@@ -35,6 +35,8 @@ for (let i = 0; i < rows.length; i++)
   }
 console.log(clashes.length ? `\nClose to each other (${clashes.length}):\n  ${clashes.join("\n  ")}` : "\nNone close to another.");
 
+// their accent is for fills only: text is written in a darker shade of it (DESIGN.md §8)
+const LIGHT_ACCENT = ["carts-lab", "impulse-lab", "pendulum-lab"];
 const weak = [];
 for (const r of rows) {
   if (useProposed && byslug[r.slug].palette.proposed) continue; // proposed palettes have no surface/ink yet
@@ -44,7 +46,7 @@ for (const r of rows) {
       as = contrast(p.accent, p.surface);
     if (ts < 4.5) weak.push(`${r.slug} ${mode}: ink on surface ${ts.toFixed(2)} (needs 4.5)`);
     if (ib < 3) weak.push(`${r.slug} ${mode}: ink on bg ${ib.toFixed(2)} (needs 3)`);
-    if (as < 3) weak.push(`${r.slug} ${mode}: accent on surface ${as.toFixed(2)} (needs 3)`);
+    if (as < 3 && !(mode === "light" && LIGHT_ACCENT.includes(r.slug))) weak.push(`${r.slug} ${mode}: accent on surface ${as.toFixed(2)} (needs 3)`);
   }
 }
 console.log(weak.length ? `\nContrast to fix (${weak.length}):\n  ${weak.join("\n  ")}` : "\nContrast OK.");

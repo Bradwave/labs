@@ -8,16 +8,16 @@ What every lab has in common, so that who has used one lab can use them all. The
 | [`DEFAULTS.md`](DEFAULTS.md) | names, palettes, logos, plots, details of the look | yes, with a reason ([how](#doing-otherwise)) |
 | [`../kit/README.md`](../kit/README.md) | what the shared code does and how to use it | it is a manual, not a rule |
 
-Sections keep their numbers wherever they are, because the code cites them ("DESIGN.md §15"): **here** 3 (physics colours), 4, 5, 7, 12, 13, 14, 19 · **DEFAULTS** 2, 3 (the rest), 8, 9, 10, 11, 16, 18, 21 · **kit** 1, 4 (the machinery), 6, 15, 21 (`initBox`) · [`kit/xr`](../kit/xr/README.md) 17 · [`kit/hand`](../kit/hand/README.md) 20.
+Sections keep their numbers wherever they are, because the code cites them ("DESIGN.md §15"): **here** 3 (physics colours), 4, 5, 7, 8, 12, 13, 14, 17 (the places in the headset), 19 · **DEFAULTS** 2, 3 (the rest), 9, 10, 11, 16, 18, 21 · **kit** 1, 4 (the machinery), 6, 15, 21 (`initBox`) · [`kit/xr`](../kit/xr/README.md) 17 (the machinery) · [`kit/hand`](../kit/hand/README.md) 20.
 
 ## Principles
 
-1. **Everything is where it was in the last lab.** Play is at the bottom, what you see is named on the right, setup is in the panel, language and theme are under the gear (§4, §5). A lab may leave a part out; it doesn't move it.
+1. **Everything is where it was in the last lab.** Play is at the bottom, what you see is named on the right, setup is in the panel, language and theme are under the gear (§4, §5); in the headset, §17. A lab may leave a part out; it doesn't move it.
 2. **The view answers the finger.** What looks movable is movable, on the view itself, before any control in the panel.
 3. **The first sight is already something**: motion, a pattern, a result; never an empty stage.
 4. **One colour, one quantity**, in every lab (§3).
 5. **Italian and English**, all of it, numbers included (§7).
-6. **For everyone**: keyboard, touch, screen reader, enough contrast in both themes, reduced motion (§13).
+6. **For everyone**: keyboard, touch, screen reader, enough contrast in both themes, reduced motion (§8, §13).
 7. **Offline and private.** Nothing is loaded from other sites, nothing leaves the device, a school network that is down changes nothing.
 8. **A link that worked keeps working** (§14).
 9. **The physics and the maths are right**, in pure modules with tests, and a lab says where its model stops.
@@ -26,7 +26,7 @@ Sections keep their numbers wherever they are, because the code cites them ("DES
 
 A default exists so that nobody has to decide it again, not to stop a lab that needs something else. To leave one: do it, and write one line in the lab's `CLAUDE.md` under **Exceptions**, what and why. No permission, no change here. When three labs leave the same default for the same reason, the default is wrong: change it.
 
-A principle, or the place of something in §4 and §5, is different: it changes for all the labs or for none. Four labs differ today, each for a reason written in its `CLAUDE.md`: Units Lab (a game, no stage), Carts Lab (the console under the carts), Motus 1D Lab (the numbers under the graphs) and Force Lab XR (the numbers on the left). A fifth is a decision to take together, not an exception to write down.
+Anything in this file, first of all the place of something in §4, §5 and §17, is different: it changes for all the labs or for none. Four labs differ today, each for a reason written in its `CLAUDE.md`: Units Lab (a game, no stage), Carts Lab (the console under the carts), Motus 1D Lab (the numbers under the graphs) and Force Lab XR (the numbers on the left). A fifth is a decision to take together, not an exception to write down.
 
 ## 3. Physics colours
 
@@ -76,7 +76,7 @@ Each side of the view answers one question.
 - **One main button**: the only raised one on the view, so the shadow means "press this first". A lab with nothing to run has none.
 - The numbers and the legend fold with one press; the console never folds. **»** or **L** gives the stage the whole window.
 - Nothing to read or press lies under the console.
-- What does not apply is hidden or faded, not explained.
+- **Show, don't explain**: what does not apply is hidden (a switch's settings while it is off) or faded (`.na`); a swatch only marks something drawn in that colour; a note never repeats what a preset, a hint on the canvas or a label already says.
 - On a phone the same places hold: the gear ends the tab row, the main button is under the thumb, a tab opens the panel and closes it.
 
 `tests/stage-controls.test.mjs` checks what a lab writes, `tools/browser-test.mjs` where things are on the screen, in every lab at two sizes. How the kit lays it out: `kit/README.md` §4.
@@ -121,6 +121,13 @@ It opens under the gear on desktop and as a bottom sheet on phones; closes on ou
 - Keys are lowercase with dots by area: `tab.motion`, `help.title`, `err.badNumber`.
 - Units and symbols are the same in both languages; decimal separator follows the language.
 
+## 8. Theme and contrast
+
+- Three states, `auto` (follows the system), `light`, `dark`; stored in `<slug>.theme`; applied as `data-theme` on `<html>` (absent in auto).
+- Canvas and SVG drawing: call `kit.readColors()` (returns every token) and redraw on `kit.onTheme(fn)`.
+- **Nobody else darkens our pages.** Some browsers and extensions recolour a light page by themselves, all but the canvases. Three things ask them not to: `color-scheme: only light` in `kit.css` (a lab never sets `color-scheme` itself), and in the head of every page `<meta name="color-scheme" content="light dark">` and `<meta name="darkreader-lock">`. The inversion of colours of the system and the night mode of some browsers can't be refused.
+- **Contrast, in both themes**: text on surface ≥ 4.5:1, ink on background ≥ 3:1, accent on surface ≥ 3:1 (`node tools/check-palettes.mjs`, run by CI). A lab whose accent is lighter than that on white (Carts, Impulse, Pendulum) keeps it for fills and writes in a darker shade of it.
+
 ## 12. Animation and simulation controls
 
 - Transport in the console, always in this order: **Play/Pause** (primary), **Step**, **Reset**, the speed (`.seg[data-menu]`: `¼× ½× 1× 2×` or similar), the time slider with `t = 1,25 s`. Without a slider the time is a number of the legend.
@@ -141,6 +148,22 @@ It opens under the gear on desktop and as a bottom sheet on phones; closes on ou
 - localStorage keys: `<slug>.<name>` (`metric-lab.lang`, `units-lab.v2`). The kit uses `lang`, `theme`, `wide`, `quiet` and `quietLow` in each lab. Every access goes through `kit.store` (try/catch, the app works without storage).
 - Shareable state lives in the URL hash (`#v=10&L=30`) and is parsed defensively; the settings menu offers "Copy link" when an app supports it, and next to it "Show QR code" (`showQR()` from the kit, offline, kit 0.2).
 - A new hash key never changes what an old link opens: read keys with defaults that reproduce the old state, and write them only when they differ from the default.
+
+## 17. In the headset
+
+The page around an XR lab follows this file like any other. Inside the headset §4 has no meaning, and the places are these, the same in every XR lab. The kit provides them (`kit/xr/README.md`): a lab says what goes in them, it doesn't build its own.
+
+| Where | What |
+|---|---|
+| the **window**, to the left and turned towards you | the numbers, and the panel in up to four tabs; its bar moves it, ✕ hides it |
+| the **palm menu**: left palm up towards the eyes, or **B/Y** held | the main action, Reset, Window, Recentre, Labs, Exit (held) |
+| **A/X** | the main action |
+| **B/Y** pressed | Reset, or Undo just after it |
+| **stick** ↕ · ↔ | the main parameter · the example before or after |
+| pinch, fist or grip | grab: one hand moves and turns, two also change the size |
+
+- **What is pressed is at least 4 cm** wide at arm's length.
+- A lab that needs a button for itself says so under **Exceptions** in its `CLAUDE.md`. Only Force Lab XR does today, with A/X and the stick.
 
 ## 19. Release checklist
 

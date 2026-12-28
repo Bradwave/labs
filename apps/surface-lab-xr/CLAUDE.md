@@ -1,6 +1,6 @@
 # Surface Lab XR
 
-Follow `../../docs/DESIGN.md` (§17 for XR labs): it is the design standard of all the labs. This file only adds what is specific to Surface Lab XR. Older decisions and the original plan are in `docs/dev/HANDOFF.md` and `docs/dev/PLAN.md` (written before the lab moved onto the kit: file names there are the old ones).
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Surface Lab XR. Older decisions and the original plan are in `docs/dev/HANDOFF.md` and `docs/dev/PLAN.md` (written before the lab moved onto the kit: file names there are the old ones).
 
 - What it is: quadric surfaces and conic sections in 3D, on desktop or Meta Quest. Teaching app for a liceo scientifico: students grab surfaces and slice them with a plane to discover the conics.
 - Static site, no build, Three.js **r128** as the global `THREE` (`js/three.min.js`; r128 specifics are relied on: `SphereBufferGeometry`, `renderer.xr.getHand`), no remote resources (headsets are offline). Code comments in Italian; UI strings in Italian **and** English with the same keys in `js/strings.js`. Always say what is **unverified on the Quest**.

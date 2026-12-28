@@ -19,7 +19,7 @@ How a lab is made when there is no reason to do otherwise: they save decisions a
 
 ### Palette
 - Each app owns one **brand hue**, recorded in `apps.json` (`palette.light` / `palette.dark`). Labs next to each other should not look alike; a pair like Orbit Lab and Orbit Lab XR shares on purpose (`"sharesPaletteWith"`). There are more labs than hues, so sharing one is fine when they are not neighbours on the home page.
-- `node tools/check-palettes.mjs` lists the labs whose backgrounds are close (18° of hue, similar lightness), as information. Contrast is not a default: it must pass (§8).
+- `node tools/check-palettes.mjs` lists the labs whose backgrounds are close (18° of hue, similar lightness), as information. Contrast is not a default: it must pass (`DESIGN.md` §8).
 - **Dark theme**: the page is the brand colour too, as in light, so the dark theme stays as loud as the light one. The page (`--bg`) takes the hue of the lab's dark cards (`--surface`), so page and cards are one colour family: saturated, at lightness 28 % for blues, purples, magentas, reds and greys, 24 % for greens, about 17 % for sand, orange-brown, yellow and olive (they turn muddy when deep). Then it is darkened until ink is at least 7:1 and muted text 4.5:1 on it. The cards stay deep and dark; the lab's own stage keeps its scene colour. 
 - Proposed hues for apps that clash today are in `apps.json` under `palette.proposed` and on the swatch board in `demo.html`. They become real only after review.
 
@@ -57,13 +57,6 @@ All colours are CSS custom properties on `:root`; dark overrides go under `@medi
 - Scrollbars are the kit's: an accent thumb framed in ink, on the surface colour. A row of chips that slides (`.slide`) has none.
 - Fonts, bundled in `kit/fonts/`: **Space Mono** 400/700 (`--font-mono`) for everything, canvases included; **Unbounded Black** (`--font-display`) only as a loud display face, a few words at a time: group titles (14 px, uppercase), dialog headings, stickers, and `.kit-display` for a lab's own titles. It is wide: keep titles short. Body 14 px / 1.45. Control text 12.5 px bold. Notes 11.5 px. Numbers use `font-variant-numeric: tabular-nums`.
 - Spacing scale: 4, 6, 8, 10, 12, 16, 22, 28 px. Gaps between cards 22 px desktop, 10 px phones. A section in a panel opens with its group title 28 px below the section before (10 px under the title), clearly more than the 10 px between controls, so sections read as blocks; More is the same break.
-
-## 8. Theme
-
-- Three states, `auto` (follows the system), `light`, `dark`; stored in `<slug>.theme`; applied as `data-theme` on `<html>` (absent in auto).
-- Canvas and SVG drawing: call `kit.readColors()` (returns every token) and redraw on `kit.onTheme(fn)`.
-- **Nobody else darkens our pages.** Some browsers and extensions recolour a light page by themselves, all but the canvases. Three things ask them not to: `color-scheme: only light` in `kit.css` (a lab never sets `color-scheme` itself), and in the head of every page `<meta name="color-scheme" content="light dark">` and `<meta name="darkreader-lock">`. The inversion of colours of the system and the night mode of some browsers can't be refused.
-- Both themes must pass contrast checks: text on surface ≥ 4.5:1, ink on bg ≥ 3:1, accent on surface ≥ 3:1.
 
 ## 9. Math notation
 

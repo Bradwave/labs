@@ -1,6 +1,6 @@
 # Frame Lab XR
 
-Follow `../../docs/DESIGN.md` (§17 for XR labs). This file only adds what is specific to Frame Lab XR.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Frame Lab XR.
 
 - What it is: **Passive-coordinate dual to UniTO's *Transforming Math*** (*La Gabbia Relativa*). The mathematical object stays physically glued to the architectural desk mat while the student translates, rotates, scales, and shears the coordinate cage around it, seeing what changes (coordinates/equations) vs. what stays invariant (geometry).
 - Explicitly split into **2D Desk Mode** (`parabola`, `sine`, `conic`, `cramer`) and **3D Space Mode** (`chirality`, `tenda`, `eigen`) so secondary-school curves and linear-algebra 3×3 systems never collide in one panel.

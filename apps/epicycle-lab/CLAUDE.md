@@ -1,6 +1,6 @@
 # Epicycle Lab
 
-Follow `../../docs/DESIGN.md`: it is the design standard of all the labs. This file only adds what is specific to Epicycle Lab.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Epicycle Lab.
 
 - What it is: draw a curve and see its Fourier series redraw it with epicycles; take away its coordinates and coefficients. It merges the old freehandfourier and drawxy repositories.
 - Run locally: `node tools/dev-server.mjs` in the repository root, then http://localhost:8100/epicycle-lab/.

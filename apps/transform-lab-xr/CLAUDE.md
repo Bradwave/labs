@@ -1,6 +1,6 @@
 # Transform Lab XR
 
-Follow `../../docs/DESIGN.md` (§17 for XR labs). This file only adds what is specific to Transform Lab XR.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Transform Lab XR.
 
 - What it is: Translations and dilations in augmented reality: grab the curve or the frame, stretch them with two hands and watch the equation change, from two points of view side by side.
 - Static site, no build, Three.js **r128** as the global `THREE` (`js/three.min.js`), no remote resources. Code comments in Italian; UI strings in Italian **and** English with the same keys in `js/strings.js`. Always say what is **unverified on the Quest**.

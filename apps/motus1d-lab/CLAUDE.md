@@ -1,6 +1,6 @@
 # Motus 1D Lab
 
-Follow `../../docs/DESIGN.md`. A teaching web app for one-dimensional kinematics on the shared kit (`../kit/kit.css`, `../kit/phone.css`, `../../kit/kit.js`, `../../kit/phone.js`). Tests: `node --test 'tests/**/*.test.*'` (from `apps/motus1d-lab/`).
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). A teaching web app for one-dimensional kinematics on the shared kit (`../kit/kit.css`, `../kit/phone.css`, `../../kit/kit.js`, `../../kit/phone.js`). Tests: `node --test 'tests/**/*.test.*'` (from `apps/motus1d-lab/`).
 
 The manual for teachers and students: `docs/MANUAL.md`; keep it in step with the lab.
 

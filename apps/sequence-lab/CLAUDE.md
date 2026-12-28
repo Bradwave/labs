@@ -1,6 +1,6 @@
 # Sequence Lab
 
-Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header, settings menu, components, Italian and English, plots, PWA, repository layout). This file only adds what is specific to Sequence Lab.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Sequence Lab.
 
 - What it is: Sequences and iterations in the complex plane: explore orbits, fixed points, cycles, Mandelbrot and Julia sets.
 - Run locally: `node tools/dev-server.mjs` in the repository root, then open http://localhost:8100/sequence-lab/ (the page loads the shared `../kit`).

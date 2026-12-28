@@ -1,6 +1,6 @@
 # Series Lab
 
-Follow `../../docs/DESIGN.md`: it is the design standard of all the labs (header, settings menu, components, Italian and English, plots, PWA, repository layout). This file only adds what is specific to Series Lab.
+Follow `../../docs/DESIGN.md` (binding: principles, and where everything is) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). This file only adds what is specific to Series Lab.
 
 - What it is: Partial sums of a complex series in the Argand plane: write the general term and watch the polygonal path converge (or not).
 - Run locally: `node tools/dev-server.mjs` in the repository root, then open http://localhost:8100/series-lab/ (the page loads the shared `../kit`).

@@ -2,7 +2,7 @@
 
 Prototype WebXR lab (Quest Browser and desktop) about **force → acceleration → velocity**: throw a ball and steer it through gates
 with force zones and a rubber band. Read `docs/PLAN.md` first (decisions taken with the user, tracks, controls, what is next), then
-`../../docs/DESIGN.md` §17 (XR apps). Conventions follow `../surface-lab-xr` and `../orbit-lab-xr`: static site, no build, Three.js **r128**
+`../../docs/DESIGN.md` (binding: principles, and where everything is; §17 in the headset) and `../../docs/DEFAULTS.md` (the rest, unless there is a reason). Conventions follow `../surface-lab-xr` and `../orbit-lab-xr`: static site, no build, Three.js **r128**
 (`js/three.min.js`, global `THREE`), no remote resources (headsets are offline), ask before installing anything, code comments in Italian,
 UI strings in Italian **and** English (`js/strings.js`; track names in `js/tracks.js`). Always say what is **unverified on the Quest**.
 
@@ -42,3 +42,4 @@ open `?monitor=1`.
 ## Exceptions
 
 - The numbers are on the left of the stage, not on the right (DESIGN.md §4): the gates of most tracks rise towards the right, and the card would cover them. It is a drawing (`#hudcv`), the same as in the headset, not the legend of the kit. Known to `tools/browser-test.mjs`.
+- In the headset (DESIGN.md §17) **A/X** adds a zone, or opens the zone menu when held, and the **stick** opens the tracks (up), goes through them (left, right) and closes them (down). There is no single main parameter, and Tracks is the main action of the palm menu. Decided in `docs/PLAN.md`.
