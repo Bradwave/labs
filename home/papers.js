@@ -23,17 +23,17 @@ export default {
   },
   "carts-lab": {
     "light": {
-      "bg": "#ff2e88",
+      "bg": "#FF2E88",
       "line": "rgba(42, 5, 36, 0.16)"
     },
     "dark": {
-      "bg": "#580b84",
+      "bg": "#580B84",
       "line": "#d6a8f026"
     }
   },
   "collision-lab": {
     "light": {
-      "bg": "#e0622a",
+      "bg": "#E0622A",
       "line": "rgba(42, 14, 4, 0.13)"
     },
     "dark": {
@@ -41,9 +41,39 @@ export default {
       "line": "#F0BFA826"
     }
   },
+  "torque-lab": {
+    "light": {
+      "bg": "#9DB82A",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#38450A",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "spin-lab": {
+    "light": {
+      "bg": "#F29BDB",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#66245A",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
+  "wheel-lab": {
+    "light": {
+      "bg": "#C8C9F4",
+      "line": "rgba(0, 0, 0, 0.12)"
+    },
+    "dark": {
+      "bg": "#292B7C",
+      "line": "rgba(255, 255, 255, 0.07)"
+    }
+  },
   "crackler": {
     "light": {
-      "bg": "#bfe88a",
+      "bg": "#BFE88A",
       "line": "rgba(16, 35, 15, 0.12)"
     },
     "dark": {
@@ -113,7 +143,7 @@ export default {
   },
   "impulse-lab": {
     "light": {
-      "bg": "#b9a3f2",
+      "bg": "#B9A3F2",
       "line": "rgba(29, 14, 66, 0.12)"
     },
     "dark": {
@@ -143,11 +173,11 @@ export default {
   },
   "orbit-lab": {
     "light": {
-      "bg": "#6554d4",
+      "bg": "#6554D4",
       "line": "rgba(20, 18, 58, 0.14)"
     },
     "dark": {
-      "bg": "#0e0c2a",
+      "bg": "#0E0C2A",
       "line": "#ecebff12"
     }
   },
@@ -163,7 +193,7 @@ export default {
   },
   "pendulum-lab": {
     "light": {
-      "bg": "#8ccbeb",
+      "bg": "#8CCBEB",
       "line": "rgba(11, 27, 58, 0.12)"
     },
     "dark": {
@@ -173,7 +203,7 @@ export default {
   },
   "quadrature": {
     "light": {
-      "bg": "#f2b632",
+      "bg": "#F2B632",
       "line": "rgba(58, 14, 18, 0.13)"
     },
     "dark": {
@@ -183,11 +213,11 @@ export default {
   },
   "relative-motion-lab": {
     "light": {
-      "bg": "#3c9a5f",
+      "bg": "#3C9A5F",
       "line": "rgba(10, 40, 24, 0.15)"
     },
     "dark": {
-      "bg": "#185a40",
+      "bg": "#185A40",
       "line": "#a8f0d426"
     }
   },
