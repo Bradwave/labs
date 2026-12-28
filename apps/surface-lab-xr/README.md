@@ -1,7 +1,5 @@
 # Surface Lab XR
 
-![Surface Lab XR](docs/screenshot.png)
-
 Quadric surfaces and conic sections in 3D, on a computer or on a Meta Quest 3 (hands or controllers). Grab the surfaces, cut them with a plane and see which conic comes out.
 
 Interface in Italian and English, works offline. No build step: plain HTML, CSS and JavaScript, Three.js r128 bundled.

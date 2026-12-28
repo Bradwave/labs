@@ -1,7 +1,5 @@
 # Carts Lab
 
-![Carts Lab](docs/screenshot.png)
-
 A browser simulation of two carts on a low-friction rail with a position sensor at each end. Launch the carts, let them collide, and record sampled **x–t** and **v–t** graphs the way a real data logger would. The goal is to practise reading position and velocity graphs, extracting velocities and accelerations, and checking momentum conservation.
 
 No build step, no dependencies: plain ES modules, canvas 2D, and a small physics engine. Interface in Italian and English, light and dark themes, works on phones.

@@ -1,7 +1,5 @@
 # Epicycle Lab
 
-![Epicycle Lab](docs/screenshot.png)
-
 Draw freehand and watch the Fourier series redraw it with rotating circles; copy the coordinates and the coefficients to use them elsewhere.
 
 Part of the math and physics labs at [labs.matephis.com](https://labs.matephis.com). Interface in Italian and English, light and dark themes, works on phones and offline, installable as an app. It brings together two earlier projects: [freehandfourier](https://github.com/Bradwave/freehandfourier) (epicycles, winding, spectrum) and [DrawXY](https://github.com/Bradwave/drawxy) (drawing tools, coordinates and coefficients to copy).

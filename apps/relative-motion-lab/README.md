@@ -1,7 +1,5 @@
 # Relative Motion Lab
 
-![Relative Motion Lab](docs/screenshot.png)
-
 An interactive web app for exploring the classical composition of motion in Italian and English: one object, described from two reference frames side by side.
 
 Frame **S** is fixed. Frame **S′** moves relative to S: it can translate in any of several ways and, optionally, rotate. The motion of the object is given in one of the two frames and the app computes it in the other, showing positions, displacements, velocities and accelerations in both.

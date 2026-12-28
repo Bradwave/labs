@@ -1,7 +1,5 @@
 # Orbit Lab XR
 
-![Orbit Lab XR](docs/screenshot.png)
-
 **Italiano.** Orbit Lab in realtà virtuale e aumentata, per Meta Quest: lancia una navicella da una torre, pilotala dalla cabina (VR) o guarda l'orbita dall'esterno sul tavolo (AR). La stessa fisica di Orbit Lab.
 
 **English.** Orbit Lab in WebXR, for Meta Quest: launch a ship from a tower, fly it from the cockpit (VR) or watch the orbit from outside on your table (AR). Same physics as Orbit Lab.

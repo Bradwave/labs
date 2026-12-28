@@ -1,7 +1,5 @@
 # Corridor Lab XR
 
-![Corridor Lab XR](docs/screenshot.png)
-
 **Il Tunnel ∀–∃** — limiti $\varepsilon$–$\delta$ come sfida interattiva in realtà aumentata: **Mr. $\varepsilon$** stringe la fascia orizzontale $[L - \varepsilon, L + \varepsilon]$, **Mrs. $\delta$** stringe il corridoio verticale bucato $(x_0 - \delta, x_0 + \delta) \setminus \{x_0\}$ per intrappolare il grafico, ed estrude dietro la curva il **cuneo di strategia di Skolem 3D** $\delta_{\max}(\varepsilon)$ (oppure il muro verticale d'impossibilità).
 
 **ε–δ limits as an AR duel**: **Mr. ε** shrinks the horizontal band $[L - \varepsilon, L + \varepsilon]$, **Mrs. δ** tightens the punctured vertical corridor $(x_0 - \delta, x_0 + \delta) \setminus \{x_0\}$ to trap $y = f(x)$, extruding the **3D Skolem strategy wedge** $\delta_{\max}(\varepsilon)$ — or a solid vertical impossibility wall — behind the graph. Inspired by **Hintikka's Game-Theoretical Semantics** and **Andriano, Arzarello, Ferrari, & Soldano (PME 48, 2025)**.

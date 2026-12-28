@@ -1,7 +1,5 @@
 # Metric Lab
 
-![Metric Lab](docs/screenshot.png)
-
 An interactive laboratory to explore and compare **definitions of distance** on the plane.
 Vanilla JavaScript, no build step, no dependencies. The interface is available in Italian and English, with light and dark themes.
 

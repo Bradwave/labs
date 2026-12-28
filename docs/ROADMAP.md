@@ -41,8 +41,7 @@ Left out on purpose: inertia, drawingfourier (Epicycle Lab does it), spaziotempo
    - Verify the 12 XR labs' immersive scenes, palm menu, and spectator sync on hardware.
 2. **Corridor Lab XR deepening (`apps/corridor-lab-xr/`)**
    - Dedicated sessions to expand the mathematical pedagogy, 3D strategy-wedge interactions, and classroom presets for ε–δ limits.
-3. **Refresh screenshots & palette tuning**
-   - Run `node tools/screenshot.mjs units-lab metric-lab carts-lab orbit-lab attractor-lab quadrature relative-motion-lab detach-lab motus1d-lab crackler` locally (headless Chrome) to update the 10 newly migrated labs' `docs/screenshot.png` thumbnails.
+3. **Palette tuning**
    - Tune any desired lab palettes in `demo.html`, paste into `apps.json`, and run `npm run palettes:apply`.
 4. **Old domain redirects & repo cleanup**
    - Redirect legacy standalone domains (`pendulum-lab.matephis.com`, `crackler.matephis.com`, `quadrature.matephis.com`, `attracthm.matephis.com`, `bradwave.github.io/carts-lab`) to `labs.matephis.com/<slug>/` while preserving URL hashes and clearing old service workers.

@@ -1,5 +1,9 @@
 # Changelog
 
+## Labs · 2026-12-26
+
+- **No more screenshots in the repository**: the picture of each lab, the six of Motus 1D Lab's README and `tools/screenshot.mjs` are gone. They went stale at every visible change, every new take stayed in the git history, and those in the labs' `docs/` were published with the site. The root README is a plain list with links to the live labs.
+
 ## 1.4.3 · 2026-12-26
 
 - **Offline PWA & Service Worker hardening** (`kit/sw.template.js`, `kit/sw-root.template.js`, `tools/sync-kit.mjs`, `tools/stamp-site.mjs`): lab service workers now match their own cache hash exactly so sibling labs (`orbit-lab` / `orbit-lab-xr`, `attractor-lab` / `attractor-lab-xr`, `dynagraph` / `dynagraph-xr`) never evict each other's offline cache; root SW keeps itself alive while a page's message has it download the labs (never inside `activate`, which would hold every page back until the end), the landing page resumes a download left halfway, and it refuses to prune caches if `KIT_CACHE` fails; all 48 `logo.svg` files are precached offline and `kit/hand/worker.js` is cache-busted on deploy.

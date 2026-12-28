@@ -76,7 +76,6 @@ onLang(() => relabel());   // rebuild everything generated in JS
 - Palette: copy from `apps.json`. Labs with an approved **proposed** background need a full palette first (surface, ink, muted, accent, onaccent, tile2, gridline, light and dark): propose it to the user, update `apps.json` (move it to `palette.light`/`dark`), check with `check-palettes.mjs`.
 - Logo and icons: every lab already has `logo.svg` (DESIGN.md §2, reviewed in `logos.html`). Run `node tools/logos.mjs <slug>` to regenerate `favicon.svg` and the PNG icons from it; never draw the favicon by hand.
 - Set `"kit": true` for the lab in `apps.json`, then `node tools/sync-kit.mjs <slug>` (writes `manifest.webmanifest` and `sw.js`). Re-run sync after every later file change, before committing. Delete any old `kit/`, `.gitignore`, `.github/`, `.claude/` inside the lab: the root owns them.
-- Screenshot: `node tools/screenshot.mjs <slug>` → `docs/screenshot.png`, shown at the top of the lab's README and in the root README.
 
 ### 9. Repository
 - `CLAUDE.md` starting with "Follow `../DESIGN.md`" (template in `template/CLAUDE.md`), `tests/strings.test.mjs` (same keys, no empty strings), README updated (Italian and English, offline, structure, tests).
@@ -103,7 +102,7 @@ What a lab gets for free from kit 0.3: the entrance, sounds and haptics, toasts,
 - **Toasts**: give each call its kind (`ok`, `warn`, `error`), a `title` when it explains a preset, and `at` when it is about the panel.
 - **Hint**: add `.away` once its gesture has been used.
 - **Sounds**: `sound("done")` (or another kit sound) only for the lab's real events; nothing for continuous changes.
-- Then sync, test, screenshot, and look at it in both themes on desktop and phone.
+- Then sync, test, and look at it in both themes on desktop and phone.
 
 ## Session prompt (copy, fill in the slug)
 

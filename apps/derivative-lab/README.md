@@ -1,7 +1,5 @@
 # Derivative Lab
 
-![Derivative Lab](docs/screenshot.png)
-
 The derivative with your hands, in front of the webcam: close your fingers and the secant becomes the tangent, tilt your hand along a curve, move and watch position and velocity. Everything also works with the mouse, a finger or the keyboard.
 
 Part of the math and physics labs at [matephis.com](https://matephis.com). Interface in Italian and English, light and dark themes, works on phones and offline, installs as an app. No build step: plain HTML, CSS and JavaScript modules.

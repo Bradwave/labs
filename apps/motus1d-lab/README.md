@@ -1,12 +1,8 @@
 # Motus 1D Lab
 
-![Motus 1D Lab](docs/screenshot.png)
-
 Motion along a line, for the physics classroom. Move a cart with your finger, write the equations, or draw a graph: whichever way you start, you get the same motion, and the s‑t, v‑t and a‑t graphs stay linked at every instant.
 
 The app is meant to make two ideas hard to miss: **slopes** (v is the slope of s‑t, a is the slope of v‑t) and **areas** (the area under v‑t is Δs, the area under a‑t is Δv).
-
-![Motus 1D Lab: track, three linked graphs and the equations panel](docs/screenshots/hero.png)
 
 It runs in the browser, on a computer, a tablet or a phone. You don't need an account, nothing to install, and nothing leaves the device unless you share a link. Fonts and icons ship with the app, so once it's loaded it doesn't depend on any other server. The interface is in Italian and English.
 
@@ -40,8 +36,6 @@ To redraw only part of a graph, draw over it: whatever comes after is kept.
 
 There are also two **galleries** to start from: one of equations (uniform motion, braking, out and back, a teleport, an oscillation, a throw, a drop…) and one of drawn graphs.
 
-![The gallery of motions](docs/screenshots/gallery.png)
-
 ## Reading the graphs
 
 - **Secant and tangent**: the average slope between t₁ and t₂, and the slope at the cursor, with Δt and Δs (or Δv) drawn as arrows.
@@ -67,15 +61,11 @@ Each motion gets a letter (A, B, C…) and appears dashed when it isn't the acti
 - To act on a motion right where it is drawn, press and hold its curve or its cart, use the pointer tool in the toolbar, or tap its letter in the table. A small row of icons opens next to it.
 - Hiding a motion hides everything drawn from it: curves, areas, slopes, its cart. Deleting is immediate, with an Undo bar. ⌘Z / Ctrl+Z undoes any change in the scene, and ⇧⌘Z / Ctrl+Shift+Z redoes it.
 
-![A drawing on v‑t compared with an equation, in dark mode](docs/screenshots/drawing-dark.png)
-
 ## Vertical motion and free fall
 
 Switch the track to vertical for throws and drops. There is a floor at height 0, where the ball bounces (with a coefficient of restitution) or stops. Impacts show up as spikes on a‑t and jumps on v‑t.
 
 In Drag mode you can also throw the ball by hand and let gravity take over.
-
-<img src="docs/screenshots/phone-throw.png" alt="An upward throw with bounces, on a phone" width="320">
 
 ## Reference frame
 
@@ -117,8 +107,6 @@ What the group wrote sits next to what the reference shows (for example, "v(2 s)
 
 The app comes with a ready-to-use activity on position, velocity and acceleration graphs, which ends with a role game. An activity can be shared as a link, or written as a JSON file and imported. The format is described at the top of `js/pdc.js`, and an example is in `js/activities.js`. Every text in an activity can be given in Italian and English. Progress is saved on the device.
 
-![An activity: predictions next to the reference, and what differs](docs/screenshots/activity.png)
-
 ## Levels and sharing with students
 
 Four levels decide which tools are visible:
@@ -129,8 +117,6 @@ Four levels decide which tools are visible:
 4. Everything, including Riemann sums, trapezoids and τ.
 
 **Share** turns the current scene into a link. The link carries the motions, the level, a task for the students and, if you want, a hand-picked set of tools. You can lock the level; this keeps things tidy and is not meant as a protection. Each link also has a QR code you can project. Post the link wherever your class finds its materials, and students open the app exactly where you left it.
-
-![Creating a link with a task and a QR code](docs/screenshots/share.png)
 
 ## Everything else
 

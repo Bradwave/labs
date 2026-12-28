@@ -1,7 +1,5 @@
 # Force Lab XR (prototype)
 
-![Force Lab XR](docs/screenshot.png)
-
 Throw a ball and steer it through a track of gates with **force zones** and a **rubber band**. Three arrows ride on the ball:
 velocity **v**, acceleration **a** and net force **F**: the acceleration always points where the net force points, the velocity does not.
 Runs in the Quest Browser (WebXR, controllers or hands, VR or mixed reality) and on a computer. Interface in Italian and English,

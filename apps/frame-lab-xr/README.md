@@ -1,7 +1,5 @@
 # Frame Lab XR
 
-![Frame Lab XR](docs/screenshot.png)
-
 **Frame Lab XR** (*La Gabbia Relativa*) è un laboratorio WebXR di matematica: il **duale passivo** di *Transforming Math* (UniTO). L'oggetto matematico resta incollato al tavolo architettonico mentre sposti, ruoti, scali e deformi la gabbia di coordinate $(O', \vec{e}_1, \vec{e}_2[, \vec{e}_3])$ attorno ad esso — osservando in tempo reale ciò che **cambia** (coordinate, equazioni) e ciò che resta **invariante** (geometria).
 
 Fixed object, moving frame in augmented reality: the passive-coordinate dual to UniTO's *Transforming Math*. The figure stays glued to the architectural desk mat while you shift, rotate, scale and shear the coordinate cage around it, separating coordinate changes from geometric invariants.

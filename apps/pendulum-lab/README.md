@@ -1,7 +1,5 @@
 # Pendulum Lab
 
-![Pendulum Lab](docs/screenshot.png)
-
 An interactive pendulum simulator for teaching physics, built for phones and desktops. Interface in Italian and English, light and dark themes, works offline and installs as an app. No build step, no dependencies: plain HTML, CSS and JavaScript modules. Vibecoded with Claude, with <3.
 
 Part of the math and physics labs: the look and behaviour follow the shared [lab design standard](https://github.com/Bradwave/labs/blob/main/docs/DESIGN.md).

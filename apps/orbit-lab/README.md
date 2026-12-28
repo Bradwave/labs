@@ -1,7 +1,5 @@
 # Orbit Lab
 
-![Orbit Lab](docs/screenshot.png)
-
 An interactive simulator for exploring what an orbit is: free fall around a planet. Launch a ship from a tower of adjustable height, watch the trajectory, change it with thrusters, and read the physics from vectors, energy bars and a live predicted orbit. Built for phones, tablets and desktops.
 
 Built with vanilla JavaScript (native ES modules), Canvas 2D, no framework and no dependencies. Fonts: Space Mono and Material Symbols from Google Fonts (the page still works offline, with a system monospace font and text instead of icons).
