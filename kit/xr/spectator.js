@@ -6,7 +6,8 @@
 //   - Hand joints quantized to int16 (0.5 mm precision) and omitted completely when using controllers.
 //   - Lazy WebUSB ADB import on the PC only (adb.js is never loaded or parsed on the Quest).
 
-import { JOINTS } from "./hands.js";
+import { JOINTS, HandSkin } from "./hands.js";
+import { Beam } from "./pointer.js";
 
 export const PROTO_MAGIC = 0x4c; // 'L'
 export const PROTO_VER = 1;
@@ -25,6 +26,8 @@ export const S_ACTIVE = 1 << 0;
 export const S_DOWN = 1 << 1;
 export const S_PINCH = 1 << 2;
 export const S_RIGHT = 1 << 3;
+export const S_RAY = 1 << 4; // a hand that points: its beam is in rayO, rayD, rayLen (otherwise rayO is the fingertip)
+export const S_HIT = 1 << 5; // the beam meets something (it ends in the cursor)
 
 export const DEFAULT_PORT = 8765;
 export const MAX_POSE_BYTES = 512;
@@ -200,6 +203,10 @@ export function encodePose(xr, dv) {
     if (s && s.pinch) sf |= S_PINCH;
     if (s && s.handed === "right") sf |= S_RIGHT;
     const ray = xr.rays && xr.rays[i];
+    const beam = xr.beams && xr.beams[i];
+    const points = kind === 1 && s.aim && beam && ray && ray.visible;
+    if (points) sf |= S_RAY;
+    if (beam && beam.hit && ray && ray.visible) sf |= S_HIT;
     const rayLenMm = ray && ray.visible ? clamp(Math.round(ray.scale.z * 1200), 10, 65000) : 1200;
     dv.setUint8(off, kind);
     dv.setUint8(off + 1, sf);
@@ -207,8 +214,8 @@ export function encodePose(xr, dv) {
     off += 4;
     if (s && s.active) {
       off = writeVec3(dv, off, s.pos);
-      off = writeVec3(dv, off, kind === 1 && s.tip ? s.tip : s.rayO);
-      off = writeVec3(dv, off, s.rayD);
+      off = writeVec3(dv, off, points ? beam.mesh.position : kind === 1 && s.tip ? s.tip : s.rayO);
+      off = writeVec3(dv, off, points ? beam.dir : s.rayD);
     } else {
       dv.setFloat32(off, 0, true); dv.setFloat32(off + 4, 0, true); dv.setFloat32(off + 8, 0, true);
       dv.setFloat32(off + 12, 0, true); dv.setFloat32(off + 16, 0, true); dv.setFloat32(off + 20, 0, true);
@@ -518,7 +525,7 @@ export class XRSender {
 
 // ---------- PC-side Spectator Avatar & Receiver (lazy, low draw-call, 1st/3rd person) ----------
 
-// Minimal 3D wearer avatar: visor box + gaze frustum (3 draw calls) + 2 InstancedMesh hands (2 draw calls) + 2 rays
+// Minimal 3D wearer avatar: visor box + gaze frustum (3 draw calls) + the two hands (2 draw calls) + their beams
 export class SpectatorAvatar {
   constructor(THREE, paletteFn) {
     this.T = THREE;
@@ -554,52 +561,43 @@ export class SpectatorAvatar {
     this.head.add(visorMesh, visorEdges, frustum);
     this.group.add(this.head);
 
-    // Remote hands: 2 InstancedMeshes (1 draw call per hand)
-    const sphereGeo = new THREE.SphereBufferGeometry(1, 8, 6);
-    const jointMat = new THREE.MeshBasicMaterial({ color: C.ink });
-    this.hands = [0, 1].map(() => {
-      const m = new THREE.InstancedMesh(sphereGeo, jointMat, JOINTS.length);
-      m.frustumCulled = false;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.visible = false;
-      this.group.add(m);
-      return m;
-    });
+    // Remote hands: the same glove as in the headset (2 draw calls per hand), firmer: it is seen from metres away
+    this.skins = [0, 1].map(() => new HandSkin(THREE, { line: 0.0014, edge: 0.95 }));
+    this.hands = this.skins.map((k) => k.mesh);
+    this.group.add(...this.hands);
 
-    // Remote controllers: 2 small grips + 2 laser rays
+    // Remote controllers: 2 small grips; the beams of controllers and hands
     const ctrlGeo = new THREE.BoxBufferGeometry(0.036, 0.036, 0.095);
     const ctrlMat = new THREE.MeshBasicMaterial({ color: C.accent });
-    const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1)]);
-    const rayMat = new THREE.LineBasicMaterial({ color: C.ink, transparent: true, opacity: 0.65 });
     this.ctrls = [0, 1].map(() => {
       const m = new THREE.Mesh(ctrlGeo, ctrlMat);
       m.visible = false;
       this.group.add(m);
       return m;
     });
-    this.rays = [0, 1].map(() => {
-      const l = new THREE.Line(rayGeo, rayMat);
-      l.visible = false;
-      this.group.add(l);
-      return l;
-    });
+    this.beams = [0, 1].map(() => new Beam(THREE, this.group));
+    this.rays = this.beams.map((b) => b.mesh);
 
-    this._geos.push(boxGeo, edgeGeo, frustGeo, sphereGeo, ctrlGeo, rayGeo);
-    this._mats.push(bodyMat, inkMat, edgeMat, accentMat, jointMat, ctrlMat, rayMat);
+    this._geos.push(boxGeo, edgeGeo, frustGeo, ctrlGeo);
+    this._mats.push(bodyMat, inkMat, edgeMat, accentMat, ctrlMat);
     this._bodyMat = bodyMat;
     this._edgeMat = edgeMat;
     this._accentMat = accentMat;
-    this._jointMat = jointMat;
     this._ctrlMat = ctrlMat;
-    this._rayMat = rayMat;
 
     // Reusable scratch math (zero per-frame allocations)
-    this._m = new THREE.Matrix4();
     this._v = new THREE.Vector3();
-    this._sv = new THREE.Vector3();
+    this._o = new THREE.Vector3();
+    this._e = new THREE.Vector3();
     this._q = new THREE.Quaternion();
     this._z = new THREE.Vector3(0, 0, -1);
-    this._zero = new THREE.Matrix4().makeScale(0, 0, 0);
+    this._paintParts(C);
+  }
+
+  _paintParts(C) {
+    const c = { fill: C.card || C.surface, ink: C.ink, dot: C.accent, lit: C.tile2 };
+    for (const k of this.skins) k.paint(c, 0.8);
+    for (const b of this.beams) b.paint(c);
   }
 
   repaint() {
@@ -609,9 +607,8 @@ export class SpectatorAvatar {
     this._bodyMat.color.set(C.card);
     this._edgeMat.color.set(C.ink);
     this._accentMat.color.set(C.accent);
-    this._jointMat.color.set(C.ink);
     this._ctrlMat.color.set(C.accent);
-    this._rayMat.color.set(C.ink);
+    this._paintParts(C);
   }
 
   update(pose, showHead) {
@@ -622,6 +619,7 @@ export class SpectatorAvatar {
       this.head.quaternion.set(pose.headQuat.x, pose.headQuat.y, pose.headQuat.z, pose.headQuat.w);
     }
 
+    const eye = this._e.set(pose.headPos.x, pose.headPos.y, pose.headPos.z);
     for (let i = 0; i < 2; i++) {
       const s = pose.src[i];
       const active = (s.flags & S_ACTIVE) !== 0;
@@ -629,29 +627,21 @@ export class SpectatorAvatar {
       const isCtrl = active && s.kind === 2;
       const hasJoints = isHand && (pose.flags & (i === 0 ? F_HAND0 : F_HAND1)) !== 0;
 
-      const hm = this.hands[i];
+      const skin = this.skins[i];
       if (hasJoints) {
         const arr = pose.joints[i];
-        let shown = 0;
+        skin.begin();
         for (let k = 0; k < JOINTS.length; k++) {
           const x = arr[k * 3];
-          if (x === x) { // !Number.isNaN(x)
-            const r = k === 0 ? 0.014 : (k % 5 === 4 ? 0.007 : 0.0085);
-            this._v.set(x, arr[k * 3 + 1], arr[k * 3 + 2]);
-            this._sv.set(r, r, r);
-            hm.setMatrixAt(k, this._m.compose(this._v, this._q.identity(), this._sv));
-            shown++;
-          } else {
-            hm.setMatrixAt(k, this._zero);
-          }
+          if (x === x) skin.joint(k, x, arr[k * 3 + 1], arr[k * 3 + 2], 0); // !Number.isNaN(x); the usual radii
         }
-        hm.instanceMatrix.needsUpdate = true;
-        hm.visible = shown > 0;
+        skin.end(eye, (s.flags & S_PINCH) !== 0);
       } else {
-        hm.visible = false;
+        skin.mesh.visible = false;
       }
 
-      const cm = this.ctrls[i], rl = this.rays[i];
+      const cm = this.ctrls[i], beam = this.beams[i];
+      let shows = false;
       if (isCtrl) {
         cm.visible = true;
         cm.position.set(s.pos.x, s.pos.y, s.pos.z);
@@ -660,17 +650,21 @@ export class SpectatorAvatar {
           this._v.normalize();
           this._q.setFromUnitVectors(this._z, this._v);
           cm.quaternion.copy(this._q);
-          rl.visible = true;
-          rl.position.set(s.rayO.x, s.rayO.y, s.rayO.z);
-          rl.quaternion.copy(this._q);
-          rl.scale.set(1, 1, Math.max(0.05, s.rayLen));
-        } else {
-          rl.visible = false;
+          shows = true;
         }
       } else {
         cm.visible = false;
-        rl.visible = false;
+        if (isHand && s.flags & S_RAY) {
+          this._v.set(s.rayD.x, s.rayD.y, s.rayD.z).normalize();
+          shows = true;
+        }
       }
+      if (shows) {
+        // the length sent already stops short of what the beam meets
+        const len = Math.max(0.05, s.rayLen);
+        this._o.set(s.rayO.x, s.rayO.y, s.rayO.z);
+        beam.update(1, true, this._o, this._o, this._v, s.flags & S_HIT ? len : 0, (s.flags & S_DOWN) !== 0, eye, len);
+      } else beam.hide();
     }
   }
 
@@ -678,6 +672,8 @@ export class SpectatorAvatar {
     if (this.group.parent) this.group.parent.remove(this.group);
     for (const g of this._geos) g.dispose && g.dispose();
     for (const m of this._mats) m.dispose && m.dispose();
+    for (const k of this.skins) k.dispose();
+    for (const b of this.beams) b.dispose();
     this._geos.length = 0;
     this._mats.length = 0;
   }

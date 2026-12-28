@@ -10,6 +10,7 @@ import * as XRW from "../../kit/xr/window.js";
 import { XRApp } from "../../kit/xr/app.js";
 import { XRDraw } from "../../kit/xr/draw.js";
 import { rendererOptions } from "../../kit/xr/renderer.js";
+import { hasRay } from "../../kit/xr/pointer.js";
 import * as T from "./transform.js";
 import { drawEquations, hitAt } from "./eqdraw.js";
 
@@ -349,11 +350,13 @@ export function startApp(kit) {
     });
     eqTex.needsUpdate = true;
   }
+  // una mano che tocca; se punta (kit/xr/pointer.js: pollice e indice vicini, lontana dalle lavagne) vale come un raggio
+  const touches = (s) => s.kind === "hand" && !s.aim;
   // il punto di un raggio (o di una mano) sul leggio: coordinate locali e pixel del canvas
   const _rc = new THREE.Raycaster();
   function eqLocal(s) {
     eqGroup.updateMatrixWorld(true);
-    if (s.kind === "hand") {
+    if (touches(s)) {
       const l = eqGroup.worldToLocal(s.pos.clone());
       return { x: l.x, y: l.y, z: l.z };
     }
@@ -361,7 +364,7 @@ export function startApp(kit) {
     const hit = _rc.intersectObject(eqMesh, false)[0];
     if (hit) {
       const l = eqGroup.worldToLocal(hit.point.clone());
-      return { x: l.x, y: l.y, z: 0 };
+      return { x: l.x, y: l.y, z: 0, d: hit.distance };
     }
     // durante un trascinamento il raggio può uscire dal leggio: il piano continua
     const pl = new THREE.Plane().setFromNormalAndCoplanarPoint(
@@ -370,18 +373,19 @@ export function startApp(kit) {
     );
     const p = new THREE.Ray(s.rayO, s.rayD).intersectPlane(pl, new THREE.Vector3());
     if (!p) return null;
+    const d = p.distanceTo(s.rayO);
     const l = eqGroup.worldToLocal(p);
-    return { x: l.x, y: l.y, z: 0, off: true };
+    return { x: l.x, y: l.y, z: 0, d, off: true };
   }
   const eqPx = (l) => [(l.x / EQ.w + 0.5) * EQ.cw, (0.5 - l.y / EQ.h) * EQ.ch];
   const metres = () => stage.scale.x; // metri per unità
   function eqPick(s) {
     const l = eqLocal(s);
     if (!l || l.off) return null;
-    if (s.kind === "hand" && Math.abs(l.z) * metres() > 0.035) return null;
+    if (touches(s) && Math.abs(l.z) * metres() > 0.035) return null;
     const [px, py] = eqPx(l);
-    const h = hitAt(eqHits, px, py, s.kind === "hand" ? 26 : 8);
-    return h ? { p: h.p, x: l.x } : null;
+    const h = hitAt(eqHits, px, py, touches(s) ? 26 : 8);
+    return h ? { p: h.p, x: l.x, d: l.d } : null;
   }
 
   // ============================================================================
@@ -392,7 +396,7 @@ export function startApp(kit) {
   // il punto di una sorgente nelle coordinate di una lavagna: la mano per vicinanza, il raggio sul piano
   function srcLocal(s, B) {
     B.g.updateMatrixWorld(true);
-    if (s.kind === "hand") {
+    if (touches(s)) {
       const l = B.g.worldToLocal(_w.copy(s.pos));
       return { x: l.x, y: l.y, z: l.z };
     }
@@ -411,8 +415,8 @@ export function startApp(kit) {
       if (!B.g.visible) continue;
       const l = srcLocal(s, B);
       if (!l || !inRect([l.x, l.y], 0.8)) continue;
-      const score = s.kind === "hand" ? Math.abs(l.z) * metres() : l.d;
-      if (s.kind === "hand" && score > 0.07) continue;
+      const score = touches(s) ? Math.abs(l.z) * metres() : l.d;
+      if (touches(s) && score > 0.07) continue;
       if (!best || score < best.score) best = { B, l, score };
     }
     return best;
@@ -466,7 +470,7 @@ export function startApp(kit) {
     }
   }
   function grab(s) {
-    const isRay = s.kind !== "hand";
+    const isRay = !touches(s);
     const e = eqPick(s);
     if (e) {
       s.tl = { kind: "eq", p: e.p, x0: e.x, v0: shown(e.p) };
@@ -508,6 +512,7 @@ export function startApp(kit) {
     if (tl.kind === "eq") {
       const l = eqLocal(s);
       if (!l) return;
+      if (s.target && l.d) s.target.d = l.d;
       const p = tl.p;
       const rate = p === "a" || p === "b" ? 0.3 : 0.8; // per unità del leggio (~3,6 cm): 0,8 su h e k, 0,3 su a e b
       setShown(p, T.scrubValue(p, tl.v0, (l.x - tl.x0) * rate, S.form), s);
@@ -516,6 +521,7 @@ export function startApp(kit) {
     }
     const B = tl.B;
     const l = srcLocal(s, B);
+    if (s.target && l && l.d) s.target.d = l.d;
     const w = l ? [l.x, l.y] : tl.last;
     tl.last = w;
     if (tl.kind === "handle") {
@@ -546,16 +552,19 @@ export function startApp(kit) {
     }
     return false;
   }
-  // che cosa una mano libera (o un raggio) toccherebbe: per le evidenziazioni
+  // che cosa una mano libera (o un raggio) toccherebbe: per le evidenziazioni, e per il cursore del raggio (nearD)
+  let nearD = 0;
   function nearOf(s) {
     const e = eqPick(s);
     if (e) {
       eqHoverNext = e.p;
+      nearD = e.d || 0;
       return "eq";
     }
     const pb = pickBoard(s);
     if (!pb) return null;
-    const r = pickTarget(pb.B, pb.l, s.kind !== "hand");
+    const r = pickTarget(pb.B, pb.l, !touches(s));
+    nearD = pb.l.d || 0;
     return r.id || null;
   }
 
@@ -762,6 +771,18 @@ export function startApp(kit) {
   baseBox.position.set(...BASE);
   stage.add(baseBox);
   baseBox.visible = false; // solo nel visore: sullo schermo non serve
+  // una mano a meno di 10 cm da una lavagna o dal leggio tocca, e il suo raggio si spegne
+  function atBoard(p) {
+    const l = eqGroup.worldToLocal(_w.copy(p));
+    if (Math.abs(l.x) < EQ.w / 2 && Math.abs(l.y) < EQ.h / 2 && Math.abs(l.z) * metres() < 0.1) return true;
+    for (const B of BOARDS) {
+      if (!B.g.visible) continue;
+      B.g.worldToLocal(_w.copy(p));
+      if (Math.abs(_w.z) * metres() < 0.1 && inRect([_w.x, _w.y], 0.8)) return true;
+    }
+    return false;
+  }
+  const aimed = [{ id: null, d: 0 }, { id: null, d: 0 }]; // i bersagli dei raggi, riusati
   const nearBase = (p) => baseBox.getWorldPosition(new THREE.Vector3()).distanceTo(p) < 0.06;
 
   xr = new XRApp(THREE, {
@@ -808,13 +829,21 @@ export function startApp(kit) {
     grab: (s) => (nearBase(s.pos) ? "base" : grab(s)),
     move: (s) => { if (s.eng !== "base" && s.eng !== "panel") move(s); },
     release: (s) => release(s),
+    aim: (s) => {
+      const out = aimed[s.i], id = nearOf(s);
+      if (!id) return null;
+      out.id = id;
+      out.d = nearD;
+      return out;
+    },
+    direct: (s) => nearBase(s.pos) || atBoard(s.pos),
     near: () => null, // le evidenziazioni le calcola after(), per mani e raggi insieme
     after: (near) => {
       const lit = {};
       for (const s of xr.SRC) {
         if (!s.active || s.eng || s.down) continue;
         if (s.kind === "hand" && nearBase(s.pos)) { lit.base = true; continue; }
-        const id = nearOf(s);
+        const id = hasRay(s) ? s.target && s.target.id : nearOf(s); // il raggio l'ha già trovato aim()
         if (id) lit[id] = true;
       }
       for (const s of xr.SRC) if (s.eng) lit[s.eng] = true;

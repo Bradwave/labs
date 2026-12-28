@@ -12,6 +12,7 @@
 // PalmGate, HoldButton and StickMap are pure (tested in Node); XRMenu draws the card and needs THREE and a canvas.
 
 import * as Slider from "./slider.js";
+import { hasRay } from "./pointer.js";
 
 // ---------- the palm gate ----------
 // facing: the palm normal · the direction to the eyes; look: the gaze direction · the direction to the palm
@@ -507,11 +508,12 @@ export class XRMenu {
   // ---------- one source on the card ----------
   // Call for each active source before the lab's own handling; returns { hit } (hit.d: the ray's length) while the
   // source points at the card or pokes it (the lab skips it this frame), otherwise null. The hand that holds the menu
-  // up does not press it (a controller that opened it does, with its ray).
+  // up does not press it (a controller that opened it does, with its ray). The other hand's beam and pinch press it too.
   handle(s, now) {
     if (!this.isOpen || (s === this.owner && s.kind === "hand")) return null;
     const P = this.cur();
-    if (s.kind === "controller") {
+    if (hasRay(s)) {
+      s.menuZ = 1;
       this._rc.set(s.rayO, s.rayD);
       this._rc.far = 3;
       const h = this._rc.intersectObject(P.mesh)[0];
@@ -551,6 +553,21 @@ export class XRMenu {
       return { hit: { d: 0 } };
     }
     return null;
+  }
+  // what a ray meets on the card: its distance, or 0
+  rayDist(o, d) {
+    if (!this.isOpen) return 0;
+    this._rc.set(o, d);
+    this._rc.far = 3;
+    const h = this._rc.intersectObject(this.cur().mesh)[0];
+    return h ? h.distance : 0;
+  }
+  // a hand at the card: its fingertip within 10 cm in front of it (then it touches, and does not point)
+  touching(s) {
+    if (!this.isOpen) return false;
+    const P = this.cur(),
+      l = P.mesh.worldToLocal(this._v.copy(s.tip));
+    return Math.abs(l.x) < (P.W * P.mpp) / 2 && Math.abs(l.y) < (P.H * P.mpp) / 2 && l.z > -0.04 && l.z < 0.1;
   }
   itemAt(u, v) {
     const P = this.cur(),

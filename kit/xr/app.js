@@ -14,7 +14,7 @@
 //     renderer, scene, camera, kit,                  // kit: { t, sound, showQR, icon }
 //     page: { ar, vr, headset, note },               // the page's buttons (any can be missing) and the note for errors
 //     share: () => url,                              // for the QR code of "Open on a headset"
-//     palette: () => ({ C, name }),                  // as for XRWindow (C.ink for rays and joints)
+//     palette: () => ({ C, name }),                  // as for XRWindow (also the colours of the hands and the beams)
 //     win,                                           // the XRWindow (optional)
 //     stage,                                         // the object the "base" grab moves and scales (optional)
 //     menu: { focal, reset, param, preset, buttons }, // XRMenu options (menu.js); the rest is filled in here
@@ -25,7 +25,11 @@
 //     grab(s, r) → id | null,                        // on a press away from the window: what the source takes
 //     move(s, dt),                                   // every frame, for a source that holds something (s.eng)
 //     release(s) → keep,                             // when a source lets go; return true to keep s.eng (a drag)
-//     near(p) → id | null,                           // what a free hand is near (for highlights)
+//     near(p) → id | null,                           // what a free hand is near (for highlights; it also turns its beam off)
+//     aim(s) → { id, d } | null,                     // what the beam meets among the lab's objects, d metres along it: the
+//                                                    // cursor goes there, the id is highlighted as with near, and on a
+//                                                    // press grab(s, r) finds it in s.target (set s.target.d in move)
+//     direct(s) → bool,                              // a hand about to touch something near() does not tell (no beam)
 //     shares(eng) → bool,                            // a second hand pressing on nothing joins this hold (default: base, panel)
 //     after(near, dt),                               // after all sources: highlights, the lab's own grab controllers
 //     sources,                                       // the lab's own sources (it reads them, draws its rays and hands and
@@ -34,12 +38,17 @@
 //   });
 //   renderer.setAnimationLoop(() => { …; if (renderer.xr.isPresenting) xr.input(now, dt); …; xr.frame(now, n); … });
 //
+// Hands point too (pointer.js): thumb and index close to each other show a beam, closing them presses what it meets, in
+// the window, on the menu card and on what the lab's aim() finds. s.aim says that the beam is on; hasRay(s) is true for
+// a controller and for a hand that points. s.byRay stays true while the hold that began with the beam lasts.
+//
 // Sources: xr.SRC[i] = { i, kind: "hand" | "controller" | null, handed, active, gp, pos, quat, tip, rayO, rayD,
-// pinch, down, prevDown, trig, grip, eng }. The lab may add its own fields. Button indices are xr-standard
+// pinch, down, prevDown, trig, grip, eng, aim, byRay, target }. The lab may add its own fields. Button indices are xr-standard
 // (trigger 0, grip 1, A/X 4, B/Y 5, stick axes 2, 3) and **unverified on the Quest**.
 
 import { GrabController, pinchUpdate } from "./grab.js";
 import { HandJoints } from "./hands.js";
+import { Beam, HandPointer, hasRay } from "./pointer.js";
 import { startSession } from "./renderer.js";
 import { XRMenu } from "./menu.js";
 import { XR_LABS } from "./labs.js";
@@ -63,6 +72,7 @@ export function arrivalUsbDebug(search) {
   return /[?&]debug=usb\b/.test(search || "");
 }
 
+const SHARES = (e) => e === "base" || e === "panel"; // the holds a second hand joins
 const USB_LOCK_CHANNEL = "labs-xr-usb-lock";
 const EXPECTED_DISCONNECTS = new Set(["user", "nav", "pagehide", "yielded", "connect-failed"]);
 
@@ -99,13 +109,14 @@ export class XRApp {
     const V = () => new THREE.Vector3();
     this.ownSources = !!o.sources;
     this.SRC = o.sources || [0, 1].map((i) => ({ i, kind: null, gp: null, handed: null, active: false, pos: V(), tip: V(), quat: new THREE.Quaternion(), rayO: V(), rayD: V(),
-      pinch: false, down: false, prevDown: false, trig: false, grip: false, eng: null, tipZ: 1, raw: "" }));
-    const rayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -1.2)]);
-    this.rays = [0, 1].map(() => new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })));
+      pinch: false, down: false, prevDown: false, trig: false, grip: false, eng: null, tipZ: 1, raw: "", aim: false, byRay: false, target: null, hitD: 0 }));
+    this.beams = [0, 1].map(() => new Beam(THREE, scene)); // a lab with its own sources drives them itself (Force)
+    this.rays = this.beams.map((b) => b.mesh);
+    this.pointers = [0, 1].map(() => new HandPointer(THREE));
+    this._from = V();
+    this._pal = "";
     if (!this.ownSources) [0, 1].forEach((i) => {
       scene.add(this.ctrls[i], this.grips[i], this.hands[i]);
-      this.ctrls[i].add(this.rays[i]);
-      this.rays[i].visible = false;
       this.ctrls[i].addEventListener("connected", (e) => {
         const s = this.SRC[i];
         s.kind = e.data && e.data.hand ? "hand" : "controller";
@@ -118,9 +129,10 @@ export class XRApp {
         s.gp = null;
         s.eng = null;
         s.active = false;
+        this.pointers[i].reset(s);
       });
     });
-    this.jointMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.jointMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // its colour is the dots' on the joints
     this.joints = this.ownSources ? [] : this.hands.map((h) => new HandJoints(THREE, h, this.jointMat));
     this._hf = V();
     this._hs = V();
@@ -209,8 +221,8 @@ export class XRApp {
       const th = J["thumb-tip"],
         ix = J["index-finger-tip"];
       if (!th || !ix || !th.visible || !ix.visible) return;
-      this.joints[s.i].update();
       s.pinch = pinchUpdate(s.pinch, th.position.distanceTo(ix.position));
+      this.joints[s.i].update(this.headPose.pos, s.pinch);
       s.tip.copy(ix.position);
       s.pos.copy(th.position).add(ix.position).multiplyScalar(0.5);
       const wr = J["wrist"], mm = J["middle-finger-metacarpal"], im = J["index-finger-metacarpal"], pm = J["pinky-finger-metacarpal"];
@@ -240,7 +252,52 @@ export class XRApp {
     }
   }
   readSources() {
+    this.head(); // the dots of the hands face it
     for (const s of this.SRC) this.readSource(s);
+  }
+  // Is this hand pointing? (pointer.js) Called after the menu, before anything reads the source. Whatever is within
+  // reach comes first: near the window, the card or one of the lab's objects the hand touches, and its beam is off (the
+  // stage as a whole, "base", is the exception: it can be large, so a beam on the window or the card wins over it).
+  point(s, dt) {
+    const o = this.o, W = o.win, P = this.pointers[s.i];
+    s.nid = undefined;
+    if (s.kind !== "hand") return;
+    if (!s.active) return P.reset(s);
+    const J = this.hands[s.i].joints;
+    P.read(s, this.ctrls[s.i], J, dt);
+    const held = !!(s.byRay && s.eng);
+    let block = !!s.eng && !held;
+    if (!held && !block) {
+      const shares = o.shares || SHARES, menu = this.menu;
+      const other = this.SRC.find((x) => x !== s && x.eng && shares(x.eng));
+      block = !!other || (menu.isOpen && menu.owner === s) || menu.touching(s) || (W ? W.touching(s) : false) || !!(o.direct && o.direct(s));
+      if (!block && o.near) {
+        s.nid = o.near(s.pos);
+        if (s.nid) block = s.nid !== "base" || !(menu.rayDist(s.rayO, s.rayD) || (W && W.rayHit(s.rayO, s.rayD)));
+      }
+    }
+    P.update(s, J, this.headPose.pos, dt, block, held);
+    s.raw = "hand pinch=" + s.pinch + " aim=" + s.aim;
+  }
+  // the hands and the beams in the lab's colours
+  paint() {
+    const p = this.o.palette || (this.o.win && this.o.win.o.palette);
+    if (!p) return;
+    const { C, name } = p(), key = name + this.mode + C.ink + C.accent;
+    if (key === this._pal) return;
+    this._pal = key;
+    const c = { fill: C.card || C.surface, ink: C.ink, dot: C.accent, lit: C.tile2 };
+    this.jointMat.color.set(C.accent);
+    for (const j of this.joints) j.paint(c);
+    for (const b of this.beams) b.paint(c);
+  }
+  // the beam of each source, after all of them have been read: from the controller's nose or from between the fingers
+  drawBeams(dt) {
+    for (const s of this.SRC) {
+      const hand = s.kind === "hand", b = this.beams[s.i];
+      const from = hand ? this._from.copy(s.pos).addScaledVector(s.rayD, 0.012) : s.rayO;
+      b.update(dt, s.active && hasRay(s), from, s.rayO, s.rayD, s.hitD, s.down, this.headPose.pos, hand ? 0.7 : 1.2);
+    }
   }
   // a controller pulse (k 0–1, ms); nothing on hands or where haptics are missing
   buzz(s, k, ms) {
@@ -296,27 +353,38 @@ export class XRApp {
     const o = this.o, W = o.win, menu = this.menu;
     if (!this.placed) this.place();
     this.readSources();
-    menu.update(now, dt, this.head());
+    this.paint();
+    menu.update(now, dt, this.headPose);
     const near = (this.nearMap = {});
     if (W) W.hover = null;
     let nearBar = false;
     for (const s of this.SRC) {
-      const ray = this.rays[s.i];
-      ray.visible = s.active && s.kind === "controller";
+      s.hitD = 0;
+      this.point(s, dt);
       if (!s.active) {
         if (W) W.release(s);
-        s.eng = null;
+        s.eng = s.target = null;
+        s.byRay = false;
         continue;
       }
+      if (!s.eng) s.target = null;
+      const ray = hasRay(s), press = s.down && !s.prevDown;
+      if (press) s.byRay = false;
       // the menu card first: a ray or a fingertip on it touches nothing else
       const mr = menu.handle(s, now);
       if (mr) {
-        if (s.kind === "controller") ray.scale.z = Math.max(0.05, mr.hit.d / 1.2);
+        if (ray) s.hitD = Math.max(0.05, mr.hit.d);
+        if (press && ray) s.byRay = true;
         if (!s.down && s.eng === "ui") s.eng = null;
         continue;
       }
       const r = W ? W.handle(s) : { hit: null, it: null, rising: s.down && !s.prevDown };
-      if (s.kind === "controller") ray.scale.z = r.hit ? r.hit.d / 1.2 : 1;
+      if (ray && r.hit) s.hitD = r.hit.d;
+      else if (ray && !s.eng && o.aim && !(s.nid === undefined && o.near ? (s.nid = o.near(s.pos)) : s.nid)) {
+        s.target = o.aim(s) || null; // an object of the lab, when nothing is within reach
+        if (s.target) s.hitD = s.target.d;
+      }
+      if (press && ray) s.byRay = !!(r.hit || s.target);
       if (r.busy) continue;
       if (r.rising && !s.eng) {
         if (W && W.group.visible && (W.nearBar(s.pos) || (r.hit && !r.it && W.inHead(r.hit)))) {
@@ -329,7 +397,7 @@ export class XRApp {
             this.buzz(s, 0.5, 40);
           } else {
             // the second hand joins the first: it scales the stage, the window (or what the lab's shares() allows)
-            const shares = o.shares || ((e) => e === "base" || e === "panel");
+            const shares = o.shares || SHARES;
             const other = this.SRC.find((x) => x !== s && x.eng && shares(x.eng));
             if (other) s.eng = other.eng;
           }
@@ -337,12 +405,14 @@ export class XRApp {
       }
       if (!s.down && s.eng) {
         const keep = o.release ? o.release(s) : false;
-        if (!keep) s.eng = null;
+        if (!keep) s.eng = s.target = null;
       }
       if (s.eng && o.move) o.move(s, dt);
+      if (s.eng && s.target) s.hitD = s.target.d;
       if (!s.eng && !s.down) {
-        const id = o.near ? o.near(s.pos) : null;
+        const id = s.nid !== undefined ? s.nid : o.near ? o.near(s.pos) : null;
         if (id) near[id] = true;
+        else if (s.target) near[s.target.id] = true;
         else if (W && W.group.visible && W.nearBar(s.pos)) nearBar = true;
       }
       if (s.eng === "panel") nearBar = true;
@@ -359,6 +429,7 @@ export class XRApp {
       this.winGrab.update(this.winSrc, dt, this._pickWin);
       W.setBarHot(nearBar);
     }
+    this.drawBeams(dt);
     if (o.after) o.after(near, dt);
   }
   // the window and the menu card redraw themselves when needed (call every frame while presenting)
@@ -802,7 +873,8 @@ export class XRApp {
         if (!this.ownSources) this.SRC.forEach((s) => (s.eng = null));
         if (o.win) o.win.reset();
         this.menu.reset();
-        this.rays.forEach((x) => (x.visible = false));
+        this.beams.forEach((x) => x.hide());
+        this.SRC.forEach((s) => (s.aim = s.byRay = false));
         document.body.classList.remove("inxr");
         if (o.end) o.end();
         this.syncButtons();
@@ -810,9 +882,7 @@ export class XRApp {
       await startSession(r, sess); // renderer.js: setSession and fixed foveation
       document.body.classList.add("inxr");
       if (o.start) o.start(mode);
-      const C = (o.palette || (o.win && o.win.o.palette))().C;
-      for (const x of this.rays) x.material.color.set(C.ink);
-      this.jointMat.color.set(C.ink);
+      this.paint();
       if (o.win) o.win.visible = true;
       this.sender.start();
       this.syncButtons();

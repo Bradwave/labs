@@ -161,6 +161,7 @@ The page around an XR lab follows this file like any other. Inside the headset �
 | **B/Y** pressed | Reset, or Undo just after it |
 | **stick** ↕ · ↔ | the main parameter · the example before or after |
 | pinch, fist or grip | grab: one hand moves and turns, two also change the size |
+| thumb and index close to each other, or a controller | a beam: closing them, or the trigger, presses and drags what it meets |
 
 - **What is pressed is at least 4 cm** wide at arm's length.
 - A lab that needs a button for itself says so under **Exceptions** in its `CLAUDE.md`. Only Force Lab XR does today, with A/X and the stick.

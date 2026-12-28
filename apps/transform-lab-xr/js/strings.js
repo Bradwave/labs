@@ -70,7 +70,7 @@ export default {
       "Ogni equazione si legge in due forme: implicita (le due traslazioni hanno lo stesso segno, x − h e y − k) ed esplicita (h resta dentro la funzione, k esce fuori e cambia segno).",
     "info.ctrl": "Comandi nel visore",
     "info.c1":
-      "Pizzica la curva (a sinistra) o il riferimento (a destra) e spostali; con due mani stirali, incrociandole li rifletti. Le sfere sono maniglie: viola l'origine, magenta le unità. Con i controller si punta il raggio e si preme il grilletto.",
+      "Pizzica la curva (a sinistra) o il riferimento (a destra) e spostali; con due mani stirali, incrociandole li rifletti. Le sfere sono maniglie: viola l'origine, magenta le unità. Con i controller si punta il raggio e si preme il grilletto. Da lontano le mani puntano come i controller: avvicina pollice e indice per vedere il raggio, chiudili per premere.",
     "info.c2":
       "Pizzica un numero dell'equazione sul leggio e trascinalo di lato. Il cubo in basso a destra sposta e scala tutta la scena.",
     "info.c3":
@@ -151,7 +151,7 @@ export default {
       "Each equation is shown in two forms: implicit (both translations have the same sign, x − h and y − k) and explicit (h stays inside the function, k comes outside and changes sign).",
     "info.ctrl": "Headset controls",
     "info.c1":
-      "Pinch the curve (left) or the frame (right) and move them; with two hands stretch them, cross your hands to reflect them. The balls are handles: violet for the origin, magenta for the units. With controllers, point the ray and press the trigger.",
+      "Pinch the curve (left) or the frame (right) and move them; with two hands stretch them, cross your hands to reflect them. The balls are handles: violet for the origin, magenta for the units. With controllers, point the ray and press the trigger. From a distance your hands point like the controllers: bring thumb and index close to see the beam, close them to press.",
     "info.c2":
       "Pinch a number of the equation on the lectern and drag it sideways. The cube at the bottom right moves and scales the whole scene.",
     "info.c3":

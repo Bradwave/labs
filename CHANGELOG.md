@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 · 2026-12-28
+
+- **Hands you can point with** (`kit/xr/pointer.js`): in every XR lab, thumb and index held close to each other show a beam, as in the headset's own menus; closing them presses, keeping them closed drags. It works on the window (buttons, tabs, sliders, plots, the header), on the palm menu and on what a lab offers from afar (Corridor's handles, Transform's boards and equation, Orbit's launch handles and thrusters, Surface's choice of a surface and its probe). It gives way to what a pinch already does: near an object or the window the hand touches, a palm towards the eyes is the menu, a pinch while the other hand holds the scene scales it, and in Force a pinch in the air is still the rubber band. Unverified on the Quest.
+- **Hands as see-through gloves** (`kit/xr/hands.js`): a card-coloured veil with a thin, soft ink outline, in the lab's palette, dissolving at the wrist, with a dot on each of the 25 tracked joints; the thumb and index dots turn yellow when the pinch closes. What is behind the hand (a slider, a label, the beam) stays readable, in AR and VR. Two draw calls per hand and under 2 KB a frame.
+- **A better beam**: thicker, with an ink edge and a coloured core that reads on light and dark walls; it fades in from the hand, fades out in the air, and ends in a round cursor on what it meets. Yellow while pressed.
+- **For labs**: `aim(s)` tells what the beam meets among the lab's own objects, `direct(s)` when a hand is about to touch something; `hasRay(s)` replaces `s.kind === "controller"` for anything done from a distance.
+- **Corridor Lab XR**: the δ, ε, L and f(x₀) handles and the base cube can be taken from a distance, with a controller or a hand, without the value jumping.
+- The same hands and beams in the view that follows a headset over USB-C.
+
 ## Labs · 2026-12-28
 
 - **Every fact written once.** The root README is a table per subject, written by `tools/readme.mjs` from `apps.json` and checked by CI (`--check`). The 48 READMEs of the labs are gone: they repeated `apps.json`, `CLAUDE.md` and the help inside the lab, and many named files that no longer exist. What only they said is now in `docs/MODEL.md` (Carts, Collision, Crackler, Detach, Metric, Orbit, Pendulum, Quadrature, Units) and `docs/MANUAL.md` (Crackler, Motus 1D).

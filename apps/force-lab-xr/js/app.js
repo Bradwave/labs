@@ -9,6 +9,7 @@ import { XRApp } from "../../kit/xr/app.js";
 import { GrabController, pinchUpdate } from "../../kit/xr/grab.js";
 import { HandJoints } from "../../kit/xr/hands.js";
 import { rendererOptions } from "../../kit/xr/renderer.js";
+import { hasRay } from "../../kit/xr/pointer.js";
 
 export function startApp(kit) {
   const { t, getLang, setLang, onLang, onTheme, isDark, store } = kit;
@@ -654,8 +655,7 @@ export function startApp(kit) {
   const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
   const grips = [renderer.xr.getControllerGrip(0), renderer.xr.getControllerGrip(1)];
   const hands = [renderer.xr.getHand(0), renderer.xr.getHand(1)];
-  const rays = [0, 1].map(() => { const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0xfacc15 })); l.visible = false; return l; });
-  const rings = [0, 1].map(() => { const g = new THREE.RingBufferGeometry(0.03, 0.04, 48, 1); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false })); m.visible = false; m.renderOrder = 10; scene.add(m); return m; });
+  const rings = [0, 1].map(() => { const g = new THREE.RingBufferGeometry(0.03, 0.04, 48, 1); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, transparent: true })); m.visible = false; m.renderOrder = 10; scene.add(m); return m; });
   const GP = { TRIG: 0, GRIP: 1, STICK: 3, A: 4, B: 5 }; // xr-standard dei Touch — DA VERIFICARE sulla Quest (?monitor=1)
   const SRC = [0, 1].map((i) => ({
     i: i, kind: null, handed: null, gp: null, eng: null, grip: false, trig: false, pinch: false, fist: false,
@@ -665,19 +665,18 @@ export function startApp(kit) {
   }));
   hands.forEach((h) => scene.add(h));
   ctrls.forEach((c, i) => {
-    scene.add(c); scene.add(grips[i]); c.add(rays[i]);
+    scene.add(c); scene.add(grips[i]);
     c.addEventListener("connected", (e) => { const s = SRC[i]; s.kind = e.data && e.data.hand ? "hand" : "controller"; s.gp = (e.data && e.data.gamepad) || null; s.handed = (e.data && e.data.handedness) || null; });
-    c.addEventListener("disconnected", () => { const s = SRC[i]; if (s.eng !== "band") endEngagement(s); s.kind = null; s.gp = null; });
+    c.addEventListener("disconnected", () => { const s = SRC[i]; if (s.eng !== "band") endEngagement(s); s.kind = null; s.gp = null; xr.pointers[i].reset(s); });
   });
   const handMats = [new THREE.MeshBasicMaterial({ color: 0xf8fafc }), new THREE.MeshBasicMaterial({ color: 0xf8fafc })];
-  const handJoints = hands.map((h, i) => new HandJoints(THREE, h, handMats[i])); // kit/xr: un InstancedMesh per mano
+  const handJoints = hands.map((h, i) => new HandJoints(THREE, h, handMats[i])); // kit/xr: il guanto, un disegno per mano; il colore è quello dei punti
   const NEED = ["wrist", "thumb-tip", "index-finger-tip", "middle-finger-tip", "ring-finger-tip", "index-finger-metacarpal", "middle-finger-metacarpal", "pinky-finger-metacarpal"];
   const arr = (v) => [v.x, v.y, v.z];
   const _f = new THREE.Vector3(), _s = new THREE.Vector3(), _u = new THREE.Vector3(), _m = new THREE.Matrix4();
   function readHand(s) {
     const J = hands[s.i].joints || {};
     for (const n of NEED) if (!J[n] || !J[n].visible) return false;
-    handJoints[s.i].update();
     const th = J["thumb-tip"].position, ix = J["index-finger-tip"].position;
     s.pinch = pinchUpdate(s.pinch, th.distanceTo(ix)); s.near = th.distanceTo(ix) < 0.04;
     const j = { wrist: arr(J["wrist"].position), indexMeta: arr(J["index-finger-metacarpal"].position), pinkyMeta: arr(J["pinky-finger-metacarpal"].position), middleMeta: arr(J["middle-finger-metacarpal"].position),
@@ -688,7 +687,8 @@ export function startApp(kit) {
     _s.copy(J["index-finger-metacarpal"].position).sub(J["pinky-finger-metacarpal"].position); _s.addScaledVector(_f, -_s.dot(_f)).normalize();
     _u.crossVectors(_f, _s); s.quat.setFromRotationMatrix(_m.makeBasis(_s, _u, _f));
     s.pos.copy(s.pinch || s.near ? th.clone().add(ix).multiplyScalar(0.5) : J["middle-finger-metacarpal"].position);
-    handMats[s.i].color.setHex(s.pinch ? 0x34d399 : s.fist ? 0xfacc15 : 0xf8fafc);
+    if (s.pinch) handMats[s.i].color.setHex(0x34d399); else handMats[s.i].color.set(s.fist ? C.tile2 : C.accent);
+    handJoints[s.i].update(xr.headPose.pos, false);
     return true;
   }
   function readSources() {
@@ -704,6 +704,24 @@ export function startApp(kit) {
         s.active = grips[s.i].visible !== false;
       }
       if (s.kind) { ctrls[s.i].getWorldPosition(s.rayO); s.rayD.set(0, 0, -1).transformDirection(ctrls[s.i].matrixWorld); }
+    }
+  }
+  // La mano che punta la finestra o il menu (kit/xr/pointer.js). Qui un pizzico nel vuoto è l'elastico: il raggio si vede,
+  // e il pizzico preme, solo sopra la finestra o il menu; vicino alla palla, a una maniglia, alla manopola o a un pannello
+  // la mano tocca, e un pugno o una mano occupata non puntano.
+  function pointHand(s, dt, sp, dBall) {
+    const P = xr.pointers[s.i], J = hands[s.i].joints, held = !!(s.byRay && s.eng);
+    P.read(s, ctrls[s.i], J, dt);
+    const block = !held && (!!s.eng || s.fist || dBall < 0.16 || !!nearestHandle(sp, 0.09) || nearKnob(s.pos) || !!otherOnStage(s)
+      || SRC.some((o) => o !== s && o.eng === "panel") || (menu.isOpen && menu.owner === s) || menu.touching(s) || win.touching(s));
+    P.update(s, J, xr.headPose.pos, dt, block, held);
+  }
+  const _from = new THREE.Vector3();
+  function drawBeams(dt) {
+    for (const s of SRC) {
+      const hand = s.kind === "hand", J = hands[s.i].joints;
+      if (hand && s.active) _from.copy(J["thumb-tip"].position).add(J["index-finger-tip"].position).multiplyScalar(0.5).addScaledVector(s.rayD, 0.012);
+      xr.beams[s.i].update(dt, s.active && s.beamOn, hand ? _from : s.rayO, s.rayO, s.rayD, s.beamD, s.down, xr.headPose.pos, 0.6);
     }
   }
   const _inv = new THREE.Matrix4(), _l = new THREE.Vector3();
@@ -854,19 +872,24 @@ export function startApp(kit) {
     },
   });
   const menu = xr.menu;
+  xr.joints = handJoints; // xr.paint() li colora con la tavolozza del laboratorio
   const head = () => xr.head();
   // un fotogramma di ingressi XR
   function xrInput(now, dt) {
+    head(); // prima delle mani: i loro punti guardano la testa
     readSources();
-    menu.update(now, dt, head());
+    xr.paint();
+    menu.update(now, dt, xr.headPose);
     const ballW = toWorld(run.ball.p), sc = stageScale();
     let hoverHandle = null, nearBar = false;
     if (!xr.placed) xr.place();
     win.hover = null;
     if (win.tab !== "tracks") ui.winGal = null;
     for (const s of SRC) {
-      rays[s.i].visible = false;
+      s.beamOn = false;
+      s.beamD = 0;
       if (!s.active) {
+        if (s.kind === "hand") xr.pointers[s.i].reset(s);
         // mano o controller fuori dal campo visivo: un elastico in tensione continua a tirare dall'ultimo punto noto
         // (così si può far girare la palla attorno a sé); finisce se il grilletto è rilasciato o dopo BAND_LOST_MAX secondi
         if (s.eng === "band" && band && band.src === s) {
@@ -891,11 +914,14 @@ export function startApp(kit) {
       const dBall = s.pos.distanceTo(ballW) / sc; // distanza in metri di pista
       // menu del kit, poi la finestra: raggio + grilletto, dito, pizzico sull'intestazione; premono i pulsanti da sé (s.eng = "ui")
       s.prevDown = s.down; s.down = trigDown;
+      if (isHand) pointHand(s, dt, sp, dBall);
+      if (trigEdge) s.byRay = false;
       const mr = menu.handle(s, now);
-      if (mr) { if (!isHand) { rays[s.i].visible = true; rays[s.i].scale.z = Math.max(0.05, mr.hit.d); } if (!trigDown && s.eng === "ui") s.eng = null; continue; }
+      if (mr) { if (hasRay(s)) { s.beamOn = true; s.beamD = Math.max(0.05, mr.hit.d); s.byRay = s.byRay || trigEdge; } if (!trigDown && s.eng === "ui") s.eng = null; continue; }
       const wr = win.group.visible ? win.handle(s) : { hit: null, it: null, rising: false };
+      const onWin = !!wr.hit && hasRay(s);
+      if (onWin) { s.beamOn = true; s.beamD = wr.hit.d; s.byRay = s.byRay || trigEdge; }
       if (wr.busy) continue;
-      const onWin = !!wr.hit && !isHand;
       // afferrare la finestra: barra sotto o intestazione (grilletto, impugnatura, pizzico o pugno); la seconda mano la scala
       if ((trigEdge || gripEdge) && !s.eng && win.group.visible) {
         if (win.nearBar(s.pos) || (wr.hit && !wr.it && win.inHead(wr.hit)) || SRC.some((o) => o !== s && o.eng === "panel")) { s.eng = "panel"; buzz(s, 0.45, 35); }
@@ -907,7 +933,7 @@ export function startApp(kit) {
       const rp = rayPanel(s.rayO, s.rayD);
       const tev = tracker.update("s" + s.i, { down: trigDown, near: isHand ? s.near : false, target: rp && rp.item ? rp.panel.name + "#" + rp.item.id : null, point: null, grabbing: !!s.eng && s.eng !== "ui" }, now);
       if (rp && rp.item) rp.panel.hover = rp.item.id;
-      if (!s.eng || s.eng === "ui") { const r = rays[s.i], tw = onWin ? wr.hit.d : Infinity, tp = rp ? rp.t : Infinity; r.visible = !isHand || !!rp; r.scale.z = Math.min(tw, tp) < Infinity ? Math.min(tw, tp) : 0.6; }
+      if (!s.eng || s.eng === "ui") { const tw = onWin ? wr.hit.d : Infinity, tp = rp ? rp.t : Infinity, tt = Math.min(tw, tp); s.beamOn = !isHand || !!rp || onWin; s.beamD = tt < Infinity ? tt : 0; }
       // gesto "prendere" (impugnatura / pugno)
       if (gripEdge && !s.eng) {
         const h = nearestHandle(sp, 0.07);
@@ -951,7 +977,7 @@ export function startApp(kit) {
       if (isHand && s.eng === "ball" && !s.pinch && !s.fist) endEngagement(s, now);
       if (s.eng === "drag") updateDrag(s);
       if (s.eng === "band" && band) { band.anchor = sp; if (V.len(V.sub(run.ball.p, sp)) > band.rest + opt.slack && now - (s.buzzT || 0) > 120) { buzz(s, 0.15, 20); s.buzzT = now; } }
-      if (!s.eng) { const h = isHand ? nearestHandle(sp, 0.06) : handleOnRay(s.rayO, s.rayD, 0.035); if (h) hoverHandle = h.mesh; }
+      if (!s.eng) { const h = isHand ? nearestHandle(sp, 0.06) : handleOnRay(s.rayO, s.rayD, 0.035); if (h) { hoverHandle = h.mesh; if (!isHand && !s.beamD) s.beamD = Math.max(0.05, h.t - 0.02); } }
       // --- pulsanti dei controller ---
       if (!isHand) {
         const ea = s.btnA.update(s.aNow, now);
@@ -992,6 +1018,7 @@ export function startApp(kit) {
     for (let k = 0; k < SRC.length; k++) { panelSrc[k].active = SRC[k].active; panelSrc[k].pinching = SRC[k].eng === "panel"; }
     panelGrab.update(panelSrc, dt, pickPanel);
     win.setBarHot(nearBar);
+    drawBeams(dt);
   }
   // kit/xr: sorgenti persistenti (pos e quat sono quelli delle sorgenti, copiati dalla presa), nessuna allocazione per fotogramma
   const grab = new GrabController(THREE, {});

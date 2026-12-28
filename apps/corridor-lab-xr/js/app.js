@@ -1264,6 +1264,41 @@ export function startApp(kit) {
     return best;
   }
 
+  // ---------- maniglie a distanza: il raggio del controller o della mano (kit/xr/pointer.js) ----------
+  // Il raggio prende la maniglia più vicina (oltre alla sua misura, 2 cm di margine più 1,5 cm per metro) e la trascina
+  // nel suo piano; lo scarto iniziale dal valore si conserva, così la presa non lo fa saltare.
+  const _ro = new THREE.Vector3(), _rd = new THREE.Vector3(), _rp = new THREE.Vector3(), _rw = new THREE.Vector3();
+  const aimed = [{ id: null, d: 0 }, { id: null, d: 0 }]; // un bersaglio per sorgente, riusato a ogni fotogramma
+  const front = (d) => Math.max(0.03, d - 0.09 * stage.scale.x); // il cursore sulla faccia della maniglia, non dentro
+  function aimAt(s) {
+    const out = aimed[s.i];
+    let best = 1;
+    out.id = null;
+    for (const [id, obj] of xrTargets()) {
+      obj.getWorldPosition(_rw);
+      const d = _rp.copy(_rw).sub(s.rayO).dot(s.rayD);
+      if (d < 0.05 || d > 3) continue;
+      const off = _rp.copy(s.rayO).addScaledVector(s.rayD, d).distanceTo(_rw) / (0.02 + 0.06 * stage.scale.x + 0.015 * d);
+      if (off < best) { best = off; out.id = id; out.d = front(d); }
+    }
+    return out.id ? out : null;
+  }
+  // il punto del raggio sul piano z della maniglia, in coordinate del palco (e la sua distanza dalla mano); null se parallelo
+  function rayOnPlane(s, z) {
+    _ro.copy(s.rayO);
+    stage.worldToLocal(_ro);
+    _rd.copy(s.rayO).add(s.rayD);
+    stage.worldToLocal(_rd).sub(_ro);
+    if (Math.abs(_rd.z) < 1e-4) return null;
+    const k = (z - _ro.z) / _rd.z; // in metri: s.rayD è unitario nel mondo
+    if (!(k > 0) || k > 4) return null;
+    s.target.d = front(k);
+    return _rp.copy(_ro).addScaledVector(_rd, k);
+  }
+  const HANDLE_OF = { delta: deltaHandle, eps: epsHandle, L: lHandle, hole: holeDotGroup };
+  // dove sta il valore, non la maniglia: ai bordi e per δ piccolissimi la maniglia si ferma prima
+  const VALUE_Y = { eps: () => my(S.L + S.eps), L: () => my(S.L), hole: () => my(S.holeVal) };
+
   xr = new XRApp(THREE, {
     renderer,
     scene,
@@ -1315,18 +1350,35 @@ export function startApp(kit) {
       updateScene(false);
     },
     grab: (s) => {
-      const id = nearest(s.pos);
+      const near = nearest(s.pos);
+      const id = near || (s.target ? s.target.id : null);
+      s.far = !near && !!HANDLE_OF[id]; // presa a distanza (la base la muove il kit, che segue la mano)
+      if (s.far) {
+        s.farZ = HANDLE_OF[id].position.z;
+        const p = rayOnPlane(s, s.farZ);
+        s.farX = p ? (S.delta / spanX()) * WH - p.x : 0;
+        s.farY = p && VALUE_Y[id] ? VALUE_Y[id]() - p.y : 0;
+      }
       if (id === "eps") S.playing = false;
       return id;
     },
+    aim: aimAt,
     move: (s) => {
-      const loc = localOf(s.pos);
+      let loc;
+      if (s.far) {
+        loc = rayOnPlane(s, s.farZ);
+        if (!loc) return; // il raggio non incontra più il piano: il valore resta
+        loc.x += s.farX;
+        loc.y += s.farY;
+      } else loc = localOf(s.pos);
       if (s.eng === "delta") {
         // la maniglia destra stringe simmetricamente entrambi i lati del corridoio
-        const d = (Math.abs(loc.x) / WH) * spanX();
+        // (col raggio lo zero è un fondo corsa: oltre, δ non ricomincia a crescere)
+        const d = ((s.far ? Math.max(0, loc.x) : Math.abs(loc.x)) / WH) * spanX();
         setDelta(d, true);
       } else if (s.eng === "eps") {
-        setEps(Math.abs(yOfMY(loc.y) - S.L), true);
+        const e = yOfMY(loc.y) - S.L;
+        setEps(s.far ? Math.max(0, e) : Math.abs(e), true);
       } else if (s.eng === "L") {
         setL(yOfMY(loc.y));
       } else if (s.eng === "hole") {
