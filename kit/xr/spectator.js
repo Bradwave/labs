@@ -561,8 +561,8 @@ export class SpectatorAvatar {
     this.head.add(visorMesh, visorEdges, frustum);
     this.group.add(this.head);
 
-    // Remote hands: the same glove as in the headset (1 draw call per hand)
-    this.skins = [0, 1].map(() => new HandSkin(THREE));
+    // Remote hands: the same glove as in the headset (2 draw calls per hand), firmer: it is seen from metres away
+    this.skins = [0, 1].map(() => new HandSkin(THREE, { line: 0.0014, edge: 0.95 }));
     this.hands = this.skins.map((k) => k.mesh);
     this.group.add(...this.hands);
 
@@ -596,7 +596,7 @@ export class SpectatorAvatar {
 
   _paintParts(C) {
     const c = { fill: C.card || C.surface, ink: C.ink, dot: C.accent, lit: C.tile2 };
-    for (const k of this.skins) k.paint(c, 1);
+    for (const k of this.skins) k.paint(c, 0.8);
     for (const b of this.beams) b.paint(c);
   }
 

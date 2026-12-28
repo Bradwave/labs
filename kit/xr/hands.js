@@ -1,7 +1,7 @@
 // Labs kit · xr/hands.js
-// The tracked hands (DESIGN.md §17): a paper glove with an ink outline, and a dot on each of the 25 tracked joints, so
-// what the headset sees stays visible. One draw call per hand: every piece (a bone, a web of the palm, a dot) is an
-// instance of the same capsule, stretched between two points in the vertex shader; the outline is a second, slightly
+// The tracked hands (DESIGN.md §17): a see-through paper glove with a soft ink outline that dissolves at the wrist, and
+// a dot on each of the 25 tracked joints, so what the headset sees stays visible. Two draw calls per hand, of one
+// geometry (depth, then colour): every piece (a bone, a web of the palm, a dot) is an instance of the same capsule, stretched between two points in the vertex shader; the outline is a second, slightly
 // larger capsule turned inside out, in the same geometry, so pieces that touch share one outline (no lines inside).
 // Per frame the CPU writes 9 floats per piece (under 2 KB) and allocates nothing. No lights, no textures.
 //
@@ -20,6 +20,7 @@ export const JOINTS = [
 ];
 const N = JOINTS.length;
 export const THUMB_TIP = 4, INDEX_TIP = 9;
+const MIDDLE = 11; // the middle finger's knuckle
 
 // the flesh: pairs of joints. The 24 bones, then 4 webs that close the palm (between the knuckles, thumb to index)
 const BONES = [];
@@ -29,6 +30,7 @@ for (const base of [1, 5, 10, 15, 20]) {
 }
 const WEBS = [[6, 11], [11, 16], [16, 21], [2, 5]];
 export const PIECES = BONES.concat(WEBS);
+const PALM = PIECES.map(([a, b]) => a >= 5 && a % 5 === 0 && b === a + 1); // metacarpal to knuckle, the four fingers
 export const HAND_INSTANCES = PIECES.length + N; // 28 pieces of flesh and 25 dots
 const STRIDE = 9; // a: xyz, radius · b: xyz, radius · kind (0 flesh, 1 dot, 2 lit dot)
 
@@ -78,48 +80,56 @@ const VERT = `
 attribute float aEnd, aHull, iK;
 attribute vec4 iA, iB;
 uniform float uLine;
+uniform vec3 uWrist;
+uniform vec4 uAlong;
 varying vec3 vN;
-varying float vHull, vK;
+varying float vHull, vK, vT;
 void main() {
   vHull = aHull;
   vK = iK;
   vec4 e = mix(iA, iB, aEnd);
-  if (iA.w <= 0.0) { vN = vec3(0.0); gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  if (iA.w <= 0.0 || (iK > 0.5 && aHull > 0.5)) { // no pose; and the dots have no outline
+    vN = vec3(0.0); vT = 1.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
+  }
   vec3 ax = iB.xyz - iA.xyz;
   float L = length(ax);
   ax = L > 1e-5 ? ax / L : vec3(0.0, 1.0, 0.0);
   vec3 u = normalize(cross(ax, abs(ax.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
   vec3 d = u * position.x + ax * position.y + cross(u, ax) * position.z;
   vN = d;
-  vec4 p = modelViewMatrix * vec4(e.xyz + d * (e.w + aHull * uLine), 1.0);
+  vec3 o = e.xyz + d * (e.w + aHull * uLine);
+  vT = dot(o - uWrist, uAlong.xyz) + uAlong.w; // 0 at the wrist, 1 at the knuckles
+  vec4 p = modelViewMatrix * vec4(o, 1.0);
   gl_Position = projectionMatrix * p;
   // in depth only: the outline a little behind (where two pieces join no ink comes through), the dots 2 cm in front (whole,
   // never half sunk in the finger's own flesh; another finger in front still hides them)
-  p.xyz *= 1.0 - ((iK > 0.5 ? 0.02 : 0.0) - aHull * (iK > 0.5 ? 0.0005 : 0.006)) / max(0.05, length(p.xyz));
+  p.xyz *= 1.0 - ((iK > 0.5 ? 0.02 : 0.0) - aHull * 0.011) / max(0.05, length(p.xyz));
   vec4 q = projectionMatrix * p;
   gl_Position.z = q.z / q.w * gl_Position.w;
 }`;
-// alpha is written, not blended (NoBlending): in AR the glove lets the real hand through evenly, with no darker patches
-// where two pieces overlap, and it still hides the virtual objects behind the hand. Premultiplied, as WebXR layers are.
+// A see-through glove: the hand must not shout over the scene it works on. The flesh is a veil, the outline a soft line,
+// and both dissolve towards the wrist; only the dots stay clear. Output is premultiplied, as WebXR layers are.
 const FRAG = `
 uniform vec3 uFill, uInk, uDot, uLit;
-uniform float uAlpha;
+uniform float uAlpha, uEdge, uSpot;
 varying vec3 vN;
-varying float vHull, vK;
+varying float vHull, vK, vT;
 void main() {
+  float t = smoothstep(-0.12, 0.42, vT);
   vec3 c = uInk;
-  float a = 1.0;
-  if (vHull < 0.5) {
-    if (vK > 1.5) c = uLit;
-    else if (vK > 0.5) c = uDot;
-    else {
-      float s = dot(normalize(vN), vec3(0.28, 0.90, 0.33));
-      c = mix(uFill, uInk, 0.17 * (1.0 - smoothstep(-0.38, -0.26, s)));
-      a = uAlpha;
-    }
+  float a = uEdge * t;
+  if (vK > 0.5) {
+    c = vK > 1.5 ? uLit : uDot;
+    a = vK > 1.5 ? 1.0 : uSpot * mix(0.55, 1.0, t);
+  } else if (vHull < 0.5) {
+    float s = dot(normalize(vN), vec3(0.28, 0.90, 0.33));
+    c = mix(uFill, uInk, 0.12 * (1.0 - smoothstep(-0.7, 0.1, s)));
+    a = uAlpha * t;
   }
   gl_FragColor = vec4(c * a, a);
 }`;
+// how much of what is behind each part covers: flesh, outline, dots
+export const GLOVE = { fill: 0.48, edge: 0.65, dot: 0.9 };
 
 // the glove itself, fed joint by joint: begin(), joint(k, x, y, z, r) for the joints that have a pose, end(eye, lit)
 export class HandSkin {
@@ -143,15 +153,27 @@ export class HandSkin {
       uInk: { value: col(opts.ink, 0x15161a) },
       uDot: { value: col(opts.dot, 0x2b6ce6) }, // a THREE.Color is kept, not copied: changing it changes the dots
       uLit: { value: col(opts.lit, 0xf2b705) },
-      uAlpha: { value: 1 },
-      uLine: { value: opts.line || 0.0014 }, // the outline, about 4 pixels on a Quest 3 at arm's length
+      uAlpha: { value: GLOVE.fill },
+      uEdge: { value: opts.edge || GLOVE.edge },
+      uSpot: { value: GLOVE.dot },
+      uLine: { value: opts.line || 0.001 }, // the outline, about 3 pixels on a Quest 3 at arm's length
+      uWrist: { value: new THREE.Vector3() },
+      uAlong: { value: new THREE.Vector4(0, 0, 0, 1) }, // wrist to middle knuckle, over its length squared
     };
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, blending: THREE.NoBlending }));
-    this.mesh.frustumCulled = false; // the pieces are far from the geometry's origin
+    // two passes of the same geometry: the first writes only depth, the second colours the nearest surface alone, so the
+    // veil is even where pieces overlap. Both hands write their depth before either is coloured. They come after the
+    // scene, its glass and the beams (6, 7), which show through, and before the labels (8 and up), which stay on top.
+    const mat = (o) => new THREE.ShaderMaterial(Object.assign({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true }, o));
+    this.mesh = new THREE.Mesh(g, mat({ depthWrite: false, premultipliedAlpha: true }));
+    this.mesh.renderOrder = 7.5;
+    this.depth = new THREE.Mesh(g, mat({ colorWrite: false }));
+    this.depth.renderOrder = 7.4;
+    this.mesh.add(this.depth);
+    this.mesh.frustumCulled = this.depth.frustumCulled = false; // the pieces are far from the geometry's origin
     this.mesh.visible = false;
     this.p = new Float32Array(N * 4); // joints of this frame: xyz, radius (0 = no pose)
   }
-  // colours by role: { fill, ink, dot, lit } (any can be missing); alpha: how much the glove covers the real hand in AR
+  // colours by role: { fill, ink, dot, lit } (any can be missing); alpha: how much the flesh covers what is behind it (GLOVE.fill)
   paint(c, alpha) {
     const u = this.uniforms;
     if (c.fill) u.uFill.value.set(c.fill);
@@ -180,7 +202,7 @@ export class HandSkin {
     for (let k = 0; k < PIECES.length; k++, o += STRIDE) {
       const a = PIECES[k][0] * 4, b = PIECES[k][1] * 4;
       if (!p[a + 3] || !p[b + 3]) { d[o + 3] = 0; continue; }
-      const web = k >= BONES.length ? 0.86 : 1;
+      const web = k >= BONES.length ? 0.86 : PALM[k] ? 1.13 : 1; // a fuller palm: its bones close up, with no slits between
       for (let j = 0; j < 3; j++) { d[o + j] = p[a + j]; d[o + 4 + j] = p[b + j]; }
       d[o + 3] = p[a + 3] * web;
       d[o + 7] = p[b + 3] * web;
@@ -201,9 +223,15 @@ export class HandSkin {
       d[o + 1] = d[o + 5] = p[a + 1] + y * r;
       d[o + 2] = d[o + 6] = p[a + 2] + z * r;
       const on = lit && (k === THUMB_TIP || k === INDEX_TIP);
-      d[o + 3] = d[o + 7] = Math.min(0.004, r * 0.4) * (on ? 1.35 : 1);
+      d[o + 3] = d[o + 7] = Math.min(0.0042, r * 0.44) * (on ? 1.35 : 1);
       d[o + 8] = on ? 2 : 1;
     }
+    // where the wrist is and which way the hand goes, for the fade (no fade while one of the two joints is missing)
+    const w = this.uniforms.uWrist.value, g = this.uniforms.uAlong.value, m = MIDDLE * 4;
+    const x = p[m] - p[0], y = p[m + 1] - p[1], z = p[m + 2] - p[2], l = x * x + y * y + z * z;
+    w.set(p[0], p[1], p[2]);
+    if (p[3] && p[m + 3] && l > 1e-6) g.set(x / l, y / l, z / l, 0);
+    else g.set(0, 0, 0, 1);
     this.buf.needsUpdate = true;
     this.mesh.visible = this.n > 0;
     return this.n;
@@ -212,6 +240,7 @@ export class HandSkin {
     if (this.mesh.parent) this.mesh.parent.remove(this.mesh);
     this.mesh.geometry.dispose();
     this.mesh.material.dispose();
+    this.depth.material.dispose();
   }
 }
 

@@ -122,6 +122,13 @@ test("hands: one draw call, a dot on every tracked joint, flesh only between joi
   assert.equal(JOINTS.length, 25);
   assert.equal(PIECES.length, 28, "24 bones and 4 webs of the palm");
   assert.equal(hj.mesh.geometry.instanceCount, HAND_INSTANCES);
+  // see-through: a depth pass of the same geometry, just before the colour, after the beams (7) and before the labels (8)
+  const { mesh, depth } = hj.skin;
+  assert.equal(depth.parent, mesh);
+  assert.equal(depth.geometry, mesh.geometry);
+  assert.equal(depth.material.uniforms, mesh.material.uniforms);
+  assert.ok(!depth.material.colorWrite && depth.material.depthWrite && !mesh.material.depthWrite && mesh.material.transparent && depth.material.transparent);
+  assert.ok(depth.renderOrder > 7 && mesh.renderOrder > depth.renderOrder && mesh.renderOrder < 8);
   assert.equal(hj.update(), 0, "no joints");
   assert.equal(hj.mesh.visible, false);
   hand.joints = {};
@@ -143,6 +150,14 @@ test("hands: one draw call, a dot on every tracked joint, flesh only between joi
   assert.equal(dot(8)[8], 1);
   assert.equal(dot(3)[3], 0, "no dot on a joint without a pose");
   PIECES.forEach(([a, b], k) => assert.equal(at(k)[3] > 0, a !== 3 && b !== 3, `piece ${a}-${b}`));
+  // the fade: 0 at the wrist, 1 at the middle knuckle; none while one of the two is missing
+  const along = (k) => { const w = hj.skin.uniforms.uWrist.value, g = hj.skin.uniforms.uAlong.value, q = hand.joints[JOINTS[k]].position; return (q.x - w.x) * g.x + (q.y - w.y) * g.y + (q.z - w.z) * g.z + g.w; };
+  assert.ok(Math.abs(along(0)) < 1e-5 && Math.abs(along(11) - 1) < 1e-5);
+  hand.joints.wrist.visible = false;
+  hj.update(eye, true);
+  assert.equal(along(0), 1);
+  hand.joints.wrist.visible = true;
+  hj.update(eye, true);
   assert.ok(Math.abs(at(PIECES.findIndex(([a, b]) => a === 8 && b === 9))[7] - 0.0065) < 1e-7, "the usual radius");
   hand.joints["thumb-phalanx-distal"].visible = true;
   hj.update(eye, false);

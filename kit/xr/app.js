@@ -279,7 +279,7 @@ export class XRApp {
     P.update(s, J, this.headPose.pos, dt, block, held);
     s.raw = "hand pinch=" + s.pinch + " aim=" + s.aim;
   }
-  // the hands and the beams in the lab's colours; in AR the glove is half see-through, over the real hand
+  // the hands and the beams in the lab's colours
   paint() {
     const p = this.o.palette || (this.o.win && this.o.win.o.palette);
     if (!p) return;
@@ -288,7 +288,7 @@ export class XRApp {
     this._pal = key;
     const c = { fill: C.card || C.surface, ink: C.ink, dot: C.accent, lit: C.tile2 };
     this.jointMat.color.set(C.accent);
-    for (const j of this.joints) j.paint(c, this.mode === "ar" ? 0.55 : 1);
+    for (const j of this.joints) j.paint(c);
     for (const b of this.beams) b.paint(c);
   }
   // the beam of each source, after all of them have been read: from the controller's nose or from between the fingers

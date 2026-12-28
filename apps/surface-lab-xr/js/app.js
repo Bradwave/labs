@@ -771,9 +771,9 @@ export function startApp(kit) {
   const live = [null, null]; // la sonda di ogni sorgente
   const _pw = new THREE.Vector3(), _nw = new THREE.Vector3(), _zz = new THREE.Vector3(0, 0, 1), _pi2 = new THREE.Matrix4(), _qo = new THREE.Vector3();
   function makeProbeVis() {
-    const root = new THREE.Group(), dot = new THREE.Mesh(new THREE.SphereBufferGeometry(0.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf0e442, depthTest: false }));
+    const root = new THREE.Group(), dot = new THREE.Mesh(new THREE.SphereBufferGeometry(0.006, 10, 8), new THREE.MeshBasicMaterial({ color: 0xf0e442, depthTest: false, transparent: true })); // transparent: dopo le mani
     const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 0.05, 0xff8a3d, 0.016, 0.011);
-    [arrow.line.material, arrow.cone.material].forEach((m) => { m.depthTest = false; });
+    [arrow.line.material, arrow.cone.material].forEach((m) => { m.depthTest = false; m.transparent = true; });
     const tg = new THREE.Mesh(new THREE.PlaneBufferGeometry(0.07, 0.07), new THREE.MeshBasicMaterial({ color: 0xf0e442, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false }));
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 150; const tex = new THREE.CanvasTexture(cv);
     const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); tag.scale.set(0.2, 0.0586, 1); tag.renderOrder = 16;

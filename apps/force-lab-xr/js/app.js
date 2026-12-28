@@ -655,7 +655,7 @@ export function startApp(kit) {
   const ctrls = [renderer.xr.getController(0), renderer.xr.getController(1)];
   const grips = [renderer.xr.getControllerGrip(0), renderer.xr.getControllerGrip(1)];
   const hands = [renderer.xr.getHand(0), renderer.xr.getHand(1)];
-  const rings = [0, 1].map(() => { const g = new THREE.RingBufferGeometry(0.03, 0.04, 48, 1); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false })); m.visible = false; m.renderOrder = 10; scene.add(m); return m; });
+  const rings = [0, 1].map(() => { const g = new THREE.RingBufferGeometry(0.03, 0.04, 48, 1); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, transparent: true })); m.visible = false; m.renderOrder = 10; scene.add(m); return m; });
   const GP = { TRIG: 0, GRIP: 1, STICK: 3, A: 4, B: 5 }; // xr-standard dei Touch — DA VERIFICARE sulla Quest (?monitor=1)
   const SRC = [0, 1].map((i) => ({
     i: i, kind: null, handed: null, gp: null, eng: null, grip: false, trig: false, pinch: false, fist: false,

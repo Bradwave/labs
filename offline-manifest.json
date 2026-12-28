@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-d99254b72d",
+  "kitCache": "labs-kit-a36d619981",
   "kitFiles": [
     "./kit/box.js",
     "./kit/controls.js",
@@ -244,7 +244,7 @@
     },
     {
       "slug": "force-lab-xr",
-      "cache": "force-lab-xr-a48770b56d",
+      "cache": "force-lab-xr-e91cbb40be",
       "files": [
         "./force-lab-xr/",
         "./force-lab-xr/apple-touch-icon.png",
@@ -594,7 +594,7 @@
     },
     {
       "slug": "surface-lab-xr",
-      "cache": "surface-lab-xr-9dfb601065",
+      "cache": "surface-lab-xr-b98159dbbd",
       "files": [
         "./surface-lab-xr/",
         "./surface-lab-xr/apple-touch-icon.png",
