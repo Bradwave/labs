@@ -2,7 +2,7 @@
 // Italian and English, same keys.
 const it = {
   "info.about": "Come si muove una ruota: perché rotola, che cosa fa l'attrito, chi vince su un piano inclinato, perché una ruota vera si ferma e come fa un'auto ad accelerare, frenare e andare a velocità costante.",
-  "idea.1": "Quando una ruota rotola senza strisciare, v = \\omega R: il punto che tocca terra è fermo, quello in cima va a 2v.",
+  "idea.1": "Quando una ruota rotola senza strisciare, v = ωR: il punto che tocca terra è fermo, quello in cima va a 2v.",
   "idea.2": "Per questo l'attrito con il suolo è statico: non consuma energia, e il verso dipende da che cosa serve. Spinge in avanti una ruota che ha il motore, indietro una che frena, e non serve a una ruota ideale che va da sola.",
   "idea.3": "Una ruota vera si schiaccia, o schiaccia il terreno. Davanti il suolo spinge più che dietro: la sua forza passa un po' avanti all'asse e frena la rotazione. È l'attrito volvente.",
   "idea.4": "Prova: in «Vera» metti molta deformazione e nessuna perdita. La ruota non si ferma: non è lo schiacciamento a frenare, è l'energia persa.",
@@ -97,7 +97,7 @@ const it = {
 };
 const en = {
   "info.about": "How a wheel moves: why it rolls, what friction does, who wins on a slope, why a real wheel stops, and how a car speeds up, brakes and keeps a steady speed.",
-  "idea.1": "When a wheel rolls without slipping, v = \\omega R: the point that touches the ground is still, the one at the top goes at 2v.",
+  "idea.1": "When a wheel rolls without slipping, v = ωR: the point that touches the ground is still, the one at the top goes at 2v.",
   "idea.2": "That is why the friction with the ground is static: it uses up no energy, and its direction depends on what is needed. It pushes a driven wheel forwards, a braked one backwards, and an ideal wheel that rolls by itself does not need it.",
   "idea.3": "A real wheel gets squeezed, or squeezes the ground. The ground pushes harder in front than behind: its force passes a little in front of the axle and slows the turning. That is rolling friction.",
   "idea.4": "Try this: in “Real” set a lot of squeezing and no loss. The wheel does not stop: it is not the squeezing that slows it, it is the energy lost.",

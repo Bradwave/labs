@@ -54,3 +54,7 @@ test("the line I = I₀ + M d² comes out of the runs", () => {
   near(f.a, 1, 1e-9);
   near(f.b, 0.05, 1e-9);
 });
+
+test("strings shown as plain text hold no formula commands", () => {
+  for (const S of Object.values(STRINGS)) for (const [k, v] of Object.entries(S)) if (/^(n|p|lg|how|h|idea|info|tb|stage)(\.|$)/.test(k)) assert.ok(!v.includes("\\"), k);
+});

@@ -23,17 +23,17 @@ export default {
   },
   "carts-lab": {
     "light": {
-      "bg": "#FF2E88",
+      "bg": "#ff2e88",
       "line": "rgba(42, 5, 36, 0.16)"
     },
     "dark": {
-      "bg": "#580B84",
+      "bg": "#580b84",
       "line": "#d6a8f026"
     }
   },
   "collision-lab": {
     "light": {
-      "bg": "#E0622A",
+      "bg": "#e0622a",
       "line": "rgba(42, 14, 4, 0.13)"
     },
     "dark": {
@@ -73,7 +73,7 @@ export default {
   },
   "crackler": {
     "light": {
-      "bg": "#BFE88A",
+      "bg": "#bfe88a",
       "line": "rgba(16, 35, 15, 0.12)"
     },
     "dark": {
@@ -143,7 +143,7 @@ export default {
   },
   "impulse-lab": {
     "light": {
-      "bg": "#B9A3F2",
+      "bg": "#b9a3f2",
       "line": "rgba(29, 14, 66, 0.12)"
     },
     "dark": {
@@ -173,11 +173,11 @@ export default {
   },
   "orbit-lab": {
     "light": {
-      "bg": "#6554D4",
+      "bg": "#6554d4",
       "line": "rgba(20, 18, 58, 0.14)"
     },
     "dark": {
-      "bg": "#0E0C2A",
+      "bg": "#0e0c2a",
       "line": "#ecebff12"
     }
   },
@@ -193,7 +193,7 @@ export default {
   },
   "pendulum-lab": {
     "light": {
-      "bg": "#8CCBEB",
+      "bg": "#8ccbeb",
       "line": "rgba(11, 27, 58, 0.12)"
     },
     "dark": {
@@ -203,7 +203,7 @@ export default {
   },
   "quadrature": {
     "light": {
-      "bg": "#F2B632",
+      "bg": "#f2b632",
       "line": "rgba(58, 14, 18, 0.13)"
     },
     "dark": {
@@ -213,11 +213,11 @@ export default {
   },
   "relative-motion-lab": {
     "light": {
-      "bg": "#3C9A5F",
+      "bg": "#3c9a5f",
       "line": "rgba(10, 40, 24, 0.15)"
     },
     "dark": {
-      "bg": "#185A40",
+      "bg": "#185a40",
       "line": "#a8f0d426"
     }
   },

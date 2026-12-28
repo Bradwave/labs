@@ -1,0 +1,11 @@
+{
+  "name": "wheel-lab",
+  "version": "1.0.0",
+  "description": "How a wheel moves: rolling, friction, slopes, the real wheel, a car",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "type": "module"
+}

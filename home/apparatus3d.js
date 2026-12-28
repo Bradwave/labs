@@ -313,6 +313,82 @@ const BUILDERS = {
     };
   },
 
+  // Torque Lab: a plank on a wedge, a large weight close to the middle and a small one far from it, that rock and settle
+  "torque-lab": (root, m) => {
+    addBox(root, 1.1, 0.08, 0.62, m.surface, 0, 0.04, 0);
+    addCyl(root, 0.07, 0.26, 0.34, m.brand, 0, 0.25, 0, 4);
+    const plank = new THREE.Group();
+    plank.position.set(0, 0.46, 0);
+    root.add(plank);
+    addBox(plank, 1.42, 0.06, 0.3, m.tile2, 0, 0, 0);
+    // twice the weight at half the distance
+    addBox(plank, 0.3, 0.3, 0.26, m.accent, -0.31, 0.18, 0);
+    addBox(plank, 0.18, 0.2, 0.2, m.surface, 0.62, 0.13, 0);
+    for (let i = -3; i <= 3; i++) addBox(plank, 0.02, 0.064, 0.31, sharedDarkMetal, i * 0.2, 0, 0);
+    const pin = addCyl(plank, 0.05, 0.05, 0.36, sharedDarkMetal, 0, 0, 0, 12);
+    pin.rotation.x = Math.PI / 2;
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(plank);
+    return (t) => {
+      const u = t % 7;
+      plank.rotation.z = 0.2 * Math.exp(-u / 2.4) * Math.sin(u * 3.2) * Math.min(1, (7 - u) * 2);
+    };
+  },
+
+  // Spin Lab: a turntable with two weights that slide in and out; the turning follows ω = L / I
+  "spin-lab": (root, m) => {
+    addCyl(root, 0.42, 0.48, 0.1, m.brand, 0, 0.05, 0, 24);
+    addCyl(root, 0.1, 0.1, 0.12, sharedDarkMetal, 0, 0.16, 0, 14);
+    const top = new THREE.Group();
+    top.position.set(0, 0.24, 0);
+    root.add(top);
+    addCyl(top, 0.34, 0.34, 0.06, m.tile2, 0, 0, 0, 26);
+    addCyl(top, 0.06, 0.09, 0.44, m.surface, 0, 0.24, 0, 14);
+    addSphere(top, 0.12, m.accent, 0, 0.56, 0, 16);
+    const rail = addCyl(top, 0.022, 0.022, 1.24, sharedChrome, 0, 0.36, 0, 8);
+    rail.rotation.z = Math.PI / 2;
+    const L = addSphere(top, 0.11, m.accent, -0.5, 0.36, 0, 16),
+      R = addSphere(top, 0.11, m.accent, 0.5, 0.36, 0, 16);
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(top, new Set([L, R]));
+    let was = 0,
+      angle = 0;
+    return (t) => {
+      const r = 0.36 + 0.18 * Math.cos((t * 2 * Math.PI) / 5),
+        dt = Math.min(0.1, Math.max(0, t - was));
+      was = t;
+      angle += (0.42 / (0.03 + r * r)) * dt;
+      top.rotation.y = angle;
+      L.position.x = -r;
+      R.position.x = r;
+    };
+  },
+
+  // Wheel Lab: a spoked wheel that rolls on a rail without slipping, there and back
+  "wheel-lab": (root, m) => {
+    addBox(root, 1.46, 0.08, 0.4, m.surface, 0, 0.04, 0);
+    addBox(root, 1.46, 0.05, 0.1, sharedDarkMetal, 0, 0.1, 0);
+    for (const x of [-0.7, 0.7]) addBox(root, 0.07, 0.2, 0.3, m.brand, x, 0.16, 0);
+    const R = 0.32,
+      wheel = new THREE.Group();
+    root.add(wheel);
+    const tyre = new THREE.Mesh(new THREE.TorusGeometry(R - 0.045, 0.045, 10, 32), m.tile2);
+    tyre.castShadow = true;
+    wheel.add(tyre);
+    for (let i = 0; i < 4; i++) addBox(wheel, 0.032, 2 * R - 0.1, 0.032, sharedDarkMetal, 0, 0, 0).rotation.z = (i * Math.PI) / 4;
+    const hub = addCyl(wheel, 0.07, 0.07, 0.16, m.accent, 0, 0, 0, 14);
+    hub.rotation.x = Math.PI / 2;
+    addSphere(wheel, 0.06, m.accent, 0, -R + 0.045, 0.05, 12);
+    mergeDirectMeshes(root);
+    mergeDirectMeshes(wheel);
+    wheel.position.y = 0.125 + R;
+    return (t) => {
+      const x = 0.31 * Math.sin((t * 2 * Math.PI) / 5);
+      wheel.position.x = x;
+      wheel.rotation.z = -x / R;
+    };
+  },
+
   // 04 · Impulse Lab: spring force-sensor wall + rolling orange ball + live F(t) oscilloscope
   "impulse-lab": (root, m) => {
     // Launch track & wall on left

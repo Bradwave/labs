@@ -139,3 +139,7 @@ test("a loose plank under the driven wheels flies backwards, and the car starts 
   assert.ok(c.plank.v < -1, `${c.plank.v}`);
   assert.ok(c.v < d.v);
 });
+
+test("strings shown as plain text hold no formula commands", () => {
+  for (const S of Object.values(STRINGS)) for (const [k, v] of Object.entries(S)) if (/^(n|p|lg|how|h|idea|info|tb|stage)(\.|$)/.test(k)) assert.ok(!v.includes("\\"), k);
+});

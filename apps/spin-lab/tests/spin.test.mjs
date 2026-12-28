@@ -109,3 +109,7 @@ test("a satellite: with no push the total stays zero, and it stops when the whee
   for (let i = 0; i < 600; i++) s.step(1 / 600, 0, 1.3);
   near(s.wb, 1.3 / 6.5, 1e-9);
 });
+
+test("strings shown as plain text hold no formula commands", () => {
+  for (const S of Object.values(STRINGS)) for (const [k, v] of Object.entries(S)) if (/^(n|p|lg|how|h|idea|info|tb|stage)(\.|$)/.test(k)) assert.ok(!v.includes("\\"), k);
+});

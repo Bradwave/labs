@@ -1,0 +1,11 @@
+{
+  "name": "torque-lab",
+  "version": "1.0.0",
+  "description": "What makes things turn, from two particles to levers and a falling weight",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/"
+  },
+  "type": "module"
+}

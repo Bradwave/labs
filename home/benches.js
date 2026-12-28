@@ -49,6 +49,12 @@ export const ROOMS = [
         title: { it: "Cinematica", en: "Kinematics" },
         slugs: ["motus1d-lab", "relative-motion-lab"],
       },
+      {
+        id: "rotation",
+        code: "03",
+        title: { it: "Rotazione", en: "Rotation" },
+        slugs: ["torque-lab", "spin-lab", "wheel-lab"],
+      },
     ],
   },
   {

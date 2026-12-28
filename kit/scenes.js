@@ -37,10 +37,9 @@ export class Trace {
     this.gap = 1 / 60;
   }
   push(time, values) {
-    const { rows } = this,
-      last = rows[rows.length - 1];
+    const last = this.rows[this.rows.length - 1];
     if (last && time < last.t - 1e-9) this.clear();
-    if (last && time - last.t < this.gap * 0.98) return;
+    else if (last && time - last.t < this.gap * 0.98) return;
     this.rows.push({ t: time, ...values });
     if (this.rows.length > this.max) {
       this.rows = this.rows.filter((_, i) => i % 2 === 0);

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" role="img" aria-label="Spin Lab">
+<title>Spin Lab</title>
+<style>
+/* two weights that slide in and out on a turning rod: the angular momentum stays the same, so ω = L / I */
+.turn { animation: turn 5s linear infinite; transform-origin: 60px 60px; }
+.l { animation: l 5s linear infinite; }
+.r { animation: r 5s linear infinite; }
+@keyframes turn { 0% { transform: rotate(0deg); } 5% { transform: rotate(26.8deg); } 10% { transform: rotate(55deg); } 15% { transform: rotate(86deg); } 20% { transform: rotate(121.7deg); } 25% { transform: rotate(164.2deg); } 30% { transform: rotate(216.1deg); } 35% { transform: rotate(279.8deg); } 40% { transform: rotate(356.4deg); } 45% { transform: rotate(444.7deg); } 50% { transform: rotate(540deg); } 55% { transform: rotate(635.3deg); } 60% { transform: rotate(723.6deg); } 65% { transform: rotate(800.2deg); } 70% { transform: rotate(863.9deg); } 75% { transform: rotate(915.8deg); } 80% { transform: rotate(958.3deg); } 85% { transform: rotate(994deg); } 90% { transform: rotate(1025deg); } 95% { transform: rotate(1053.2deg); } 100% { transform: rotate(1080deg); } }
+@keyframes l { 0% { transform: translate(0px, 0); } 10% { transform: translate(2px, 0); } 20% { transform: translate(7.3px, 0); } 30% { transform: translate(13.7px, 0); } 40% { transform: translate(19px, 0); } 50% { transform: translate(21px, 0); } 60% { transform: translate(19px, 0); } 70% { transform: translate(13.7px, 0); } 80% { transform: translate(7.3px, 0); } 90% { transform: translate(2px, 0); } 100% { transform: translate(0px, 0); } }
+@keyframes r { 0% { transform: translate(0, 0); } 10% { transform: translate(-2px, 0); } 20% { transform: translate(-7.3px, 0); } 30% { transform: translate(-13.7px, 0); } 40% { transform: translate(-19px, 0); } 50% { transform: translate(-21px, 0); } 60% { transform: translate(-19px, 0); } 70% { transform: translate(-13.7px, 0); } 80% { transform: translate(-7.3px, 0); } 90% { transform: translate(-2px, 0); } 100% { transform: translate(0, 0); } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+<rect x="4" y="4" width="112" height="112" fill="#F29BDB" stroke="#2B0823" stroke-width="6"/>
+<circle cx="60" cy="60" r="38" fill="none" stroke="#2B0823" stroke-width="3" stroke-dasharray="5 4" opacity="0.45"/>
+<g class="turn">
+<path d="M16 60H104" fill="none" stroke="#2B0823" stroke-width="6"/>
+<circle class="l" cx="22" cy="60" r="12" fill="#006E66" stroke="#2B0823" stroke-width="4"/>
+<circle class="r" cx="98" cy="60" r="12" fill="#006E66" stroke="#2B0823" stroke-width="4"/>
+<circle cx="60" cy="60" r="15" fill="#FFE04D" stroke="#2B0823" stroke-width="4"/>
+<path d="M60 60V48" fill="none" stroke="#2B0823" stroke-width="4"/>
+</g>
+</svg>

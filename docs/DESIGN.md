@@ -270,6 +270,7 @@ Neo-brutalism is meant to be fun, and the fun is in the hands, not on the canvas
 ## 11. Diagrams and vectors
 
 - Vectors: shaft 2.5 px (3 px on phones), filled triangular head 10 × 8 px, colour of the quantity. Components dashed `4 3` in the same colour at 70 % opacity.
+- **Turning**: ω, α, τ and L take the colours of v, a, F and p, drawn as curved arrows (`g.turn()` in `kit/box.js`) round the axis they turn about, never as straight ones.
 - Labels next to the head, mathtext, 12 px bold, with a 3 px `--surface` halo (stroke) so they read over anything.
 - Objects: fills from `--tile2`/`--accent`, ink 2 px outlines, no gradients (except the sky in an explicit camera view).
 - Ghosts, predictions, trails: dashed or 35 % opacity; never a new hue.
@@ -458,3 +459,21 @@ Two more modules, for any lab: `kit/tone.js` (notes, chords and samples with Web
 - **No idea tab.** The idea is in the info dialog, before "How to use it" (`<h3 data-i18n="box.idea">`): three or four short paragraphs: the question, the reason, what to look at, and something to try (`<p class="try">`). A tab is for what you use while you look at the view.
 - When a box has more than one view, the views share their cursors and line up their axes, so the same instant or frequency can be found in all of them (Signal Lab).
 - Credits to the app it comes from go in `CLAUDE.md`, with what was changed in the model.
+
+## 22. Labs with scenes, and Predict
+
+A **lab with scenes** has several views of one subject behind one page (Torque, Spin and Wheel Lab). `initScenes(lab)` in `kit/scenes.js` starts it on top of `initBox()`: the pictures of the other scenes on the view, the tabs **Controls · Graphs · Predict**, legend, readout, links that hold the scene and its state.
+
+- **A scene is one file**, `js/scene-<id>.js`, that exports one object: `schema`, `presets`, `legend`, `plane`, `reset`, `step`, `draw`, `readout`, `log` and `graphs`, and what a finger can do (`handles`, `move`, `drag`, `tap`). The whole list is at the top of `initScenes()`. The physics stays in modules without a page, with tests.
+- **Something to grab in every scene**, and a sentence (`h.<id>`) that says what. Three to six presets with short names.
+- Names of scenes are short (12 letters): on a phone they are the only thing left of the pictures.
+- Bars on the view (`drawBars()`) compare quantities of the same kind; on a small stage they give way to the readout.
+
+### Predict
+Explore and Predict use the same scenes. In **Predict** the student commits to an answer, runs the scene, and sees the answer beside what happened. This only works if nothing gives the answer away: while a question is open `box.veil` is true, and `draw` must hide every arrow, bar, trail and number that tells it.
+
+- Five kinds of answer: `choice`, `way` (which way along a line, or zero), `arrow` (a direction to draw), `mark` (a place to put a flag), `sketch` (a graph by hand). Prefer the last four to `choice`: they ask for a picture, not for a word.
+- Judged as a teacher would: a sketch by its shape, an arrow by its direction, with an "almost". The wrong answer gets the same explanation as the right one, never a score.
+- **One question, one idea people get wrong.** Three to five for each scene. The explanation (`why`) says the reason in two or three sentences, and *What if…?* opens the same situation in Explore.
+- **Questions by the teacher** come from `asks`: templates that work in any setup of the scene. *Hide and predict* turns the scene as it is now into a question, shared by link or QR code. It holds no names and no answers of students.
+- `node --test` covers the judges (`tests/kit-scenes.test.mjs`). A new question is tried in the page: the option marked right must be the one the simulation gives.

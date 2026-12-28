@@ -32,7 +32,7 @@ Where the labs project stands and what comes next. Updated 2026-12-19 (Kit `1.0.
 | emwave | Wave Lab |
 | reactiontime | Reaction Lab |
 
-Left out on purpose: inertia, drawingfourier (Epicycle Lab does it), spaziotempo; motus was already Motus 1D Lab.
+Inertia is not a port: its subject came back, from scratch, in Torque Lab and Wheel Lab (Kit 1.5.0). Left out on purpose: drawingfourier (Epicycle Lab does it), spaziotempo; motus was already Motus 1D Lab.
 
 ## Next
 

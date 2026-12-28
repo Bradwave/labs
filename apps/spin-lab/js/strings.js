@@ -2,7 +2,7 @@
 // Italian and English, same keys.
 const it = {
   "info.about": "Il momento angolare: chi ce l'ha, quando si conserva e quando no. Una pattinatrice, due dischi che si toccano, un disco lanciato contro una porta e un satellite che si gira senza appoggiarsi a niente.",
-  "idea.1": "Il momento angolare L di un corpo che gira è L = I\\omega. Cambia solo se dall'esterno arriva un momento: \\tau = \\Delta L/\\Delta t.",
+  "idea.1": "Il momento angolare L di un corpo che gira è L = Iω. Cambia solo se dall'esterno arriva un momento: τ = ΔL/Δt.",
   "idea.2": "«Dall'esterno» dipende da che cosa stai contando. La pattinatrice con i suoi pesi non cambia L; i pesi da soli sì, perché le mani li tirano.",
   "idea.3": "Se L resta uguale, l'energia può cambiare. Quando la pattinatrice chiude le braccia fa lavoro, e l'energia cinetica cresce. Quando due dischi strisciano, una parte diventa calore.",
   "idea.4": "Prova: in «Lancio» sposta il punto O. Anche un disco che va dritto ha momento angolare, e se O sta sulla traiettoria vale zero.",
@@ -76,7 +76,7 @@ const it = {
 };
 const en = {
   "info.about": "Angular momentum: who has it, when it is conserved and when it is not. A skater, two discs that touch, a puck thrown at a door and a satellite that turns with nothing to push on.",
-  "idea.1": "The angular momentum L of a turning body is L = I\\omega. It changes only if a torque comes from outside: \\tau = \\Delta L/\\Delta t.",
+  "idea.1": "The angular momentum L of a turning body is L = Iω. It changes only if a torque comes from outside: τ = ΔL/Δt.",
   "idea.2": "“Outside” depends on what you are counting. The skater together with the weights keeps L; the weights alone do not, because the hands pull them.",
   "idea.3": "Even if L stays the same, energy can change. When the skater closes the arms they do work, and the kinetic energy grows. When two discs rub, part of it becomes heat.",
   "idea.4": "Try this: in “Throw” move the point O. Even a puck in a straight line has angular momentum, and with O on its path it is zero.",
