@@ -243,6 +243,12 @@ try {
   server.kill();
   chrome.kill();
   await Promise.race([chromeGone, sleep(3000)]);
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  // Chrome's helpers may still be writing there for a moment. What stays behind is a folder in the system's temporary
+  // one: it says nothing about the labs, so it does not fail the test
+  try {
+    rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+  } catch (e) {
+    console.log(`(left behind: ${profile}, ${e.code})`);
+  }
 }
 process.exitCode = failed ? 1 : 0;
