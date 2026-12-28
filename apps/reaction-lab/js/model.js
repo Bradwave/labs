@@ -8,19 +8,38 @@ export const LATE = 1500; // ms: after this the attempt is missed
 export function wait(random = Math.random) {
   return Math.min(6, 1.2 - 1.3 * Math.log(1 - random() * 0.999));
 }
+function quantileSorted(s, p) {
+  const k = (s.length - 1) * p,
+    i = Math.floor(k);
+  return s[i] + (k - i) * ((s[i + 1] ?? s[i]) - s[i]);
+}
 export function stats(xs) {
   const n = xs.length;
   if (!n) return { n: 0, mean: NaN, sd: NaN, err: NaN, best: NaN, median: NaN, q1: NaN, q3: NaN };
-  const mean = xs.reduce((a, b) => a + b, 0) / n,
-    sd = n > 1 ? Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : NaN;
-  return { n, mean, sd, err: sd / Math.sqrt(n), best: Math.min(...xs), median: quantile(xs, 0.5), q1: quantile(xs, 0.25), q3: quantile(xs, 0.75) };
+  let sum = 0;
+  for (let i = 0; i < n; i++) sum += xs[i];
+  const mean = sum / n;
+  let sq = 0;
+  for (let i = 0; i < n; i++) {
+    const d = xs[i] - mean;
+    sq += d * d;
+  }
+  const sd = n > 1 ? Math.sqrt(sq / (n - 1)) : NaN,
+    s = [...xs].sort((a, b) => a - b);
+  return {
+    n,
+    mean,
+    sd,
+    err: sd / Math.sqrt(n),
+    best: s[0],
+    median: quantileSorted(s, 0.5),
+    q1: quantileSorted(s, 0.25),
+    q3: quantileSorted(s, 0.75),
+  };
 }
 /** The value with a fraction p of the data below it, between two data when it falls between them. */
 export function quantile(xs, p) {
-  const s = [...xs].sort((a, b) => a - b),
-    k = (s.length - 1) * p,
-    i = Math.floor(k);
-  return s[i] + (k - i) * ((s[i + 1] ?? s[i]) - s[i]);
+  return quantileSorted([...xs].sort((a, b) => a - b), p);
 }
 /** Far from the others: more than 1.5 interquartile ranges outside the middle half (Tukey's rule). Needs 5 data. */
 export function outliers(xs) {
@@ -30,7 +49,20 @@ export function outliers(xs) {
   return xs.map((x) => x < q1 - d || x > q3 + d);
 }
 /** Mean and its error after each attempt: how they settle. */
-export const running = (xs) => xs.map((_, i) => (({ mean, err }) => ({ mean, err }))(stats(xs.slice(0, i + 1))));
+export function running(xs) {
+  const out = new Array(xs.length);
+  let mean = 0,
+    m2 = 0;
+  for (let i = 0; i < xs.length; i++) {
+    const k = i + 1,
+      x = xs[i],
+      d = x - mean;
+    mean += d / k;
+    m2 += d * (x - mean);
+    out[i] = { mean, err: k > 1 ? Math.sqrt(m2 / ((k - 1) * k)) : NaN };
+  }
+  return out;
+}
 /** Straight line through (1, x₁), (2, x₂)…: ms gained or lost at each attempt, with its error. null under 3 data. */
 export function trend(xs) {
   const n = xs.length;

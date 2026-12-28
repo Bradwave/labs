@@ -36,28 +36,50 @@ export function initParts(root, editor, lab, api, box) {
   root.append(plus);
   plus.addEventListener("click", () => api.add());
 
+  const partSig = (c) => `${c.kind},${c.f},${c.f2},${c.a},${c.env},${c.t0},${c.w},${c.ph},${c.tint}`;
+  let paintQueued = 0,
+    lastSyncKey = "",
+    lastPaintKey = "",
+    lastPlusLang = "";
+  const schedulePaint = () => {
+    if (!paintQueued)
+      paintQueued = requestAnimationFrame(() => {
+        paintQueued = 0;
+        paint();
+      });
+  };
+  const ro = new ResizeObserver(schedulePaint);
+
   function card() {
     const el = Object.assign(document.createElement("div"), { className: "pc" });
     el.innerHTML = `<div class="ph"><button type="button" class="po"><canvas aria-hidden="true"></canvas><b></b></button><button type="button" class="pb mute"></button><button type="button" class="pb drop">${icon("close")}</button></div>`;
     const i = () => cards.indexOf(q),
       [open, mute, drop] = el.querySelectorAll("button"),
-      q = { el, open, mute, drop, cv: el.querySelector("canvas"), b: el.querySelector("b") };
+      q = { el, open, mute, drop, cv: el.querySelector("canvas"), b: el.querySelector("b"), sig: "" };
     open.addEventListener("click", () => api.select(i()));
     mute.addEventListener("click", () => api.mute(i()));
     drop.addEventListener("click", () => api.remove(i()));
-    new ResizeObserver(paint).observe(q.cv);
+    ro.observe(q.cv);
     return q;
   }
-  function paint() {
+  function paint(force = false) {
+    const themeSig = `${box.C.ink}|${box.C.surface}|${box.C.acc}`;
     lab.parts.forEach((c, i) => {
-      const size = cards[i] && fitCanvas(cards[i].cv);
+      const q = cards[i],
+        size = q && fitCanvas(q.cv);
       if (!size) return;
+      const sig = `${partSig(c)}|${size.w}x${size.h}@${size.dpr}|${q.cv.width}x${q.cv.height}|${themeSig}`;
+      if (!force && q.sig === sig) return;
+      q.sig = sig;
       size.ctx.clearRect(0, 0, size.w, size.h);
       wave(new Frame(size.ctx, box.C, { l: 1, t: 2, w: size.w - 2, h: size.h - 4 }, { x0: -T / 2, x1: T / 2, y0: -1.6, y1: 1.6 }), c, { width: 1.6 });
     });
     const c = lab.parts[lab.sel],
       size = c && fitCanvas(plot);
     if (!size) return;
+    const edSig = `${lab.sel}|${partSig(c)}|${size.w}x${size.h}@${size.dpr}|${plot.width}x${plot.height}|${themeSig}`;
+    if (!force && plot._sig === edSig && plot._f) return;
+    plot._sig = edSig;
     size.ctx.clearRect(0, 0, size.w, size.h);
     const f = (plot._f = new Frame(size.ctx, box.C, { l: 9, t: 8, w: size.w - 18, h: size.h - 16 }, { x0: -T / 2, x1: T / 2, y0: -1.6, y1: 1.6 }));
     for (let k = -4; k <= 4; k++) f.line([[k / 2, -1.6], [k / 2, 1.6]], { color: "gridline", width: 1 });
@@ -108,13 +130,20 @@ export function initParts(root, editor, lab, api, box) {
   };
   plot.addEventListener("pointermove", (e) => held && move(e));
   for (const ev of ["pointerup", "pointercancel"]) plot.addEventListener(ev, () => (held = null));
-  new ResizeObserver(paint).observe(plot);
+  ro.observe(plot);
 
   function sync() {
-    const { parts, sel } = lab;
+    const { parts, sel } = lab,
+      lang = box.getLang(),
+      pSig = parts.map((c) => `${partSig(c)},${c.off}`).join(";"),
+      paintKey = `${pSig}|${sel}`,
+      syncKey = `${paintKey}|${lang}`;
+    if (syncKey === lastSyncKey) return;
+    lastSyncKey = syncKey;
     while (cards.length < parts.length) root.insertBefore(cards[cards.push(card()) - 1].el, plus);
     while (cards.length > parts.length) {
       const q = cards.pop();
+      ro.unobserve(q.cv);
       if (q.el.contains(editor)) root.append(editor);
       q.el.remove();
     }
@@ -135,9 +164,15 @@ export function initParts(root, editor, lab, api, box) {
       if (on && editor.parentElement !== q.el) q.el.append(editor);
     });
     editor.hidden = !parts.length;
-    plus.innerHTML = `${icon("plus")}<span>${t("b.add")}</span>`;
+    if (lastPlusLang !== lang) {
+      lastPlusLang = lang;
+      plus.innerHTML = `${icon("plus")}<span>${t("b.add")}</span>`;
+    }
     plus.hidden = parts.length >= MOST;
-    paint();
+    if (paintKey !== lastPaintKey) {
+      lastPaintKey = paintKey;
+      paint();
+    }
   }
   return { sync, paint };
 }

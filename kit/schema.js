@@ -83,8 +83,9 @@ export function decodeSchemaState(schema, hash) {
     } else if (numeric(c)) {
       const n = Number(v);
       if (Number.isFinite(n)) state[k] = Math.min(c.max ?? n, Math.max(c.min ?? n, n));
-    } else if (c.options && c.options.some((o) => String(o.v) === v)) {
-      state[k] = v;
+    } else if (c.options) {
+      const hit = c.options.find((o) => String(o.v) === v);
+      if (hit) state[k] = hit.v;
     }
   }
   return { state, level };
@@ -142,6 +143,7 @@ export function toXRItems(schema, state, { onChange, translate = t, tab, include
 export function renderControls(schema, state, root, { all = schema, onChange, translate = t, level = "full", moreTitle = "More" } = {}) {
   let curLevel = level;
   const find = (id) => all.find((c) => c.id === id);
+  const groupSchema = schema;
   schema = schema.filter((c) => !c.within);
   const essentials = schema.filter((c) => (c.level || "essential") !== "more");
   const extras = schema.filter((c) => c.level === "more");
@@ -240,7 +242,8 @@ export function renderControls(schema, state, root, { all = schema, onChange, tr
         return { op, o };
       });
       sel.addEventListener("change", () => {
-        state[c.id] = sel.value;
+        const hit = (c.options || []).find((o) => String(o.v) === sel.value);
+        state[c.id] = hit ? hit.v : sel.value;
         sync();
         onChange && onChange(c.id, state[c.id]);
       });
@@ -320,7 +323,7 @@ export function renderControls(schema, state, root, { all = schema, onChange, tr
       moreBtn.querySelector(".ms").textContent = extras.map((c) => translate(c.label)).join(" · ");
       chgBox.innerHTML = "";
       if (!hideMore) {
-        for (const c of changedControls(schema, state, { onlyMore: true })) {
+        for (const c of changedControls(groupSchema, state, { onlyMore: true })) {
           const chip = document.createElement("span");
           chip.className = "chg";
           const valStr = numeric(c) ? fmtNum(state[c.id], c.decimals ?? 2, c.unit || "") : c.type === "toggle" ? (state[c.id] ? "on" : "off") : String(state[c.id]);

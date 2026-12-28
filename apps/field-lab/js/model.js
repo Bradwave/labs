@@ -5,52 +5,105 @@ export const K = 8.9875; // N·m²/C², with q in nC (the 10⁹ and the 10⁻⁹
 export const SPECIFIC = 0.2; // charge per unit mass of the test charge, C/kg
 export const HIT = 0.12; // m: closer than this the test charge has reached the other charge
 
-export function field(ch, x, y) {
+let _ex = 0,
+  _ey = 0,
+  _ni = -1,
+  _nd2 = Infinity;
+
+function evalField(ch, x, y) {
   let ex = 0,
     ey = 0;
-  for (const c of ch) {
-    const dx = x - c.x,
+  for (let i = 0, len = ch.length; i < len; i++) {
+    const c = ch[i],
+      dx = x - c.x,
       dy = y - c.y,
       r2 = dx * dx + dy * dy || 1e-9,
       f = (K * c.q) / (r2 * Math.sqrt(r2));
     ex += f * dx;
     ey += f * dy;
   }
-  return [ex, ey];
+  _ex = ex;
+  _ey = ey;
 }
-export const potential = (ch, x, y) => ch.reduce((v, c) => v + (K * c.q) / Math.max(1e-4, Math.hypot(x - c.x, y - c.y)), 0);
 
-const nearest = (ch, x, y) => {
-  let i = -1,
-    d = Infinity;
-  ch.forEach((c, j) => {
-    const e = c.q ? Math.hypot(x - c.x, y - c.y) : Infinity;
-    if (e < d) [i, d] = [j, e];
-  });
-  return [i, d];
-};
+export function field(ch, x, y) {
+  evalField(ch, x, y);
+  return [_ex, _ey];
+}
+
+export function potential(ch, x, y) {
+  let v = 0;
+  for (let i = 0, len = ch.length; i < len; i++) {
+    const c = ch[i],
+      dx = x - c.x,
+      dy = y - c.y,
+      r = Math.sqrt(dx * dx + dy * dy);
+    v += (K * c.q) / (r > 1e-4 ? r : 1e-4);
+  }
+  return v;
+}
+
+function evalNearest(ch, x, y) {
+  let idx = -1,
+    best = Infinity;
+  for (let j = 0, len = ch.length; j < len; j++) {
+    const c = ch[j];
+    if (!c.q) continue;
+    const dx = x - c.x,
+      dy = y - c.y,
+      d2 = dx * dx + dy * dy;
+    if (d2 < best) {
+      best = d2;
+      idx = j;
+    }
+  }
+  _ni = idx;
+  _nd2 = best;
+}
+
 /** A field line from (x, y), along the field (dir 1) or against it (−1), until a charge or far away: { pts, end }. */
 export function trace(ch, x, y, dir = 1, far = 40) {
-  const pts = [[x, y]];
-  const u = (a, b) => {
-    const [ex, ey] = field(ch, a, b),
-      m = Math.hypot(ex, ey);
-    return m > 1e-9 ? [(dir * ex) / m, (dir * ey) / m] : null;
-  };
+  const pts = [[x, y]],
+    far2 = far * far;
   for (let n = 0; n < 6000; n++) {
-    const [i, d] = nearest(ch, x, y);
-    if (i < 0) break;
-    if (d < 0.05 && Math.sign(ch[i].q) === -dir) return { pts: [...pts, [ch[i].x, ch[i].y]], end: i };
-    const h = Math.min(0.3, Math.max(0.01, d * 0.12));
-    const a = u(x, y),
-      b = a && u(x + (a[0] * h) / 2, y + (a[1] * h) / 2),
-      c = b && u(x + (b[0] * h) / 2, y + (b[1] * h) / 2),
-      e = c && u(x + c[0] * h, y + c[1] * h);
-    if (!e) break; // the field is zero here: the line ends
-    x += (h * (a[0] + 2 * b[0] + 2 * c[0] + e[0])) / 6;
-    y += (h * (a[1] + 2 * b[1] + 2 * c[1] + e[1])) / 6;
+    evalNearest(ch, x, y);
+    if (_ni < 0) break;
+    if (_nd2 < 0.0025 && (ch[_ni].q > 0 ? 1 : -1) === -dir) {
+      pts.push([ch[_ni].x, ch[_ni].y]);
+      return { pts, end: _ni };
+    }
+    const d = Math.sqrt(_nd2),
+      rawH = d * 0.12,
+      h = rawH > 0.3 ? 0.3 : rawH < 0.01 ? 0.01 : rawH,
+      hh = h * 0.5;
+    evalField(ch, x, y);
+    let m2 = _ex * _ex + _ey * _ey;
+    if (!(m2 > 1e-18)) break; // the field is zero here: the line ends
+    let inv = dir / Math.sqrt(m2);
+    const a0 = _ex * inv,
+      a1 = _ey * inv;
+    evalField(ch, x + a0 * hh, y + a1 * hh);
+    m2 = _ex * _ex + _ey * _ey;
+    if (!(m2 > 1e-18)) break;
+    inv = dir / Math.sqrt(m2);
+    const b0 = _ex * inv,
+      b1 = _ey * inv;
+    evalField(ch, x + b0 * hh, y + b1 * hh);
+    m2 = _ex * _ex + _ey * _ey;
+    if (!(m2 > 1e-18)) break;
+    inv = dir / Math.sqrt(m2);
+    const c0 = _ex * inv,
+      c1 = _ey * inv;
+    evalField(ch, x + c0 * h, y + c1 * h);
+    m2 = _ex * _ex + _ey * _ey;
+    if (!(m2 > 1e-18)) break;
+    inv = dir / Math.sqrt(m2);
+    const e0 = _ex * inv,
+      e1 = _ey * inv;
+    x += (h * (a0 + 2 * b0 + 2 * c0 + e0)) / 6;
+    y += (h * (a1 + 2 * b1 + 2 * c1 + e1)) / 6;
     pts.push([x, y]);
-    if (Math.hypot(x, y) > far) break;
+    if (x * x + y * y > far2) break;
   }
   return { pts, end: -1 };
 }
@@ -97,67 +150,166 @@ function widest(angles) {
   return at;
 }
 
-/** Marching squares on a grid of values v[j][i] at xs, ys: the segments where the value is a whole multiple of dv. */
+/** Marching squares on a grid of values v[j][i] (or flat typed array v[j * xs.length + i]) at xs, ys: the segments where the value is a whole multiple of dv. */
 export function contours(v, xs, ys, dv, max = 40) {
-  const out = [];
-  for (let j = 0; j + 1 < ys.length; j++)
-    for (let i = 0; i + 1 < xs.length; i++) {
-      const q = [v[j][i], v[j][i + 1], v[j + 1][i + 1], v[j + 1][i]];
-      const lo = Math.max(-max, Math.ceil(Math.min(...q) / dv)),
-        hi = Math.min(max, Math.floor(Math.max(...q) / dv));
-      if (hi - lo > 12) continue; // on top of a charge: too steep to draw
-      const P = [[xs[i], ys[j]], [xs[i + 1], ys[j]], [xs[i + 1], ys[j + 1]], [xs[i], ys[j + 1]]];
+  const out = [],
+    nx = xs.length,
+    ny = ys.length,
+    flat = ArrayBuffer.isView(v),
+    invDv = 1 / dv;
+  for (let j = 0; j + 1 < ny; j++) {
+    const y0 = ys[j],
+      y1 = ys[j + 1],
+      dy = y1 - y0,
+      row0 = flat ? j * nx : v[j],
+      row1 = flat ? (j + 1) * nx : v[j + 1];
+    for (let i = 0; i + 1 < nx; i++) {
+      const q0 = flat ? v[row0 + i] : row0[i],
+        q1 = flat ? v[row0 + i + 1] : row0[i + 1],
+        q2 = flat ? v[row1 + i + 1] : row1[i + 1],
+        q3 = flat ? v[row1 + i] : row1[i];
+      let minQ = q0,
+        maxQ = q0;
+      if (q1 < minQ) minQ = q1;
+      else if (q1 > maxQ) maxQ = q1;
+      if (q2 < minQ) minQ = q2;
+      else if (q2 > maxQ) maxQ = q2;
+      if (q3 < minQ) minQ = q3;
+      else if (q3 > maxQ) maxQ = q3;
+      const loRaw = Math.ceil(minQ * invDv),
+        hiRaw = Math.floor(maxQ * invDv),
+        lo = loRaw > -max ? loRaw : -max,
+        hi = hiRaw < max ? hiRaw : max;
+      if (hi < lo || hi - lo > 12) continue; // on top of a charge: too steep to draw
+      const x0 = xs[i],
+        x1 = xs[i + 1],
+        dx = x1 - x0;
       for (let n = lo; n <= hi; n++) {
-        const L = n * dv,
-          cut = [];
-        for (let k = 0; k < 4; k++) {
-          const a = q[k],
-            b = q[(k + 1) % 4];
-          if (a > L === b > L) continue;
-          const f = (L - a) / (b - a),
-            A = P[k],
-            B = P[(k + 1) % 4];
-          cut.push([A[0] + f * (B[0] - A[0]), A[1] + f * (B[1] - A[1])]);
+        const L = n * dv;
+        let cnt = 0,
+          cx0 = 0,
+          cy0 = 0,
+          cx1 = 0,
+          cy1 = 0,
+          cx2 = 0,
+          cy2 = 0,
+          cx3 = 0,
+          cy3 = 0;
+        if ((q0 > L) !== (q1 > L)) {
+          cx0 = x0 + ((L - q0) / (q1 - q0)) * dx;
+          cy0 = y0;
+          cnt = 1;
         }
-        for (let k = 0; k + 1 < cut.length; k += 2) out.push([cut[k], cut[k + 1], n]);
+        if ((q1 > L) !== (q2 > L)) {
+          const px = x1,
+            py = y0 + ((L - q1) / (q2 - q1)) * dy;
+          if (cnt === 0) {
+            cx0 = px;
+            cy0 = py;
+          } else {
+            cx1 = px;
+            cy1 = py;
+          }
+          cnt++;
+        }
+        if ((q2 > L) !== (q3 > L)) {
+          const px = x1 - ((L - q2) / (q3 - q2)) * dx,
+            py = y1;
+          if (cnt === 0) {
+            cx0 = px;
+            cy0 = py;
+          } else if (cnt === 1) {
+            cx1 = px;
+            cy1 = py;
+          } else {
+            cx2 = px;
+            cy2 = py;
+          }
+          cnt++;
+        }
+        if ((q3 > L) !== (q0 > L)) {
+          const px = x0,
+            py = y1 - ((L - q3) / (q0 - q3)) * dy;
+          if (cnt === 1) {
+            cx1 = px;
+            cy1 = py;
+          } else if (cnt === 2) {
+            cx2 = px;
+            cy2 = py;
+          } else if (cnt === 3) {
+            cx3 = px;
+            cy3 = py;
+          }
+          cnt++;
+        }
+        if (cnt >= 2) out.push([[cx0, cy0], [cx1, cy1], n]);
+        if (cnt >= 4) out.push([[cx2, cy2], [cx3, cy3], n]);
       }
     }
+  }
   return out;
 }
 
 /** The test charge { x, y, vx, vy } moved on by dt, sign s = ±1; steps shorten near a charge. Returns false when it stops. */
 export function move(ch, p, dt, s = 1) {
   let left = dt;
-  const acc = () => field(ch, p.x, p.y).map((e) => e * SPECIFIC * s);
+  const k = SPECIFIC * s,
+    hit2 = HIT * HIT;
+  if (!(left > 1e-9)) return p.x * p.x + p.y * p.y < 3600;
+  evalNearest(ch, p.x, p.y);
+  if (_ni >= 0 && _nd2 < hit2) return false;
+  evalField(ch, p.x, p.y);
+  let ax = _ex * k,
+    ay = _ey * k;
   for (let n = 0; left > 1e-9 && n < 4000; n++) {
-    const [i, d] = nearest(ch, p.x, p.y);
-    if (i >= 0 && d < HIT) return false;
-    const [ax, ay] = acc(),
-      h = Math.min(left, 0.004, 0.02 * Math.sqrt(d / (Math.hypot(ax, ay) + 1e-9)), (0.01 * d) / (Math.hypot(p.vx, p.vy) + 1e-9));
-    p.vx += (ax * h) / 2;
-    p.vy += (ay * h) / 2;
+    if (n > 0) {
+      evalNearest(ch, p.x, p.y);
+      if (_ni >= 0 && _nd2 < hit2) return false;
+    }
+    const d = Math.sqrt(_nd2),
+      amag = Math.sqrt(ax * ax + ay * ay),
+      vmag = Math.sqrt(p.vx * p.vx + p.vy * p.vy),
+      h1 = left < 0.004 ? left : 0.004,
+      h2 = 0.02 * Math.sqrt(d / (amag + 1e-9)),
+      h3 = (0.01 * d) / (vmag + 1e-9),
+      h = h1 < h2 ? (h1 < h3 ? h1 : h3) : h2 < h3 ? h2 : h3,
+      hh = h * 0.5;
+    p.vx += ax * hh;
+    p.vy += ay * hh;
     p.x += p.vx * h;
     p.y += p.vy * h;
-    const [bx, by] = acc();
-    p.vx += (bx * h) / 2;
-    p.vy += (by * h) / 2;
+    evalField(ch, p.x, p.y);
+    const bx = _ex * k,
+      by = _ey * k;
+    p.vx += bx * hh;
+    p.vy += by * hh;
+    ax = bx;
+    ay = by;
     left -= h;
   }
-  return Math.hypot(p.x, p.y) < 60;
+  return p.x * p.x + p.y * p.y < 3600;
 }
 /** Kinetic energy for each unit of charge, in volts: together with the potential it stays constant. */
 export const kinetic = (p) => (p.vx * p.vx + p.vy * p.vy) / 2 / SPECIFIC;
 
 /** Gauss: the flux of E out of the sphere of centre (x, y) and radius r depends only on the charge inside: { inside, flux }. */
 export function gauss(ch, { x, y, r }) {
-  const inside = ch.filter((c) => Math.hypot(c.x - x, c.y - y) < r).reduce((s, c) => s + c.q, 0);
+  const r2 = r * r;
+  let inside = 0;
+  for (let i = 0, len = ch.length; i < len; i++) {
+    const c = ch[i],
+      dx = c.x - x,
+      dy = c.y - y;
+    if (dx * dx + dy * dy < r2) inside += c.q;
+  }
   return { inside, flux: 4 * Math.PI * K * inside };
 }
 /** The outward component of E on the circle where the sphere cuts the plane, at angle a. */
 export function outward(ch, { x, y, r }, a) {
-  const [u, v] = [Math.cos(a), Math.sin(a)],
-    [ex, ey] = field(ch, x + r * u, y + r * v);
-  return ex * u + ey * v;
+  const u = Math.cos(a),
+    v = Math.sin(a);
+  evalField(ch, x + r * u, y + r * v);
+  return _ex * u + _ey * v;
 }
 
 /**

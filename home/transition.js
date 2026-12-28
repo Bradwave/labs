@@ -270,7 +270,7 @@ export function createLabTransition() {
     }
 
     // Warm the target document in HTTP cache right as the transition begins
-    fetch(url, { credentials: "same-origin", cache: "no-cache" }).catch(() => {});
+    fetch(url, { credentials: "same-origin" }).catch(() => {});
 
     if (!overlay || !canvas || !ctx) {
       window.location.href = url;
@@ -299,6 +299,10 @@ export function createLabTransition() {
       document.documentElement.style.backgroundColor = colors.bg;
       document.body.style.backgroundColor = colors.bg;
       window.location.href = url;
+      // Recover cleanly if navigation is aborted/cancelled while staying on this document
+      setTimeout(() => {
+        if (active && !document.hidden) resetImmediate();
+      }, 6000);
     };
 
     if (reduced) {

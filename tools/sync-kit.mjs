@@ -78,7 +78,7 @@ for (const f of KIT_ALL) kitHashObj.update(f).update(readFileSync(join(KIT_DIR, 
 const KIT_CACHE = `labs-kit-${kitHashObj.digest("hex").slice(0, 10)}`;
 
 const SKIP_DIRS = new Set([".git", ".github", ".claude", "node_modules", "tests", "test", "docs", "tools", "dist"]);
-const SKIP_FILES = new Set(["sw.js", "logo.svg", ".gitignore", ".nojekyll", "CNAME", "LICENSE", "package.json", "package-lock.json", ".DS_Store"]);
+const SKIP_FILES = new Set(["sw.js", ".gitignore", ".nojekyll", "CNAME", "LICENSE", "package.json", "package-lock.json", ".DS_Store"]);
 
 function walk(dir, root, out = []) {
   for (const name of readdirSync(dir).sort()) {

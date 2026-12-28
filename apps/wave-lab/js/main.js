@@ -123,10 +123,26 @@ function shift(S) {
   q.push(clock, x + speed[0] * DT, y + speed[1] * DT);
 }
 const plane = (box) => {
-  const H = box.h - box.up,
+  const H = Math.max(80, box.h - box.up),
     s = (Math.min(box.w, H) / 8) * zoom;
   return box.frame({ l: 0, t: 0, w: box.w, h: box.h }, { x0: -box.w / 2 / s, x1: box.w / 2 / s, y1: H / 2 / s, y0: -(box.h - H / 2) / s });
 };
+
+let chargeDirty = true,
+  dotsDirty = true;
+function ensureView(S) {
+  if (S.view === "charge" && chargeDirty) {
+    chargeDirty = false;
+    begin(S);
+  } else if (S.view === "dots" && dotsDirty) {
+    dotsDirty = false;
+    calmDown(S);
+  }
+}
+
+const fallEl = document.getElementById("fall");
+const paneDataEl = document.getElementById("pane-data");
+let lastStepsHtml = null;
 
 initBox({
   slug: "wave-lab",
@@ -136,22 +152,30 @@ initBox({
   plane: null,
   playing: true,
   change(id, { S }) {
-    if (["motion", "beta", "size", "n", "ear", null].includes(id)) begin(S);
-    if (["motion", "beta", "size", "view", null].includes(id)) calmDown(S);
+    if (id === "ear") heard = [];
+    if (id === null || id === "motion" || id === "beta" || id === "size" || id === "n") chargeDirty = true;
+    if (id === null || id === "motion" || id === "beta" || id === "size") dotsDirty = true;
+    ensureView(S);
   },
   sync(box) {
     for (const el of document.querySelectorAll("[data-only]")) el.hidden = !el.dataset.only.split(" ").includes(box.S.view);
+    if (paneDataEl?.hidden) return;
     const { S, t, fmtNum } = box;
     document.getElementById("noear").hidden = S.ear;
     document.getElementById("nopol").hidden = S.pol;
     const rows = [["ml.start", 1], ...(S.pol ? [["ml.one", passed(S, S.th)]] : []), ...(two(S) ? [["ml.two", passed2(S, S.th, S.th2)], ["ml.only2", passed(S, S.th2)]] : [])];
-    document.getElementById("steps").innerHTML = S.pol ? rows.map(([k, v]) => `<tr><td>${t(k)}</td><td><b>${fmtNum(v * 100, 1)}%</b></td></tr>`).join("") : "";
+    const html = S.pol ? rows.map(([k, v]) => `<tr><td>${t(k)}</td><td><b>${fmtNum(v * 100, 1)}%</b></td></tr>`).join("") : "";
+    if (html !== lastStepsHtml) {
+      document.getElementById("steps").innerHTML = html;
+      lastStepsHtml = html;
+    }
     document.getElementById("magic").hidden = !(two(S) && passed(S, S.th2) < 0.005 && passed2(S, S.th, S.th2) > 0.05);
   },
   restart({ S }) {
-    begin(S);
-    calmDown(S);
+    chargeDirty = true;
+    dotsDirty = true;
     tw = 0;
+    ensureView(S);
   },
   fit() {
     Object.assign(cam, HOME, { k: 1 });
@@ -163,14 +187,17 @@ initBox({
     box.redraw();
   },
   step(dt, { S }) {
+    ensureView(S);
     if (S.view === "wave") tw += dt * 0.35 * S.speed;
     else if (S.view === "dots") for (owed += dt * RUSH * S.speed; owed >= waves.dt; owed -= waves.dt) ripple(S);
     else for (let i = 0, n = Math.max(1, Math.round((dt * S.speed * 0.6) / DT)); i < n; i++) advance(S);
   },
   handles: (box) => {
     if (box.S.view !== "charge") return [];
-    const f = plane(box);
-    return [{ id: "q", px: f.X(q.now.x), py: f.Y(q.now.y), r: 16 }, ...(box.S.ear ? [{ id: "ear", px: f.X(ear.x), py: f.Y(ear.y), r: 10 }] : [])];
+    ensureView(box.S);
+    const f = plane(box),
+      p = q.now;
+    return [{ id: "q", px: f.X(p.x), py: f.Y(p.y), r: 16 }, ...(box.S.ear ? [{ id: "ear", px: f.X(ear.x), py: f.Y(ear.y), r: 10 }] : [])];
   },
   move(id, x, y, box) {
     const f = plane(box);
@@ -217,7 +244,15 @@ initBox({
     echo: {
       range({ S, t }) {
         if (S.view !== "charge" || !S.ear || heard.length < 4) return null;
-        const m = Math.max(0.05, ...heard.flatMap((h) => [Math.abs(h[1]), Math.abs(h[2])])) * 1.12,
+        let maxAbs = 0.05;
+        for (let i = 0; i < heard.length; i++) {
+          const h = heard[i],
+            a = Math.abs(h[1]),
+            b = Math.abs(h[2]);
+          if (a > maxAbs) maxAbs = a;
+          if (b > maxAbs) maxAbs = b;
+        }
+        const m = maxAbs * 1.12,
           end = Math.max(SPAN, clock);
         return { x0: end - SPAN, x1: end, y0: -m, y1: m, labelX: t("ea.t"), labelY: t("ea.y") };
       },
@@ -231,20 +266,34 @@ initBox({
     fall: {
       range({ S, t }) {
         if (S.view !== "dots" || felt.length < 9) return null;
-        const far = Math.max(...felt.map((d) => d[0])),
-          m = Math.max(0.2, ...felt.map((d) => d[1])) * 1.1;
-        return { x0: 0, x1: far, y0: 0, y1: m, labelX: t("fa.x"), labelY: t("fa.y") };
+        let far = 0,
+          maxE = 0.2;
+        for (let i = 0; i < felt.length; i++) {
+          const d = felt[i];
+          if (d[0] > far) far = d[0];
+          if (d[1] > maxE) maxE = d[1];
+        }
+        return { x0: 0, x1: far, y0: 0, y1: maxE * 1.1, labelX: t("fa.x"), labelY: t("fa.y") };
       },
       draw(f) {
-        const { ctx } = f,
-          top = Math.max(...felt.map(([r, e]) => (r > 0.5 ? r * e : 0)));
+        const { ctx } = f;
+        let top = 0;
+        for (let i = 0; i < felt.length; i++) {
+          const r = felt[i][0],
+            e = felt[i][1];
+          if (r > 0.5) {
+            const re = r * e;
+            if (re > top) top = re;
+          }
+        }
         ctx.fillStyle = f.color("accent");
-        for (const [r, e] of felt) ctx.fillRect(f.X(r) - 1.5, f.Y(e) - 1.5, 3, 3);
+        for (let i = 0; i < felt.length; i++) ctx.fillRect(f.X(felt[i][0]) - 1.5, f.Y(felt[i][1]) - 1.5, 3, 3);
         f.curve((r) => (r > 0.05 ? top / r : NaN), { color: "ink", width: 2, dash: [6, 4] });
       },
     },
     // Malus: the intensity after the last polariser for every angle of it; a press turns it
     malus: {
+      key: ({ S }) => `${S.ax}|${S.ay}|${S.delta}|${S.pol}|${S.pol2}|${S.th}|${S.th2}`,
       range: ({ S, t }) => (S.view === "wave" && S.pol ? { x0: 0, x1: 180, y0: 0, y1: 1.05, dx: 45, dy: 0.5, labelX: t(two(S) ? "ml.x2" : "ml.x"), labelY: "I/I₀" } : null),
       draw(f, { S }) {
         if (two(S)) f.curve((a) => passed2(S, S.th, a), { color: "accent", width: 3 });
@@ -262,6 +311,7 @@ initBox({
     },
   },
   readout({ S, fmtNum, t }) {
+    ensureView(S);
     if (S.view === "charge") {
       const { bx, by } = q.now;
       return [[t("r.v"), `${fmtNum(Math.hypot(bx, by), 2)} c`], ...(S.ear ? [[t("ea.late"), fmtNum(clock - q.retarded(ear.x, ear.y).t, 2)]] : [])];
@@ -275,13 +325,21 @@ initBox({
     ];
   },
   draw(g, box) {
+    ensureView(box.S);
     ({ charge: drawCharge, dots: drawDots, wave: draw3D })[box.S.view](g, box);
   },
 });
 
 // ---------- near: the moving charge
+const LITTLE_ENDIAN = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
 const sheet = document.createElement("canvas");
-let tints = null;
+const sheetCtx = sheet.getContext("2d");
+let sheetIm = null,
+  sheetU32 = null,
+  tints = null;
+const fieldOut = new Float64Array(2);
+let headBuf = new Float32Array(2048);
+const pack24 = (c) => (LITTLE_ENDIAN ? c[0] | (c[1] << 8) | (c[2] << 16) : (c[0] << 24) | (c[1] << 16) | (c[2] << 8));
 function drawCharge(g, box) {
   const { S, C, w, h } = box,
     f = plane(box),
@@ -289,36 +347,147 @@ function drawCharge(g, box) {
   if (S.map) {
     const d = 10,
       nx = Math.ceil(w / d) + 1,
-      ny = Math.ceil(h / d) + 1,
-      c = sheet.getContext("2d", { willReadFrequently: true });
-    if (tints?.of !== C) tints = { of: C, up: rgb(C.accent), down: rgb(C.ep) };
-    if (sheet.width !== nx || sheet.height !== ny) Object.assign(sheet, { width: nx, height: ny });
-    const im = c.createImageData(nx, ny);
-    for (let j = 0, i = 0; j < ny; j++)
-      for (let k = 0; k < nx; k++, i += 4) {
-        const x = f.ix(k * d),
-          y = f.iy(j * d),
-          [ex, ey] = q.field(x, y).far,
-          across = (ey * x - ex * y) / (Math.hypot(x, y) || 1), // the radiated field is sideways: which side
-          m = Math.abs(across) * 2;
-        im.data.set(across > 0 ? tints.up : tints.down, i);
-        im.data[i + 3] = (200 * m) / (m + 0.6);
+      ny = Math.ceil(h / d) + 1;
+    if (tints?.of !== C) {
+      const up = rgb(C.accent),
+        down = rgb(C.ep);
+      tints = { of: C, up24: pack24(up), down24: pack24(down) };
+    }
+    if (!sheetIm || sheet.width !== nx || sheet.height !== ny) {
+      sheet.width = nx;
+      sheet.height = ny;
+      sheetIm = sheetCtx.createImageData(nx, ny);
+      sheetU32 = new Uint32Array(sheetIm.data.buffer);
+    }
+    const u32 = sheetU32,
+      up24 = tints.up24,
+      down24 = tints.down24,
+      xStart = f.ix(0),
+      dx = d / f.sx,
+      yStart = f.iy(0),
+      dy = -d / f.sy;
+    if (LITTLE_ENDIAN) {
+      for (let j = 0, p = 0; j < ny; j++) {
+        const y = yStart + j * dy;
+        for (let k = 0; k < nx; k++, p++) {
+          const across = q.farAcross(xStart + k * dx, y), // the radiated field is sideways: which side
+            m = Math.abs(across) * 2,
+            a = ((200 * m) / (m + 0.6)) | 0;
+          u32[p] = (across > 0 ? up24 : down24) | (a << 24);
+        }
       }
-    c.putImageData(im, 0, 0);
+    } else {
+      for (let j = 0, p = 0; j < ny; j++) {
+        const y = yStart + j * dy;
+        for (let k = 0; k < nx; k++, p++) {
+          const across = q.farAcross(xStart + k * dx, y),
+            m = Math.abs(across) * 2,
+            a = ((200 * m) / (m + 0.6)) | 0;
+          u32[p] = (across > 0 ? up24 : down24) | a;
+        }
+      }
+    }
+    sheetCtx.putImageData(sheetIm, 0, 0);
     ctx.drawImage(sheet, -d / 2, -d / 2, nx * d, ny * d);
   }
-  if (S.field) for (let i = 0; i < q.n; i++) f.line(q.line(i, 3), { color: "ink", width: 1.7 });
-  if (S.arrows) {
-    const d = 42;
-    for (let py = d / 2; py < h; py += d)
-      for (let px = d / 2; px < w; px += d) {
-        const { near, far } = q.field(f.ix(px), f.iy(py)),
-          ex = near[0] + far[0],
-          ey = near[1] + far[1],
-          m = Math.hypot(ex, ey) || 1,
-          l = (34 * m) / (m + 0.25) / 2;
-        arrowPx(ctx, px - (ex / m) * l, py + (ey / m) * l, px + (ex / m) * l, py - (ey / m) * l, C.force, 2, 7);
+  if (S.field && q.n > 0) {
+    const { head, mask, len, n, t: ts, x: xs, y: ys, ca, sa } = q,
+      tNow = ts[(head + len - 1) & mask],
+      every = 3,
+      fl = f.l,
+      ft = f.t,
+      fx0 = f.x0,
+      fy1 = f.y1,
+      fsx = f.sx,
+      fsy = f.sy;
+    ctx.save();
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.7;
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    for (let i = 0; i < n; i++) {
+      let hasPen = false,
+        prevX = 0,
+        prevY = 0;
+      for (let k = len - 1; k >= 0; k -= k > every || k === 0 ? every : k) {
+        const idx = (head + k) & mask,
+          r = tNow - ts[idx],
+          off = idx * n + i;
+        let x = fl + (xs[idx] + r * ca[off] - fx0) * fsx,
+          y = ft + (fy1 - (ys[idx] + r * sa[off])) * fsy;
+        const far = Math.max(Math.abs(x), Math.abs(y)) * 1e-5;
+        if (far > 1) {
+          const u = hasPen ? prevX : 0,
+            v = hasPen ? prevY : 0;
+          x = u + (x - u) / far;
+          y = v + (y - v) / far;
+        }
+        if (hasPen) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+        prevX = x;
+        prevY = y;
+        hasPen = true;
+        if (k === 0) break;
       }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  if (S.arrows) {
+    const d = 42,
+      xStart = f.ix(d / 2),
+      dx = d / f.sx,
+      yStart = f.iy(d / 2),
+      dy = -d / f.sy;
+    let hc = 0;
+    ctx.save();
+    ctx.strokeStyle = ctx.fillStyle = C.force;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    for (let py = d / 2, iy = 0; py < h; py += d, iy++) {
+      const wy = yStart + iy * dy;
+      for (let px = d / 2, ix = 0; px < w; px += d, ix++) {
+        q.totalField(xStart + ix * dx, wy, fieldOut);
+        const ex = fieldOut[0],
+          ey = fieldOut[1],
+          m = Math.sqrt(ex * ex + ey * ey) || 1,
+          l = (17 * m) / (m + 0.25),
+          len = l + l;
+        if (!(len > 1.5) || !Number.isFinite(len)) continue;
+        const ux = ex / m,
+          uy = -ey / m,
+          x0 = px - ux * l,
+          y0 = py - uy * l,
+          x1 = px + ux * l,
+          y1 = py + uy * l,
+          hh = len * 0.7 < 7 ? len * 0.7 : 7;
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1 - ux * hh * 0.8, y1 - uy * hh * 0.8);
+        if (hc + 4 > headBuf.length) {
+          const grown = new Float32Array(headBuf.length * 2);
+          grown.set(headBuf);
+          headBuf = grown;
+        }
+        headBuf[hc++] = x1;
+        headBuf[hc++] = y1;
+        headBuf[hc++] = ux * hh;
+        headBuf[hc++] = uy * hh;
+      }
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    for (let i = 0; i < hc; i += 4) {
+      const x1 = headBuf[i],
+        y1 = headBuf[i + 1],
+        vx = headBuf[i + 2],
+        vy = headBuf[i + 3];
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - vx - vy * 0.5, y1 - vy + vx * 0.5);
+      ctx.lineTo(x1 - vx + vy * 0.5, y1 - vy - vx * 0.5);
+    }
+    ctx.fill();
+    ctx.restore();
   }
   const p = q.now;
   if (S.ear) {
@@ -335,11 +504,19 @@ function drawCharge(g, box) {
   f.dot(p.x, p.y, { r: 14, fill: "tile2", width: 3 });
   f.text("+", p.x, p.y, { dy: 7, align: "center", size: 20, halo: false });
 }
+let rgbCtx = null;
 function rgb(css) {
-  const c = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
-  c.fillStyle = css;
-  c.fillRect(0, 0, 1, 1);
-  return [...c.getImageData(0, 0, 1, 1).data];
+  const s = String(css).trim();
+  if (s[0] === "#") {
+    if (s.length === 7) return [parseInt(s.slice(1, 3), 16), parseInt(s.slice(3, 5), 16), parseInt(s.slice(5, 7), 16), 255];
+    if (s.length === 4) return [parseInt(s[1] + s[1], 16), parseInt(s[2] + s[2], 16), parseInt(s[3] + s[3], 16), 255];
+  }
+  const m = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/);
+  if (m) return [+m[1] | 0, +m[2] | 0, +m[3] | 0, 255];
+  rgbCtx ||= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  rgbCtx.fillStyle = s;
+  rgbCtx.fillRect(0, 0, 1, 1);
+  return [...rgbCtx.getImageData(0, 0, 1, 1).data];
 }
 
 // ---------- the probes: a dot at each knot of a net, as large as the field it feels, in the colour of its side
@@ -352,30 +529,44 @@ function drawDots(g, box) {
     ny = Math.ceil(h / d),
     most = d * 0.62, // the strongest ones touch
     sides = [[], []],
-    strong = [];
-  felt = [];
+    strong = [],
+    trackFelt = !!fallEl?.offsetParent,
+    px0 = (w - (nx - 1) * d) / 2,
+    py0 = (h - (ny - 1) * d) / 2,
+    x0 = f.ix(px0),
+    y0 = f.iy(py0),
+    dx = d / f.sx,
+    dy = -d / f.sy;
+  if (trackFelt) felt = [];
   const dot = (list, color) => {
     ctx.fillStyle = color;
     ctx.beginPath();
-    for (const [x, y, r] of list) {
-      ctx.moveTo(x + r, y);
-      ctx.arc(x, y, r, 0, 7);
+    for (let k = 0; k < list.length; k++) {
+      const p = list[k];
+      ctx.moveTo(p[0] + p[2], p[1]);
+      ctx.arc(p[0], p[1], p[2], 0, 7);
     }
     ctx.fill();
   };
-  for (let j = 0; j < ny; j++)
+  for (let j = 0; j < ny; j++) {
+    const py = py0 + j * d,
+      y = y0 + j * dy,
+      by = y - bead.y;
     for (let i = 0; i < nx; i++) {
-      const px = (w - (nx - 1) * d) / 2 + i * d,
-        py = (h - (ny - 1) * d) / 2 + j * d,
-        x = f.ix(px),
-        y = f.iy(py),
+      const px = px0 + i * d,
+        x = x0 + i * dx,
         e = waves.at(x, y),
-        m = Math.abs(e) * S.gain;
-      felt.push([Math.hypot(x - bead.x, y - bead.y), Math.abs(e)]);
+        ae = Math.abs(e),
+        m = ae * S.gain;
+      if (trackFelt) {
+        const bx = x - bead.x;
+        felt.push([Math.sqrt(bx * bx + by * by), ae]);
+      }
       const r = Math.max(1.3, (most * m) / (m + 0.35));
       sides[e > 0 ? 0 : 1].push([px, py, r]);
       if (m > 1) strong.push([px, py, r * Math.min(0.62, 0.35 * Math.log2(m + 1))]);
     }
+  }
   dot(sides[0], C.accent);
   dot(sides[1], C.ep);
   dot(strong, C.tile2); // the core of the strongest
@@ -390,106 +581,193 @@ function drawDots(g, box) {
 
 // ---------- far: the plane wave in 3D. Everything is a list of pieces with a depth, painted from the back
 const L = 5; // the axis goes from −L to L; the screen is at L, the polariser at 0
+const EMPTY_DASH = [];
 function draw3D(g, box) {
   const { S, C, w, h } = box,
     { ctx } = g,
     H = h - box.up,
     k = Math.min(w / 8.4, H / 4.4) * cam.k,
     cx = w * (w > 600 ? 0.47 : 0.5),
-    cy = H * 0.52;
+    cy = H * 0.52,
+    cyaw = Math.cos(cam.yaw),
+    syaw = Math.sin(cam.yaw),
+    cpitch = Math.cos(cam.pitch),
+    spitch = Math.sin(cam.pitch),
+    ax = S.ax,
+    ay = S.ay,
+    dRad = (S.delta * Math.PI) / 180,
+    hasPol = S.pol,
+    hasTwo = two(S),
+    th1Rad = (S.th * Math.PI) / 180,
+    c1 = Math.cos(th1Rad),
+    s1 = Math.sin(th1Rad),
+    th2Rad = (S.th2 * Math.PI) / 180,
+    c2 = Math.cos(th2Rad),
+    s2 = Math.sin(th2Rad),
+    invLam = 1 / S.lambda,
+    twoPi = 2 * Math.PI;
   const P = (x, y, z) => {
-    const [a, b, d] = project([x, y, z], cam.yaw, cam.pitch);
-    return [cx + a * k, cy - b * k, d];
+    const a = x * cyaw - z * syaw,
+      b = x * syaw + z * cyaw;
+    return [cx + a * k, cy - (y * cpitch - b * spitch) * k, y * spitch + b * cpitch];
   };
   const items = [];
   const seg = (p, r, color, width, alpha = 1, dash = null, head = 0) => items.push({ d: (p[2] + r[2]) / 2, p, r, color, width, alpha, dash, head });
-  const at = (z) => {
-    const f = phi(z, tw, S.lambda);
-    return two(S) && z > Z2 ? polarise2(S, f, S.th, S.th2) : S.pol && z > 0 ? polarise(S, f, S.th) : wave(S, f);
+  const evalAt = (p, zone) => {
+    let ex = ax * Math.cos(p),
+      ey = ay * Math.cos(p + dRad);
+    if (zone >= 1) {
+      const e = ex * c1 + ey * s1;
+      ex = e * c1;
+      ey = e * s1;
+      if (zone === 2) {
+        const e2 = ex * c2 + ey * s2;
+        ex = e2 * c2;
+        ey = e2 * s2;
+      }
+    }
+    return { ex, ey, bx: -ey, by: ex };
   };
+  const at = (z) => evalAt(twoPi * (z * invLam - tw), hasTwo && z > Z2 ? 2 : hasPol && z > 0 ? 1 : 0);
   // the axis, with the direction of travel
   for (let z = -L; z < L; z += 0.5) seg(P(0, 0, z), P(0, 0, z + 0.5), C.ink, 1.8);
   seg(P(0, 0, L), P(0, 0, L + 0.7), C.ink, 1.8, 1, null, 9);
   const step = S.lambda / 24;
   // a curve is cut where a polariser changes the wave
-  const cut = (z) => (S.pol && z - step <= 0 && z > 0) || (two(S) && z - step <= Z2 && z > Z2);
-  const field = (x, y, color) => {
-    let last = null;
+  const cut = (z) => (hasPol && z - step <= 0 && z > 0) || (hasTwo && z - step <= Z2 && z > Z2);
+  if (S.b || S.e || S.comp) {
+    let lastB = null,
+      lastE = null,
+      lastCx = null,
+      lastCy = null;
+    const compDash = [5, 4];
     for (let z = -L, i = 0; z <= L + 1e-9; z += step, i++) {
       const v = at(z),
-        tip = P(v[x], v[y], z);
-      if (last && !cut(z)) seg(last, tip, color, 3);
-      if (i % 2 === 0) seg(P(0, 0, z), tip, color, 1.6, 0.75, null, 6);
-      last = tip;
-    }
-  };
-  if (S.b) field("bx", "by", C.pos);
-  if (S.e) field("ex", "ey", C.accent);
-  if (S.comp) {
-    let a = null;
-    for (let z = -L; z <= L + 1e-9; z += step) {
-      const v = at(z),
-        b = [P(v.ex, 0, z), P(0, v.ey, z)];
-      if (a && !cut(z)) b.forEach((p, i) => seg(a[i], p, i ? C.mom : C.ek, 2, 1, [5, 4]));
-      a = b;
+        isCut = cut(z),
+        axisPt = i % 2 === 0 && (S.b || S.e) ? P(0, 0, z) : null;
+      if (S.b) {
+        const tip = P(v.bx, v.by, z);
+        if (lastB && !isCut) seg(lastB, tip, C.pos, 3);
+        if (axisPt) seg(axisPt, tip, C.pos, 1.6, 0.75, null, 6);
+        lastB = tip;
+      }
+      if (S.e) {
+        const tip = P(v.ex, v.ey, z);
+        if (lastE && !isCut) seg(lastE, tip, C.accent, 3);
+        if (axisPt) seg(axisPt, tip, C.accent, 1.6, 0.75, null, 6);
+        lastE = tip;
+      }
+      if (S.comp) {
+        const px = P(v.ex, 0, z),
+          py = P(0, v.ey, z);
+        if (lastCx && !isCut) {
+          seg(lastCx, px, C.ek, 2, 1, compDash);
+          seg(lastCy, py, C.mom, 2, 1, compDash);
+        }
+        lastCx = px;
+        lastCy = py;
+      }
     }
   }
   const sheetAt = (z, r, fill) => items.push({ d: P(0, 0, z)[2] - 0.01, poly: [[-r, -r], [r, -r], [r, r], [-r, r]].map(([x, y]) => P(x, y, z)), fill });
-  for (const [z0, th] of [...(S.pol ? [[0, S.th]] : []), ...(two(S) ? [[Z2, S.th2]] : [])]) {
+  const pols = [...(hasPol ? [[0, c1, s1]] : []), ...(hasTwo ? [[Z2, c2, s2]] : [])];
+  for (let pi = 0; pi < pols.length; pi++) {
+    const [z0, c, s] = pols[pi];
     sheetAt(z0, 1.15, C.tile2);
-    const a = (th * Math.PI) / 180;
     for (const o of [-0.7, -0.35, 0, 0.35, 0.7]) {
-      const n = Math.sqrt(1.1 - o * o),
-        c = Math.cos(a),
-        s = Math.sin(a);
+      const n = Math.sqrt(1.1 - o * o);
       seg(P(-o * s - n * c, o * c - n * s, z0), P(-o * s + n * c, o * c + n * s, z0), C.ink, o ? 1.2 : 3, o ? 0.6 : 1);
     }
   }
   sheetAt(L, 1.15, C.surface);
   // what the tip of E draws on the screen
   let last = null;
+  const endZone = hasTwo ? 2 : hasPol ? 1 : 0,
+    screenDash = [4, 3];
   for (let i = 0; i <= 60; i++) {
-    const f = (i / 60) * 2 * Math.PI,
-      v = two(S) ? polarise2(S, f, S.th, S.th2) : S.pol ? polarise(S, f, S.th) : wave(S, f),
+    const v = evalAt((i / 60) * twoPi, endZone),
       p = P(v.ex, v.ey, L);
-    if (last) seg(last, p, C.muted, 2, 1, [4, 3]);
+    if (last) seg(last, p, C.muted, 2, 1, screenDash);
     last = p;
   }
   const now = at(L);
   seg(P(0, 0, L), P(now.ex, now.ey, L), C.accent, 4, 1, null, 11);
   items.sort((a, b) => a.d - b.d);
-  for (const o of items) {
-    ctx.save();
+  ctx.save();
+  ctx.lineCap = "round";
+  let curAlpha = -1,
+    curDash = EMPTY_DASH;
+  ctx.setLineDash(EMPTY_DASH);
+  for (let i = 0; i < items.length; i++) {
+    const o = items[i];
     if (o.poly) {
+      if (curDash !== EMPTY_DASH) {
+        ctx.setLineDash(EMPTY_DASH);
+        curDash = EMPTY_DASH;
+      }
       ctx.beginPath();
-      o.poly.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      const poly = o.poly;
+      ctx.moveTo(poly[0][0], poly[0][1]);
+      ctx.lineTo(poly[1][0], poly[1][1]);
+      ctx.lineTo(poly[2][0], poly[2][1]);
+      ctx.lineTo(poly[3][0], poly[3][1]);
       ctx.closePath();
-      ctx.globalAlpha = 0.45;
+      if (curAlpha !== 0.45) ctx.globalAlpha = curAlpha = 0.45;
       ctx.fillStyle = o.fill;
       ctx.fill();
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = curAlpha = 1;
       ctx.strokeStyle = C.ink;
       ctx.lineWidth = 1.8;
       ctx.stroke();
     } else {
-      ctx.globalAlpha = o.alpha;
-      if (o.head) arrowPx(ctx, o.p[0], o.p[1], o.r[0], o.r[1], o.color, o.width, o.head);
-      else {
+      if (curAlpha !== o.alpha) ctx.globalAlpha = curAlpha = o.alpha;
+      if (o.head) {
+        const x0 = o.p[0],
+          y0 = o.p[1],
+          x1 = o.r[0],
+          y1 = o.r[1],
+          dx = x1 - x0,
+          dy = y1 - y0,
+          len = Math.sqrt(dx * dx + dy * dy);
+        if (len > 1.5 && Number.isFinite(len)) {
+          if (curDash !== EMPTY_DASH) {
+            ctx.setLineDash(EMPTY_DASH);
+            curDash = EMPTY_DASH;
+          }
+          const ux = dx / len,
+            uy = dy / len,
+            hh = len * 0.7 < o.head ? len * 0.7 : o.head;
+          ctx.strokeStyle = ctx.fillStyle = o.color;
+          ctx.lineWidth = o.width;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1 - ux * hh * 0.8, y1 - uy * hh * 0.8);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x1 - ux * hh - uy * hh * 0.5, y1 - uy * hh + ux * hh * 0.5);
+          ctx.lineTo(x1 - ux * hh + uy * hh * 0.5, y1 - uy * hh - ux * hh * 0.5);
+          ctx.fill();
+        }
+      } else {
+        const d = o.dash || EMPTY_DASH;
+        if (curDash !== d) {
+          ctx.setLineDash(d);
+          curDash = d;
+        }
         ctx.strokeStyle = o.color;
         ctx.lineWidth = o.width;
-        ctx.lineCap = "round";
-        if (o.dash) ctx.setLineDash(o.dash);
         ctx.beginPath();
         ctx.moveTo(o.p[0], o.p[1]);
         ctx.lineTo(o.r[0], o.r[1]);
         ctx.stroke();
       }
     }
-    ctx.restore();
   }
+  ctx.restore();
   // names on the axes, at the near end
+  const o = P(0, 0, -L);
   for (const [name, p] of [["x", P(1.35, 0, -L)], ["y", P(0, 1.35, -L)], ["z", P(0, 0, L + 0.95)]]) {
-    const o = P(0, 0, -L);
     if (name !== "z") arrowPx(ctx, o[0], o[1], o[0] + (p[0] - o[0]) * 0.85, o[1] + (p[1] - o[1]) * 0.85, C.ink, 1.8, 7);
     g.text(name, p[0], p[1], { align: "center", dy: 4, size: 15 });
   }

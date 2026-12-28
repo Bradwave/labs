@@ -3,13 +3,13 @@
    Shared look (base, fonts, header, layout, tabs, sliders, switches, dialogs, toasts) comes from ../kit/kit.css and ../kit/phone.css. */
 
 :root {
-  --bg: #FFC93C;
+  --bg: #FF8C7A;
   --bgline: rgba(60, 35, 0, 0.14);
-  --surface: #FFF8E6;
-  --ink: #2B1B00;
-  --muted: #7A5A12;
-  --accent: #E8456B;
-  --onaccent: #FFF4F6;
+  --surface: #FFF6F3;
+  --ink: #2E0C06;
+  --muted: #7A4A40;
+  --accent: #1F5FD1;
+  --onaccent: #FFFFFF;
   --tile2: #7BDCC0;
   --gridline: rgba(43, 27, 0, 0.14);
   --line: #E5D5A8;
@@ -27,13 +27,13 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #1F1600;
+    --bg: #2A0E09;
     --bgline: rgba(255, 220, 130, 0.09);
-    --surface: #332300;
-    --ink: #FFF1CC;
-    --muted: #D6B76A;
-    --accent: #FF7A98;
-    --onaccent: #34091A;
+    --surface: #3D1812;
+    --ink: #FFEDE8;
+    --muted: #D6A99F;
+    --accent: #7FA7FF;
+    --onaccent: #2A0E09;
     --tile2: #3DDC97;
     --gridline: rgba(255, 241, 204, 0.12);
     --line: #4A3608;
@@ -51,13 +51,13 @@
   }
 }
 :root[data-theme="dark"] {
-  --bg: #1F1600;
+  --bg: #2A0E09;
   --bgline: rgba(255, 220, 130, 0.09);
-  --surface: #332300;
-  --ink: #FFF1CC;
-  --muted: #D6B76A;
-  --accent: #FF7A98;
-  --onaccent: #34091A;
+  --surface: #3D1812;
+  --ink: #FFEDE8;
+  --muted: #D6A99F;
+  --accent: #7FA7FF;
+  --onaccent: #2A0E09;
   --tile2: #3DDC97;
   --gridline: rgba(255, 241, 204, 0.12);
   --line: #4A3608;

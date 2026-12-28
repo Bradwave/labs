@@ -12,7 +12,7 @@ export const BENCH_TOP_Y = 1.0;
 
 /**
  * The box shelf (docs/LANDING.md, "The box shelf"): small apps ("tier": "box" in apps.json) don't take a bench, they are
- * game boxes in one of the bookcases on the back wall: the only one of a small room, the right-hand one of a large room.
+ * game boxes in one of the bookcases on the back wall: the only one of a small room, the left-hand one of a large room.
  * It has the size of the bookcase it replaces, and grows by a tier, then (large rooms) by a column, when boxes need it.
  * It is never only boxes: on every tier at least one place is for something else (a plant, an instrument, books).
  */

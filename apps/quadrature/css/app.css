@@ -151,10 +151,6 @@
   padding: 12px 14px 8px;
   border-bottom: 2px dotted var(--gridline);
 }
-.gridbar {
-  padding: 10px 0 4px;
-  border-bottom: 2px dotted var(--gridline);
-}
 .result {
   margin: 0;
 }

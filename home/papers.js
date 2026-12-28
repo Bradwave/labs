@@ -53,11 +53,11 @@ export default {
   },
   "detach-lab": {
     "light": {
-      "bg": "#B9A8F6",
+      "bg": "#9EE6A0",
       "line": "rgba(27, 16, 56, 0.13)"
     },
     "dark": {
-      "bg": "#150C2E",
+      "bg": "#0A1F0D",
       "line": "rgba(185, 168, 246, 0.07)"
     }
   },
@@ -123,11 +123,11 @@ export default {
   },
   "metric-lab": {
     "light": {
-      "bg": "#FFC93C",
+      "bg": "#FF8C7A",
       "line": "rgba(60, 35, 0, 0.14)"
     },
     "dark": {
-      "bg": "#1F1600",
+      "bg": "#2A0E09",
       "line": "rgba(255, 220, 130, 0.09)"
     }
   },
@@ -203,11 +203,11 @@ export default {
   },
   "units-lab": {
     "light": {
-      "bg": "#A98BFF",
+      "bg": "#E3F06A",
       "line": "rgba(24, 10, 70, 0.14)"
     },
     "dark": {
-      "bg": "#150C36",
+      "bg": "#1C2004",
       "line": "rgba(170, 150, 255, 0.10)"
     }
   },

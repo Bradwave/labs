@@ -30,97 +30,349 @@ export class Charge {
   constructor(lines = 24, span = 9) {
     this.span = span; // how long the past is kept
     this.n = lines;
-    this.past = []; // newest last: { t, x, y, bx, by, ax, ay, n: Float64Array of angles }
+    this.cap = 4096;
+    this.mask = this.cap - 1;
+    this.head = 0;
+    this.len = 0;
+    this.t = new Float64Array(this.cap);
+    this.x = new Float64Array(this.cap);
+    this.y = new Float64Array(this.cap);
+    this.bx = new Float64Array(this.cap);
+    this.by = new Float64Array(this.cap);
+    this.ax = new Float64Array(this.cap);
+    this.ay = new Float64Array(this.cap);
+    this.ang = new Float64Array(this.cap * this.n);
+    this.ca = new Float64Array(this.cap * this.n);
+    this.sa = new Float64Array(this.cap * this.n);
+    this._extPast = null;
+    this._extLen = -1;
+  }
+  _grow(minCap = this.cap * 2) {
+    let newCap = this.cap;
+    while (newCap < minCap) newCap *= 2;
+    const n = this.n,
+      nt = new Float64Array(newCap),
+      nx = new Float64Array(newCap),
+      ny = new Float64Array(newCap),
+      nbx = new Float64Array(newCap),
+      nby = new Float64Array(newCap),
+      nax = new Float64Array(newCap),
+      nay = new Float64Array(newCap),
+      nang = new Float64Array(newCap * n),
+      nca = new Float64Array(newCap * n),
+      nsa = new Float64Array(newCap * n);
+    const { head, mask, len } = this;
+    for (let k = 0; k < len; k++) {
+      const s = (head + k) & mask;
+      nt[k] = this.t[s];
+      nx[k] = this.x[s];
+      ny[k] = this.y[s];
+      nbx[k] = this.bx[s];
+      nby[k] = this.by[s];
+      nax[k] = this.ax[s];
+      nay[k] = this.ay[s];
+      if (n) {
+        const sb = s * n,
+          db = k * n;
+        for (let i = 0; i < n; i++) {
+          nang[db + i] = this.ang[sb + i];
+          nca[db + i] = this.ca[sb + i];
+          nsa[db + i] = this.sa[sb + i];
+        }
+      }
+    }
+    this.cap = newCap;
+    this.mask = newCap - 1;
+    this.head = 0;
+    this.t = nt;
+    this.x = nx;
+    this.y = ny;
+    this.bx = nbx;
+    this.by = nby;
+    this.ax = nax;
+    this.ay = nay;
+    this.ang = nang;
+    this.ca = nca;
+    this.sa = nsa;
+  }
+  _syncExt() {
+    const ext = this._extPast;
+    if (!ext || ext.length === this._extLen) return;
+    const len = ext.length,
+      n = this.n;
+    if (len > this.cap) this._grow(len);
+    this.head = 0;
+    this.len = len;
+    for (let k = 0; k < len; k++) {
+      const p = ext[k];
+      this.t[k] = p.t;
+      this.x[k] = p.x;
+      this.y[k] = p.y;
+      this.bx[k] = p.bx;
+      this.by[k] = p.by;
+      this.ax[k] = p.ax;
+      this.ay[k] = p.ay;
+      if (n && p.n) {
+        const base = k * n;
+        for (let i = 0; i < n; i++) {
+          const a = p.n[i];
+          this.ang[base + i] = a;
+          this.ca[base + i] = Math.cos(a);
+          this.sa[base + i] = Math.sin(a);
+        }
+      }
+    }
+    this._extLen = len;
+  }
+  get past() {
+    if (this._extPast) return this._extPast;
+    const out = new Array(this.len),
+      { head, mask, n } = this;
+    for (let k = 0; k < this.len; k++) {
+      const idx = (head + k) & mask;
+      out[k] = {
+        t: this.t[idx],
+        x: this.x[idx],
+        y: this.y[idx],
+        bx: this.bx[idx],
+        by: this.by[idx],
+        ax: this.ax[idx],
+        ay: this.ay[idx],
+        n: this.ang.slice(idx * n, (idx + 1) * n),
+      };
+    }
+    return out;
+  }
+  set past(arr) {
+    this._extPast = arr;
+    this._extLen = -1;
   }
   start(x, y, t = 0) {
-    const n = Float64Array.from({ length: this.n }, (_, i) => ((i + 0.5) / this.n) * 2 * Math.PI);
-    this.past = [
-      { t: t - this.span - 1, x, y, bx: 0, by: 0, ax: 0, ay: 0, n },
-      { t, x, y, bx: 0, by: 0, ax: 0, ay: 0, n },
-    ];
+    this._extPast = null;
+    this._extLen = -1;
+    this.head = 0;
+    this.len = 2;
+    this.t[0] = t - this.span - 1;
+    this.t[1] = t;
+    this.x[0] = this.x[1] = x;
+    this.y[0] = this.y[1] = y;
+    this.bx[0] = this.bx[1] = 0;
+    this.by[0] = this.by[1] = 0;
+    this.ax[0] = this.ax[1] = 0;
+    this.ay[0] = this.ay[1] = 0;
+    const n = this.n;
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * 2 * Math.PI,
+        c = Math.cos(a),
+        s = Math.sin(a);
+      this.ang[i] = this.ang[n + i] = a;
+      this.ca[i] = this.ca[n + i] = c;
+      this.sa[i] = this.sa[n + i] = s;
+    }
   }
   get now() {
-    return this.past.at(-1);
+    if (this._extPast) this._syncExt();
+    const idx = (this.head + this.len - 1) & this.mask;
+    return { t: this.t[idx], x: this.x[idx], y: this.y[idx], bx: this.bx[idx], by: this.by[idx], ax: this.ax[idx], ay: this.ay[idx] };
   }
   // to (x, y) at time t; faster than 0.97 c is not allowed
   push(t, x, y) {
-    const p = this.now,
-      dt = t - p.t;
+    if (this._extPast) {
+      this._syncExt();
+      this._extPast = null;
+      this._extLen = -1;
+    }
+    let prev = (this.head + this.len - 1) & this.mask;
+    const pt = this.t[prev],
+      dt = t - pt;
     if (dt <= 0) return;
-    let bx = (x - p.x) / dt,
-      by = (y - p.y) / dt;
-    const v = Math.hypot(bx, by);
-    if (v > 0.97) {
-      bx *= 0.97 / v;
-      by *= 0.97 / v;
-      x = p.x + bx * dt;
-      y = p.y + by * dt;
+    const px = this.x[prev],
+      py = this.y[prev],
+      pbx = this.bx[prev],
+      pby = this.by[prev];
+    let bx = (x - px) / dt,
+      by = (y - py) / dt;
+    const v2 = bx * bx + by * by;
+    if (v2 > 0.9409) {
+      const s = 0.97 / Math.sqrt(v2);
+      bx *= s;
+      by *= s;
+      x = px + bx * dt;
+      y = py + by * dt;
     }
-    const ax = (bx - p.bx) / dt,
-      ay = (by - p.by) / dt;
-    const n = new Float64Array(this.n);
-    for (let i = 0; i < this.n; i++) {
-      // in the plane the direction only turns: angular speed = n × dn/dτ, in two half steps
-      const rate = (a, ux, uy) => {
-        const c = Math.cos(a),
-          s = Math.sin(a),
-          g2 = 1 / (1 - ux * ux - uy * uy),
-          nb = c * ax + s * ay,
-          k = 1 - c * ux - s * uy;
+    const ax = (bx - pbx) / dt,
+      ay = (by - pby) / dt;
+    if (this.len === this.cap) {
+      this._grow();
+      prev = (this.head + this.len - 1) & this.mask;
+    }
+    const next = (this.head + this.len) & this.mask;
+    this.len++;
+    this.t[next] = t;
+    this.x[next] = x;
+    this.y[next] = y;
+    this.bx[next] = bx;
+    this.by[next] = by;
+    this.ax[next] = ax;
+    this.ay[next] = ay;
+    const n = this.n;
+    if (n) {
+      const g20 = 1 / (1 - pbx * pbx - pby * pby),
+        mbx = (pbx + bx) * 0.5,
+        mby = (pby + by) * 0.5,
+        g2m = 1 / (1 - mbx * mbx - mby * mby),
+        hdt = dt * 0.5,
+        prevBase = prev * n,
+        nextBase = next * n,
+        { ang, ca, sa } = this;
+      for (let i = 0; i < n; i++) {
+        // in the plane the direction only turns: angular speed = n × dn/dτ, in two half steps
         // dn/dτ = −γ² [(n − β)(n·β′) − β′ (n·(n − β))], projected on (−s, c)
-        return -g2 * ((s * ux - c * uy) * nb - (-s * ax + c * ay) * k);
-      };
-      const a0 = p.n[i],
-        k1 = rate(a0, p.bx, p.by),
-        k2 = rate(a0 + (k1 * dt) / 2, (p.bx + bx) / 2, (p.by + by) / 2);
-      n[i] = a0 + k2 * dt;
+        const a0 = ang[prevBase + i],
+          c0 = ca[prevBase + i],
+          s0 = sa[prevBase + i],
+          nb0 = c0 * ax + s0 * ay,
+          k0 = 1 - c0 * pbx - s0 * pby,
+          r1 = -g20 * ((s0 * pbx - c0 * pby) * nb0 - (-s0 * ax + c0 * ay) * k0),
+          a1 = a0 + r1 * hdt,
+          c1 = Math.cos(a1),
+          s1 = Math.sin(a1),
+          nb1 = c1 * ax + s1 * ay,
+          k1 = 1 - c1 * mbx - s1 * mby,
+          r2 = -g2m * ((s1 * mbx - c1 * mby) * nb1 - (-s1 * ax + c1 * ay) * k1),
+          a2 = a0 + r2 * dt;
+        ang[nextBase + i] = a2;
+        ca[nextBase + i] = Math.cos(a2);
+        sa[nextBase + i] = Math.sin(a2);
+      }
     }
-    this.past.push({ t, x, y, bx, by, ax, ay, n });
-    while (this.past.length > 2 && this.past[1].t < t - this.span) this.past.shift();
+    const cutoff = t - this.span,
+      mask = this.mask;
+    while (this.len > 2 && this.t[(this.head + 1) & mask] < cutoff) {
+      this.head = (this.head + 1) & mask;
+      this.len--;
+    }
   }
   line(i, every = 1) {
-    const { t } = this.now,
+    if (this._extPast) this._syncExt();
+    const { head, mask, len, n, t: ts, x: xs, y: ys, ca, sa } = this,
+      tNow = ts[(head + len - 1) & mask],
       out = [];
-    for (let k = this.past.length - 1; k >= 0; k -= k > every || k === 0 ? every : k) {
-      const p = this.past[k],
-        r = t - p.t;
-      out.push([p.x + r * Math.cos(p.n[i]), p.y + r * Math.sin(p.n[i])]);
+    for (let k = len - 1; k >= 0; k -= k > every || k === 0 ? every : k) {
+      const idx = (head + k) & mask,
+        r = tNow - ts[idx],
+        off = idx * n + i;
+      out.push([xs[idx] + r * ca[off], ys[idx] + r * sa[off]]);
       if (k === 0) break;
     }
     return out;
   }
-  /** The moment in the past whose light is reaching (x, y) now: |x − r(τ)| = t − τ. */
-  retarded(x, y) {
-    const { past } = this,
-      t = this.now.t;
+  retardedIndex(x, y) {
+    const { head, mask, len, t: ts, x: xs, y: ys } = this,
+      tNow = ts[(head + len - 1) & mask],
+      dx0 = x - xs[head],
+      dy0 = y - ys[head],
+      dt0 = tNow - ts[head];
+    if (dt0 <= 0 || dx0 * dx0 + dy0 * dy0 >= dt0 * dt0) return head;
     let lo = 0,
-      hi = past.length - 1;
-    if (Math.hypot(x - past[0].x, y - past[0].y) >= t - past[0].t) return past[0];
+      hi = len - 1;
     while (hi - lo > 1) {
       const m = (lo + hi) >> 1,
-        p = past[m];
-      Math.hypot(x - p.x, y - p.y) < t - p.t ? (lo = m) : (hi = m);
+        idx = (head + m) & mask,
+        dx = x - xs[idx],
+        dy = y - ys[idx],
+        dt = tNow - ts[idx];
+      if (dt > 0 && dx * dx + dy * dy < dt * dt) lo = m;
+      else hi = m;
     }
-    return past[lo];
+    return (head + lo) & mask;
+  }
+  /** The moment in the past whose light is reaching (x, y) now: |x − r(τ)| = t − τ. */
+  retarded(x, y) {
+    if (this._extPast) this._syncExt();
+    const idx = this.retardedIndex(x, y);
+    return { t: this.t[idx], x: this.x[idx], y: this.y[idx], bx: this.bx[idx], by: this.by[idx], ax: this.ax[idx], ay: this.ay[idx] };
   }
   /** The two parts of the field at (x, y), in units of q/(4πε₀): attached to the charge (1/r²) and radiated (1/r). */
   field(x, y) {
-    const p = this.retarded(x, y),
-      dx = x - p.x,
-      dy = y - p.y,
-      R = Math.max(0.05, Math.hypot(dx, dy)),
-      nx = dx / R,
-      ny = dy / R,
-      k = (1 - nx * p.bx - ny * p.by) ** 3,
-      ux = nx - p.bx,
-      uy = ny - p.by,
-      g2 = 1 / (1 - p.bx * p.bx - p.by * p.by),
-      na = nx * p.ax + ny * p.ay,
-      nu = nx * ux + ny * uy;
+    if (this._extPast) this._syncExt();
+    const idx = this.retardedIndex(x, y),
+      dx = x - this.x[idx],
+      dy = y - this.y[idx],
+      dist = Math.sqrt(dx * dx + dy * dy),
+      R = dist > 0.05 ? dist : 0.05,
+      invR = 1 / R,
+      nx = dx * invR,
+      ny = dy * invR,
+      bx = this.bx[idx],
+      by = this.by[idx],
+      ax = this.ax[idx],
+      ay = this.ay[idx],
+      om = 1 - nx * bx - ny * by,
+      k = om * om * om,
+      ux = nx - bx,
+      uy = ny - by,
+      g2 = 1 / (1 - bx * bx - by * by),
+      na = nx * ax + ny * ay,
+      nu = nx * ux + ny * uy,
+      nearDen = g2 * k * R * R,
+      farDen = k * R;
     return {
-      near: [ux / (g2 * k * R * R), uy / (g2 * k * R * R)],
-      far: [(ux * na - p.ax * nu) / (k * R), (uy * na - p.ay * nu) / (k * R)],
+      near: [ux / nearDen, uy / nearDen],
+      far: [(ux * na - ax * nu) / farDen, (uy * na - ay * nu) / farDen],
     };
+  }
+  /** Sideways component of the radiated field at (x, y), zero-allocation helper for the field map. */
+  farAcross(x, y) {
+    if (this._extPast) this._syncExt();
+    const idx = this.retardedIndex(x, y),
+      dx = x - this.x[idx],
+      dy = y - this.y[idx],
+      dist = Math.sqrt(dx * dx + dy * dy),
+      R = dist > 0.05 ? dist : 0.05,
+      invR = 1 / R,
+      nx = dx * invR,
+      ny = dy * invR,
+      bx = this.bx[idx],
+      by = this.by[idx],
+      ax = this.ax[idx],
+      ay = this.ay[idx],
+      om = 1 - nx * bx - ny * by,
+      farDen = om * om * om * R,
+      ux = nx - bx,
+      uy = ny - by,
+      na = nx * ax + ny * ay,
+      nu = nx * ux + ny * uy,
+      ex = (ux * na - ax * nu) / farDen,
+      ey = (uy * na - ay * nu) / farDen,
+      d0 = Math.sqrt(x * x + y * y) || 1;
+    return (ey * x - ex * y) / d0;
+  }
+  /** Total field (near + far) written into a 2-element typed array, zero allocations. */
+  totalField(x, y, out) {
+    if (this._extPast) this._syncExt();
+    const idx = this.retardedIndex(x, y),
+      dx = x - this.x[idx],
+      dy = y - this.y[idx],
+      dist = Math.sqrt(dx * dx + dy * dy),
+      R = dist > 0.05 ? dist : 0.05,
+      invR = 1 / R,
+      nx = dx * invR,
+      ny = dy * invR,
+      bx = this.bx[idx],
+      by = this.by[idx],
+      ax = this.ax[idx],
+      ay = this.ay[idx],
+      om = 1 - nx * bx - ny * by,
+      k = om * om * om,
+      ux = nx - bx,
+      uy = ny - by,
+      invNear = (1 - bx * bx - by * by) / (k * R * R),
+      invFar = 1 / (k * R),
+      na = nx * ax + ny * ay,
+      nu = nx * ux + ny * uy;
+    out[0] = ux * invNear + (ux * na - ax * nu) * invFar;
+    out[1] = uy * invNear + (uy * na - ay * nu) * invFar;
   }
 }
 
@@ -160,7 +412,7 @@ export class Ripples {
       const i = (head + k) % size,
         dx = x - this.x[i],
         dy = y - this.y[i],
-        R = Math.hypot(dx, dy),
+        R = Math.sqrt(dx * dx + dy * dy),
         gap = R - k * dt;
       if (gap <= 0) {
         // between this moment and the one after it

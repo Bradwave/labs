@@ -31,8 +31,22 @@ function read(text) {
 const TOP = 200; // denominators in the chart
 let al = NUMBERS.phi,
   cf = [],
-  all = [];
-const last = () => corners(cf).at(-1);
+  all = [],
+  verts = [[1, 0], [0, 1]],
+  th = { below: [[1, 0]], above: [[0, 1]] },
+  mids = [],
+  denomsAl = NaN,
+  denoms = [],
+  tableKey = "";
+const last = () => verts.at(-1);
+function getDenoms() {
+  if (denomsAl === al) return denoms;
+  denomsAl = al;
+  denoms = denominators(al, TOP)
+    .filter((d) => d.err > 1e-12)
+    .map((d) => ({ q: d.q, p: d.p, logQ: Math.log10(d.q), logErr: Math.log10(d.err), good: surely(d) }));
+  return denoms;
+}
 
 initBox({
   slug: "klein-lab",
@@ -61,30 +75,49 @@ initBox({
     al = S.num === "own" ? mine : NUMBERS[S.num];
     all = quotients(al, 10);
     cf = all.slice(0, S.k);
+    verts = corners(cf);
+    th = threads(cf);
+    mids = between(cf);
     if (["num", "k", "view", "x"].includes(id)) box.fit();
   },
-  sync({ S, t, fmtNum }) {
+  sync({ S, t, fmtNum, getLang }) {
     const el = document.getElementById("own");
     document.getElementById("ownbox").hidden = S.num !== "own";
     if (document.activeElement !== el && el.value !== own) el.value = own;
     el.toggleAttribute("aria-invalid", !!bad);
     document.getElementById("bad").textContent = bad ? t(bad) : "";
-    const v = corners(cf).slice(2);
+    if (document.getElementById("pane-data")?.hidden) return;
+    const tk = `${al}|${cf.length}|${getLang()}`;
+    if (tk === tableKey) return;
+    tableKey = tk;
+    const v = verts.slice(2);
     document.getElementById("table").innerHTML = v.map(([q, p], i) => `<tr><td>${cf[i]}</td><td><b>${p}/${q}</b></td><td>${fmtNum(p / q - al, 7)}</td><td>${fmtNum(q * q * Math.abs(p / q - al), 3)}</td></tr>`).join("");
   },
   // every denominator up to 200: how far its best fraction is, on logarithmic axes
   charts: {
     all: {
+      key: () => String(al),
       range({ t }) {
         return { x0: 0, x1: Math.log10(TOP) + 0.05, y0: -7, y1: 0, logX: true, logY: true, labelX: t("c.q"), labelY: t("c.err") };
       },
       draw(f) {
         f.line([[0, -Math.log10(2)], [3, -Math.log10(2) - 6]], { color: "ek", width: 2, dash: [6, 4] });
-        const list = denominators(al, TOP).filter((d) => d.err > 1e-12);
-        for (const d of list) if (!surely(d)) f.dot(Math.log10(d.q), Math.log10(d.err), { r: 2, fill: "muted", width: 0 });
+        const list = getDenoms(),
+          { ctx } = f;
+        ctx.beginPath();
+        for (const d of list) {
+          if (d.good) continue;
+          const x = f.X(d.logQ),
+            y = f.Y(d.logErr);
+          ctx.moveTo(x + 2, y);
+          ctx.arc(x, y, 2, 0, Math.PI * 2);
+        }
+        ctx.fillStyle = f.color("muted");
+        ctx.fill();
         for (const d of list)
-          if (surely(d)) {
-            const [x, y] = [Math.log10(d.q), Math.log10(d.err)];
+          if (d.good) {
+            const x = d.logQ,
+              y = d.logErr;
             f.dot(x, y, { r: 5, fill: "accent", width: 1.5 });
             f.text(`${d.p}/${d.q}`, x, Math.max(y, -6.8), { dx: x > 1.7 ? -9 : 9, dy: 5, align: x > 1.7 ? "right" : "left", size: 11 });
           }
@@ -107,23 +140,51 @@ initBox({
     g.grid({ axes: true, labels: true, y: true });
     if (S.nails) {
       ctx.fillStyle = C.muted;
-      const x0 = Math.max(0, Math.ceil(g.x0)), x1 = Math.floor(g.x1);
-      const skip = Math.max(1, Math.ceil(9 / g.sx));
+      const x0 = Math.max(0, Math.ceil(g.x0)),
+        x1 = Math.floor(g.x1),
+        skip = Math.max(1, Math.ceil(9 / g.sx)),
+        s2 = gap ? Math.max(1, Math.ceil(9 / g.sy)) : skip,
+        dyPx = -s2 * g.sy;
       for (let q = x0; q <= x1; q += skip) {
-        const a = gap ? g.y0 + al * q : g.y0,
-          b = gap ? g.y1 + al * q : g.y1,
-          s2 = gap ? 1 : skip;
-        for (let p = Math.max(0, Math.ceil(a / s2) * s2); p <= b; p += s2) {
-          const [x, y] = at([q, p]);
-          ctx.fillRect(g.X(x) - 1.5, g.Y(y) - 1.5, 3, 3);
+        const xPx = g.X(q) - 1.5,
+          off = gap ? al * q : 0,
+          a = g.y0 + off,
+          b = g.y1 + off,
+          p0 = Math.max(0, Math.ceil(a / s2) * s2);
+        let yPx = g.Y(p0 - off) - 1.5;
+        for (let p = p0; p <= b; p += s2) {
+          ctx.fillRect(xPx, yPx, 3, 3);
+          yPx += dyPx;
         }
       }
     }
     g.line([at([0, 0]), at([1e4 * last()[0], 1e4 * last()[0] * al])], { color: "ink", width: 2 });
-    const { below, above } = threads(cf);
+    const { below, above } = th;
     for (const [pts, color] of [[below, "pos"], [above, "force"]]) g.line(pts.map(at), { color, width: 3.5 });
-    if (S.mids) for (const v of between(cf)) g.dot(...at(v), { r: 3.5, fill: "surface", width: 1.5 });
-    const v = corners(cf);
+    if (S.mids && mids.length) {
+      ctx.save();
+      ctx.fillStyle = C.surface;
+      ctx.strokeStyle = C.ink;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      let any = false;
+      for (let i = 0; i < mids.length; i++) {
+        const q = mids[i][0],
+          y = gap ? mids[i][1] - al * q : mids[i][1],
+          px = g.X(q),
+          py = g.Y(y);
+        if (px < -5 || px > g.w + 5 || py < -5 || py > g.h + 5) continue;
+        ctx.moveTo(px + 3.5, py);
+        ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+        any = true;
+      }
+      if (any) {
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    const v = verts;
     v.forEach((c, i) => {
       const [x, y] = at(c),
         up = i % 2 === 1,

@@ -4,11 +4,12 @@ import { toast, store, sound, haptic } from "../../kit/kit.js";
 import { renderControls } from "../../kit/schema.js";
 import { compile, EXPR_STRINGS } from "../../kit/expr.js";
 import STRINGS from "./strings.js";
-import { PRESETS, defaultParam, equationMotion, recordedMotion, smooth, kinematics, scales, csv, travelled, between } from "./model.js";
+import { PRESETS, defaultParam, equationMotion, recordedMotion, smooth, kinematics, csv, travelled, between } from "./model.js";
 
 const TURN = 2 * Math.PI;
 const $ = (id) => document.getElementById(id);
 const PLOTS = { x: ["x", "pos"], y: ["y", "ek"], vx: ["vₓ", "pos"], vy: ["v_y", "ek"], v: ["|v|", "vel"], a: ["|a|", "acc"], s: ["s", "force"], r: ["r", "ep"], th: ["θ", "mom"] };
+const PLOT_KEYS = Object.keys(PLOTS);
 const schema = [
   { id: "mode", type: "seg", label: "p.mode", options: ["eq", "draw"].map((v) => ({ v, label: `m.${v}` })), default: "eq" },
   { id: "pre", type: "select", label: "p.pre", options: ["own", ...Object.keys(PRESETS)].map((v) => ({ v, label: `e.${v}` })), default: "lissajous", group: "eq" },
@@ -32,25 +33,63 @@ let eq = { a: "", b: "", T: "" };
 const P = {}, // values of the parameters
   range = {}; // name → [min, max, step]
 let motion = null,
+  motionVer = 0,
   bad = null,
   size = { v: 1, a: 1 },
   t = 0,
   dir = 1,
   path = [],
+  strobePts = [],
   curves = {},
   way = [0], // the way travelled, at equal times
+  motionSummary = null,
   panel = null;
-// everything the graphs can show, at time s
-const values = (s) => {
-  const k = Math.max(0, Math.min(1, s / motion.dur)) * (way.length - 1),
+let kinCacheVer = -1,
+  kinCacheT = NaN,
+  kinCacheVal = null;
+// kinematics + way travelled at current time t, cached once per frame across plane()/plots()/readout()
+function kinNow() {
+  if (kinCacheVer === motionVer && kinCacheT === t && kinCacheVal) return kinCacheVal;
+  kinCacheVer = motionVer;
+  kinCacheT = t;
+  const q = kinematics(motion, t);
+  const k = Math.max(0, Math.min(1, t / motion.dur)) * (way.length - 1),
     i = Math.min(way.length - 2, Math.floor(k));
-  return Object.assign(kinematics(motion, s), { s: way[i] + (k - i) * (way[i + 1] - way[i]) });
-};
+  q.s = way[i] + (k - i) * (way[i + 1] - way[i]);
+  kinCacheVal = q;
+  return q;
+}
 let shown = ["x", "y"];
 let recs = [], // read in init(), once the kit knows the name of the lab
+  recVer = 0,
+  recLinesVer = -1,
+  recLines = [],
+  recMotionKey = "",
+  recMotion = null,
   sel = -1,
   live = null, // points of the recording in progress
-  ball = { x: 2, y: 1 };
+  livePts = null,
+  ball = { x: 2, y: 1 },
+  lastSumKey = "",
+  lastRecsKey = "",
+  lastPlotKeys = "";
+
+function getRecLines() {
+  if (recLinesVer !== recVer) {
+    recLinesVer = recVer;
+    recLines = recs.map((r) => r.map(([, x, y]) => [x, y]));
+  }
+  return recLines;
+}
+function getRecording(smoothN) {
+  if (sel < 0 || !recs[sel]) return null;
+  const key = `${recVer}|${sel}|${smoothN}`;
+  if (recMotionKey !== key) {
+    recMotionKey = key;
+    recMotion = recordedMotion(smooth(recs[sel].map(([a, x, y]) => ({ t: a, x, y })), smoothN));
+  }
+  return recMotion;
+}
 
 function load(id) {
   const q = PRESETS[id];
@@ -61,7 +100,6 @@ function load(id) {
   }
   return q.k;
 }
-load("lissajous");
 
 // what a link or the last visit says beside the settings: formulas, and values of the parameters as "A:3;ω:1.5"
 const given = { a: "", b: "", T: "", par: "" };
@@ -78,10 +116,9 @@ function takeGiven(S) {
   }
 }
 
-const recording = () => (sel >= 0 ? recordedMotion(smooth(recs[sel].map(([a, x, y]) => ({ t: a, x, y })), app.S.smooth)) : null);
 function rebuild(S) {
   bad = null;
-  if (S.mode === "draw") motion = recording();
+  if (S.mode === "draw") motion = getRecording(S.smooth);
   else
     try {
       motion = equationMotion({ k: S.kind, ...eq }, P, compile);
@@ -99,16 +136,77 @@ function rebuild(S) {
   measure();
 }
 function measure() {
+  motionVer++;
+  kinCacheVal = null;
   path = [];
+  strobePts = [];
   curves = {};
+  motionSummary = null;
   if (!motion) return;
+  const D = motion.dur;
   for (let i = 0; i <= 800; i++) {
-    const { x, y } = motion.pos((i / 800) * motion.dur);
+    const { x, y } = motion.pos((i / 800) * D);
     path.push(Math.abs(x) < 1e5 && Math.abs(y) < 1e5 ? [x, y] : null);
   }
+  const dtStrobe = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5].find((s) => D / s <= 60) || 5;
+  for (let s = 0; s <= D + 1e-9; s += dtStrobe) {
+    const p = motion.pos(s);
+    if (Number.isFinite(p.x) && Number.isFinite(p.y)) strobePts.push([p.x, p.y]);
+  }
   way = travelled(motion);
-  size = scales(motion);
-  t = Math.min(t, motion.dur);
+  // One unified 241-point kinematics sweep fills all 9 plot curves, arrow scales, and summary extrema
+  const N = 240,
+    wMax = way.length - 1,
+    vs = [],
+    as = [];
+  let vmax = 0,
+    amax = 0;
+  const seriesPts = {},
+    seriesLo = {},
+    seriesHi = {};
+  for (const k of PLOT_KEYS) {
+    seriesPts[k] = new Array(N + 1);
+    seriesLo[k] = 0;
+    seriesHi[k] = 0;
+  }
+  for (let i = 0; i <= N; i++) {
+    const s = (i / N) * D,
+      q = kinematics(motion, s),
+      wk = (i / N) * wMax,
+      wi = Math.min(wMax - 1, Math.floor(wk));
+    q.s = way[wi] + (wk - wi) * (way[wi + 1] - way[wi]);
+    if (Number.isFinite(q.v)) {
+      vs.push(q.v);
+      if (i > 0 && i < N && q.v > vmax) vmax = q.v;
+    }
+    if (Number.isFinite(q.a)) {
+      as.push(q.a);
+      if (i > 0 && i < N && q.a > amax) amax = q.a;
+    }
+    for (let j = 0; j < PLOT_KEYS.length; j++) {
+      const k = PLOT_KEYS[j],
+        v = q[k];
+      if (!Number.isFinite(v) || Math.abs(v) > 1e6) {
+        seriesPts[k][i] = null;
+      } else {
+        seriesPts[k][i] = [s, v];
+        if (v < seriesLo[k]) seriesLo[k] = v;
+        if (v > seriesHi[k]) seriesHi[k] = v;
+      }
+    }
+  }
+  for (const k of PLOT_KEYS) {
+    const lo = seriesLo[k],
+      hi = seriesHi[k],
+      m = Math.max(0.05, (hi - lo) * 0.08);
+    curves[k] = { pts: seriesPts[k], lo: lo - m, hi: hi + m };
+  }
+  const top = (l) => (l.length ? Math.max(1e-6, l.sort((p, q) => p - q)[Math.floor(l.length * 0.92)] * 1.1) : 1);
+  size = { v: top(vs), a: top(as) };
+  const all = between(motion, 0, D),
+    wayEnd = way.at(-1);
+  motionSummary = { D, wayEnd, shift: all.v * D, speed: wayEnd / D, mean: all.v, vmax, amax };
+  t = Math.min(t, D);
 }
 
 // ---------- the dials of the parameters, one per letter in the formulas
@@ -156,6 +254,7 @@ initBox({
   },
   init(box) {
     recs = store.getJSON("recs", []).filter((r) => Array.isArray(r) && r.length > 4);
+    recVer++;
     sel = recs.length - 1;
     for (const [id, k] of [["in-a", "a"], ["in-b", "b"], ["in-T", "T"]])
       $(id).addEventListener("input", (e) => {
@@ -166,7 +265,7 @@ initBox({
     $("plotkeys").addEventListener("click", (e) => {
       const k = e.target.closest("[data-plot]")?.dataset.plot;
       if (!k) return;
-      shown = shown.includes(k) ? shown.filter((q) => q !== k) : Object.keys(PLOTS).filter((q) => q === k || shown.includes(q));
+      shown = shown.includes(k) ? shown.filter((q) => q !== k) : PLOT_KEYS.filter((q) => q === k || shown.includes(q));
       box.changed("plots");
     });
     $("csvBtn").addEventListener("click", saveCSV);
@@ -186,6 +285,7 @@ initBox({
       if (!b) return;
       if (b.dataset.del) {
         recs.splice(+b.dataset.del, 1);
+        recVer++;
         sel = Math.min(sel, recs.length - 1);
         store.setJSON("recs", recs);
       } else sel = +b.dataset.rec;
@@ -203,7 +303,7 @@ initBox({
       S.pre = S.kind === "polar" ? "cardioid" : "circle";
       load(S.pre);
     }
-    rebuild(S);
+    if (["pre", "kind", "mode", "formula", "smooth", "rec", null].includes(id)) rebuild(S);
     if (["pre", "kind", "mode", "rec", null].includes(id)) {
       t = 0;
       dir = 1;
@@ -233,7 +333,10 @@ initBox({
   },
   step(dt, box) {
     if (live) {
-      live.push([+((performance.now() - live.t0) / 1000).toFixed(3), +ball.x.toFixed(3), +ball.y.toFixed(3)]);
+      const bx = +ball.x.toFixed(3),
+        by = +ball.y.toFixed(3);
+      live.push([+((performance.now() - live.t0) / 1000).toFixed(3), bx, by]);
+      livePts.push([bx, by]);
       if (live.at(-1)[0] > 30) stopRec(box);
       return;
     }
@@ -258,6 +361,7 @@ initBox({
     ball = { x, y };
     if (live) return;
     live = [];
+    livePts = [];
     live.t0 = performance.now();
     t = 0;
     haptic("on");
@@ -265,7 +369,8 @@ initBox({
   },
   drop: (id, box) => stopRec(box),
   sync(box) {
-    const { S, t: tr } = box;
+    const { S, t: tr } = box,
+      lang = box.getLang();
     for (const el of document.querySelectorAll("[data-mode]")) el.hidden = el.dataset.mode !== S.mode;
     const polar = S.kind === "polar";
     $("la").textContent = polar ? "r(θ, t) =" : "x(t) =";
@@ -278,14 +383,26 @@ initBox({
       $(`er-${k}`).textContent = !e ? "" : e.code === "dep" ? tr("er.dep", { n: e.name }) : tr(`ex.${e.code}`);
     }
     params(box);
-    summary(box);
-    $("recs").innerHTML = recs.map((r, i) => `<span class="rec${i === sel ? " on" : ""}"><button type="button" data-rec="${i}" aria-pressed="${i === sel}">${i + 1} · ${box.fmtNum(r.at(-1)[0], 1)} s</button><button type="button" data-del="${i}" aria-label="${tr("rec.del")} ${i + 1}">✕</button></span>`).join("") || `<p class="note">${tr("rec.none")}</p>`;
-    $("plotkeys").innerHTML = Object.entries(PLOTS).map(([k, [name, c]]) => `<button type="button" class="chip${shown.includes(k) ? " on" : ""}" data-plot="${k}" aria-pressed="${shown.includes(k)}" style="--c: var(--${c})">${name.replace("_y", "<sub>y</sub>")}</button>`).join("");
-    $("plots").style.height = `${shown.length * 104 + (shown.length ? 18 : 0)}px`;
+    if (S.mode === "draw") {
+      const rKey = `${recVer}|${sel}|${lang}`;
+      if (lastRecsKey !== rKey) {
+        lastRecsKey = rKey;
+        $("recs").innerHTML = recs.map((r, i) => `<span class="rec${i === sel ? " on" : ""}"><button type="button" data-rec="${i}" aria-pressed="${i === sel}">${i + 1} · ${box.fmtNum(r.at(-1)[0], 1)} s</button><button type="button" data-del="${i}" aria-label="${tr("rec.del")} ${i + 1}">✕</button></span>`).join("") || `<p class="note">${tr("rec.none")}</p>`;
+      }
+    }
+    if (!$("pane-data")?.hidden) {
+      summary(box);
+      const pKey = shown.join(",");
+      if (lastPlotKeys !== pKey) {
+        lastPlotKeys = pKey;
+        $("plotkeys").innerHTML = Object.entries(PLOTS).map(([k, [name, c]]) => `<button type="button" class="chip${shown.includes(k) ? " on" : ""}" data-plot="${k}" aria-pressed="${shown.includes(k)}" style="--c: var(--${c})">${name.replace("_y", "<sub>y</sub>")}</button>`).join("");
+        $("plots").style.height = `${shown.length * 104 + (shown.length ? 18 : 0)}px`;
+      }
+    }
   },
   readout({ S, fmtNum, t: tr }) {
     if (live || !motion) return [["t", live?.length ? `${fmtNum(live.at(-1)[0], 1)} s` : "0 s"]];
-    const q = kinematics(motion, t),
+    const q = kinNow(),
       f = (v) => (Number.isFinite(v) ? fmtNum(v, 2) : "–");
     return [
       ["t", `${fmtNum(t, 2)} s`],
@@ -302,15 +419,18 @@ initBox({
     const { S } = box;
     if (S.kind === "polar" && S.mode === "eq") polarGrid(g);
     else g.grid();
-    if (S.mode === "draw") recs.forEach((r, i) => i !== sel && g.line(r.map(([, x, y]) => [x, y]), { color: "ink", width: 1.5, alpha: 0.25 }));
+    if (S.mode === "draw") {
+      const lines = getRecLines();
+      for (let i = 0; i < lines.length; i++) if (i !== sel) g.line(lines[i], { color: "ink", width: 1.5, alpha: 0.25 });
+    }
     if (live) {
-      g.line(live.map(([, x, y]) => [x, y]), { color: "accent", width: 3.5 });
+      g.line(livePts, { color: "accent", width: 3.5 });
       g.dot(ball.x, ball.y, { r: 15, fill: "tile2" });
       return;
     }
-    const ghost = S.mode === "eq" && S.ghost && recording();
+    const ghost = S.mode === "eq" && S.ghost ? getRecording(S.smooth) : null;
     if (ghost) {
-      g.line(recs[sel].map(([, x, y]) => [x, y]), { color: "ep", width: 2.5, dash: [3, 5] });
+      g.line(getRecLines()[sel], { color: "ep", width: 2.5, dash: [3, 5] });
       const p = ghost.pos(Math.min(t, ghost.dur));
       g.dot(p.x, p.y, { r: 8, fill: "ep" });
     }
@@ -333,9 +453,11 @@ function stopRec(box) {
   if (!live) return;
   const r = [...live];
   live = null;
+  livePts = null;
   box.play(false);
   if (r.length < 8) return;
   recs = [...recs, r].slice(-6);
+  recVer++;
   sel = recs.length - 1;
   store.setJSON("recs", recs);
   sound("done");
@@ -364,18 +486,52 @@ function polarGrid(g) {
   g.line([[0, g.y0], [0, g.y1]], { width: 1.5 });
 }
 
+function drawPathRange(g, pts, from, to, { color = "ink", width = 2, dash = [], alpha = 1 } = {}) {
+  if (from > to || !pts.length) return;
+  const { ctx } = g;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  let hasPen = false,
+    px = 0,
+    py = 0;
+  for (let i = from; i <= to; i++) {
+    const p = pts[i];
+    if (!p || !Number.isFinite(p[0]) || !Number.isFinite(p[1])) {
+      hasPen = false;
+      continue;
+    }
+    let x = g.l + (p[0] - g.x0) * g.sx,
+      y = g.t + (g.y1 - p[1]) * g.sy;
+    const far = Math.max(Math.abs(x), Math.abs(y)) / 1e5;
+    if (far > 1) {
+      const u = hasPen ? px : 0,
+        v = hasPen ? py : 0;
+      x = u + (x - u) / far;
+      y = v + (y - v) / far;
+    }
+    if (hasPen) ctx.lineTo(x, y);
+    else ctx.moveTo(x, y);
+    px = x;
+    py = y;
+    hasPen = true;
+  }
+  ctx.strokeStyle = g.color(color);
+  ctx.lineWidth = width;
+  ctx.lineJoin = "round";
+  ctx.setLineDash(dash);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function plane(g, { S, w, h, up }) {
   const at = Math.round((t / motion.dur) * 800);
-  g.line(path.slice(at), { color: "accent", width: 2, alpha: 0.45, dash: [5, 5] });
-  g.line(path.slice(0, at + 1), { color: "accent", width: 3.5 });
+  drawPathRange(g, path, at, path.length - 1, { color: "accent", width: 2, alpha: 0.45, dash: [5, 5] });
+  drawPathRange(g, path, 0, Math.min(at, path.length - 1), { color: "accent", width: 3.5 });
   if (S.strobe) {
-    const dt = [0.05, 0.1, 0.2, 0.25, 0.5, 1, 2, 5].find((s) => motion.dur / s <= 60) || 5;
-    for (let s = 0; s <= motion.dur + 1e-9; s += dt) {
-      const p = motion.pos(s);
-      if (Number.isFinite(p.x) && Number.isFinite(p.y)) g.dot(p.x, p.y, { r: 3.5, fill: "surface", width: 1.5 });
-    }
+    for (let i = 0; i < strobePts.length; i++) g.dot(strobePts[i][0], strobePts[i][1], { r: 3.5, fill: "surface", width: 1.5 });
   }
-  const q = kinematics(motion, t);
+  const q = kinNow();
   if (S.mean) {
     // the chord from now to Δt later, and the mean velocity along it
     const b = between(motion, t, S.dt),
@@ -430,71 +586,96 @@ function plane(g, { S, w, h, up }) {
 }
 
 // ---------- the graphs, in the panel: time across, drag to move through it
+const plotsBg = document.createElement("canvas"),
+  plotsBgCtx = plotsBg.getContext("2d");
+let plotsBgKey = "",
+  plotsFrames = [];
+
 function plots(box) {
-  const cv = $("plots"),
-    r = cv.getBoundingClientRect();
-  if (r.width < 40 || !shown.length) return;
+  const cv = $("plots");
+  if (!cv.offsetParent || !shown.length) return;
+  const r = cv.getBoundingClientRect();
+  if (r.width < 40) return;
   const dpr = Math.min(3, devicePixelRatio || 1),
     W = Math.round(r.width * dpr),
     H = Math.round(r.height * dpr);
   if (cv.width !== W || cv.height !== H) Object.assign(cv, { width: W, height: H });
-  const c = cv.getContext("2d");
-  c.setTransform(dpr, 0, 0, dpr, 0, 0);
-  c.clearRect(0, 0, r.width, r.height);
-  const now = motion ? values(t) : {};
-  shown.forEach((k, i) => {
-    const [name, color] = PLOTS[k];
-    const data = (curves[k] ||= sample(k));
-    const g = new Frame(c, box.C, { l: 44, t: 6 + i * 104, w: r.width - 54, h: 88 }, { x0: 0, x1: motion?.dur || 1, y0: data.lo, y1: data.hi });
-    g.begin();
-    g.grid({ labels: false, n: 9 });
-    g.line(data.pts, { color, width: 2.5 });
-    g.line([[t, data.lo], [t, data.hi]], { color: "muted", width: 1.5 });
-    if (motion && Number.isFinite(now[k])) g.dot(t, now[k], { r: 5, fill: color });
-    g.end();
-    c.font = '11px "Space Mono", monospace';
-    c.fillStyle = box.C.muted;
-    c.textAlign = "right";
-    for (const v of [data.lo, data.hi]) c.fillText(box.fmtNum(v, Math.abs(data.hi - data.lo) < 10 ? 1 : 0), 39, v === data.lo ? g.t + g.h - 1 : g.t + 9);
-    g.text(name, 0, data.hi, { dx: -40, dy: 50, size: 14, color });
-  });
-  c.textAlign = "right";
-  c.fillText(`t = ${box.fmtNum(motion?.dur || 0, 1)} s`, r.width - 10, r.height - 5);
-}
-function sample(k) {
-  if (!motion) return { pts: [], lo: -1, hi: 1 };
-  const pts = [];
-  let lo = 0,
-    hi = 0;
-  for (let i = 0; i <= 240; i++) {
-    const s = (i / 240) * motion.dur,
-      v = values(s)[k];
-    if (!Number.isFinite(v) || Math.abs(v) > 1e6) {
-      pts.push(null);
-      continue;
-    }
-    pts.push([s, v]);
-    lo = Math.min(lo, v);
-    hi = Math.max(hi, v);
+  const bgKey = `${W}x${H}@${dpr}|${motionVer}|${shown.join(",")}|${box.C.ink}|${box.C.surface}|${box.C.gridline}|${box.C.muted}|${box.getLang()}`;
+  if (plotsBgKey !== bgKey) {
+    plotsBgKey = bgKey;
+    if (plotsBg.width !== W || plotsBg.height !== H) Object.assign(plotsBg, { width: W, height: H });
+    plotsBgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    plotsBgCtx.clearRect(0, 0, r.width, r.height);
+    plotsFrames = [];
+    const dur = motion?.dur || 1;
+    shown.forEach((k, i) => {
+      const [name, color] = PLOTS[k],
+        data = curves[k] || { pts: [], lo: -1, hi: 1 },
+        rect = { l: 44, t: 6 + i * 104, w: r.width - 54, h: 88 },
+        rng = { x0: 0, x1: dur, y0: data.lo, y1: data.hi };
+      const g = new Frame(plotsBgCtx, box.C, rect, rng);
+      g.begin();
+      g.grid({ labels: false, n: 9 });
+      g.line(data.pts, { color, width: 2.5 });
+      g.end();
+      plotsBgCtx.font = '11px "Space Mono", monospace';
+      plotsBgCtx.fillStyle = box.C.muted;
+      plotsBgCtx.textAlign = "right";
+      for (const v of [data.lo, data.hi]) plotsBgCtx.fillText(box.fmtNum(v, Math.abs(data.hi - data.lo) < 10 ? 1 : 0), 39, v === data.lo ? g.t + g.h - 1 : g.t + 9);
+      g.text(name, 0, data.hi, { dx: -40, dy: 50, size: 14, color });
+      plotsFrames.push({ k, color, rect, rng, sx: g.sx, sy: g.sy });
+    });
+    plotsBgCtx.font = '11px "Space Mono", monospace';
+    plotsBgCtx.fillStyle = box.C.muted;
+    plotsBgCtx.textAlign = "right";
+    plotsBgCtx.fillText(`t = ${box.fmtNum(motion?.dur || 0, 1)} s`, r.width - 10, r.height - 5);
   }
-  const m = Math.max(0.05, (hi - lo) * 0.08);
-  return { pts, lo: lo - m, hi: hi + m };
+  const c = cv.getContext("2d");
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, W, H);
+  c.drawImage(plotsBg, 0, 0);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const now = motion ? kinNow() : null;
+  for (let i = 0; i < plotsFrames.length; i++) {
+    const { k, color, rect, rng, sx, sy } = plotsFrames[i];
+    const px = rect.l + (t - rng.x0) * sx;
+    c.save();
+    c.beginPath();
+    c.rect(rect.l, rect.t, rect.w, rect.h);
+    c.clip();
+    c.strokeStyle = box.C.muted;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.moveTo(px, rect.t);
+    c.lineTo(px, rect.t + rect.h);
+    c.stroke();
+    if (now && Number.isFinite(now[k])) {
+      const py = rect.t + (rng.y1 - now[k]) * sy;
+      c.beginPath();
+      c.arc(px, py, 5, 0, 7);
+      c.fillStyle = box.C[color] || color;
+      c.fill();
+      c.strokeStyle = box.C.ink;
+      c.lineWidth = 2;
+      c.stroke();
+    }
+    c.restore();
+  }
 }
 
 // the whole motion in a few numbers
-function summary({ fmtNum, t: tr }) {
+function summary({ fmtNum, t: tr, getLang }) {
+  if ($("pane-data")?.hidden) return;
   const el = $("sum");
   el.hidden = !motion;
-  if (!motion) return;
-  let v = 0,
-    a = 0;
-  for (let i = 1; i < 200; i++) {
-    const q = kinematics(motion, (i / 200) * motion.dur);
-    if (Number.isFinite(q.v)) v = Math.max(v, q.v);
-    if (Number.isFinite(q.a)) a = Math.max(a, q.a);
+  if (!motion || !motionSummary) {
+    lastSumKey = "";
+    return;
   }
-  const D = motion.dur,
-    all = between(motion, 0, D),
+  const key = `${motionVer}|${getLang()}`;
+  if (lastSumKey === key) return;
+  lastSumKey = key;
+  const { D, wayEnd, shift, speed, mean, vmax, amax } = motionSummary,
     f = (x) => (Number.isFinite(x) ? fmtNum(x, 2) : "–");
-  el.innerHTML = [["sm.time", `${f(D)} s`], ["sm.way", f(way.at(-1))], ["sm.shift", f(all.v * D)], ["sm.speed", f(way.at(-1) / D)], ["sm.mean", f(all.v)], ["sm.vmax", f(v)], ["sm.amax", f(a)]].map(([k, x]) => `<tr><td>${tr(k)}</td><td><b>${x}</b></td></tr>`).join("");
+  el.innerHTML = [["sm.time", `${f(D)} s`], ["sm.way", f(wayEnd)], ["sm.shift", f(shift)], ["sm.speed", f(speed)], ["sm.mean", f(mean)], ["sm.vmax", f(vmax)], ["sm.amax", f(amax)]].map(([k, x]) => `<tr><td>${tr(k)}</td><td><b>${x}</b></td></tr>`).join("");
 }

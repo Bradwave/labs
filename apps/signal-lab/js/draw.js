@@ -2,7 +2,7 @@
 // The views. The signal is always at the bottom and the time axis is the same wherever time appears; so is the frequency axis.
 // One instant t and one frequency f run through all the plots.
 import { arrowPx } from "../../kit/box.js";
-import { T, N, FMAX, times, spectrum, turned, wound, FINE, gain, timeFrequency, shortTime, sigmaAt, project, peakOf, resample } from "./model.js";
+import { T, N, FMAX, times, spectrum, turned, wound, FINE, gain, timeFrequency, shortTime, sigmaAt, peakOf, resample } from "./model.js";
 import { tintOf } from "./parts.js";
 
 export const HOME = { yaw: -2.2, pitch: 0.34 };
@@ -47,13 +47,16 @@ export function rooms({ S, w, h, up }, lab) {
   return { low, time, main, side: side ? { l: main.l + main.w + 8, t: main.t, w: side, h: main.h } : null };
 }
 export const frames = {
-  time(box, r, { x }) {
-    let m = 1;
-    for (const v of x) m = Math.max(m, Math.abs(v));
+  time(box, r, lab) {
+    let m = lab.maxX;
+    if (m == null) {
+      m = 1;
+      for (const v of lab.x) m = Math.max(m, Math.abs(v));
+    }
     return box.frame(r, { x0: -T / 2, x1: T / 2, y0: -m * 1.12, y1: m * 1.12 });
   },
-  sp(box, r, { sp }) {
-    const m = Math.max(0.5, ...sp.map((q) => q.m)) * 1.18;
+  sp(box, r, lab) {
+    const m = (lab.maxSp ?? Math.max(0.5, ...lab.sp.map((q) => q.m))) * 1.18;
     return box.frame(r, { x0: 0, x1: FMAX, y0: box.S.reim ? -m : 0, y1: m });
   },
   tf: (box, r) => box.frame(r, { x0: -T / 2, x1: T / 2, y0: 0, y1: FMAX }),
@@ -144,7 +147,7 @@ function drawSpectrum(box, lab, f) {
   f.end();
   title(f, "|F(f)|", "accent");
   lab.parts.forEach((c, i) => {
-    const q = summit(c);
+    const q = lab.summits ? lab.summits[i] : summit(c);
     if (q) f.dot(q[0], Math.min(f.y1, q[1]), { r: i === lab.sel ? 8 : 6, fill: tintOf(c) });
   });
   if (S.view === "ft") f.dot(S.nu, Math.hypot(...lab.now()), { r: 5, fill: "accent" });
@@ -164,8 +167,11 @@ function drawWinding(box, lab, r) {
     small = r.w < 150,
     said = !small && r.h > 240, // room for a line under it
     size = Math.min(r.w, r.h - (said ? 18 : 0)) - (small ? 8 : 14);
-  let m = 1;
-  for (const v of lab.x) m = Math.max(m, Math.abs(v));
+  let m = lab.maxX;
+  if (m == null) {
+    m = 1;
+    for (const v of lab.x) m = Math.max(m, Math.abs(v));
+  }
   const f = box.frame({ l: r.l + (r.w - size) / 2, t: r.t + (r.h - size) / 2 + (small ? 0 : said ? -2 : 6), w: size, h: size }, { x0: -m, x1: m, y0: -m, y1: m });
   for (const k of [0.5, 1]) f.circle(0, 0, k * m, { color: "gridline", width: 1.2 });
   f.line([[-m, 0], [m, 0]], { width: 1 });
@@ -201,63 +207,120 @@ function draw3D(g, box, lab, r) {
     small = r.w < 150,
     { sp, cam } = lab,
     L = 4.6,
-    m = Math.max(0.5, ...sp.map((q) => q.m)),
+    m = lab.maxSp ?? Math.max(0.5, ...sp.map((q) => q.m)),
     top = Math.max(S.nu + 1, sp.findLast((q) => q.m > m * 0.12)?.f + 1.5 || FMAX), // up to where there is something to see
     k = Math.min(r.w / 9.4, r.h / (small ? 3.4 : 4.4)) * cam.k,
     cx = r.l + r.w * 0.5,
     cy = r.t + r.h * (small ? 0.54 : 0.62);
   lab.coil ||= spectrum(lab.x, 2400).map((q) => ((p) => ({ f: q.f, re: p[0], im: p[1], m: q.m }))(turned([q.re, q.im], q.f)));
   const { coil } = lab;
+  // hoist camera trig once per frame
+  const cyaw = Math.cos(cam.yaw),
+    syaw = Math.sin(cam.yaw),
+    cpitch = Math.cos(cam.pitch),
+    spitch = Math.sin(cam.pitch),
+    sxy = 1.5 / m,
+    sz = (2 * L) / top;
   const P = (re, im, f) => {
-    const [a, b, d] = project([(im / m) * 1.5, (re / m) * 1.5, (f / top) * 2 * L - L], cam.yaw, cam.pitch);
-    return [cx + a * k, cy - b * k, d];
+    const x = im * sxy,
+      y = re * sxy,
+      z = f * sz - L,
+      a = x * cyaw - z * syaw,
+      b = x * syaw + z * cyaw;
+    return [cx + a * k, cy - (y * cpitch - b * spitch) * k];
   };
+  let endIdx = coil.length - 1;
+  while (endIdx > 0 && coil[endIdx].f > top) endIdx--;
+  const splitIdx = Math.max(0, Math.min(endIdx, Math.round((S.nu / FMAX) * (coil.length - 1))));
+  const stride = Math.max(1, Math.floor((endIdx + 1) / (small ? 160 : 700))),
+    thick = small ? 1.6 : 2.6,
+    axisW = small ? 1 : 1.6,
+    spokeMin = m * 0.03;
+
   ctx.save();
   ctx.beginPath();
   ctx.rect(r.l, r.t, r.w, r.h);
   ctx.clip();
   ctx.lineCap = "round";
-  const line = (a, b, color, width, alpha = 1) => {
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
+  ctx.lineJoin = "round";
+
+  const drawHalf = (i0, i1) => {
+    if (i1 <= i0) return;
+    // axis segment for this half (straight line, 1 stroke)
+    const f0 = coil[i0].f,
+      f1 = coil[i1].f,
+      z0 = f0 * sz - L,
+      z1 = f1 * sz - L;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = axisW;
     ctx.beginPath();
-    ctx.moveTo(a[0], a[1]);
-    ctx.lineTo(b[0], b[1]);
+    ctx.moveTo(cx - z0 * syaw * k, cy + z0 * cyaw * spitch * k);
+    ctx.lineTo(cx - z1 * syaw * k, cy + z1 * cyaw * spitch * k);
     ctx.stroke();
-    ctx.globalAlpha = 1;
-  };
-  const thick = small ? 1.6 : 2.6,
-    plate = [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]].map(([a, b]) => P(a * m, b * m, S.nu));
-  // pieces of the curve and of the axis, from the back to the front, with the plate of the chosen frequency among them
-  const items = [];
-  for (let i = 1; i < coil.length && coil[i].f <= top; i++) {
-    const a = coil[i - 1],
-      b = coil[i],
-      p = P(a.re, a.im, a.f),
-      q = P(b.re, b.im, b.f);
-    items.push({ d: (p[2] + q[2]) / 2, f: () => line(p, q, C.accent, thick) });
-    const u = P(0, 0, a.f),
-      v = P(0, 0, b.f);
-    items.push({ d: (u[2] + v[2]) / 2, f: () => line(u, v, C.ink, small ? 1 : 1.6) });
-    if (i % 4 === 0 && b.m > m * 0.03 && !small) items.push({ d: (v[2] + q[2]) / 2, f: () => line(v, q, C.accent, 1.2, 0.4) });
-  }
-  items.push({
-    d: P(0, 0, S.nu)[2] - 0.02,
-    f() {
+    // radial spokes from axis to curve (1 batched stroke)
+    if (!small) {
+      ctx.globalAlpha = 0.4;
+      ctx.strokeStyle = C.accent;
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      plate.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])));
-      ctx.closePath();
-      ctx.globalAlpha = 0.45;
-      ctx.fillStyle = C.tile2;
-      ctx.fill();
-      ctx.globalAlpha = 1;
-      ctx.strokeStyle = C.ink;
-      ctx.lineWidth = small ? 1 : 1.5;
+      const firstSpoke = (Math.ceil(Math.max(1, i0) / 4) * 4) | 0;
+      for (let i = firstSpoke; i <= i1; i += 4) {
+        const pt = coil[i];
+        if (pt.m <= spokeMin) continue;
+        const z = pt.f * sz - L,
+          x = pt.im * sxy,
+          y = pt.re * sxy,
+          a = x * cyaw - z * syaw,
+          b = x * syaw + z * cyaw;
+        ctx.moveTo(cx - z * syaw * k, cy + z * cyaw * spitch * k);
+        ctx.lineTo(cx + a * k, cy - (y * cpitch - b * spitch) * k);
+      }
       ctx.stroke();
-    },
-  });
-  items.sort((a, b) => a.d - b.d).forEach((o) => o.f());
+      ctx.globalAlpha = 1;
+    }
+    // curve polyline (1 batched stroke, each endpoint projected once)
+    ctx.strokeStyle = C.accent;
+    ctx.lineWidth = thick;
+    ctx.beginPath();
+    for (let i = i0; ; i = Math.min(i + stride, i1)) {
+      const pt = coil[i],
+        x = pt.im * sxy,
+        y = pt.re * sxy,
+        z = pt.f * sz - L,
+        a = x * cyaw - z * syaw,
+        b = x * syaw + z * cyaw,
+        px = cx + a * k,
+        py = cy - (y * cpitch - b * spitch) * k;
+      if (i === i0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+      if (i >= i1) break;
+    }
+    ctx.stroke();
+  };
+
+  // split at f = S.nu into back-half / yellow plane / front-half according to camera facing
+  const highFront = cyaw * cpitch >= 0;
+  if (highFront) drawHalf(0, splitIdx);
+  else drawHalf(splitIdx, endIdx);
+
+  const plate = [[-1.2, -1.2], [1.2, -1.2], [1.2, 1.2], [-1.2, 1.2]].map(([a, b]) => P(a * m, b * m, S.nu));
+  ctx.beginPath();
+  ctx.moveTo(plate[0][0], plate[0][1]);
+  ctx.lineTo(plate[1][0], plate[1][1]);
+  ctx.lineTo(plate[2][0], plate[2][1]);
+  ctx.lineTo(plate[3][0], plate[3][1]);
+  ctx.closePath();
+  ctx.globalAlpha = 0.45;
+  ctx.fillStyle = C.tile2;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = small ? 1 : 1.5;
+  ctx.stroke();
+
+  if (highFront) drawHalf(splitIdx, endIdx);
+  else drawHalf(0, splitIdx);
+
   const o = P(0, 0, S.nu),
     [re, im] = turned(lab.now(), S.nu),
     q = P(re, im, S.nu);
@@ -276,6 +339,11 @@ function draw3D(g, box, lab, r) {
   ctx.restore();
 }
 
+let tfCanvas = null,
+  tfCtx = null,
+  tfImg = null;
+const rgbCache = new Map();
+
 // ---------- time and frequency together: the signal under it has the same time, the spectrum beside it the same frequency
 function drawTF(g, box, lab, f, side) {
   const { S, C } = box,
@@ -292,21 +360,45 @@ function drawTF(g, box, lab, f, side) {
   }
   const pic = lab.picture;
   if (!pic.sheet) {
-    const { cols, rows, v } = pic,
-      c = Object.assign(document.createElement("canvas"), { width: cols, height: rows }),
-      k = c.getContext("2d"),
-      im = k.createImageData(cols, rows),
+    const { cols, rows, v } = pic;
+    if (!tfCanvas) {
+      tfCanvas = document.createElement("canvas");
+      tfCtx = tfCanvas.getContext("2d");
+    }
+    if (tfCanvas.width !== cols || tfCanvas.height !== rows) {
+      tfCanvas.width = cols;
+      tfCanvas.height = rows;
+      tfImg = tfCtx.createImageData(cols, rows);
+    }
+    const data = tfImg.data,
       up = rgb(C.accent),
-      down = rgb(C.ep);
-    for (let j = 0; j < rows; j++)
+      down = rgb(C.ep),
+      ur = up[0],
+      ug = up[1],
+      ub = up[2],
+      dr = down[0],
+      dg = down[1],
+      db = down[2];
+    for (let j = 0; j < rows; j++) {
+      const rowOff = (rows - 1 - j) * cols,
+        vOff = j * cols;
       for (let i = 0; i < cols; i++) {
-        const q = v[j * cols + i],
-          o = ((rows - 1 - j) * cols + i) * 4;
-        im.data.set(q >= 0 ? up : down, o);
-        im.data[o + 3] = 255 * Math.min(1, Math.abs(q)) ** 0.8;
+        const q = v[vOff + i],
+          o = (rowOff + i) * 4;
+        if (q >= 0) {
+          data[o] = ur;
+          data[o + 1] = ug;
+          data[o + 2] = ub;
+        } else {
+          data[o] = dr;
+          data[o + 1] = dg;
+          data[o + 2] = db;
+        }
+        data[o + 3] = 255 * Math.min(1, Math.abs(q)) ** 0.8;
       }
-    k.putImageData(im, 0, 0);
-    pic.sheet = c;
+    }
+    tfCtx.putImageData(tfImg, 0, 0);
+    pic.sheet = tfCanvas;
   }
   f.begin();
   ctx.imageSmoothingEnabled = true;
@@ -330,12 +422,20 @@ function drawTF(g, box, lab, f, side) {
   f.dot(S.tw, S.nu, { r: 6, fill: "tile2" });
   if (!side) return;
   // what the window sees at this instant
-  const seen = [];
-  for (let i = 0; i <= 160 && S.how !== "wigner"; i++) {
-    const q = (i / 160) * FMAX;
-    seen.push([S.how === "double" ? Math.sqrt(shortTime(lab.x, S.tw, q, S.sigma * 2) * shortTime(lab.x, S.tw, q, S.sigma / 2)) : shortTime(lab.x, S.tw, q, sigmaAt(S.how, S.sigma, q)), q]);
+  const seenKey = `${S.tw}|${S.sigma}|${S.how}`;
+  if (!lab.seenCache || lab.seenCache.x !== lab.x || lab.seenCache.key !== seenKey) {
+    const seen = [];
+    let seenMax = 0;
+    for (let i = 0; i <= 160 && S.how !== "wigner"; i++) {
+      const q = (i / 160) * FMAX,
+        v = S.how === "double" ? Math.sqrt(shortTime(lab.x, S.tw, q, S.sigma * 2) * shortTime(lab.x, S.tw, q, S.sigma / 2)) : shortTime(lab.x, S.tw, q, sigmaAt(S.how, S.sigma, q));
+      if (v > seenMax) seenMax = v;
+      seen.push([v, q]);
+    }
+    lab.seenCache = { x: lab.x, key: seenKey, seen, max: seenMax };
   }
-  const top = Math.max(0.5, ...lab.sp.map((q) => q.m), ...seen.map((q) => q[0])) * 1.12,
+  const { seen, max: seenMax } = lab.seenCache,
+    top = Math.max(lab.maxSp ?? Math.max(0.5, ...lab.sp.map((q) => q.m)), seenMax) * 1.12,
     s = box.frame(side, { x0: 0, x1: top, y0: 0, y1: FMAX });
   s.begin();
   s.grid({ labels: false, x: false, dy: 4, axes: false });
@@ -354,10 +454,14 @@ export function blur(S) {
   return [dt, 1 / (4 * Math.PI * dt)];
 }
 function rgb(css) {
+  let v = rgbCache.get(css);
+  if (v) return v;
   const c = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d");
   c.fillStyle = css;
   c.fillRect(0, 0, 1, 1);
-  return [...c.getImageData(0, 0, 1, 1).data];
+  v = [...c.getImageData(0, 0, 1, 1).data];
+  rgbCache.set(css, v);
+  return v;
 }
 
 export function draw(g, box, lab) {

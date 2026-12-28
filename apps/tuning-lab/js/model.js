@@ -27,14 +27,19 @@ export function shuffled(random = Math.random) {
 
 // simple ratios to compare with, from the smoothest
 export const SIMPLE = [[1, 1], [2, 1], [3, 2], [4, 3], [5, 4], [5, 3], [6, 5], [8, 5], [9, 8], [7, 4], [9, 5], [15, 8], [16, 15], [45, 32]];
+const SIMPLE_INFO = SIMPLE.map(([p, q]) => ({ p, q, c: cents(p / q), pen: Math.log2(p * q) * 2 }));
+const THIRD = cents(5 / 4);
 /** The simple ratio nearest to an interval of c cents (0 to 1200), within 50 cents: { p, q, off }. */
 export function nearest(c) {
   let best = null;
-  for (const [p, q] of SIMPLE) {
-    const off = c - cents(p / q),
-      // a rougher ratio must be clearly nearer to win
-      cost = Math.abs(off) + Math.log2(p * q) * 2;
-    if (Math.abs(off) <= 50 && (!best || cost < best.cost)) best = { p, q, off, cost };
+  for (let i = 0; i < SIMPLE_INFO.length; i++) {
+    const s = SIMPLE_INFO[i],
+      off = c - s.c,
+      aoff = Math.abs(off);
+    if (aoff > 50) continue;
+    // a rougher ratio must be clearly nearer to win
+    const cost = aoff + s.pen;
+    if (!best || cost < best.cost) best = { p: s.p, q: s.q, off, cost };
   }
   return best;
 }
@@ -50,7 +55,7 @@ export function fifths(tune) {
   });
 }
 /** How far the major third on each note is from the pure 5/4, in cents. */
-export const thirds = (tune) => tune.map((c, i) => ((tune[(i + 4) % 12] - c + 2400) % 1200) - cents(5 / 4));
+export const thirds = (tune) => tune.map((c, i) => ((tune[(i + 4) % 12] - c + 2400) % 1200) - THIRD);
 
 // ---------- something to play: [semitones from the key note, beats]; a list of semitones is a chord
 export const TUNES = {
@@ -61,13 +66,17 @@ export const TUNES = {
 /** Cents from the low C of a note i semitones above it, in any octave. */
 export const place = (tune, i) => tune[((i % 12) + 12) % 12] + 1200 * Math.floor(i / 12);
 
+const STATIC_QUALITY = new Map();
 /** How good a tuning is: the worst and the mean distance of fifths and major thirds from 3/2 and 5/4, and the keys that can be used. */
 export function quality(tune) {
+  const cached = STATIC_QUALITY.get(tune);
+  if (cached) return cached;
   const f = fifths(tune).map((q) => Math.abs(q.off)),
     t = thirds(tune).map(Math.abs),
     mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
   return { fifth: mean(f), wolf: Math.max(...f), third: mean(t), worst: Math.max(...t), good: tune.filter((_, i) => t[i] < 16 && Math.abs(((tune[(i + 7) % 12] - tune[i] + 2400) % 1200) - FIFTH) < 8).length };
 }
+for (const t of Object.values(TEMPERAMENTS)) STATIC_QUALITY.set(t, quality(t));
 // ---------- tuning by ear
 export const EAR = [[2, 1], [3, 2], [4, 3], [5, 4], [6, 5]];
 /** A question: a low note and an interval p/q that starts out of tune by `off` cents, 12 to 45 above or below. */

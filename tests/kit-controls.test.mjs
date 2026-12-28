@@ -56,6 +56,8 @@ test("schema: new types go in links like sliders; a formula holds nothing", () =
   assert.equal(decodeSchemaState(schema, "#n=99").state.n, 9);
   assert.deepEqual(changedControls(schema, s).map((q) => q.id), ["m", "d", "n"]);
   assert.ok(toXRItems(schema, s, () => {}).every((q) => q.id !== "eq"));
+  const typed = [{ id: "lvl", type: "seg", options: [{ v: 0, label: "a" }, { v: 2, label: "b" }], default: 0 }];
+  assert.strictEqual(decodeSchemaState(typed, "#lvl=2").state.lvl, 2);
 });
 test("canvases use all the pixels of a phone, fewer only when they are huge", () => {
   const was = Object.getOwnPropertyDescriptor(globalThis, "devicePixelRatio");

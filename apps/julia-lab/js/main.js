@@ -17,20 +17,54 @@ const schema = [
   { id: "orbit", type: "toggle", label: "lg.orbit", default: true },
   { id: "axes", type: "toggle", label: "lg.axes", default: false },
 ];
-const paint = createRenderer();
+const paneCache = {
+  m: { cv: document.createElement("canvas"), ctx: null, key: "" },
+  j: { cv: document.createElement("canvas"), ctx: null, key: "" },
+};
+let boxRef = null;
+const paint = createRenderer(() => {
+  paneCache.m.key = paneCache.j.key = "";
+  boxRef?.redraw(true);
+});
 const HOME = { m: { x: -0.65, y: 0, r: 1.35 }, j: { x: 0, y: 0, r: 1.6 } };
 const views = { m: { ...HOME.m }, j: { ...HOME.j } };
 let z0 = [0, 0],
   angle = 0,
+  stepTick = 0,
   grab = null,
   colors = null,
+  themeVer = 0,
   places = [], // kept on the device: { h: the link, p: a small picture, c }
+  placesVer = 0,
+  placesKey = "",
   tree = null; // where the real orbits settle, an image for each power
 const PLACES = 12;
 
-const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+const figCanvas = document.createElement("canvas");
+const figCtx = figCanvas.getContext("2d");
+let figCacheKey = "";
+
+const periodCache = new Map();
+function periodMemo(cx, cy, deg) {
+  const k = `${cx}|${cy}|${deg}`;
+  if (periodCache.has(k)) return periodCache.get(k);
+  const p = period([cx, cy], deg);
+  if (periodCache.size >= 64) periodCache.clear();
+  periodCache.set(k, p);
+  return p;
+}
+
+let probe = null;
 const rgb = (css) => {
-  probe.fillStyle = css;
+  const s = String(css).trim();
+  if (s[0] === "#") {
+    if (s.length === 7) return [parseInt(s.slice(1, 3), 16) / 255, parseInt(s.slice(3, 5), 16) / 255, parseInt(s.slice(5, 7), 16) / 255];
+    if (s.length === 4) return [parseInt(s[1] + s[1], 16) / 255, parseInt(s[2] + s[2], 16) / 255, parseInt(s[3] + s[3], 16) / 255];
+  }
+  const m = s.match(/^rgba?\(\s*([\d.]+)\s*[,\s]\s*([\d.]+)\s*[,\s]\s*([\d.]+)/);
+  if (m) return [+m[1] / 255, +m[2] / 255, +m[3] / 255];
+  probe ||= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+  probe.fillStyle = s;
   probe.fillRect(0, 0, 1, 1);
   return [...probe.getImageData(0, 0, 1, 1).data].slice(0, 3).map((v) => v / 255);
 };
@@ -55,19 +89,23 @@ function setC(box, x, y) {
   box.changed("cx");
 }
 
-initBox({
+boxRef = initBox({
   slug: "julia-lab",
   name: "Julia Lab",
   strings: STRINGS,
   schema,
   plane: null,
-  theme: () => (colors = null),
+  theme: () => {
+    colors = null;
+    themeVer++;
+  },
   extra: {
     m: { get: () => at(views.m, HOME.m), set: (s) => put(views.m, HOME.m, s) },
     j: { get: () => at(views.j, HOME.j), set: (s) => put(views.j, HOME.j, s) },
   },
   init(box) {
     places = store.getJSON("places", []).filter((q) => q && typeof q.h === "string" && /^data:image/.test(q.p));
+    placesVer++;
     document.getElementById("keep").addEventListener("click", () => {
       if (places.length >= PLACES) return toast(box.t("pl.full", { n: PLACES }));
       const cv = document.getElementById("cv"),
@@ -78,6 +116,7 @@ initBox({
       c.getContext("2d").drawImage(cv, (l + (w - 96 * k) / 2) * box.dpr, (top + (h - 60 * k) / 2) * box.dpr, 96 * k * box.dpr, 60 * k * box.dpr, 0, 0, 96, 60);
       places.push({ h: box.link().split("#")[1] || "", p: c.toDataURL("image/jpeg", 0.8), c: [box.S.cx, box.S.cy] });
       store.setJSON("places", places);
+      placesVer++;
       box.sync();
     });
     document.getElementById("places").addEventListener("click", (e) => {
@@ -86,6 +125,7 @@ initBox({
       if (b.dataset.drop) {
         places.splice(+b.dataset.drop, 1);
         store.setJSON("places", places);
+        placesVer++;
         box.sync();
       } else {
         box.play(false);
@@ -93,7 +133,10 @@ initBox({
       }
     });
   },
-  sync({ t, fmtNum }) {
+  sync({ t, fmtNum, getLang }) {
+    const k = `${placesVer}|${getLang()}`;
+    if (placesKey === k) return;
+    placesKey = k;
     const el = document.getElementById("places"),
       name = (q) => `c = ${fmtNum(q.c?.[0] ?? 0, 4)} ${q.c?.[1] < 0 ? "−" : "+"} ${fmtNum(Math.abs(q.c?.[1] ?? 0), 4)}i`,
       html = places.map((q, i) => `<span class="place"><button type="button" data-go="${i}" title="${name(q)}" aria-label="${t("pl.go")} ${name(q)}"><img src="${q.p}" alt="" width="96" height="60"></button><button type="button" class="boxmini" data-drop="${i}" aria-label="${t("pl.drop")} ${i + 1}">✕</button></span>`).join("");
@@ -103,7 +146,8 @@ initBox({
   charts: {
     // |z| step by step: bounded, or past the radius from which it can only escape
     size: {
-      range({ S, t }) {
+      key: ({ S }) => `${S.cx}|${S.cy}|${S.deg}|${z0[0]}|${z0[1]}`,
+      range({ S }) {
         const R = escapeRadius([S.cx, S.cy]);
         return { x0: -0.5, x1: 60.5, y0: 0, y1: R * 1.25, dx: 10, labelX: "n", labelY: "|zₙ|" };
       },
@@ -119,20 +163,39 @@ initBox({
     },
     // c on the real axis: the values where the orbit of 0 settles. A press chooses c
     fig: {
+      key: ({ S }) => `${S.deg}|${S.cx}|${S.cy ? 1 : 0}`,
       range: () => ({ x0: -2, x1: 0.5, y0: -2, y1: 2, labelX: "c", labelY: "zₙ" }),
       draw(f, box) {
-        const { S } = box;
-        if (tree?.deg !== S.deg) {
-          tree = { deg: S.deg, pts: [] };
-          for (let i = 0; i < 520; i++) {
-            const c = -2 + (2.5 * i) / 520;
-            tree.pts.push([c, settles(c, S.deg)]);
+        const { S, dpr } = box,
+          accent = box.C.accent,
+          fk = `${S.deg}|${f.w}|${f.h}|${dpr}|${accent}`;
+        if (figCacheKey !== fk) {
+          if (tree?.deg !== S.deg) {
+            tree = { deg: S.deg, pts: [] };
+            for (let i = 0; i < 520; i++) {
+              const c = -2 + (2.5 * i) / 520;
+              tree.pts.push([c, settles(c, S.deg)]);
+            }
           }
+          const pw = Math.max(1, Math.round(f.w * dpr)),
+            ph = Math.max(1, Math.round(f.h * dpr));
+          if (figCanvas.width !== pw || figCanvas.height !== ph) {
+            figCanvas.width = pw;
+            figCanvas.height = ph;
+          }
+          figCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          figCtx.clearRect(0, 0, f.w, f.h);
+          figCtx.fillStyle = accent;
+          figCtx.globalAlpha = 0.55;
+          for (let i = 0; i < tree.pts.length; i++) {
+            const [c, xs] = tree.pts[i],
+              px = (c - f.x0) * f.sx;
+            for (let j = 0; j < xs.length; j++) figCtx.fillRect(px, (f.y1 - xs[j]) * f.sy, 1, 1);
+          }
+          figCtx.globalAlpha = 1;
+          figCacheKey = fk;
         }
-        f.ctx.fillStyle = box.C.accent;
-        f.ctx.globalAlpha = 0.55;
-        for (const [c, xs] of tree.pts) for (const x of xs) f.ctx.fillRect(f.X(c), f.Y(x), 1, 1);
-        f.ctx.globalAlpha = 1;
+        f.ctx.drawImage(figCanvas, f.l, f.t, f.w, f.h);
         f.line([[S.cx, f.y0], [S.cx, f.y1]], { color: S.cy ? "muted" : "ink", width: 1.5, dash: S.cy ? [4, 4] : [] });
       },
       pick(x, y, box) {
@@ -145,7 +208,7 @@ initBox({
   step(dt, box) {
     angle += dt * 0.25;
     [box.S.cx, box.S.cy] = cardioid(angle);
-    box.sync();
+    if (++stepTick % 6 === 0) box.sync();
   },
   drag(x, y, box, phase) {
     if (phase === "start") {
@@ -197,7 +260,7 @@ initBox({
     box.save();
   },
   readout({ S, t, fmtNum }) {
-    const p = period([S.cx, S.cy], S.deg);
+    const p = periodMemo(S.cx, S.cy, S.deg);
     return [
       ["c", `${fmtNum(S.cx, 4)} ${S.cy < 0 ? "−" : "+"} ${fmtNum(Math.abs(S.cy), 4)}i`],
       [t("r.julia"), t(p === 0 ? "r.dust" : "r.whole")],
@@ -214,14 +277,30 @@ initBox({
     }
     const list = panes(box);
     for (const p of list) {
-      const f = frameOf(box, g, p);
-      paint(g.ctx, { l: f.l, t: f.t, w: f.w, h: f.h, x0: f.x0, y1: f.y1, u: f.u, dpr }, { ...colors, c, deg: S.deg, steps: S.steps, look: S.look, turn: 0.1, julia: p[0] === "j" });
+      const f = frameOf(box, g, p),
+        id = p[0],
+        isJulia = id === "j",
+        cache = paneCache[id],
+        W = Math.max(1, Math.round(f.w * dpr)),
+        H = Math.max(1, Math.round(f.h * dpr)),
+        key = `${W}|${H}|${f.x0}|${f.y1}|${f.u}|${dpr}|${S.deg}|${S.steps}|${S.look}|${themeVer}|${isJulia ? `${S.cx}|${S.cy}` : ""}`;
+      if (cache.key !== key) {
+        if (cache.cv.width !== W || cache.cv.height !== H) {
+          cache.cv.width = W;
+          cache.cv.height = H;
+        }
+        cache.ctx ||= cache.cv.getContext("2d");
+        cache.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        paint(cache.ctx, { l: 0, t: 0, w: f.w, h: f.h, x0: f.x0, y1: f.y1, u: f.u, dpr }, { ...colors, c, deg: S.deg, steps: S.steps, look: S.look, turn: 0.1, julia: isJulia });
+        cache.key = key;
+      }
+      g.ctx.drawImage(cache.cv, f.l, f.t, f.w, f.h);
       g.ctx.save();
       g.ctx.beginPath();
       g.ctx.rect(f.l, f.t, f.w, f.h);
       g.ctx.clip();
       if (S.axes) f.grid({ n: 6 });
-      if (p[0] === "j") {
+      if (isJulia) {
         if (S.orbit) {
           const o = orbit(z0, c, S.deg, 80);
           f.line(o, { color: "surface", width: 4 });
