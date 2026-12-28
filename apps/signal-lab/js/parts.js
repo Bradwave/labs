@@ -68,7 +68,7 @@ export function initParts(root, editor, lab, api, box) {
       const q = cards[i],
         size = q && fitCanvas(q.cv);
       if (!size) return;
-      const sig = `${partSig(c)}|${size.w}x${size.h}@${size.dpr}|${themeSig}`;
+      const sig = `${partSig(c)}|${size.w}x${size.h}@${size.dpr}|${q.cv.width}x${q.cv.height}|${themeSig}`;
       if (!force && q.sig === sig) return;
       q.sig = sig;
       size.ctx.clearRect(0, 0, size.w, size.h);
@@ -77,7 +77,7 @@ export function initParts(root, editor, lab, api, box) {
     const c = lab.parts[lab.sel],
       size = c && fitCanvas(plot);
     if (!size) return;
-    const edSig = `${lab.sel}|${partSig(c)}|${size.w}x${size.h}@${size.dpr}|${themeSig}`;
+    const edSig = `${lab.sel}|${partSig(c)}|${size.w}x${size.h}@${size.dpr}|${plot.width}x${plot.height}|${themeSig}`;
     if (!force && plot._sig === edSig && plot._f) return;
     plot._sig = edSig;
     size.ctx.clearRect(0, 0, size.w, size.h);

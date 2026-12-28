@@ -98,11 +98,10 @@ function arm(S) {
   phase = "wait";
   const delay = wait() * 1000;
   due = performance.now() + delay;
+  // the timer only wakes the drawing up: the clock starts in the frame that shows the signal
   waitTimer = setTimeout(() => {
     waitTimer = 0;
-    if (phase !== "wait") return;
-    signal(box.S);
-    box.redraw();
+    if (phase === "wait") box.redraw();
   }, delay);
   box.redraw();
 }
@@ -235,6 +234,10 @@ box = initBox({
   draw(g, b) {
     const { S, C, w, h, up, t, fmtNum } = b,
       now = performance.now();
+    if (phase === "wait") {
+      if (now >= due) signal(S);
+      else if (!waitTimer) b.redraw(); // the timer fired a moment early
+    }
     if (phase === "go" && S.mode === "ruler") {
       if (now - went > LATE) {
         clearTimers();

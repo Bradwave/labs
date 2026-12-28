@@ -1,5 +1,5 @@
 {
-  "kitCache": "labs-kit-8209e15bee",
+  "kitCache": "labs-kit-2d4fcdcd86",
   "kitFiles": [
     "./kit/box.js",
     "./kit/controls.js",
@@ -889,7 +889,7 @@
     },
     {
       "slug": "reaction-lab",
-      "cache": "reaction-lab-86f6de63e6",
+      "cache": "reaction-lab-3f2a230683",
       "files": [
         "./reaction-lab/",
         "./reaction-lab/apple-touch-icon.png",
@@ -946,7 +946,7 @@
     },
     {
       "slug": "lattice-lab",
-      "cache": "lattice-lab-e26793ad04",
+      "cache": "lattice-lab-de516d9dfc",
       "files": [
         "./lattice-lab/",
         "./lattice-lab/apple-touch-icon.png",
@@ -1080,7 +1080,7 @@
     },
     {
       "slug": "signal-lab",
-      "cache": "signal-lab-f09517cd0d",
+      "cache": "signal-lab-26101b247a",
       "files": [
         "./signal-lab/",
         "./signal-lab/apple-touch-icon.png",

@@ -120,9 +120,17 @@ function triggerSuiteSync() {
   postSuiteMsg({ type: "SUITE_SYNC" });
 }
 if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  // the worker starts the download when it activates, but the browser may stop it halfway: the page's message keeps it going
+  let resumed = false; // once for each worker, or a lab that cannot be downloaded would be asked for forever
+  const resumeSuite = () => {
+    resumed = true;
+    postSuiteMsg({ type: "SUITE_SYNC", auto: true });
+  };
+  navigator.serviceWorker.addEventListener("controllerchange", resumeSuite);
   navigator.serviceWorker.addEventListener("message", (e) => {
     const d = e.data;
     if (!d || d.type !== "SUITE_STATUS") return;
+    if (!resumed && d.ready < d.total) resumeSuite();
     const wasSyncing = suiteState.syncing;
     suiteState.ready = d.ready || 0;
     suiteState.total = d.total || 0;

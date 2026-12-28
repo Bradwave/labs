@@ -305,7 +305,8 @@ function paintChart(cv, c, box) {
     return;
   }
   if (c.key) {
-    const k = `${c.key(box)}|${size.w}x${size.h}@${size.dpr}|${box.C.ink}|${box.C.surface}|${getLang()}`;
+    // the bitmap too: fitCanvas may correct it by a pixel at the same size in px, and that wipes it
+    const k = `${c.key(box)}|${size.w}x${size.h}@${size.dpr}|${cv.width}x${cv.height}|${box.C.ink}|${box.C.surface}|${getLang()}`;
     if (c._key === k && c.f) return c.f;
     c._key = k;
   }
@@ -581,7 +582,8 @@ export function initBox(spec) {
     spec.draw(g, box);
     if (box.running) redraw();
     // the charts follow at a slower pace while things move (read layout before DOM write below to avoid forced reflow)
-    if (ms - drawn > 90) {
+    // at rest every frame draws them: it may be the last one
+    if (!box.running || ms - drawn > 90) {
       drawn = ms;
       for (const [cv, c] of charts) if (cv.parentElement.offsetParent) c.f = paintChart(cv, c, box);
     }

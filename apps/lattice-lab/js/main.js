@@ -126,6 +126,7 @@ initBox({
         const m = Math.max(Math.abs(S.a), Math.abs(S.b)),
           n = Math.min(Math.abs(S.a), Math.abs(S.b));
         if (!n) return null;
+        sizeTiles(S); // the width may have changed
         const el = $("tiles"),
           W = (el.parentElement.clientWidth || 380) - 37 - 28,
           high = Math.min(250, (W * n) / m);

@@ -160,7 +160,11 @@ self.addEventListener("activate", (e) => {
       .keys()
       .then((ks) => Promise.all(ks.filter((k) => k !== ROOT_CACHE && k.startsWith("labs-root-")).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
-      .then(() => syncSuite(false)),
+      .then(() => {
+        // Not awaited: the browser holds every page of the scope until activation ends. The landing page asks again
+        // with SUITE_SYNC, and that message keeps the worker alive while the labs download.
+        syncSuite(false);
+      }),
   );
 });
 
@@ -169,7 +173,7 @@ self.addEventListener("message", (e) => {
   if (data.type === "SUITE_GET_STATUS") {
     e.waitUntil(computeStatus().then((st) => broadcast({ type: "SUITE_STATUS", ...st })));
   } else if (data.type === "SUITE_SYNC") {
-    e.waitUntil(syncSuite(true));
+    e.waitUntil(syncSuite(!data.auto)); // auto: asked by the page itself, so it respects the data saver
   }
 });
 
